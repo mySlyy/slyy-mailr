@@ -1152,7 +1152,7 @@ struct BookingLinkForm: View {
                 TextField("https://meetly.rocket.re-cloud.io/yourname", text: $link).textFieldStyle(SlyyFieldStyle(padding: 8)).serverField()
                     .onSubmit { if changed && valid { Task { _ = await save() } } }
             }
-            Text("A page where people pick a free time with you. In the writer, the calendar-clock button pastes it where the cursor is. Empty removes the button.")
+            Text("A page where people pick a free time with you. In the writer, the person-with-clock button pastes it where the cursor is. Empty removes the button.")
                 .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
             if !valid {
                 Text("Enter a full link, e.g. https://…").font(Slyy.font(12)).foregroundStyle(Slyy.orange)
