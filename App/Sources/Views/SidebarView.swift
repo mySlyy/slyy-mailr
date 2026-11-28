@@ -141,7 +141,8 @@ struct SidebarView: View {
 
     func folderRow(_ f: IMAPFolder) -> some View {
         let selected = model.sidebarSelection == .folder(f.serverPath)
-        let count = f.specialUse == .drafts ? f.total : (f.specialUse == .sent || f.specialUse == .trash || f.specialUse == .archive ? 0 : f.unseen)
+        let shown = model.shownCounts(f)
+        let count = f.specialUse == .drafts ? shown.total : (f.specialUse == .sent || f.specialUse == .trash || f.specialUse == .archive ? 0 : shown.unseen)
         return Button { model.select(.folder(f.serverPath)) } label: {
             HStack {
                 Text(f.name)

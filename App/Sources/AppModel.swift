@@ -546,7 +546,7 @@ final class AppModel {
         snoozes = SnoozeStore.entries(account: a.id)
         mentionCache = [:]
         // Show cached list immediately, then sync.
-        messages = unsnoozed(cache.summaries(folder: "INBOX", account: a.id))
+        messages = listable(cache.summaries(folder: "INBOX", account: a.id))
         await refresh()
         // Address-book contacts in the background: the writer suggests them before Contacts is opened.
         Task { await loadContacts(force: false) }
@@ -573,6 +573,7 @@ final class AppModel {
             folders = try await mail.folders()
             updateBadge()
             await rescueFromJunk()
+            await learnOtherFolderCounts()
             if sidebarSelection == .calendar {
                 await loadEvents(force: true)
             } else if sidebarSelection == .contacts {
@@ -706,7 +707,7 @@ final class AppModel {
             } else if item == .contacts {
                 await loadContacts(force: false)
             } else {
-                if let f = currentFolder, let a = account { messages = unsnoozed(cache.summaries(folder: f, account: a.id)) }
+                if let f = currentFolder, let a = account { messages = listable(cache.summaries(folder: f, account: a.id)) }
                 await loadMessages(reset: true)
             }
         }
@@ -722,7 +723,7 @@ final class AppModel {
         if unreadOnly {
             guard reset else { return }
             do {
-                let list = SearchResults(query: "", hits: unsnoozed(try await mail.unread(in: folder))).all
+                let list = SearchResults(query: "", hits: listable(try await mail.unread(in: folder))).all
                 guard folder == currentFolder, unreadOnly else { return }
                 messages = list
                 totalMessages = list.count
@@ -737,14 +738,16 @@ final class AppModel {
             let r = try await mail.messages(in: folder, page: page)
             guard folder == currentFolder else { return }
             // Snoozed messages stay hidden; the total leaves them out too.
-            let shown = unsnoozed(r.messages)
+            let shown = listable(r.messages)
             hiddenLoaded = (reset ? 0 : hiddenLoaded) + (r.messages.count - shown.count)
+            if reset { learnCounts(folder: folder, loaded: r.messages, shown: shown, total: r.total, complete: r.messages.count >= r.total) }
             totalMessages = max(0, r.total - hiddenLoaded)
             if reset {
                 messages = shown
             } else {
                 let known = Set(messages.map(\.id))
-                messages += shown.filter { !known.contains($0.id) }
+                let knownIDs = Set(messages.compactMap { $0.messageID?.lowercased() })
+                messages += shown.filter { !known.contains($0.id) && !($0.messageID.map { knownIDs.contains($0.lowercased()) } ?? false) }
             }
             contacts.add(r.messages.flatMap(\.from))
             if reset { await loadCompanions(for: folder) }
@@ -759,7 +762,7 @@ final class AppModel {
         let use = folders.first { $0.serverPath == folder }?.specialUse
         guard use != .sent, use != .drafts, let sent = folders.first(where: { $0.specialUse == .sent }) else { companions = []; return }
         if let r = try? await mail.messages(in: sent.serverPath, page: 0), folder == currentFolder {
-            companions = unsnoozed(r.messages)
+            companions = listable(r.messages)
         }
     }
 
@@ -768,10 +771,54 @@ final class AppModel {
     // MARK: Snooze
 
     /// The list without snoozed messages.
-    private func unsnoozed(_ list: [MessageSummary]) -> [MessageSummary] {
-        guard !snoozes.isEmpty else { return list }
+    /// The list as shown: without snoozed messages, messages flagged \Deleted (left by clients that
+    /// don't expunge) and second copies of one message (same Message-ID in the folder, e.g. old
+    /// autosaved drafts); of the copies, the newest (highest UID) stays.
+    private func listable(_ list: [MessageSummary]) -> [MessageSummary] {
         let keys = Set(snoozes.map(\.key))
-        return list.filter { !keys.contains(SnoozeStore.key(for: $0)) }
+        var newest: [String: UInt32] = [:]
+        for m in list where !m.flags.contains("\\Deleted") {
+            if let id = m.messageID?.lowercased(), !id.isEmpty { newest["\(m.folder)|\(id)"] = max(newest["\(m.folder)|\(id)"] ?? 0, m.uid) }
+        }
+        return list.filter { m in
+            if m.flags.contains("\\Deleted") { return false }
+            if !keys.isEmpty, keys.contains(SnoozeStore.key(for: m)) { return false }
+            if let id = m.messageID?.lowercased(), !id.isEmpty, newest["\(m.folder)|\(id)"] != m.uid { return false }
+            return true
+        }
+    }
+
+    /// What the server counts but the list does not show, per folder (hidden copies, snoozed or \Deleted
+    /// messages; in Drafts, drafts grouped into one row). The sidebar subtracts it from the server's counts,
+    /// so a folder's number matches its list. Learnt each time a folder's list loads.
+    private(set) var countAdjust: [String: CountAdjust] = [:]
+    struct CountAdjust: Equatable { var total = 0; var unseen = 0 }
+
+    /// Sidebar / list numbers: the server's counts less what the list leaves out.
+    func shownCounts(_ f: IMAPFolder) -> (total: Int, unseen: Int) {
+        let a = countAdjust[f.serverPath] ?? CountAdjust()
+        return (max(0, f.total - a.total), max(0, f.unseen - a.unseen))
+    }
+
+    /// Folders with a number in the sidebar that were not opened yet: load their newest page once,
+    /// quietly, so their number matches their list too (once per folder per launch).
+    private func learnOtherFolderCounts() async {
+        guard let mail else { return }
+        for f in folders where f.isSelectable && countAdjust[f.serverPath] == nil && f.serverPath != currentFolder {
+            let relevant = f.specialUse == .drafts ? f.total > 0 : (f.unseen > 0 && ![.sent, .trash, .archive].contains(f.specialUse))
+            guard relevant, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
+            learnCounts(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
+        }
+        updateBadge()
+    }
+
+    private func learnCounts(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
+        let hiddenUnseen = loaded.filter { !$0.isSeen }.count - shown.filter { !$0.isSeen }.count
+        // Rows: Drafts lists conversations of drafts as one row each; the number counts rows.
+        let drafts = folders.first { $0.serverPath == folder }?.specialUse == .drafts
+        let rows = drafts && threaded ? MessageThreads.group(shown).count : shown.count
+        let hiddenTotal = complete ? total - rows : loaded.count - shown.count
+        countAdjust[folder] = CountAdjust(total: max(0, hiddenTotal), unseen: max(0, hiddenUnseen))
     }
 
     func snoozeEntry(for s: MessageSummary) -> SnoozeEntry? {
@@ -924,7 +971,7 @@ final class AppModel {
         do {
             let hits = try await mail.search(in: folder, text: q)
             guard q == searchText.trimmingCharacters(in: .whitespaces), folder == currentFolder, activeSearch == q else { return }
-            let r = SearchResults(query: q, hits: unsnoozed(unreadOnly ? hits.filter { !$0.isSeen } : hits))
+            let r = SearchResults(query: q, hits: listable(unreadOnly ? hits.filter { !$0.isSeen } : hits))
             searchMentionIDs = Set(r.mentions.map(\.id))
             messages = r.all
         } catch {
@@ -1200,7 +1247,7 @@ final class AppModel {
     }
 
     private func updateBadge() {
-        setBadge(folders.first { $0.specialUse == .inbox }?.unseen ?? 0)
+        setBadge(folders.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0)
     }
 
     private func setBadge(_ unread: Int) {
