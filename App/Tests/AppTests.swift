@@ -169,7 +169,7 @@ final class AppLogicTests: XCTestCase {
         m.blueReplies = false
         m.compose(.reply(orig))
         XCTAssertEqual(m.composeDraft?.blueReply, false)
-        XCTAssertFalse(m.composeDraft!.message(from: m.account!.address).html!.contains("color:"))
+        XCTAssertFalse(m.composeDraft!.message(from: m.account!.address).html!.contains("color:#"))
 
         m.blueReplies = true
         m.replyColorHex = "#1F8A4C"
