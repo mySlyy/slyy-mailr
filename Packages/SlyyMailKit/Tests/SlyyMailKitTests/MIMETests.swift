@@ -360,3 +360,17 @@ final class LinkMarkupTests: XCTestCase {
         XCTAssertNil(LinkMarkup.normalizedURL("localhost"))
     }
 }
+
+final class QuoteBlockTests: XCTestCase {
+    func testQuoteLinesBecomeBlocksWithALine() {
+        let text = "Thanks!\n\nOn 24 Nov, Paul wrote:\n> Sehr geehrter Herr Chalasani,\n>\n> > earlier & older\n> back\nAfter"
+        let html = HTMLText.fromPlain(text)
+        XCTAssertFalse(html.contains("&gt; "), "no > markers left in the HTML")
+        XCTAssertEqual(html.components(separatedBy: "<blockquote").count - 1, 2, "one block, one nested")
+        XCTAssertTrue(html.contains("border-left:2px solid"))
+        XCTAssertTrue(html.contains("Sehr geehrter Herr Chalasani,"))
+        XCTAssertTrue(html.contains("earlier &amp; older"))
+        XCTAssertTrue(html.contains("</blockquote>After"), "text after the quote is outside it")
+        XCTAssertEqual(HTMLText.fromPlain("a > b"), "<div style=\"white-space:pre-wrap\">a &gt; b</div>", "a > inside a line is no quote")
+    }
+}

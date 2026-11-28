@@ -371,6 +371,41 @@ public enum HTMLText {
             options: .regularExpression
         )
         for (i, link) in links.enumerated() { linked = linked.replacingOccurrences(of: "\u{2}\(i)\u{2}", with: link) }
-        return "<div style=\"white-space:pre-wrap\">\(linked)</div>"
+        return "<div style=\"white-space:pre-wrap\">\(quoteBlocks(linked))</div>"
+    }
+
+    /// "> " quote lines (already escaped as "&gt;") as quote blocks with a line on the left; ">>" nests.
+    /// Mail programs show the blocks; the plain-text part keeps its "> ".
+    static func quoteBlocks(_ escaped: String) -> String {
+        let open = "<blockquote style=\"margin:0 0 0 2px;border-left:2px solid #c8c8c8;padding-left:10px;color:inherit\">"
+        var groups: [(depth: Int, lines: [String])] = []
+        for raw in escaped.components(separatedBy: "\n") {
+            var line = Substring(raw)
+            var depth = 0
+            while true {
+                let trimmed = line.drop(while: { $0 == " " })
+                guard trimmed.hasPrefix("&gt;") else { break }
+                depth += 1
+                line = trimmed.dropFirst(4)
+            }
+            if depth > 0, line.hasPrefix(" ") { line = line.dropFirst() }
+            let text = depth > 0 ? String(line) : raw
+            if let last = groups.last, last.depth == depth {
+                groups[groups.count - 1].lines.append(text)
+            } else {
+                groups.append((depth, [text]))
+            }
+        }
+        guard groups.contains(where: { $0.depth > 0 }) else { return escaped }
+        var out = ""
+        var current = 0
+        for g in groups {
+            if g.depth > current { out += String(repeating: open, count: g.depth - current) }
+            if g.depth < current { out += String(repeating: "</blockquote>", count: current - g.depth) }
+            current = g.depth
+            out += g.lines.joined(separator: "\n")
+        }
+        out += String(repeating: "</blockquote>", count: current)
+        return out
     }
 }
