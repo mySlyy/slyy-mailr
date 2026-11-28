@@ -540,7 +540,7 @@ struct AccordionSection: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.leading, 6)
-                .help(showHeaders ? "Hide details" : "Show details")
+                .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
                 .accessibilityLabel(showHeaders ? "Hide details" : "Show details")
                 Button {
                     Task { await model.toggleFold(summary) }

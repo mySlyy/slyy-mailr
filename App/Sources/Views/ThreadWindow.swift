@@ -31,30 +31,28 @@ struct ThreadWindow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Button("Reply") { if let m = latestQuoted { compose(.reply(m)) } }
-                    .keyboardShortcut("r", modifiers: .command)
-                Button("Reply all") { if let m = latestQuoted { compose(.replyAll(m)) } }
-                    .keyboardShortcut("a", modifiers: .command)
-                Button("Forward") { if let m = latestQuoted { compose(.forward(m)) } }
-                    .keyboardShortcut("f", modifiers: .command)
-                Spacer()
-                if !single {
-                    Text("\(messages.count) messages").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                }
-            }
-            .buttonStyle(.slyyOutline)
-            .disabled(latest == nil)
-            .padding(.horizontal, 20)
-            .padding(.top, 30)
-            .padding(.bottom, 10)
-            .bottomHairline()
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(MessageThreads.baseSubject(summary.subject).isEmpty ? String(localized: "(no subject)") : MessageThreads.baseSubject(summary.subject))
-                        .font(Slyy.font(22, .semibold))
-                        .textSelection(.enabled)
+                    // Subject left, Reply · Reply all · Forward (newest message) right of it.
+                    HStack(alignment: .center, spacing: 6) {
+                        Text(MessageThreads.baseSubject(summary.subject).isEmpty ? String(localized: "(no subject)") : MessageThreads.baseSubject(summary.subject))
+                            .font(Slyy.font(22, .semibold))
+                            .textSelection(.enabled)
+                        if !single, messages.count > 1 {
+                            Text("\(messages.count) messages").font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.leading, 6)
+                        }
+                        Spacer(minLength: 16)
+                        Group {
+                            Button("Reply") { if let m = latestQuoted { compose(.reply(m)) } }
+                                .keyboardShortcut("r", modifiers: .command)
+                            Button("Reply all") { if let m = latestQuoted { compose(.replyAll(m)) } }
+                                .keyboardShortcut("a", modifiers: .command)
+                            Button("Forward") { if let m = latestQuoted { compose(.forward(m)) } }
+                                .keyboardShortcut("f", modifiers: .command)
+                        }
+                        .buttonStyle(.slyyOutline)
+                        .disabled(latest == nil)
+                    }
                     if loading {
                         ProgressView().controlSize(.small)
                     }
@@ -102,17 +100,26 @@ struct ThreadMessage: View {
     var single = false
     @State private var height: CGFloat = 80
     @State private var allowImages = false
+    /// Full mail headers (From, To, Cc, Date, …), flapped out by a click on the sender line.
+    @State private var showHeaders = false
 
     var mine: Bool { model.isMine(summary.from.first?.address ?? "") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(mine ? String(localized: "Me") : (summary.from.first?.display ?? "")).font(Slyy.font(15, .semibold))
-                if summary.folder != model.currentFolder, mine {
-                    MonoTag(text: "SENT", background: Slyy.ink2)
+                Button { withAnimation(.easeOut(duration: 0.15)) { showHeaders.toggle() } } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(mine ? String(localized: "Me") : (summary.from.first?.display ?? "")).font(Slyy.font(15, .semibold))
+                        if summary.folder != model.currentFolder, mine {
+                            MonoTag(text: "SENT", background: Slyy.ink2)
+                        }
+                        Text(summary.to.map(\.display).joined(separator: ", ")).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
+                    }
+                    .contentShape(Rectangle())
                 }
-                Text(summary.to.map(\.display).joined(separator: ", ")).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
+                .buttonStyle(.plain)
+                .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
                 Spacer()
                 Text(summary.date.formatted(date: .abbreviated, time: .shortened)).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                 if !single { OpenInWindowButton(summary: summary) }
@@ -125,6 +132,7 @@ struct ThreadMessage: View {
                 if !single { openWindow(value: SingleMessage(summary: summary)) }
             })
             #endif
+            if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed) }
             if let p = parsed {
                 if let inv = MessageBody.invite(in: p) {
                     InviteCard(invite: inv.event, method: inv.method, phone: false)
