@@ -89,6 +89,8 @@ new_items = '''
   [141, "write", "⌘K inserts a link (selected text becomes its label)", "Sent as a real link in HTML, as text (address) in plain text.", D, B],
   [142, "write", "↑/↓ and Return/Tab in address suggestions", "", D, B],
   [150, "cal", "Contacts from the server's address books (CardDAV, e.g. SOGo), below the Calendar", "Read-only: searchable list and details; Write mail, Video call, copy a number. The writer suggests these contacts.", D, B],
+  [151, "read", "Quotes shown as a line on the left instead of \u201c>\u201d", "Nested quotes get nested lines; plain text keeps \u201c>\u201d.", D, B],
+  [152, "org", "Folder numbers match the list", "Deleted-flagged and duplicate copies hidden; Drafts counts rows; unopened folders learnt once in the background.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
