@@ -107,6 +107,41 @@ public actor MailService {
         try await withIMAP { try await $0.unread(folder: folder) }
     }
 
+    /// Where a message is and when it arrived: a hit of `messageRefs(from:)`, loaded with `summaries(_:)`.
+    public struct MessageRef: Hashable, Sendable {
+        public let folder: String
+        public let uid: UInt32
+        public let date: Date
+    }
+
+    /// Every message sent by one of `addresses`, newest first, in all folders except Sent, Drafts, Trash,
+    /// Junk and the virtual All/Flagged (duplicates). Only folder, UID and arrival date (cheap for thousands
+    /// of hits); the headers come page by page from `summaries(_:)`.
+    public func messageRefs(from addresses: [String]) async throws -> [MessageRef] {
+        let skip: Set<SpecialUse> = [.sent, .drafts, .trash, .junk, .all, .flagged]
+        let list = try await folders().filter { f in f.isSelectable && f.specialUse.map { skip.contains($0) } != true }
+        var refs = Set<MessageRef>()
+        for f in list {
+            var uids = Set<UInt32>()
+            for a in addresses where !a.isEmpty {
+                uids.formUnion((try? await withIMAP { try await $0.uids(folder: f.serverPath, from: a) }) ?? [])
+            }
+            guard !uids.isEmpty else { continue }
+            let dates = try await withIMAP { try await $0.arrivalDates(folder: f.serverPath, uids: Array(uids)) }
+            for (uid, date) in dates { refs.insert(MessageRef(folder: f.serverPath, uid: uid, date: date)) }
+        }
+        return refs.sorted { $0.date != $1.date ? $0.date > $1.date : $0.uid > $1.uid }
+    }
+
+    /// Summaries of `refs` (any folders, one FETCH per folder), newest first.
+    public func summaries(_ refs: [MessageRef]) async throws -> [MessageSummary] {
+        var out: [MessageSummary] = []
+        for (folder, group) in Dictionary(grouping: refs, by: \.folder) {
+            out += try await withIMAP { try await $0.summaries(folder: folder, uids: group.map(\.uid)) }
+        }
+        return out.sorted { $0.date > $1.date }
+    }
+
     public func search(in folder: String, text: String) async throws -> [MessageSummary] {
         try await withIMAP { try await $0.search(folder: folder, text: text) }
     }
