@@ -1,5 +1,8 @@
 import SwiftUI
 import SlyyMailKit
+#if os(macOS)
+import AppKit
+#endif
 
 /// Server fields shared by setup and settings (the "Server settings" card in the wireframe).
 struct ServerSettingsForm: View {
@@ -374,6 +377,12 @@ struct SettingsView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State var tab: SettingsTab = .mail
     @State var section: SettingsSection = .account
+    #if os(macOS)
+    /// Heights of the header (title + tabs) and of the shown form; the window is sized to fit both.
+    @State private var headerHeight: CGFloat = 0
+    @State private var formHeight: CGFloat = 0
+    @State private var window: NSWindow?
+    #endif
 
     var compact: Bool { sizeClass == .compact }
 
@@ -399,6 +408,9 @@ struct SettingsView: View {
             .padding(.top, 24)
             .padding(.bottom, 14)
             tabBar
+                #if os(macOS)
+                .background(GeometryReader { g in Color.clear.preference(key: SettingsHeaderHeight.self, value: g.frame(in: .named("settings")).maxY) })
+                #endif
             if model.account == nil {
                 Text("No account configured.").foregroundStyle(Slyy.muted).padding(24)
                 Spacer()
@@ -414,6 +426,9 @@ struct SettingsView: View {
                             .padding(.horizontal, 40)
                             .padding(.vertical, 28)
                             .frame(maxWidth: .infinity)
+                            #if os(macOS)
+                            .background(GeometryReader { g in Color.clear.preference(key: SettingsFormHeight.self, value: g.size.height) })
+                            #endif
                     }
                     .id(section) // each form starts from the saved settings
                 }
@@ -424,10 +439,33 @@ struct SettingsView: View {
         .background(Color.white)
         .onChange(of: tab) { _, t in if section.tab != t { section = t.sections[0] } }
         .onAppear { if section.tab != tab { section = tab.sections[0] } }
+        #if os(macOS)
+        .coordinateSpace(name: "settings")
+        .background(WindowFinder { w in if window !== w { window = w; fitWindow() } })
+        .onPreferenceChange(SettingsHeaderHeight.self) { h in Task { @MainActor in headerHeight = h; fitWindow() } }
+        .onPreferenceChange(SettingsFormHeight.self) { h in Task { @MainActor in formHeight = h; fitWindow() } }
+        #endif
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
     }
+
+    #if os(macOS)
+    /// Right-sizes the window to the shown form (taller or shorter), so no form is cut off:
+    /// within the screen (the form scrolls only if the screen is too small), never below 560 pt,
+    /// the top edge and the width stay where they are.
+    private func fitWindow() {
+        guard let window, headerHeight > 0, formHeight > 0, !window.inLiveResize else { return }
+        let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        let titleBar = window.frame.height - window.contentLayoutRect.height
+        let want = min(max(560, (headerHeight + formHeight).rounded(.up) + titleBar), screen.height)
+        guard abs(window.frame.height - want) > 1 else { return }
+        var f = window.frame
+        f.origin.y = max(screen.minY, f.maxY - want)
+        f.size.height = want
+        window.setFrame(f, display: true, animate: true)
+    }
+    #endif
 
     /// Underlined tabs in the Slyy style: Mail · Calendar · Video Calls.
     var tabBar: some View {
@@ -1131,3 +1169,28 @@ struct BookingLinkForm: View {
         return await saveSection(model, state: $state, reconnect: false, apply: { $0.bookingURL = url })
     }
 }
+
+#if os(macOS)
+private struct SettingsHeaderHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct SettingsFormHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Hands over the NSWindow a view is in (once it is in one).
+struct WindowFinder: NSViewRepresentable {
+    let found: (NSWindow?) -> Void
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        DispatchQueue.main.async { found(v.window) }
+        return v
+    }
+    func updateNSView(_ v: NSView, context: Context) {
+        DispatchQueue.main.async { if v.window != nil { found(v.window) } }
+    }
+}
+#endif
