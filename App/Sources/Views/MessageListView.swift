@@ -137,6 +137,18 @@ struct MessageListView: View {
             Button("Undo Move to Trash") { Task { await model.undoLastTrash() } }
                 .keyboardShortcut(model.typingInField || !model.canUndoTrash ? nil : KeyboardShortcut("z", modifiers: .command))
                 .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
+            Button("Select All") { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
+                .keyboardShortcut(model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command))
+                .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            // ⌘⌫ for the selection while no message is open (with one open, the reader's Delete takes it).
+            Button("Delete") {
+                let list = model.selectedMessages
+                model.selectedMessageIDs = []
+                Task { await model.delete(list, undo: undoManager) }
+            }
+            .keyboardShortcut(model.typingInField || model.openSummary != nil || model.selectedMessageIDs.isEmpty ? nil : KeyboardShortcut(.delete, modifiers: .command))
+            .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
         }
         #endif
     }
@@ -160,7 +172,7 @@ struct MessageListView: View {
 
     func select(_ m: MessageSummary) {
         model.havenQuestion = nil // picking a mail closes Haven's answer pane
-        // Clicking a mail leaves the search field, so ⌘⌫, ⌘A and U act on mail again (not on the field's text).
+        // Clicking a mail leaves the search field, so ⌘⌫, ⌘A and U act on mail again; a plain click selects just this one (not on the field's text).
         searchFocused = false
         model.typingInField = false
         #if os(macOS)

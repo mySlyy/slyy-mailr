@@ -227,7 +227,7 @@ final class AppModel {
         try? await mail?.message(s, markSeen: false)
     }
 
-    /// A text field has the keyboard: single-key shortcuts like ⌘A (Reply all) step aside for Select All.
+    /// A text field has the keyboard: shortcuts like ⌘A (select all mail) and U step aside for the field's own.
     var typingInField = false
 
     /// Senders whose remote images load without asking ("Always from this sender"), lower-cased; on this device.

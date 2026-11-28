@@ -113,9 +113,9 @@ struct MessageDetailView: View {
             // Selected text in the mail: only that is quoted / forwarded.
             Button("Reply") { model.compose(.reply(model.quoted(m, id: s.id))) }
                 .keyboardShortcut("r", modifiers: [.command])
-            // ⌘A while no text field has the keyboard (there it stays Select All).
+            // ⇧⌘R as in Apple Mail (⌘A selects all mail in the list).
             Button("Reply all") { model.compose(.replyAll(model.quoted(m, id: s.id))) }
-                .keyboardShortcut(model.typingInField ? nil : KeyboardShortcut("a", modifiers: .command))
+                .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Forward") { model.compose(.forward(model.quoted(m, id: s.id))) }
                 .keyboardShortcut("f", modifiers: .command)
             Spacer()
@@ -131,7 +131,8 @@ struct MessageDetailView: View {
             }
             Button(s.isFlagged ? "Unflag" : "Flag") { Task { await model.toggleFlag("\\Flagged", for: [s]) } }
             Button("Archive") { Task { await model.archive([s]) } }
-            Button("Delete") { Task { await model.delete([s], undo: undoManager) } }
+            // Several messages selected in the list (⌘A, ⌘/⇧-click): all of them go.
+            Button("Delete") { Task { await model.delete(model.selectedMessages.count > 1 ? model.selectedMessages : [s], undo: undoManager) } }
                 // ⌘⌫ (not while typing: there it deletes to the start of the line); ⌘Z undoes.
                 .keyboardShortcut(model.typingInField ? nil : KeyboardShortcut(.delete, modifiers: .command))
         }

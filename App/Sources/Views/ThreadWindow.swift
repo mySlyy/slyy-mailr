@@ -7,7 +7,7 @@ struct SingleMessage: Codable, Hashable {
 }
 
 /// A conversation in its own window (double-click a message in the list): every message open, oldest first,
-/// each with Reply / Reply all / Forward. ⌘R, ⌘A, ⌘F answer the newest message; ⌘+ / ⌘− change the text size.
+/// each with Reply / Reply all / Forward. ⌘R, ⇧⌘R (Reply all), ⌘F answer the newest message; ⌘+ / ⌘− change the text size.
 /// With `single`, just that one message.
 struct ThreadWindow: View {
     @Environment(AppModel.self) private var model
@@ -46,7 +46,7 @@ struct ThreadWindow: View {
                             Button("Reply") { if let m = latestQuoted { compose(.reply(m)) } }
                                 .keyboardShortcut("r", modifiers: .command)
                             Button("Reply all") { if let m = latestQuoted { compose(.replyAll(m)) } }
-                                .keyboardShortcut("a", modifiers: .command)
+                                .keyboardShortcut("r", modifiers: [.command, .shift])
                             Button("Forward") { if let m = latestQuoted { compose(.forward(m)) } }
                                 .keyboardShortcut("f", modifiers: .command)
                         }
