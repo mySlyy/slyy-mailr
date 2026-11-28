@@ -1,6 +1,4 @@
-Slyy Mailr 0.8.5 — clean drafts, clearer conversations
+Slyy Mailr 0.9.0 — contacts
 
-- Discard really discards: the draft's copies in Drafts are deleted too.
-- Sent mail no longer leaves a copy in Drafts when autosave was running at the moment you pressed Send.
-- Conversations: click a message's row to fold or unfold it; the arrow on the left shows its full headers (From, Reply-To, To, Cc, date, subject).
-- The ↗ icon next to the date opens just that message in its own window; the … menu now has vertical dots.
+- Contacts: your address books from the mail server (SOGo) under Calendar in the sidebar. Search by name, company, email or phone; write a mail or start a video call from a contact; copy phone numbers. They also show up as suggestions when you type addresses.
+- Quotes in replies show as a line on the left instead of ">" characters (the plain-text version keeps ">", as mail programs expect).
