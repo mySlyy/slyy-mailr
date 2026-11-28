@@ -294,3 +294,21 @@ final class PhraseSearchIntegrationTests: XCTestCase {
         await mail.disconnect()
     }
 }
+
+final class DiscardDraftIntegrationTests: XCTestCase {
+    func testDeleteDraftRemovesAllCopies() async throws {
+        let acc = try TestAccount.local("r4@example.com")
+        let mail = acc.mail()
+        let msg = OutgoingMessage(from: acc.address, to: [acc.address], subject: acc.tagged("discard me"), text: "x")
+        let imap = try await acc.imap()
+        let drafts = try await mail.folderPath(.drafts)
+        _ = try await imap.append(folder: drafts, message: msg.render(), flags: ["\\Draft"]) // a stray autosave copy
+        await imap.logout()
+        let uid = try await mail.saveDraft(msg, replacing: nil)
+        try await mail.deleteDraft(messageID: msg.messageID, uid: uid)
+        let left = try await mail.messages(in: drafts, page: 0).messages.filter { $0.subject == msg.subject }
+        XCTAssertTrue(left.isEmpty, "every copy with that Message-ID is gone")
+        await acc.cleanUp(mail)
+        await mail.disconnect()
+    }
+}

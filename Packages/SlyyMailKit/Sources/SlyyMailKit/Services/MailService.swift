@@ -263,6 +263,17 @@ public actor MailService {
     }
 
     /// UIDs of the draft copies to remove: `known` if given, else every copy with this Message-ID.
+    /// Deletes every copy of a draft from Drafts: the known UID and all with its Message-ID (Discard in the writer).
+    public func deleteDraft(messageID: String, uid: UInt32?) async throws {
+        let drafts = try await folderPath(.drafts)
+        try await withIMAP(retry: false) { c in
+            var uids = Set(try await self.searchMessageID(messageID, in: drafts, client: c))
+            if let uid { uids.insert(uid) }
+            guard !uids.isEmpty else { return }
+            try await c.expunge(folder: drafts, uids: uids.sorted())
+        }
+    }
+
     private func draftUIDs(_ c: IMAPClient, drafts: String, messageID: String, known: UInt32?) async throws -> [UInt32] {
         if let known { return [known] }
         return try await searchMessageID(messageID, in: drafts, client: c)

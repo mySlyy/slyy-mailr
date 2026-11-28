@@ -1343,6 +1343,16 @@ final class AppModel {
     var hasCalendar: Bool { !(account?.caldavURL.isEmpty ?? true) }
 
     /// Saves to Drafts; returns the draft with its new UID.
+    /// Discard in the writer: the draft's copies in Drafts go too (autosave may have stored some).
+    func discardDraft(_ d: ComposeDraft) async {
+        guard let mail, let a = account else { return }
+        do {
+            try await mail.deleteDraft(messageID: d.message(from: a.address).messageID, uid: d.draftUID)
+        } catch {
+            report(error)
+        }
+    }
+
     func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft {
         guard let mail, let a = account, !draft.isEmpty else { return draft }
         var d = draft

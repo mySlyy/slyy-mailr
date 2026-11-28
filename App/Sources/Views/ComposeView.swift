@@ -32,6 +32,10 @@ struct ComposeView: View {
     @State private var sendError: String?
     /// Closed by Cancel / Send / Save Draft (not by the window's close button).
     @State private var closed = false
+    /// Autosave paused (Send, Discard) and whether a save is running right now: Send and Discard wait for it,
+    /// so no draft copy is stored after the mail was sent or discarded.
+    @State private var stopAutosave = false
+    @State private var savingNow = false
     @State private var lastSaved: String = ""
     /// The content as the window opened (signature left out), to tell whether anything was written since.
     @State private var openedKey: String?
@@ -483,7 +487,13 @@ struct ComposeView: View {
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.ink2)
                 HStack(spacing: 8) {
-                    Button { close() } label: { Text("Discard").foregroundStyle(Slyy.danger) }
+                    Button {
+                        Task {
+                            await quietAutosave()
+                            await model.discardDraft(draft)
+                            close()
+                        }
+                    } label: { Text("Discard").foregroundStyle(Slyy.danger) }
                         .buttonStyle(.slyyOutline)
                         .overlay(Rectangle().stroke(Slyy.danger, lineWidth: 1))
                     Spacer(minLength: 16)
@@ -556,7 +566,14 @@ struct ComposeView: View {
     func send() async {
         sending = true
         defer { sending = false }
-        if await model.send(draft, onError: { sendError = $0 }) { close() }
+        await quietAutosave()
+        if await model.send(draft, onError: { sendError = $0 }) { close() } else { stopAutosave = false }
+    }
+
+    /// Stops autosave and waits for a save that is already running.
+    func quietAutosave() async {
+        stopAutosave = true
+        while savingNow { try? await Task.sleep(nanoseconds: 50_000_000) }
     }
 
     func addVideo() {
@@ -606,8 +623,10 @@ struct ComposeView: View {
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             guard model.autoSave else { continue }
             let fingerprint = "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")"
-            guard !untouched, fingerprint != lastSaved, !sending else { continue }
+            guard !untouched, fingerprint != lastSaved, !sending, !stopAutosave else { continue }
+            savingNow = true
             let saved = await model.saveDraft(draft)
+            savingNow = false
             if saved.draftUID != nil || draft.draftUID == nil {
                 draft.draftUID = saved.draftUID
                 draft.lastSaved = Date()
