@@ -1,6 +1,6 @@
-Slyy Mailr 0.8.4 — booking link, sharper search, reliable undo
+Slyy Mailr 0.8.5 — clean drafts, clearer conversations
 
-- Booking link: set your scheduling page in Settings → Calendar → Booking Link (e.g. https://meetly.rocket.re-cloud.io/yourname). In the writer, the calendar-clock button pastes it where the cursor is.
-- Search: "quoted text" finds those words exactly in that order; other words can be anywhere. Case is ignored.
-- ⌘Z brings back the last mails moved to the Trash, wherever you are in the main window.
-- ⌘⌫, ⌘A and U work again after using the search field.
+- Discard really discards: the draft's copies in Drafts are deleted too.
+- Sent mail no longer leaves a copy in Drafts when autosave was running at the moment you pressed Send.
+- Conversations: click a message's row to fold or unfold it; the arrow on the left shows its full headers (From, Reply-To, To, Cc, date, subject).
+- The ↗ icon next to the date opens just that message in its own window; the … menu now has vertical dots.
