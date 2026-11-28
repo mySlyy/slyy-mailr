@@ -196,6 +196,7 @@ struct MessageDetailView: View {
                 Text((m.date ?? s.date).formatted(date: .abbreviated, time: .shortened))
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.muted)
+                OpenInWindowButton(summary: s)
                 MessageMoreMenu(summary: s, parsed: m)
             }
             if !m.to.isEmpty || !m.cc.isEmpty {
@@ -516,6 +517,7 @@ struct AccordionSection: View {
     var phone = false
     @State private var bodyHeight: CGFloat = 120
     @State private var allowImages = false
+    @State private var showHeaders = false
 
     var open: Bool { model.expandedMessages.contains(summary.id) }
     var focused: Bool { model.openSummary?.id == summary.id }
@@ -525,14 +527,25 @@ struct AccordionSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 0) {
+                // The arrow: the mail's full headers (From, To, Cc, Reply-To, date, subject); the row itself folds.
+                Button {
+                    showHeaders.toggle()
+                    if showHeaders && !open { Task { await model.unfold(summary) } }
+                } label: {
+                    Image(systemName: showHeaders ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Slyy.muted)
+                        .frame(width: 22, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 6)
+                .help(showHeaders ? "Hide details" : "Show details")
+                .accessibilityLabel(showHeaders ? "Hide details" : "Show details")
                 Button {
                     Task { await model.toggleFold(summary) }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Image(systemName: open ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Slyy.muted)
-                            .frame(width: 10)
                         Circle().fill(summary.isSeen ? Color.clear : Slyy.accent).frame(width: 7, height: 7)
                         Text(mine ? String(localized: "Me") : (summary.from.first?.display ?? "?"))
                             .font(Slyy.font(14, .semibold))
@@ -549,7 +562,7 @@ struct AccordionSection: View {
                         Text(summary.date.formatted(date: .abbreviated, time: .shortened))
                             .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                     }
-                    .padding(.leading, 12)
+                    .padding(.leading, 4)
                     .padding(.trailing, 4)
                     .padding(.vertical, 10)
                     .contentShape(Rectangle())
@@ -559,11 +572,13 @@ struct AccordionSection: View {
                 // Double-click: just this message in its own window.
                 .simultaneousGesture(TapGesture(count: 2).onEnded { openWindow(value: SingleMessage(summary: summary)) })
                 #endif
-                // Outside the toggle button, so opening the menu does not fold the message.
+                // Outside the toggle button, so these don't fold the message.
+                OpenInWindowButton(summary: summary)
                 MessageMoreMenu(summary: summary, parsed: parsed)
                     .padding(.trailing, 8)
             }
             .background(open ? Slyy.sidebar : Color.white)
+            if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed).padding(.leading, 34) }
 
             if open {
                 VStack(alignment: .leading, spacing: 12) {
@@ -623,7 +638,6 @@ struct MessageMoreMenu: View {
     var parsed: ParsedMessage? = nil
     /// Where the reply is written (the thread window's own sheet); default: focus the message and use the main compose.
     var onCompose: ((ComposeKind) -> Void)? = nil
-    var showsOpenInWindow = true
 
     var body: some View {
         Menu {
@@ -648,14 +662,9 @@ struct MessageMoreMenu: View {
                     }
                 }
             }
-            #if os(macOS)
-            if showsOpenInWindow {
-                Divider()
-                Button("Open in New Window") { openWindow(value: SingleMessage(summary: summary)) }
-            }
-            #endif
         } label: {
             Image(systemName: "ellipsis")
+                .rotationEffect(.degrees(90)) // vertical dots
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Slyy.muted)
                 .frame(width: 28, height: 22)
@@ -749,5 +758,63 @@ struct AttachmentChips: View {
         if name.isEmpty { name = "attachment" }
         let url = dir.appendingPathComponent(name)
         return (try? a.data.write(to: url, options: .atomic)) != nil ? url : nil
+    }
+}
+
+/// ↗ right of the date: just this message in its own window (Mac). Replaces "Open in New Window" in the … menu.
+struct OpenInWindowButton: View {
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    let summary: MessageSummary
+
+    var body: some View {
+        #if os(macOS)
+        Button { openWindow(value: SingleMessage(summary: summary)) } label: {
+            Image(systemName: "arrow.up.right.square")
+                .font(.system(size: 13))
+                .foregroundStyle(Slyy.muted)
+                .frame(width: 26, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open in new window")
+        .accessibilityLabel("Open in new window")
+        #else
+        EmptyView()
+        #endif
+    }
+}
+
+/// The mail's headers, shown with the arrow left of the sender: From, Reply-To, To, Cc, date, subject.
+struct MailHeaderDetails: View {
+    let summary: MessageSummary
+    let parsed: ParsedMessage?
+
+    var rows: [(LocalizedStringKey, String)] {
+        let list: ([EmailAddress]) -> String = { $0.map(\.headerValue).joined(separator: ", ") }
+        var r: [(LocalizedStringKey, String)] = [("From", list(parsed?.from ?? summary.from))]
+        if let rt = parsed?.replyTo, !rt.isEmpty { r.append(("Reply-To", list(rt))) }
+        r.append(("To", list(parsed?.to ?? summary.to)))
+        let cc = parsed?.cc ?? summary.cc
+        if !cc.isEmpty { r.append(("Cc", list(cc))) }
+        r.append(("Date", (parsed?.date ?? summary.date).formatted(date: .complete, time: .standard)))
+        r.append(("Subject", parsed?.subject ?? summary.subject))
+        return r
+    }
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                GridRow {
+                    Text(row.0).foregroundStyle(Slyy.muted)
+                    Text(row.1).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .font(Slyy.font(12))
+        .padding(.vertical, 8)
+        .padding(.trailing, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

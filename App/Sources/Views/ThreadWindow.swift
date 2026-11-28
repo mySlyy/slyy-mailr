@@ -115,7 +115,8 @@ struct ThreadMessage: View {
                 Text(summary.to.map(\.display).joined(separator: ", ")).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
                 Spacer()
                 Text(summary.date.formatted(date: .abbreviated, time: .shortened)).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose, showsOpenInWindow: !single)
+                if !single { OpenInWindowButton(summary: summary) }
+                MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose)
             }
             .contentShape(Rectangle())
             #if os(macOS)

@@ -365,7 +365,6 @@
 "Show only unread mail" = "Nur ungelesene Mails zeigen";
 "Insert link" = "Link einfügen";
 "Insert link (⌘K)" = "Link einfügen (⌘K)";
-"Insert" = "Einfügen";
 "Link" = "Link";
 "Text" = "Text";
 "Write my text in colour" = "Meinen Text farbig schreiben";
@@ -379,3 +378,8 @@
 "A page where people pick a free time with you. In the writer, the calendar-clock button pastes it where the cursor is. Empty removes the button." = "Eine Seite, auf der andere einen freien Termin mit Ihnen wählen. Im Editor fügt die Kalender-Uhr-Taste ihn an der Cursorposition ein. Leer entfernt die Taste.";
 "Insert booking link" = "Buchungslink einfügen";
 "Undo Move to Trash" = "In den Papierkorb legen widerrufen";
+"Show details" = "Details zeigen";
+"Hide details" = "Details ausblenden";
+"Open in new window" = "In neuem Fenster öffnen";
+"Reply-To" = "Antwort an";
+"From" = "Von";
