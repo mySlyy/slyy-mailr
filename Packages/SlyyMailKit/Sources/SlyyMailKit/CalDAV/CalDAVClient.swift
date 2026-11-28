@@ -50,11 +50,15 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
     private var session: URLSession!
     public private(set) var homeURL: URL?
 
-    public init(baseURL: URL, username: String, password: String) {
+    public convenience init(baseURL: URL, username: String, password: String) {
+        self.init(baseURL: baseURL, username: username, password: password, configuration: .ephemeral)
+    }
+
+    /// `configuration` is replaceable for tests (e.g. a stub URLProtocol); the CardDAV client shares this transport.
+    init(baseURL: URL, username: String, password: String, configuration cfg: URLSessionConfiguration) {
         self.baseURL = baseURL
         self.authHeader = "Basic " + Data("\(username):\(password)".utf8).base64EncodedString()
         super.init()
-        let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 30
         session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
     }
@@ -101,10 +105,13 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
         var resourceTypes: Set<String>
     }
 
-    func propfind(_ url: URL, depth: String, props: String) async throws -> [PropResponse] {
+    /// Namespace prefixes for CalDAV property names (d:, c:, cs:, a:).
+    static let calDAVNamespaces = #"xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:a="http://apple.com/ns/ical/""#
+
+    func propfind(_ url: URL, depth: String, props: String, namespaces: String = CalDAVClient.calDAVNamespaces) async throws -> [PropResponse] {
         let body = """
         <?xml version="1.0" encoding="utf-8"?>
-        <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:a="http://apple.com/ns/ical/"><d:prop>\(props)</d:prop></d:propfind>
+        <d:propfind \(namespaces)><d:prop>\(props)</d:prop></d:propfind>
         """
         let r = try await send("PROPFIND", url, body: body, depth: depth)
         guard r.status == 207 else { throw CalDAVError.http(r.status, url.absoluteString) }
@@ -134,28 +141,37 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
     /// Finds the calendar home: base → current-user-principal → calendar-home-set.
     public func discover() async throws -> URL {
         if let homeURL { return homeURL }
+        let url = try await findHome(wellKnown: "caldav", homeSet: "c:calendar-home-set", namespaces: Self.calDAVNamespaces,
+                                     alwaysTryWellKnown: false)
+        homeURL = url
+        return url
+    }
+
+    /// RFC 6764 discovery of a home collection (shared by CalDAV and CardDAV): the well-known URL on the base's host
+    /// (only for a bare host unless `alwaysTryWellKnown`), else the base URL → current-user-principal → `homeSet`
+    /// (a prefixed property name like "c:calendar-home-set", declared in `namespaces`).
+    func findHome(wellKnown: String, homeSet: String, namespaces: String, alwaysTryWellKnown: Bool) async throws -> URL {
+        let homeProp = homeSet.split(separator: ":").last.map(String.init) ?? homeSet
         var start = baseURL
-        if baseURL.path.isEmpty || baseURL.path == "/" {
+        if alwaysTryWellKnown || baseURL.path.isEmpty || baseURL.path == "/" {
             // Try the well-known URL first, as RFC 6764 recommends.
-            if let wk = URL(string: "/.well-known/caldav", relativeTo: baseURL)?.absoluteURL,
+            if let wk = URL(string: "/.well-known/\(wellKnown)", relativeTo: baseURL)?.absoluteURL,
                let r = try? await send("PROPFIND", wk, body: Self.principalBody, depth: "0"), r.status == 207 {
                 start = r.url
             }
         }
-        let principals = try await propfind(start, depth: "0", props: "<d:current-user-principal/><c:calendar-home-set/>")
-        if let home = principals.first?.props["calendar-home-set"]?.first("href")?.text, let url = URL(string: home, relativeTo: start)?.absoluteURL {
-            homeURL = url
+        let principals = try await propfind(start, depth: "0", props: "<d:current-user-principal/><\(homeSet)/>", namespaces: namespaces)
+        if let home = principals.first?.props[homeProp]?.first("href")?.text, let url = URL(string: home, relativeTo: start)?.absoluteURL {
             return url
         }
         guard let principalHref = principals.first?.props["current-user-principal"]?.first("href")?.text,
               let principal = URL(string: principalHref, relativeTo: start)?.absoluteURL else {
             throw CalDAVError.discoveryFailed("no current-user-principal at \(start.absoluteString)")
         }
-        let p = try await propfind(principal, depth: "0", props: "<c:calendar-home-set/>")
-        guard let home = p.first?.props["calendar-home-set"]?.first("href")?.text, let url = URL(string: home, relativeTo: principal)?.absoluteURL else {
-            throw CalDAVError.discoveryFailed("no calendar-home-set for \(principal.absoluteString)")
+        let p = try await propfind(principal, depth: "0", props: "<\(homeSet)/>", namespaces: namespaces)
+        guard let home = p.first?.props[homeProp]?.first("href")?.text, let url = URL(string: home, relativeTo: principal)?.absoluteURL else {
+            throw CalDAVError.discoveryFailed("no \(homeProp) for \(principal.absoluteString)")
         }
-        homeURL = url
         return url
     }
 

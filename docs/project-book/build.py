@@ -88,6 +88,7 @@ new_items = '''
   [140, "read", "Click \u201cn unread\u201d to show only unread mail of the folder", "From the server, so older unread mail shows too; click again for all.", D, B],
   [141, "write", "⌘K inserts a link (selected text becomes its label)", "Sent as a real link in HTML, as text (address) in plain text.", D, B],
   [142, "write", "↑/↓ and Return/Tab in address suggestions", "", D, B],
+  [150, "cal", "Contacts from the server's address books (CardDAV, e.g. SOGo), below the Calendar", "Read-only: searchable list and details; Write mail, Video call, copy a number. The writer suggests these contacts.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
