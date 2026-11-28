@@ -253,6 +253,44 @@ public enum LinkMarkup {
         text.replacingOccurrences(of: pattern, with: "$1 ($2)", options: .regularExpression)
     }
 
+    /// The writer shows links as linked words: markup → the visible text and its links
+    /// (ranges in UTF-16 units, as NSString and the text views count).
+    public static func spans(_ markup: String) -> (text: String, links: [(range: NSRange, url: String)]) {
+        let ns = markup as NSString
+        let out = NSMutableString(capacity: markup.utf16.count)
+        var links: [(range: NSRange, url: String)] = []
+        var at = 0
+        let rx = try! NSRegularExpression(pattern: pattern)
+        for m in rx.matches(in: markup, range: NSRange(location: 0, length: ns.length)) {
+            out.append(ns.substring(with: NSRange(location: at, length: m.range.location - at)))
+            let label = ns.substring(with: m.range(at: 1))
+            links.append((NSRange(location: out.length, length: (label as NSString).length), ns.substring(with: m.range(at: 2))))
+            out.append(label)
+            at = NSMaxRange(m.range)
+        }
+        out.append(ns.substring(from: at))
+        return (out as String, links)
+    }
+
+    /// The writer's visible text and links → markup (what drafts store and sending turns into HTML).
+    /// Links over line breaks or blank words stay plain text.
+    public static func markup(_ text: String, links: [(range: NSRange, url: String)]) -> String {
+        let ns = text as NSString
+        var out = ""
+        var at = 0
+        for l in links.sorted(by: { $0.range.location < $1.range.location })
+        where l.range.location >= at && NSMaxRange(l.range) <= ns.length && l.range.length > 0 {
+            let label = ns.substring(with: l.range)
+            // Only what reads back as a link (see `pattern`).
+            guard label.count <= 200, !label.contains("\n"), !label.contains("]"), !label.trimmingCharacters(in: .whitespaces).isEmpty,
+                  l.url.lowercased().hasPrefix("http"), !l.url.contains(")"), !l.url.contains(where: \.isWhitespace) else { continue }
+            out += ns.substring(with: NSRange(location: at, length: l.range.location - at))
+            out += "[\(label)](\(l.url))"
+            at = NSMaxRange(l.range)
+        }
+        return out + ns.substring(from: at)
+    }
+
     /// A web address the user typed or pasted, completed with https:// when it has none.
     public static func normalizedURL(_ raw: String) -> String? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)

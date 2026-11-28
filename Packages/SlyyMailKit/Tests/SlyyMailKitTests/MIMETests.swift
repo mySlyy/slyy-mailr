@@ -343,6 +343,25 @@ final class HTMLTextTests: XCTestCase {
 }
 
 final class LinkMarkupTests: XCTestCase {
+    func testWriterSpansRoundTrip() {
+        let markup = "Hi 👋 see [the booklet](https://x.de/a?b=1) and [Ü-Seite](https://y.de).\nBye"
+        let (text, links) = LinkMarkup.spans(markup)
+        XCTAssertEqual(text, "Hi 👋 see the booklet and Ü-Seite.\nBye")
+        XCTAssertEqual(links.map(\.url), ["https://x.de/a?b=1", "https://y.de"])
+        XCTAssertEqual((text as NSString).substring(with: links[0].range), "the booklet")
+        XCTAssertEqual((text as NSString).substring(with: links[1].range), "Ü-Seite")
+        XCTAssertEqual(LinkMarkup.markup(text, links: links), markup)
+        XCTAssertEqual(LinkMarkup.spans("no links").text, "no links")
+    }
+
+    func testWriterMarkupSkipsWhatWouldNotReadBack() {
+        let text = "a\nb c d" as NSString
+        let links = [(range: NSRange(location: 0, length: 3), url: "https://x.de"),  // over a line break
+                     (range: NSRange(location: 4, length: 1), url: "https://x.de/(y)"), // ")" in the address
+                     (range: NSRange(location: 6, length: 1), url: "https://z.de")]
+        XCTAssertEqual(LinkMarkup.markup(text as String, links: links), "a\nb c [d](https://z.de)")
+    }
+
     func testNamedLinkInHTMLAndPlain() {
         let text = "See the [CloudFest booklet](https://www.cloudfest.com/CF27.pdf?a=1&b=2) and https://slyy.ai."
         let html = HTMLText.fromPlain(text)
