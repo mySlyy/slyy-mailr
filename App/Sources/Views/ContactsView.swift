@@ -154,12 +154,17 @@ struct ContactDetailPane: View {
     }
 }
 
-/// A contact's details (read-only): emails with "Write mail", phones to select or copy, address, note.
+/// A contact's details (read-only): Write mail / Video call, emails, phones to select or copy, address, note,
+/// then the mails from this contact (20 at a time, more when the list's end scrolls into view).
 struct ContactDetailView: View {
     @Environment(AppModel.self) private var model
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     let contact: Contact
     var phone = false
     @State private var copied: String?
+    @State private var mails = ContactMails()
 
     var orgLine: String {
         let org = [contact.organization, contact.department].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -168,44 +173,84 @@ struct ContactDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                if let first = contact.emailAddresses.first {
-                    HStack(spacing: 8) {
-                        Button { model.compose(.to(first)) } label: {
-                            Label("Write mail", systemImage: SlyyIcon.mail)
-                        }
-                        .buttonStyle(.slyyPrimary(height: 36))
-                        Button { model.call([first]) } label: {
-                            Label("Video call", systemImage: SlyyIcon.video)
-                        }
-                        .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36))
-                        .help("Start a video call and send the link to this contact")
-                    }
+            // Lazy, with the mail rows as its direct children: a row's onAppear fires when it scrolls into view,
+            // which loads the next page (in a plain VStack all rows would "appear" at once and load everything).
+            LazyVStack(alignment: .leading, spacing: 0) {
+                details
+                    .padding(.bottom, 18)
+                mailsHeader
+                ForEach(mails.shown) { m in
+                    mailRow(m)
+                        .onAppear { if m.id == mails.shown.last?.id { Task { await mails.loadMore() } } }
                 }
+                if mails.isLoading {
+                    ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(12)
+                }
+            }
+            .padding(phone ? 18 : 24)
+            #if os(macOS)
+            .padding(.top, 16)
+            #endif
+            .frame(maxWidth: phone ? CGFloat.infinity : 640, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(phone ? Slyy.bodyPhone : Slyy.body)
+        .foregroundStyle(Slyy.ink)
+        .background(Color.white)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: MessageSummary.self) { m in
+            MessageDetailView()
+                .task { model.selectedMessageIDs = [m.id]; await model.open(m) }
+        }
+        #endif
+        .task(id: contact.id) { await mails.start(contact.emails.map(\.value), mail: model.mail) }
+    }
+
+    /// Write mail / Video call: right of the name on the desktop, below it on the iPhone (too narrow).
+    @ViewBuilder
+    var actions: some View {
+        if let first = contact.emailAddresses.first {
+            HStack(spacing: 8) {
+                Button { model.compose(.to(first)) } label: {
+                    Label("Write mail", systemImage: SlyyIcon.mail)
+                }
+                .buttonStyle(.slyyPrimary(height: 36))
+                Button { model.call([first]) } label: {
+                    Label("Video call", systemImage: SlyyIcon.video)
+                }
+                .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36))
+                .help("Start a video call and send the link to this contact")
+            }
+        }
+    }
+
+    /// Everything above the mails (one child of the lazy stack).
+    var details: some View {
+        VStack(alignment: .leading, spacing: 18) {
+                header
+                if phone { actions }
                 if !contact.emails.isEmpty {
+                    let typed = contact.emails.contains { !Self.typeName($0.label).isEmpty }
                     section("Email") {
                         ForEach(Array(contact.emailAddresses.enumerated()), id: \.offset) { _, a in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                typeLabel(contact.emails.first { $0.value == a.address }?.label)
+                                if typed { typeLabel(contact.emails.first { $0.value == a.address }?.label) }
                                 Text(a.address)
                                     .textSelection(.enabled)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
-                                Spacer(minLength: 8)
-                                Button("Write mail") { model.compose(.to(a)) }
-                                    .buttonStyle(.plain)
-                                    .font(Slyy.font(13))
-                                    .foregroundStyle(Slyy.accent)
+                                Spacer(minLength: 0)
                             }
                         }
                     }
                 }
                 if !contact.phones.isEmpty {
+                    let typed = contact.phones.contains { !Self.typeName($0.label).isEmpty }
                     section("Phone") {
                         ForEach(Array(contact.phones.enumerated()), id: \.offset) { _, p in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                typeLabel(p.label)
+                                if typed { typeLabel(p.label) }
                                 Text(p.value)
                                     .font(Slyy.mono(13))
                                     .textSelection(.enabled)
@@ -226,10 +271,11 @@ struct ContactDetailView: View {
                     }
                 }
                 if !contact.addresses.isEmpty {
+                    let typed = contact.addresses.contains { !Self.typeName($0.label).isEmpty }
                     section("Address") {
                         ForEach(Array(contact.addresses.enumerated()), id: \.offset) { _, a in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                typeLabel(a.label)
+                                if typed { typeLabel(a.label) }
                                 Text(a.lines.joined(separator: "\n"))
                                     .textSelection(.enabled)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -267,19 +313,41 @@ struct ContactDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            }
-            .padding(phone ? 18 : 24)
-            #if os(macOS)
-            .padding(.top, 16)
-            #endif
-            .frame(maxWidth: phone ? CGFloat.infinity : 640, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(phone ? Slyy.bodyPhone : Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// "Messages" label with the count, or why there are none.
+    var mailsHeader: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                SectionLabel("Messages")
+                if let total = mails.total, total > 0 {
+                    Text("\(total)").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                }
+                if mails.total == nil && mails.error == nil { ProgressView().controlSize(.mini) }
+            }
+            if let error = mails.error {
+                Text(error).font(Slyy.font(13)).foregroundStyle(Slyy.danger).textSelection(.enabled)
+            } else if mails.total == 0 {
+                Text("No mails from this contact.").font(Slyy.font(13)).foregroundStyle(Slyy.muted)
+            }
+        }
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bottomHairline()
+    }
+
+    /// Mac: double-click opens the conversation in its own window (as in the mail list); iPhone: tap opens it.
+    @ViewBuilder
+    func mailRow(_ m: MessageSummary) -> some View {
+        #if os(macOS)
+        MessageRow(message: m)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { openWindow(value: m) }
+            .help("Double-click to open")
+        #else
+        NavigationLink(value: m) { MessageRow(message: m, phone: true) }
+            .buttonStyle(.plain)
         #endif
     }
 
@@ -301,7 +369,8 @@ struct ContactDetailView: View {
                         .foregroundStyle(Slyy.muted)
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 12)
+            if !phone { actions }
         }
         .padding(.bottom, 14)
         .bottomHairline()
@@ -369,5 +438,52 @@ struct ContactDetailView: View {
             return d.formatted(.dateTime.day().month(.wide))
         }
         return c.birthday
+    }
+}
+
+/// Mails from one contact, newest first, across the mail folders (MailService.messageRefs): all hits are
+/// found up front (folder + UID + arrival date only), headers are fetched 20 at a time.
+@MainActor @Observable
+final class ContactMails {
+    static let pageSize = 20
+
+    private(set) var shown: [MessageSummary] = []
+    /// Number of mails found; nil while searching.
+    private(set) var total: Int?
+    private(set) var isLoading = false
+    private(set) var error: String?
+    private var refs: [MailService.MessageRef] = []
+    private var mail: MailService?
+    /// Gmail-style servers keep one mail in several folders: show it once.
+    private var seenIDs = Set<String>()
+
+    func start(_ addresses: [String], mail: MailService?) async {
+        self.mail = mail
+        shown = []; seenIDs = []; refs = []; total = nil; error = nil
+        guard let mail, !addresses.isEmpty else { total = 0; return }
+        do {
+            refs = try await mail.messageRefs(from: addresses)
+            total = refs.count
+            await loadMore()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// The next 20 (no-op while loading or when all are shown).
+    func loadMore() async {
+        guard !isLoading, let mail else { return }
+        let next = Array(refs.prefix(Self.pageSize))
+        guard !next.isEmpty else { return }
+        isLoading = true
+        defer { isLoading = false }
+        refs.removeFirst(next.count)
+        do {
+            let page = try await mail.summaries(next)
+            shown += page.filter { seenIDs.insert($0.messageID ?? $0.id).inserted }
+        } catch {
+            refs.insert(contentsOf: next, at: 0) // retried on the next scroll
+            self.error = error.localizedDescription
+        }
     }
 }

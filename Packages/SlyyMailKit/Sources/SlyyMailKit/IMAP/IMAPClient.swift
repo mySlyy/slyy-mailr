@@ -554,6 +554,36 @@ public actor IMAPClient {
         return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
     }
 
+    /// UIDs of the messages sent by `address` (UID SEARCH FROM, substring match, ignores case), without
+    /// \\Deleted ones (hidden in the app).
+    public func uids(folder serverPath: String, from address: String) async throws -> [UInt32] {
+        try await select(serverPath)
+        let ascii = address.unicodeScalars.allSatisfy(\.isASCII)
+        let r = try await command([.text(ascii ? "UID SEARCH UNDELETED FROM " : "UID SEARCH CHARSET UTF-8 UNDELETED FROM "), .astring(address)],
+                                  name: "SEARCH")
+        var uids: [UInt32] = []
+        for line in r.untagged where line.first?.text?.uppercased() == "SEARCH" {
+            uids += line.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } }
+        }
+        return uids
+    }
+
+    /// Arrival date (INTERNALDATE) per UID: orders many hits across folders before any headers are fetched.
+    public func arrivalDates(folder serverPath: String, uids: [UInt32]) async throws -> [UInt32: Date] {
+        guard !uids.isEmpty else { return [:] }
+        try await select(serverPath)
+        let r = try await command("UID FETCH \(IMAPClient.uidSet(uids)) (UID INTERNALDATE)")
+        var dates: [UInt32: Date] = [:]
+        for line in r.untagged {
+            guard line.count >= 3, line[1].text?.uppercased() == "FETCH", let items = line[2].list else { continue }
+            let map = IMAPClient.fetchMap(items)
+            guard let uid = map["UID"]?.int.map(UInt32.init) else { continue }
+            dates[uid] = map["INTERNALDATE"]?.text.flatMap { IMAPClient.imapDate.date(from: $0.trimmingCharacters(in: .whitespaces)) }
+                ?? Date(timeIntervalSince1970: 0)
+        }
+        return dates
+    }
+
     /// Messages in a folder that belong to a conversation: the given Message-IDs themselves,
     /// and anything whose References or In-Reply-To mention them.
     public func conversation(folder serverPath: String, messageIDs: [String]) async throws -> [MessageSummary] {
