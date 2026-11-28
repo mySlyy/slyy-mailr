@@ -94,6 +94,7 @@ new_items = '''
   [153, "q", "Settings window sizes itself to the shown form", "Within the screen; top edge and width stay.", D, N],
   [154, "read", "Message window: Reply / Reply all / Forward right of the subject; click on the sender line shows the headers", "", D, N],
   [155, "org", "\u2318A selects all mail in the list, \u2318\u232b deletes the selection; Reply all on \u21e7\u2318R", "As in Apple Mail; \u2318Z brings deleted mail back.", D, B],
+  [156, "write", "Booking-link button removed from the writer", "The link stays in Settings \u2192 Calendar.", D, N],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
