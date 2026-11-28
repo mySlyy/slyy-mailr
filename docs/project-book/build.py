@@ -91,6 +91,9 @@ new_items = '''
   [150, "cal", "Contacts from the server's address books (CardDAV, e.g. SOGo), below the Calendar", "Read-only: searchable list and details; Write mail, Video call, copy a number. The writer suggests these contacts.", D, B],
   [151, "read", "Quotes shown as a line on the left instead of \u201c>\u201d", "Nested quotes get nested lines; plain text keeps \u201c>\u201d.", D, B],
   [152, "org", "Folder numbers match the list", "Deleted-flagged and duplicate copies hidden; Drafts counts rows; unopened folders learnt once in the background.", D, B],
+  [153, "q", "Settings window sizes itself to the shown form", "Within the screen; top edge and width stay.", D, N],
+  [154, "read", "Message window: Reply / Reply all / Forward right of the subject; click on the sender line shows the headers", "", D, N],
+  [155, "org", "\u2318A selects all mail in the list, \u2318\u232b deletes the selection; Reply all on \u21e7\u2318R", "As in Apple Mail; \u2318Z brings deleted mail back.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
