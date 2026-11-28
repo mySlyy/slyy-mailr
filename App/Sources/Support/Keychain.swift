@@ -72,9 +72,28 @@ final class ContactsStore {
         if changed, let data = try? JSONEncoder().encode(contacts) { try? data.write(to: url, options: .atomic) }
     }
 
+    /// Addresses from the server's address books (CardDAV), kept in memory only: replaced on each load,
+    /// so contacts deleted on the server stop being suggested.
+    private(set) var directory: [EmailAddress] = []
+
+    func setDirectory(_ addresses: [EmailAddress]) {
+        var seen = Set<String>()
+        directory = addresses.filter { $0.isValid && seen.insert($0.id).inserted }
+    }
+
     func suggestions(for query: String, limit: Int = 6) -> [EmailAddress] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard q.count >= 1 else { return [] }
-        return Array(contacts.filter { $0.address.lowercased().contains(q) || $0.name.lowercased().contains(q) }.prefix(limit))
+        let folded = q.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        var hits = contacts.filter { $0.address.lowercased().contains(q) || $0.name.lowercased().contains(q) }
+        if hits.count < limit {
+            // Address-book entries: names match without accents too ("muller" finds "Müller").
+            let known = Set(hits.map(\.id))
+            hits += directory.filter { a in
+                !known.contains(a.id) && (a.address.lowercased().contains(q)
+                    || a.name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(folded))
+            }
+        }
+        return Array(hits.prefix(limit))
     }
 }

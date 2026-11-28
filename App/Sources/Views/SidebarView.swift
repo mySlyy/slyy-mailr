@@ -81,6 +81,21 @@ struct SidebarView: View {
                                 .padding(.vertical, 2)
                             }
                         }
+                        // Address books on the same DAV server as the calendar (SOGo, Radicale, …).
+                        if model.hasCalendar {
+                            Button { model.select(.contacts) } label: {
+                                HStack {
+                                    Text("Contacts")
+                                    Spacer()
+                                    if model.contactsLoaded {
+                                        Text("\(model.addressBookContacts.count)")
+                                            .font(Slyy.mono(11))
+                                            .foregroundStyle(Slyy.muted)
+                                    }
+                                }
+                            }
+                            .buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .contacts))
+                        }
                     }
                 }
             }

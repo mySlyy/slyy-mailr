@@ -63,7 +63,7 @@ struct RootView: View {
     }
 }
 
-/// Mac and iPad: sidebar | list | reader (mail) or sidebar | calendar | details (calendar).
+/// Mac and iPad: sidebar | list | reader (mail), sidebar | calendar | details (calendar) or sidebar | contacts | contact.
 struct DesktopShell: View {
     @Environment(AppModel.self) private var model
 
@@ -80,6 +80,12 @@ struct DesktopShell: View {
                         .frame(width: 310)
                         .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
                 }
+            } else if model.sidebarSelection == .contacts {
+                ContactListView()
+                    .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
+                    .trailingHairline()
+                ContactDetailPane()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 MessageListView()
                     .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
@@ -101,7 +107,7 @@ struct DesktopShell: View {
     }
 }
 
-/// iPhone: Mail / Calendar / Settings tabs, as in the mobile wireframes.
+/// iPhone: Mail / Calendar / Contacts / Settings tabs, as in the mobile wireframes (Contacts only with a DAV server).
 struct PhoneShell: View {
     @Environment(AppModel.self) private var model
     @State private var tab = 0
@@ -122,6 +128,17 @@ struct PhoneShell: View {
             .tabItem { Label("Calendar", systemImage: "calendar") }
             .tag(1)
 
+            if model.hasCalendar {
+                NavigationStack {
+                    ContactListView(phone: true)
+                        .navigationDestination(for: Contact.self) { c in
+                            ContactDetailView(contact: c, phone: true)
+                        }
+                }
+                .tabItem { Label("Contacts", systemImage: "person.crop.circle") }
+                .tag(3)
+            }
+
             NavigationStack {
                 SettingsView()
             }
@@ -129,7 +146,13 @@ struct PhoneShell: View {
             .tag(2)
         }
         .onChange(of: tab) { _, t in
-            if t == 1 { model.select(.calendar) } else if t == 0, model.sidebarSelection == .calendar { model.select(.folder("INBOX")) }
+            if t == 1 {
+                model.select(.calendar)
+            } else if t == 3 {
+                model.select(.contacts)
+            } else if t == 0, model.sidebarSelection == .calendar || model.sidebarSelection == .contacts {
+                model.select(.folder("INBOX"))
+            }
         }
         .sheet(item: Binding(get: { model.selectedEvent }, set: { model.selectedEvent = $0 })) { e in
             NavigationStack {

@@ -11,6 +11,7 @@ import UIKit
 enum SidebarItem: Hashable {
     case folder(String)
     case calendar
+    case contacts
 }
 
 enum CalendarMode: String, CaseIterable, Identifiable {
@@ -156,6 +157,7 @@ final class AppModel {
     private(set) var account: AccountSettings?
     private(set) var mail: MailService?
     private(set) var calendarService: CalendarService?
+    private(set) var contactsService: ContactsService?
     private var watcher: MailWatcher?
     let contacts = ContactsStore()
     let cache = MessageCache.standard()
@@ -356,6 +358,15 @@ final class AppModel {
     /// Meetings already stored by a Send whose mail then failed, by UID (a retry updates them).
     @ObservationIgnored private var savedMeetings: [String: CalendarEvent] = [:]
 
+    // Contacts
+    private(set) var addressBookContacts: [Contact] = []
+    private(set) var isLoadingContacts = false
+    private(set) var contactsLoaded = false
+    /// Why the last load failed (shown in the contacts pane), nil after a successful load.
+    private(set) var contactsError: String?
+    var selectedContactID: String?
+    var contactSearch = ""
+
     // Video
     /// iOS: presented full screen. macOS: RootView opens a window and clears it.
     var videoCall: URL?
@@ -508,6 +519,8 @@ final class AppModel {
         account = nil
         mail = nil
         calendarService = nil
+        contactsService = nil
+        resetContacts()
         folders = []
         messages = []
         events = []
@@ -528,11 +541,15 @@ final class AppModel {
         let m = MailService(account: a, password: password, cache: cache)
         mail = m
         calendarService = CalendarService(account: a, password: password, mail: m)
+        contactsService = ContactsService(account: a, password: password)
+        resetContacts()
         snoozes = SnoozeStore.entries(account: a.id)
         mentionCache = [:]
         // Show cached list immediately, then sync.
         messages = unsnoozed(cache.summaries(folder: "INBOX", account: a.id))
         await refresh()
+        // Address-book contacts in the background: the writer suggests them before Contacts is opened.
+        Task { await loadContacts(force: false) }
         scheduleSnoozeWake()
         let w = MailWatcher(account: a, password: password)
         watcher = w
@@ -558,6 +575,8 @@ final class AppModel {
             await rescueFromJunk()
             if sidebarSelection == .calendar {
                 await loadEvents(force: true)
+            } else if sidebarSelection == .contacts {
+                await loadContacts(force: true)
             } else {
                 await loadMessages(reset: true)
             }
@@ -684,6 +703,8 @@ final class AppModel {
         Task {
             if item == .calendar {
                 await loadEvents(force: false)
+            } else if item == .contacts {
+                await loadContacts(force: false)
             } else {
                 if let f = currentFolder, let a = account { messages = unsnoozed(cache.summaries(folder: f, account: a.id)) }
                 await loadMessages(reset: true)
@@ -1453,6 +1474,51 @@ final class AppModel {
             events.removeAll { $0.uid == event.uid }
             await loadEvents(force: true)
         } catch { report(error) }
+    }
+
+    // MARK: Contacts (CardDAV, read-only)
+
+    /// Loads all contacts of all address books on the account's DAV server (once; `force` reloads).
+    /// Their email addresses also feed the address suggestions in the writer.
+    func loadContacts(force: Bool) async {
+        guard let service = contactsService, await service.isAvailable else { return }
+        if contactsLoaded && !force { return }
+        if isLoadingContacts { return }
+        isLoadingContacts = true
+        defer { isLoadingContacts = false }
+        do {
+            let list = try await service.contacts()
+            guard service === contactsService else { return }
+            addressBookContacts = list
+            contactsError = nil
+            contactsLoaded = true
+            contacts.setDirectory(list.flatMap(\.emailAddresses))
+            if let id = selectedContactID, !list.contains(where: { $0.id == id }) { selectedContactID = nil }
+        } catch {
+            guard service === contactsService else { return }
+            contactsError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
+    }
+
+    /// Contacts matching the search field (name, organisation, emails, phones; case and accents ignored).
+    var filteredContacts: [Contact] {
+        let q = contactSearch.trimmingCharacters(in: .whitespaces)
+        return q.isEmpty ? addressBookContacts : addressBookContacts.filter { $0.matches(q) }
+    }
+
+    var selectedContact: Contact? {
+        guard let id = selectedContactID else { return nil }
+        return addressBookContacts.first { $0.id == id }
+    }
+
+    private func resetContacts() {
+        addressBookContacts = []
+        isLoadingContacts = false
+        contactsLoaded = false
+        contactsError = nil
+        selectedContactID = nil
+        contactSearch = ""
+        contacts.setDirectory([])
     }
 
     // MARK: Video
