@@ -379,6 +379,23 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(m.pendingSends.isEmpty, "stopped")
     }
 
+    /// A message deleted on the server (not in Mailr) leaves the reader at the next reload, like the list.
+    func testMessageDeletedOnTheServerLeavesTheReader() {
+        func msg(_ uid: UInt32) -> MessageSummary {
+            MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date().addingTimeInterval(-Double(uid)), size: 1,
+                           from: [], to: [], cc: [], subject: "S\(uid)", messageID: "<v\(uid)@x>", hasAttachments: false, isInvite: false)
+        }
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0)], messages: [msg(3), msg(2), msg(1)])
+        m.sidebarSelection = .folder("INBOX")
+        m.focus(msg(2))
+        XCTAssertEqual(m.openSummary?.id, msg(2).id)
+        m.dropVanished(loaded: [msg(3), msg(1)], folder: "INBOX")
+        XCTAssertNil(m.openSummary, "gone from the server: gone from the reader")
+        m.focus(msg(1))
+        m.dropVanished(loaded: [msg(5), msg(4)], folder: "INBOX")
+        XCTAssertEqual(m.openSummary?.id, msg(1).id, "older than the loaded page: not judged, stays open")
+    }
+
     /// After a delete the reader shows the next row of the list (the one below), else the one above.
     func testDeleteMovesToTheNextRow() {
         func msg(_ uid: UInt32, _ minutesAgo: Double) -> MessageSummary {

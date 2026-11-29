@@ -818,6 +818,8 @@ final class AppModel {
             totalMessages = max(0, r.total - hiddenLoaded)
             if reset {
                 messages = shown
+                dropVanished(loaded: r.messages, folder: folder)
+                totalMessages = max(0, r.total - hiddenLoaded)
             } else {
                 let known = Set(messages.map(\.id))
                 let knownIDs = Set(messages.compactMap(\.threadKey))
@@ -1318,6 +1320,18 @@ final class AppModel {
         let skip: [SpecialUse?] = [.trash, .junk, .drafts, .all, .flagged]
         let paths = folders.filter { $0.isSelectable && !skip.contains($0.specialUse) }.map(\.serverPath)
         return MessageThreads.group(await mail.correspondence(with: addresses, in: paths))
+    }
+
+    /// After a reload: messages of this folder still open in the reader that are no longer on the server (deleted
+    /// elsewhere, e.g. by a server rule or another client) leave the reader as if deleted here. Judged only for
+    /// UIDs the loaded page covers, so an open older message from a later page is not mistaken for gone.
+    func dropVanished(loaded: [MessageSummary], folder: String) {
+        let low = loaded.map(\.uid).min() ?? 0
+        let present = Set(loaded.map(\.id))
+        let open = openConversation + [openSummary].compactMap { $0 }
+        let gone = open.filter { $0.folder == folder && $0.uid >= low && !present.contains($0.id) }
+        guard !gone.isEmpty else { return }
+        removeLocally(Array(Set(gone)))
     }
 
     /// The list row after the open (or first removed) one, else the one before it: what the reader shows next.
