@@ -341,7 +341,10 @@ struct IconOutlineButton: View {
     let action: () -> Void
 
     /// The outlined icon alone (a Menu's label).
-    static func outline(_ name: String, size: CGFloat = 34) -> some View { Image(systemName: name).frame(width: size, height: size).hairlineBorder() }
+    /// The whole square takes the click (a plain button otherwise reacts only on the icon's thin lines).
+    static func outline(_ name: String, size: CGFloat = 34) -> some View {
+        Image(systemName: name).frame(width: size, height: size).contentShape(Rectangle()).hairlineBorder()
+    }
 
     var body: some View {
         Button(action: action) { Self.outline(icon, size: size) }
