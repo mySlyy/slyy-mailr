@@ -331,6 +331,39 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(suggestion, DateMentions.find(in: p.textBody ?? "", sentAt: s.date).first, "found in the shown body")
     }
 
+    func testLoadingAFoldedMessageDoesNotMarkItRead() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first { !$0.isSeen })
+        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
+        m.showForTesting(s, message: p, conversation: [s])
+        let shown = await m.body(of: s) // e.g. Reply on a folded message
+        XCTAssertNotNil(shown)
+        XCTAssertEqual(m.messages.first { $0.id == s.id }?.isSeen, false, "only the reader's timer or a window marks read")
+    }
+
+    func testReopenedDraftKeepsItsAlias() throws {
+        let a = try XCTUnwrap(AppModel.sample().account)
+        let p = ParsedMessage(data: Data("From: Slyy Info <info@slyy.ai>\r\nTo: k@x.de\r\nSubject: Entwurf\r\nMessage-ID: <d1@slyy.ai>\r\n\r\nHallo\r\n".utf8))
+        let draft = AppModel.reopened(p, uid: 7, asDraft: true, account: a)
+        XCTAssertEqual(draft.from?.email, "info@slyy.ai", "a draft goes out from the alias it was written from")
+        XCTAssertEqual(draft.draftUID, 7)
+        XCTAssertEqual(draft.messageID, "<d1@slyy.ai>")
+        let again = AppModel.reopened(p, uid: 7, asDraft: false, account: a)
+        XCTAssertEqual(again.from?.email, "info@slyy.ai")
+        XCTAssertNil(again.draftUID, "Edit as New Message replaces no draft")
+    }
+
+    func testAddressBookEmailsFollowTheContacts() {
+        let m = AppModel.sample()
+        var c = Contact(id: "https://dav.example.org/anna/book/1.vcf")
+        c.emails = [Contact.Value(value: "Heiko@Slyy.ai")]
+        m.setSampleContacts([c])
+        XCTAssertTrue(m.isInAddressBook("heiko@slyy.ai"), "case ignored")
+        XCTAssertFalse(m.isInAddressBook("bob@slyy.ai"))
+        m.setSampleContacts([])
+        XCTAssertFalse(m.isInAddressBook("heiko@slyy.ai"))
+    }
+
     func testRepliesAreBlueAndQuoteIsNot() throws {
         let m = AppModel.sample()
         m.blueReplies = true

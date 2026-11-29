@@ -316,7 +316,8 @@ struct ContactDetailView: View {
     }
 
     /// All conversations with this contact in the shown account's mail (whichever account's address book the contact
-    /// is in: the mail window shows one account); double-click opens one in its own window (reply / forward there).
+    /// is in: the mail window shows one account); double-click opens one in its own window (reply / forward there),
+    /// on iOS a tap opens it in the Mail tab.
     var correspondence: some View {
         section(model.showsAccountTags ? LocalizedStringKey("Correspondence in \(model.account.map { model.label(of: $0) } ?? "")") : LocalizedStringKey("Correspondence")) {
             if let threads {
@@ -330,6 +331,8 @@ struct ContactDetailView: View {
                                 #if os(macOS)
                                 .onTapGesture(count: 2) { openWindow(value: t.latest) }
                                 .help("Double-click to open")
+                                #else
+                                .onTapGesture { model.phonePath.append(t.latest) } // opens in the Mail tab
                                 #endif
                         }
                     }
