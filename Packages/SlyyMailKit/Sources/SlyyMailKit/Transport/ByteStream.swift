@@ -97,7 +97,11 @@ public enum Transport {
 /// Buffered reading of CRLF lines and fixed-size chunks (IMAP literals, SMTP replies).
 public final class BufferedStream: @unchecked Sendable {
     public let stream: ByteStream
-    private var buffer = Data()
+    /// Received bytes; those before `offset` are consumed (dropped once they are more than half the buffer).
+    private var buffer: [UInt8] = []
+    private var offset = 0
+    /// buffer[offset..<scanned] holds no LF, so the line search resumes here after more data arrives.
+    private var scanned = 0
 
     public init(_ stream: ByteStream) {
         self.stream = stream
@@ -106,24 +110,42 @@ public final class BufferedStream: @unchecked Sendable {
     /// Reads one line, without the trailing CRLF (or LF).
     public func readLine(limit: Int = 10 * 1024 * 1024) async throws -> Data {
         while true {
-            if let i = buffer.firstIndex(of: 0x0A) {
-                var line = buffer[buffer.startIndex..<i]
-                if line.last == 0x0D { line = line.dropLast() }
-                buffer = Data(buffer[(i + 1)...])
-                return Data(line)
+            if let i = buffer[scanned...].firstIndex(of: 0x0A) {
+                let line = Data(buffer[offset..<(i > offset && buffer[i - 1] == 0x0D ? i - 1 : i)])
+                consume(to: i + 1)
+                return line
             }
-            if buffer.count > limit { throw TransportError.connectionFailed("line too long") }
-            buffer.append(try await stream.read(maxLength: 64 * 1024))
+            scanned = buffer.count
+            if buffer.count - offset > limit { throw TransportError.connectionFailed("line too long") }
+            buffer.append(contentsOf: try await stream.read(maxLength: 64 * 1024))
         }
     }
 
     public func readExactly(_ count: Int) async throws -> Data {
-        while buffer.count < count {
-            buffer.append(try await stream.read(maxLength: max(64 * 1024, count - buffer.count)))
-        }
-        let out = Data(buffer.prefix(count))
-        buffer = Data(buffer.dropFirst(count))
+        var out = Data()
+        try await readExactly(count, appendingTo: &out)
         return out
+    }
+
+    /// Reads `count` bytes straight into `out` (an IMAP literal into the response being assembled).
+    public func readExactly<C: RangeReplaceableCollection>(_ count: Int, appendingTo out: inout C) async throws where C.Element == UInt8 {
+        while buffer.count - offset < count {
+            buffer.append(contentsOf: try await stream.read(maxLength: max(64 * 1024, count - (buffer.count - offset))))
+        }
+        out.append(contentsOf: buffer[offset..<(offset + count)])
+        consume(to: offset + count)
+    }
+
+    private func consume(to end: Int) {
+        offset = end
+        scanned = max(scanned, offset)
+        if offset == buffer.count {
+            buffer.removeAll(keepingCapacity: true)
+            (offset, scanned) = (0, 0)
+        } else if offset > buffer.count / 2 {
+            buffer.removeFirst(offset)
+            (scanned, offset) = (scanned - offset, 0)
+        }
     }
 
     public func write(_ data: Data) async throws {
@@ -136,7 +158,7 @@ public final class BufferedStream: @unchecked Sendable {
 
     /// STARTTLS must only happen with an empty read buffer (no injected plaintext after the upgrade).
     public func startTLS() async throws {
-        guard buffer.isEmpty else { throw TransportError.connectionFailed("unexpected data before TLS upgrade") }
+        guard buffer.count == offset else { throw TransportError.connectionFailed("unexpected data before TLS upgrade") }
         try await stream.startTLS()
     }
 

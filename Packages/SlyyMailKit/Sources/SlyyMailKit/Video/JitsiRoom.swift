@@ -50,13 +50,13 @@ public enum JitsiRoom {
         return URL(string: "\(s)#userInfo.displayName=\(enc(name))&userInfo.email=\(enc(email))&config.prejoinConfig.enabled=true") ?? room
     }
 
+    private static let urlPattern = NSRegularExpression(constant: "https?://[^\\s<>\"']+")
+
     /// Finds a meeting link in free text (description, location) for any Jitsi-style or common meeting host.
     public static func findLink(in text: String, server: String = defaultServer) -> URL? {
         let host = URL(string: server)?.host ?? "vid.rocket.re-cloud.io"
-        let pattern = "https?://[^\\s<>\"']+"
-        guard let re = try? NSRegularExpression(pattern: pattern) else { return nil }
         let ns = text as NSString
-        let urls = re.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { URL(string: ns.substring(with: $0.range).trimmingCharacters(in: CharacterSet(charactersIn: ".,;)>"))) }
+        let urls = urlPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { URL(string: ns.substring(with: $0.range).trimmingCharacters(in: CharacterSet(charactersIn: ".,;)>"))) }
         let meetingHosts = [host, "meet.jit.si", "teams.microsoft.com", "zoom.us", "meet.google.com", "whereby.com"]
         return urls.first { u in meetingHosts.contains { u.host?.hasSuffix($0) == true } && u.path.count > 1 }
     }

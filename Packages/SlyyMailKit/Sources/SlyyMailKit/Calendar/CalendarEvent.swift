@@ -133,11 +133,11 @@ public enum ICalendarReader {
                 }
             }
         }
-        let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN").map(EmailAddress.unquote) ?? "", address: mailto(p.value)) }
+        let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: mailto(p.value)) }
         let attendees: [Attendee] = v.all("ATTENDEE").map { p in
             Attendee(
                 email: mailto(p.value),
-                name: p.param("CN").map(EmailAddress.unquote) ?? "",
+                name: p.param("CN") ?? "",
                 status: ParticipationStatus(rawValue: (p.param("PARTSTAT") ?? "NEEDS-ACTION").uppercased()) ?? .needsAction,
                 role: p.param("ROLE") ?? "REQ-PARTICIPANT",
                 rsvp: p.param("RSVP")?.uppercased() == "TRUE"

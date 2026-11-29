@@ -52,89 +52,27 @@ public enum VCard {
 
     // MARK: Lines
 
-    /// Logical lines: CRLF/CR normalised, folded lines (leading space or tab) joined, and quoted-printable
-    /// soft line breaks ("=" at the end) joined with the following line.
+    /// Logical lines, with quoted-printable soft line breaks ("=" at the end) joined with the following line.
     static func contentLines(_ text: String) -> [String] {
-        let raw = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-            .split(separator: "\n", omittingEmptySubsequences: false)
-        var lines: [String] = []
-        var qpContinues = false
-        for r in raw {
-            if qpContinues, !lines.isEmpty {
-                lines[lines.count - 1].removeLast() // the "="
-                lines[lines.count - 1] += r
-            } else if let first = r.first, first == " " || first == "\t", !lines.isEmpty {
-                lines[lines.count - 1] += r.dropFirst()
-            } else if !r.isEmpty {
-                lines.append(String(r))
-            } else {
-                qpContinues = false
-                continue
-            }
-            let last = lines[lines.count - 1]
-            qpContinues = last.hasSuffix("=") && isQuotedPrintable(last)
+        ContentLine.unfold(text) { line in
+            line.hasSuffix("=") && (ContentLine(line)?.params.contains {
+                $0.key == "QUOTED-PRINTABLE" || $0.values?.contains { $0.uppercased() == "QUOTED-PRINTABLE" } == true
+            } ?? false)
         }
-        return lines
-    }
-
-    private static func isQuotedPrintable(_ line: String) -> Bool {
-        guard let colon = unquotedIndex(of: ":", in: line) else { return false }
-        return line[..<colon].uppercased().contains("QUOTED-PRINTABLE")
-    }
-
-    /// First index of `ch` outside double quotes.
-    private static func unquotedIndex(of ch: Character, in s: String) -> String.Index? {
-        var quoted = false
-        var i = s.startIndex
-        while i < s.endIndex {
-            let c = s[i]
-            if c == "\"" { quoted.toggle() } else if c == ch && !quoted { return i }
-            i = s.index(after: i)
-        }
-        return nil
-    }
-
-    /// Splits at `sep` outside double quotes.
-    private static func splitUnquoted(_ s: Substring, _ sep: Character) -> [Substring] {
-        var parts: [Substring] = []
-        var quoted = false
-        var start = s.startIndex
-        var i = s.startIndex
-        while i < s.endIndex {
-            let c = s[i]
-            if c == "\"" { quoted.toggle() } else if c == sep && !quoted {
-                parts.append(s[start..<i])
-                start = s.index(after: i)
-            }
-            i = s.index(after: i)
-        }
-        parts.append(s[start..<s.endIndex])
-        return parts
     }
 
     static func parseLine(_ line: String) -> Line? {
-        guard let colon = unquotedIndex(of: ":", in: line) else { return nil }
-        let head = line[..<colon]
-        var value = String(line[line.index(after: colon)...])
-        let parts = splitUnquoted(head, ";")
-        guard var name = parts.first.map({ String($0).trimmingCharacters(in: .whitespaces).uppercased() }), !name.isEmpty else { return nil }
+        guard let l = ContentLine(line) else { return nil }
+        var name = l.name.uppercased()
         if let dot = name.lastIndex(of: ".") { name = String(name[name.index(after: dot)...]) }
+        var value = l.value
         var params: [String: [String]] = [:]
-        for p in parts.dropFirst() {
-            let kv = String(p)
-            if let eq = kv.firstIndex(of: "=") {
-                let key = kv[..<eq].trimmingCharacters(in: .whitespaces).uppercased()
-                var v = kv[kv.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-                if v.hasPrefix("\"") && v.hasSuffix("\"") && v.count >= 2 { v = String(v.dropFirst().dropLast()) }
-                params[key, default: []].append(v)
-            } else {
-                // vCard 2.1: bare parameters ("WORK", "QUOTED-PRINTABLE", "BASE64").
-                let bare = kv.trimmingCharacters(in: .whitespaces)
-                switch bare.uppercased() {
-                case "QUOTED-PRINTABLE", "BASE64", "B", "8BIT", "7BIT": params["ENCODING", default: []].append(bare)
-                case "": break
-                default: params["TYPE", default: []].append(bare)
-                }
+        for (key, values) in l.params {
+            switch (key, values) {
+            case (_, let values?): params[key, default: []] += values
+            // vCard 2.1: bare parameters ("WORK", "QUOTED-PRINTABLE", "BASE64").
+            case ("QUOTED-PRINTABLE", nil), ("BASE64", nil), ("B", nil), ("8BIT", nil), ("7BIT", nil): params["ENCODING", default: []].append(key)
+            default: params["TYPE", default: []].append(key)
             }
         }
         if params["ENCODING"]?.first?.uppercased() == "QUOTED-PRINTABLE" {
@@ -145,28 +83,6 @@ public enum VCard {
     }
 
     // MARK: Values
-
-    /// Undoes vCard text escaping: \n → newline, \, \; \\ \: → the character.
-    static func unescape<S: StringProtocol>(_ s: S) -> String {
-        var out = ""
-        out.reserveCapacity(s.count)
-        var escaped = false
-        for c in s {
-            if escaped {
-                switch c {
-                case "n", "N": out.append("\n")
-                default: out.append(c)
-                }
-                escaped = false
-            } else if c == "\\" {
-                escaped = true
-            } else {
-                out.append(c)
-            }
-        }
-        if escaped { out.append("\\") }
-        return out
-    }
 
     /// Components of a structured value (N, ADR, ORG), split at unescaped ";" and unescaped.
     static func components(_ s: String) -> [String] {
@@ -189,11 +105,11 @@ public enum VCard {
         }
         if escaped { cur.append("\\") }
         parts.append(cur)
-        return parts.map { unescape($0).trimmingCharacters(in: .whitespaces) }
+        return parts.map { ContentLine.unescape($0).trimmingCharacters(in: .whitespaces) }
     }
 
     private static func text(_ l: Line) -> String {
-        unescape(l.value).trimmingCharacters(in: .whitespacesAndNewlines)
+        ContentLine.unescape(l.value).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Drops a URI scheme some servers put before addresses (vCard 4 "tel:", "mailto:").

@@ -234,10 +234,11 @@ public extension ParsedMessage {
 /// "[text](https://…)" links written in plain text (⌘K in the writer).
 public enum LinkMarkup {
     static let pattern = "\\[([^\\]\\n]{1,200})\\]\\((https?://[^\\s)]+)\\)"
+    static let regex = NSRegularExpression(constant: pattern)
+    private static let whole = NSRegularExpression(constant: "^" + pattern + "$")
 
     static func parse(_ s: String) -> (text: String, url: String)? {
-        guard let rx = try? NSRegularExpression(pattern: "^" + pattern + "$"),
-              let m = rx.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+        guard let m = whole.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
               let t = Range(m.range(at: 1), in: s), let u = Range(m.range(at: 2), in: s) else { return nil }
         return (String(s[t]), String(s[u]))
     }
@@ -250,7 +251,7 @@ public enum LinkMarkup {
 
     /// For the plain-text part: "text (https://…)".
     public static func toPlain(_ text: String) -> String {
-        text.replacingOccurrences(of: pattern, with: "$1 ($2)", options: .regularExpression)
+        regex.replacing(in: text, with: "$1 ($2)")
     }
 
     /// A web address the user typed or pasted, completed with https:// when it has none.
@@ -268,33 +269,44 @@ public enum HTMLText {
     /// scripts; the HTML source's own line breaks and indentation are just spaces; <br> is one line break,
     /// a paragraph two; list items get "- "; entities (named and numeric) are decoded; invisible characters go.
     public static func toPlain(_ html: String) -> String {
-        var s = html
-        func sub(_ pattern: String, _ with: String) {
-            s = s.replacingOccurrences(of: pattern, with: with, options: .regularExpression)
-        }
-        sub("(?s)<!--.*?-->", "")
-        sub("(?is)<(script|style|head|title|xml|svg|noscript)\\b[^>]*>.*?</\\1\\s*>", "")
-        if let r = s.range(of: "(?is)<body\\b[^>]*>(.*)</body\\s*>", options: .regularExpression) {
-            s = String(s[r]).replacingOccurrences(of: "(?is)^<body\\b[^>]*>|</body\\s*>$", with: "", options: .regularExpression)
-        }
-        sub("[ \\t\\r\\n\\f]+", " ")                                  // source whitespace is not layout
-        sub("(?i)<br\\s*/?>", "\n")
-        sub("(?i)</?p\\b[^>]*>", "\n\n")
-        sub("(?i)<li\\b[^>]*>", "\n- ")
-        sub("(?i)</?(div|tr|table|tbody|thead|ul|ol|h[1-6]|blockquote|section|article|header|footer|center|hr)\\b[^>]*>", "\n")
-        sub("(?i)</t[dh]\\s*>", " ")
-        sub("<[^>]+>", "")
+        var s = bodyContent(plainDropped.replacing(in: comment.replacing(in: html, with: ""), with: ""))
+        for (rx, template) in plainLayout { s = rx.replacing(in: s, with: template) }
         s = decodeEntities(s)
         // Zero-width and other invisible characters (common in newsletters), soft hyphens.
         s = s.unicodeScalars.filter { !["\u{200B}", "\u{200C}", "\u{200D}", "\u{2060}", "\u{FEFF}", "\u{034F}", "\u{00AD}"].contains($0) }
             .map(String.init).joined()
         s = s.replacingOccurrences(of: "\u{00A0}", with: " ")
         let lines = s.components(separatedBy: "\n").map { line in
-            line.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            spaces.replacing(in: line, with: " ").trimmingCharacters(in: .whitespaces)
         }
-        s = lines.joined(separator: "\n")
-        sub("\n{3,}", "\n\n")
+        s = blankLines.replacing(in: lines.joined(separator: "\n"), with: "\n\n")
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static let comment = NSRegularExpression(constant: "(?s)<!--.*?-->")
+    private static let body = NSRegularExpression(constant: "(?is)<body\\b[^>]*>(.*)</body\\s*>")
+    private static let plainDropped = NSRegularExpression(constant: "(?is)<(script|style|head|title|xml|svg|noscript)\\b[^>]*>.*?</\\1\\s*>")
+    private static let plainLayout: [(NSRegularExpression, String)] = [
+        ("[ \\t\\r\\n\\f]+", " "),                                  // source whitespace is not layout
+        ("(?i)<br\\s*/?>", "\n"),
+        ("(?i)</?p\\b[^>]*>", "\n\n"),
+        ("(?i)<li\\b[^>]*>", "\n- "),
+        ("(?i)</?(div|tr|table|tbody|thead|ul|ol|h[1-6]|blockquote|section|article|header|footer|center|hr)\\b[^>]*>", "\n"),
+        ("(?i)</t[dh]\\s*>", " "),
+        ("<[^>]+>", ""),
+    ].map { (NSRegularExpression(constant: $0.0), $0.1) }
+    private static let spaces = NSRegularExpression(constant: " {2,}")
+    private static let blankLines = NSRegularExpression(constant: "\n{3,}")
+    private static let entity = NSRegularExpression(constant: "&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,7});")
+    private static let quoteDropped = NSRegularExpression(constant: "(?is)<(script|style|head|title|xml|noscript|form|iframe|object|embed)\\b[^>]*>.*?</\\1\\s*>")
+    private static let quoteTags = NSRegularExpression(constant: "(?is)</?(html|body|meta|link|base|input|button|script|style)\\b[^>]*>")
+    private static let eventHandlers = NSRegularExpression(constant: "(?i)\\s+on[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
+    private static let bareURL = NSRegularExpression(constant: "(https?://[^\\s<>\"\u{2}]+[^\\s<>\"\u{2}.,;:!?)])")
+
+    /// The content of <body>, or the whole text when it has none.
+    private static func bodyContent(_ s: String) -> String {
+        guard let m = body.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), let r = Range(m.range(at: 1), in: s) else { return s }
+        return String(s[r])
     }
 
     /// &amp; &nbsp; &#8217; &#x2019; … → characters (unknown names stay as they are).
@@ -307,11 +319,10 @@ public enum HTMLText {
             "auml": "ä", "ouml": "ö", "uuml": "ü", "Auml": "Ä", "Ouml": "Ö", "Uuml": "Ü", "szlig": "ß", "eacute": "é", "egrave": "è",
             "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{00AD}", "times": "×", "para": "¶", "sect": "§",
         ]
-        guard let rx = try? NSRegularExpression(pattern: "&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,7});") else { return text }
         let ns = text as NSString
         var out = ""
         var last = 0
-        for m in rx.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+        for m in entity.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
             let name = ns.substring(with: m.range(at: 1))
             var rep: String?
@@ -332,17 +343,8 @@ public enum HTMLText {
     /// The original HTML for quoting inside a reply or forward: the body's content only, without scripts, styles,
     /// comments, forms or event handlers, in a cite blockquote.
     public static func quoteBlock(_ html: String) -> String {
-        var s = html
-        func sub(_ pattern: String, _ with: String) {
-            s = s.replacingOccurrences(of: pattern, with: with, options: .regularExpression)
-        }
-        sub("(?s)<!--.*?-->", "")
-        sub("(?is)<(script|style|head|title|xml|noscript|form|iframe|object|embed)\\b[^>]*>.*?</\\1\\s*>", "")
-        if let r = s.range(of: "(?is)<body\\b[^>]*>(.*)</body\\s*>", options: .regularExpression) {
-            s = String(s[r]).replacingOccurrences(of: "(?is)^<body\\b[^>]*>|</body\\s*>$", with: "", options: .regularExpression)
-        }
-        sub("(?is)</?(html|body|meta|link|base|input|button|script|style)\\b[^>]*>", "")
-        sub("(?i)\\s+on[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", "")
+        var s = bodyContent(quoteDropped.replacing(in: comment.replacing(in: html, with: ""), with: ""))
+        s = eventHandlers.replacing(in: quoteTags.replacing(in: s, with: ""), with: "")
         return "<blockquote type=\"cite\" style=\"margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex\">\(s)</blockquote>"
     }
 
@@ -359,17 +361,13 @@ public enum HTMLText {
         let escaped = escape(text)
         var links: [String] = []
         // Named links first, parked as placeholders so the bare-URL rule below doesn't touch them.
-        let named = escaped.replacingOccurrences(of: LinkMarkup.pattern, with: "\u{1}$0\u{1}", options: .regularExpression)
+        let named = LinkMarkup.regex.replacing(in: escaped, with: "\u{1}$0\u{1}")
             .components(separatedBy: "\u{1}").enumerated().map { i, part -> String in
                 guard i % 2 == 1, let m = LinkMarkup.parse(part) else { return part }
                 links.append("<a href=\"\(m.url)\">\(m.text)</a>")
                 return "\u{2}\(links.count - 1)\u{2}"
             }.joined()
-        var linked = named.replacingOccurrences(
-            of: "(https?://[^\\s<>\"\u{2}]+[^\\s<>\"\u{2}.,;:!?)])",
-            with: "<a href=\"$1\">$1</a>",
-            options: .regularExpression
-        )
+        var linked = bareURL.replacing(in: named, with: "<a href=\"$1\">$1</a>")
         for (i, link) in links.enumerated() { linked = linked.replacingOccurrences(of: "\u{2}\(i)\u{2}", with: link) }
         return "<div style=\"white-space:pre-wrap\">\(quoteBlocks(linked))</div>"
     }
@@ -407,5 +405,17 @@ public enum HTMLText {
         }
         out += String(repeating: "</blockquote>", count: current)
         return out
+    }
+}
+
+extension NSRegularExpression {
+    /// A pattern written in the code: a typo is a programming error caught by the tests.
+    convenience init(constant pattern: String) {
+        try! self.init(pattern: pattern)
+    }
+
+    /// Every match replaced by `template` ($0, $1 … for the groups), like String.replacingOccurrences(options: .regularExpression).
+    func replacing(in s: String, with template: String) -> String {
+        stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
     }
 }

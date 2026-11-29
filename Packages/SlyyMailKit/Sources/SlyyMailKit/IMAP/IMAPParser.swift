@@ -54,11 +54,12 @@ public struct IMAPParser {
     private let bytes: [UInt8]
     private var i = 0
 
-    public init(_ data: Data) {
-        bytes = [UInt8](data)
+    /// A [UInt8] response is used as it is, without a copy.
+    public init<S: Sequence>(_ data: S) where S.Element == UInt8 {
+        bytes = Array(data)
     }
 
-    public static func parse(_ raw: Data) -> IMAPResponse {
+    public static func parse<S: Sequence>(_ raw: S) -> IMAPResponse where S.Element == UInt8 {
         var p = IMAPParser(raw)
         return p.response()
     }
