@@ -101,6 +101,21 @@ struct SidebarView: View {
             }
 
             Spacer(minLength: 0)
+            if model.passwordRejected {
+                // The server refused the stored password: say so here, not silently fail to fetch.
+                Button { model.askPassword = true } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Slyy.danger)
+                        Text("Password rejected · Enter new password").underline()
+                    }
+                    .font(Slyy.font(13, .semibold))
+                    .foregroundStyle(Slyy.danger)
+                    .padding(.horizontal, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("The mail server refused your password. It was probably changed elsewhere.")
+            }
             if let p = model.pendingSends.last { pendingSend(p) }
             accountFooter
         }
@@ -220,7 +235,7 @@ struct SidebarView: View {
                         .font(Slyy.font(13, .semibold))
                         .lineLimit(1)
                     HStack(spacing: 5) {
-                        Circle().fill(model.isRefreshing ? Slyy.orange : Color(rgb: 0x1F9D55)).frame(width: 6, height: 6)
+                        Circle().fill(model.passwordRejected ? Slyy.danger : model.isRefreshing ? Slyy.orange : Color(rgb: 0x1F9D55)).frame(width: 6, height: 6)
                         Text(model.account?.email ?? "")
                             .font(Slyy.font(12))
                             .foregroundStyle(Slyy.muted)

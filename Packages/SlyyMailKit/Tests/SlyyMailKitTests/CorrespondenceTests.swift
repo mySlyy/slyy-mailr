@@ -29,3 +29,24 @@ final class CorrespondenceTests: XCTestCase {
         await mail.disconnect()
     }
 }
+
+/// A password changed elsewhere: the push watcher reports the refused login once and stops retrying.
+final class LoginRejectedTests: XCTestCase {
+    func testWatcherReportsARefusedPasswordAndStops() async throws {
+        let me = try TestAccount.local("r4@example.com")
+        let watcher = MailWatcher(account: me.settings, password: "not-the-password")
+        await watcher.setBackoffUnit(1_000_000) // fast retries, so a missing stop would call back again
+        let calls = Calls()
+        await watcher.start(folder: "INBOX", onChange: {}, onLoginRejected: { await calls.add() })
+        // Servers answer a wrong password only after a delay (Dovecot: 2 s); wait past it and a few retries.
+        try await Task.sleep(nanoseconds: 6_000_000_000)
+        let n = await calls.count
+        XCTAssertEqual(n, 1, "reported once, then no more login attempts")
+        await watcher.stop()
+    }
+
+    actor Calls {
+        var count = 0
+        func add() { count += 1 }
+    }
+}

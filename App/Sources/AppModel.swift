@@ -434,7 +434,29 @@ final class AppModel {
             Task { await folderVanished() }
             return
         }
+        if SignInError.isAuthFailure(error) { loginRejected(); return }
         errorMessage = error.userText
+    }
+
+    /// The mail server refused the stored password (changed elsewhere): the sidebar says so and the password
+    /// prompt opens once; mail resumes as soon as a new password is saved.
+    private(set) var passwordRejected = false
+    var askPassword = false
+
+    func loginRejected() {
+        if !passwordRejected { askPassword = true }
+        passwordRejected = true
+    }
+
+    /// Saves a new password after a rejection: verified against the servers, then mail syncs again.
+    func retryLogin(password: String) async -> String? {
+        guard let a = account else { return nil }
+        do {
+            try await updateAccount(a, password: password)
+            return nil
+        } catch {
+            return SignInError.explain(error, settings: a)
+        }
     }
 
     /// A folder was renamed or deleted on the server (e.g. in webmail): reload the folder list; if the open folder
@@ -607,6 +629,7 @@ final class AppModel {
         await watcher?.stop()
         await mail?.disconnect()
         account = a
+        passwordRejected = false
         let m = MailService(account: a, password: password, cache: cache)
         mail = m
         startCalendarService(password: password)
@@ -621,9 +644,11 @@ final class AppModel {
         scheduleSnoozeWake()
         let w = MailWatcher(account: a, password: password)
         watcher = w
-        await w.start(folder: "INBOX") {
+        await w.start(folder: "INBOX", onChange: {
             await AppModel.shared.mailChanged()
-        }
+        }, onLoginRejected: {
+            await AppModel.shared.loginRejected()
+        })
         await ReminderScheduler.requestAuthorization()
         await connectHaven()
         recoverUnsentDrafts()
@@ -656,7 +681,11 @@ final class AppModel {
     func mailChanged() async {
         guard let mail else { return }
         let inboxBefore = inboxFolder
-        let reloaded = (try? await reloadFolders()) != nil
+        let reloaded: Bool
+        do { try await reloadFolders(); reloaded = true } catch {
+            reloaded = false
+            if SignInError.isAuthFailure(error) { report(error) } // a refused password must not fail silently
+        }
         await rescueFromJunk()
         if currentFolder == "INBOX" && !isSearchActive {
             await loadMessages(reset: true)
@@ -1682,6 +1711,7 @@ final class AppModel {
             }
             return true
         } catch {
+            if SignInError.isAuthFailure(error) { loginRejected() }
             return fail(error.userText)
         }
     }

@@ -428,3 +428,8 @@
 "%lld seconds" = "%lld Sekunden";
 "(Stop send in the sidebar keeps the mail in Drafts)" = "(„Senden stoppen“ in der Seitenleiste behält die Mail in den Entwürfen)";
 "Delete this draft" = "Diesen Entwurf löschen";
+"Password rejected · Enter new password" = "Passwort abgelehnt · Neues Passwort eingeben";
+"The mail server refused your password. It was probably changed elsewhere." = "Der Mailserver hat Ihr Passwort abgelehnt. Es wurde wahrscheinlich anderswo geändert.";
+"Password rejected" = "Passwort abgelehnt";
+"The mail server refused the password for %@. If you changed it elsewhere, enter the new one." = "Der Mailserver hat das Passwort für %@ abgelehnt. Wenn Sie es anderswo geändert haben, geben Sie das neue ein.";
+"New password" = "Neues Passwort";

@@ -29,6 +29,9 @@ struct RootView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+        .sheet(isPresented: $model.askPassword) {
+            NewPasswordView().environment(model)
+        }
         .sheet(item: $model.composeDraft, onDismiss: { model.openNextRecovered() }) { draft in
             ComposeView(draft: draft)
                 .environment(model)
@@ -228,5 +231,48 @@ extension URL {
         guard var c = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return self }
         c.fragment = nil
         return c.url ?? self
+    }
+}
+
+/// The mail server refused the stored password: enter the new one (checked against the servers before it is saved).
+struct NewPasswordView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var checking = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Password rejected").font(Slyy.font(18, .semibold))
+            Text("The mail server refused the password for \(model.account?.email ?? ""). If you changed it elsewhere, enter the new one.")
+                .foregroundStyle(Slyy.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            SecureField("New password", text: $password)
+                .textFieldStyle(SlyyFieldStyle(padding: 8))
+                .onSubmit { Task { await save() } }
+            if let problem { Text(problem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
+            HStack {
+                Spacer()
+                Button("Later") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
+                Button { Task { await save() } } label: { checking ? AnyView(ProgressView().controlSize(.small)) : AnyView(Text("Save and reconnect")) }
+                    .buttonStyle(.slyyPrimary(height: 34))
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(password.isEmpty || checking)
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 380, maxWidth: 460)
+        .font(Slyy.body)
+        .foregroundStyle(Slyy.ink)
+        .background(Color.white)
+    }
+
+    func save() async {
+        guard !password.isEmpty, !checking else { return }
+        checking = true
+        problem = await model.retryLogin(password: password)
+        checking = false
+        if problem == nil { dismiss() }
     }
 }

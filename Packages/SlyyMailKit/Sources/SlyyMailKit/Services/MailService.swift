@@ -347,7 +347,10 @@ public actor MailWatcher {
         self.tokenSource = tokenSource
     }
 
-    public func start(folder: String = "INBOX", onChange: @escaping @Sendable () async -> Void) {
+    /// `onLoginRejected`: the server refused the password (changed elsewhere). The watcher stops instead of
+    /// retrying with a password that can't work (which can also lock the account).
+    public func start(folder: String = "INBOX", onChange: @escaping @Sendable () async -> Void,
+                      onLoginRejected: (@Sendable () async -> Void)? = nil) {
         task?.cancel()
         task = Task { [account, password, tokenSource, backoffUnit] in
             var backoff: UInt64 = 2
@@ -363,6 +366,10 @@ public actor MailWatcher {
                         if r == .changed { await onChange() }
                     }
                     await c.logout()
+                } catch IMAPError.authenticationFailed {
+                    await c.logout()
+                    await onLoginRejected?()
+                    return
                 } catch {
                     // Every failed iteration (transport error, NO/BAD on SELECT or IDLE, cancellation) must
                     // release its connection before retrying, or each retry leaks a logged-in connection.
