@@ -1797,7 +1797,7 @@ final class AppModel {
                         d.videoURL = video
                         d.body = JitsiRoom.stripDescriptionBlock(d.body) // the card shows the link again
                     }
-                    d.attachments = m.attachments.map { OutgoingAttachment(filename: $0.filename, mimeType: $0.mimeType, data: $0.data) }
+                    d.attachments = m.attachments.map(\.outgoing)
                     d.showCcBcc = !m.cc.isEmpty
                     d.inReplyTo = m.inReplyTo
                     d.references = m.references

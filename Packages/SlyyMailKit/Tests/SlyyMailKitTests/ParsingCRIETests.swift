@@ -50,7 +50,7 @@ final class ParsingCRIETests: XCTestCase {
         let event = ICalComponent.parse(ics)?.children("VEVENT").first?.first("DESCRIPTION")?.text
         XCTAssertEqual(event, "Folder C:\\Temp, see D:\\")
         XCTAssertEqual(VCard.parseOne(vcf)?.note, event)
-        XCTAssertEqual(ICalText.unescape("a\\nb\\"), "a\nb\\")
+        XCTAssertEqual(ContentLine.unescape("a\\nb\\"), "a\nb\\")
     }
 
     // MARK: CR26 buffered reading

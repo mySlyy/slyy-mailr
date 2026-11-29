@@ -248,6 +248,9 @@ public struct Attachment: Identifiable, Sendable, Hashable {
         self.contentID = contentID
         self.isInline = isInline
     }
+
+    /// The file to attach again (forward, send again, reopened draft).
+    public var outgoing: OutgoingAttachment { OutgoingAttachment(filename: filename, mimeType: mimeType, data: data) }
 }
 
 /// A message reduced to what the reader needs.
@@ -267,6 +270,11 @@ public struct ParsedMessage: Sendable {
     public var attachments: [Attachment]
     /// text/calendar parts (invites, replies, cancellations).
     public var calendarParts: [String]
+    /// Real attachments, shown as chips and forwarded: all but inline parts whose Content-ID the HTML references.
+    public var files: [Attachment] {
+        let shown = htmlBody.map { InlineImages.referenced(in: $0, attachments: attachments) } ?? []
+        return attachments.filter { !($0.isInline && $0.contentID != nil && shown.contains($0.id)) }
+    }
     /// The text body, else the HTML body as text, else "".
     public var plainText: String { textBody ?? htmlBody.map(HTMLText.toPlain) ?? "" }
 

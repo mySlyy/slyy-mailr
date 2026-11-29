@@ -13,7 +13,7 @@ public struct ICalProperty: Hashable, Sendable {
     }
 
     /// Unescaped TEXT value.
-    public var text: String { ICalText.unescape(value) }
+    public var text: String { ContentLine.unescape(value) }
 
     public func param(_ key: String) -> String? { params[key.uppercased()] }
 }
@@ -51,7 +51,7 @@ public final class ICalComponent: @unchecked Sendable {
 
     public func setText(_ name: String, _ value: String?) {
         if let value, !value.isEmpty {
-            set(name, ICalText.escape(value))
+            set(name, ContentLine.escape(value))
         } else {
             remove(name)
         }
@@ -115,37 +115,10 @@ public final class ICalComponent: @unchecked Sendable {
                 line += ";\(k)=\(needsQuote ? "\"\(v)\"" : v)"
             }
             line += ":" + p.value
-            out += ICalComponent.fold(line)
+            out += ContentLine.fold(line)
         }
         for c in components { c.write(to: &out) }
         out += "END:\(name)\r\n"
     }
 
-    /// Folds at 75 octets without splitting UTF-8 sequences.
-    static func fold(_ line: String) -> String {
-        var out = ""
-        var count = 0
-        for ch in line {
-            let n = String(ch).utf8.count
-            if count + n > 75 {
-                out += "\r\n "
-                count = 1
-            }
-            out.append(ch)
-            count += n
-        }
-        return out + "\r\n"
-    }
-}
-
-public enum ICalText {
-    public static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: ";", with: "\\;")
-            .replacingOccurrences(of: ",", with: "\\,")
-            .replacingOccurrences(of: "\r\n", with: "\\n")
-            .replacingOccurrences(of: "\n", with: "\\n")
-    }
-
-    public static func unescape(_ s: String) -> String { ContentLine.unescape(s) }
 }

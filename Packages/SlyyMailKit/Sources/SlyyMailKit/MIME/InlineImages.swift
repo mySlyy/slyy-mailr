@@ -9,6 +9,18 @@ public enum InlineImages {
     /// case-insensitively; Content-IDs are compared without surrounding `<>`, also
     /// after percent-decoding the reference. Unknown references are left as they are.
     public static func resolve(_ html: String, attachments: [Attachment]) -> String {
+        rewrite(html, attachments) { "data:\($0.mimeType);base64,\($0.data.base64EncodedString())" }
+    }
+
+    /// The ids of the attachments `html` references by `cid:` (matched like `resolve`).
+    static func referenced(in html: String, attachments: [Attachment]) -> Set<Int> {
+        var ids = Set<Int>()
+        _ = rewrite(html, attachments) { ids.insert($0.id); return nil }
+        return ids
+    }
+
+    /// Every `cid:` reference to an attachment replaced by `replacement` (nil keeps it as it is).
+    private static func rewrite(_ html: String, _ attachments: [Attachment], _ replacement: (Attachment) -> String?) -> String {
         var byID: [String: Attachment] = [:]
         for a in attachments {
             guard let raw = a.contentID else { continue }
@@ -30,8 +42,8 @@ public enum InlineImages {
                     j += 1
                 }
                 let ref = String(String.UnicodeScalarView(chars[(i + 4)..<j]))
-                if let a = byID[ref] ?? ref.removingPercentEncoding.flatMap({ byID[$0] }) {
-                    out.append(contentsOf: "data:\(a.mimeType);base64,\(a.data.base64EncodedString())".unicodeScalars)
+                if let a = byID[ref] ?? ref.removingPercentEncoding.flatMap({ byID[$0] }), let rep = replacement(a) {
+                    out.append(contentsOf: rep.unicodeScalars)
                     i = j
                     continue
                 }

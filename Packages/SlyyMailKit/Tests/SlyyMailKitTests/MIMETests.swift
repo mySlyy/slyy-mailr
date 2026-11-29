@@ -418,9 +418,7 @@ final class LinkMarkupTests: XCTestCase {
         XCTAssertEqual(LinkMarkup.toPlain(text), "See the CloudFest booklet (https://www.cloudfest.com/CF27.pdf?a=1&b=2) and https://slyy.ai.")
     }
 
-    func testMakeAndNormalize() {
-        XCTAssertEqual(LinkMarkup.make(text: " Booklet ", url: "https://x.de"), "[Booklet](https://x.de)")
-        XCTAssertEqual(LinkMarkup.make(text: "", url: "https://x.de"), "[https://x.de](https://x.de)")
+    func testNormalizedURL() {
         XCTAssertEqual(LinkMarkup.normalizedURL("cloudfest.com/agenda"), "https://cloudfest.com/agenda")
         XCTAssertNil(LinkMarkup.normalizedURL("not a link"))
         XCTAssertNil(LinkMarkup.normalizedURL("localhost"))

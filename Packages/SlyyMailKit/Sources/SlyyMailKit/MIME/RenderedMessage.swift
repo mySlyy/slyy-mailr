@@ -8,14 +8,14 @@ public struct RenderedMessage: Sendable {
     /// The invite / reply / cancellation carried in a text/calendar part, with its iTIP method ("PUBLISH" when none).
     public let invite: (event: CalendarEvent, method: String)?
     public let hasRemoteContent: Bool
-    /// Real attachments: everything except inline parts referenced by Content-ID.
+    /// Real attachments (`ParsedMessage.files`).
     public let files: [Attachment]
 
     public init(_ m: ParsedMessage) {
         html = m.htmlBody.map { InlineImages.resolve($0, attachments: m.attachments) } ?? HTMLText.fromPlain(m.textBody ?? "")
         invite = Self.invite(in: m)
         hasRemoteContent = Self.hasRemoteContent(m)
-        files = m.attachments.filter { !$0.isInline || $0.contentID == nil }
+        files = m.files
     }
 
     static func hasRemoteContent(_ m: ParsedMessage) -> Bool {

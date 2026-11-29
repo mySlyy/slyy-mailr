@@ -204,7 +204,7 @@ public extension ParsedMessage {
             msg.references = refs
         }
         if kind == .forward {
-            msg.attachments = attachments.filter { !$0.isInline }.map { OutgoingAttachment(filename: $0.filename, mimeType: $0.mimeType, data: $0.data) }
+            msg.attachments = files.map(\.outgoing)
         }
         return msg
     }
@@ -238,12 +238,6 @@ public enum LinkMarkup {
         return (String(s[t]), String(s[u]))
     }
 
-    /// The markup for a link; the text falls back to the address.
-    public static func make(text: String, url: String) -> String {
-        let label = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "]", with: ")")
-        return "[\(label.isEmpty ? url : label)](\(url))"
-    }
-
     /// For the plain-text part: "text (https://…)".
     public static func toPlain(_ text: String) -> String {
         regex.replacing(in: text, with: "$1 ($2)")
@@ -252,11 +246,18 @@ public enum LinkMarkup {
     /// ⌘K in the writer: the selected words as a Markdown link, and where the cursor goes (UTF-16 offset
     /// from the start of the insert). No address: the cursor waits between the round brackets to type it;
     /// an address but no words: between the square brackets; both: right after the link.
+    /// The words are cleaned so the link stays a link: "]" and line breaks become spaces, at most 200 code points.
     public static func wrap(_ words: String, address: String?) -> (text: String, cursor: Int) {
-        let text = "[\(words)](\(address ?? ""))"
+        var label = "", scalars = 0 // the link pattern counts code points
+        for c in words.map({ $0 == "]" || $0.isNewline ? " " : $0 }) {
+            scalars += c.unicodeScalars.count
+            if scalars > 200 { break }
+            label.append(c)
+        }
+        let text = "[\(label)](\(address ?? ""))"
         let n = text.utf16.count
         guard let address, !address.isEmpty else { return (text, n - 1) }
-        return (text, words.isEmpty ? 1 : n)
+        return (text, label.isEmpty ? 1 : n)
     }
 
     /// A web address the user typed or pasted, completed with https:// when it has none.

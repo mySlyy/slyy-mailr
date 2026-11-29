@@ -70,6 +70,32 @@ struct ContentLine {
         return lines
     }
 
+    /// TEXT escaping for writing: backslash, ";", "," and line breaks (CRLF, CR or LF → \n).
+    static func escape(_ s: String) -> String {
+        s.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: ";", with: "\\;")
+            .replacingOccurrences(of: ",", with: "\\,")
+            .replacingOccurrences(of: "\r\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\n")
+            .replacingOccurrences(of: "\n", with: "\\n")
+    }
+
+    /// The line with its CRLF, folded at 75 octets without splitting UTF-8 sequences.
+    static func fold(_ line: String) -> String {
+        var out = ""
+        var count = 0
+        for ch in line {
+            let n = String(ch).utf8.count
+            if count + n > 75 {
+                out += "\r\n "
+                count = 1
+            }
+            out.append(ch)
+            count += n
+        }
+        return out + "\r\n"
+    }
+
     /// Undoes TEXT escaping: \n and \N → newline, any other \x → x; a trailing lone backslash stays.
     static func unescape<S: StringProtocol>(_ s: S) -> String {
         var out = ""
