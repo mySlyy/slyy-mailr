@@ -277,7 +277,7 @@ final class AppModel {
         guard let mail, !notJunkSenders.isEmpty, let junk = junkFolder, let inbox = inboxFolder, junk != junkChecked,
               let r = try? await mail.messages(in: junk.serverPath, page: 0) else { return }
         junkChecked = junk
-        let back = r.messages.filter { Self.senderKeys($0).contains { notJunkSenders.contains($0) } }
+        let back = r.messages.filter { m in Self.senderKeys(m).contains { notJunkSenders.contains($0) } }
         guard !back.isEmpty else { return }
         await markNotJunk(back, mail: mail)
         guard (try? await mail.move(back, to: inbox.serverPath)) != nil else { return }
