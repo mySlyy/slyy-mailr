@@ -181,8 +181,8 @@ public actor MailService {
 
     /// The whole conversation of a message: from its folder and from Sent (your replies), oldest first.
     public func conversation(of s: MessageSummary) async throws -> [MessageSummary] {
-        var ids = [s.messageID].compactMap { $0 } + (s.references ?? []) + [s.inReplyTo].compactMap { $0 }
-        if let root = s.references?.first { ids.insert(root, at: 0) }
+        // Root first, the message itself second, then its parent and the newer references (only 8 are searched).
+        let ids = MessageID.unique([s.references?.first, s.messageID, s.inReplyTo].compactMap { $0 } + (s.references ?? []).reversed())
         guard !ids.isEmpty else { return [s] }
         var folders = [s.folder]
         if let sent = try? await folderPath(.sent), sent != s.folder { folders.append(sent) }
@@ -192,10 +192,10 @@ public actor MailService {
         }
         // Second round: replies to replies that only reference intermediate messages.
         let asked = Set(ids.compactMap(MessageID.key))
-        let more = Set(all.filter { $0.threadKey.map { !asked.contains($0) } ?? false }.compactMap(\.messageID))
+        let more = MessageID.unique(all.filter { $0.threadKey.map { !asked.contains($0) } ?? false }.compactMap(\.messageID))
         if !more.isEmpty {
             for f in folders {
-                all += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: Array(more)) }) ?? []
+                all += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: more) }) ?? []
             }
         }
         var seen = Set<String>()

@@ -733,9 +733,11 @@ final class AppLogicTests: XCTestCase {
     /// CR2 / CR6: the badge number is the Inbox's shown count; a new folder list forgets adjustments of gone folders.
     func testNewFolderListPrunesCountAdjustmentsAndBadgeUsesShownCount() {
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3), countsFolder("Old", nil, unseen: 2)])
-        let unread = [countsMessage(1, "INBOX"), countsMessage(2, "INBOX"), countsMessage(3, "INBOX")]
-        m.noteUnread("INBOX", shown: m.unreadShown(Array(unread.prefix(2))).count)
-        m.noteUnread("Old", shown: 0)
+        var hidden = countsMessage(3, "INBOX")
+        hidden.flags.insert("\\Deleted")
+        let unread = [countsMessage(1, "INBOX"), countsMessage(2, "INBOX"), hidden]
+        m.noteUnread("INBOX", hidden: unread.count - m.unreadShown(unread).count)
+        m.noteUnread("Old", hidden: 0)
         XCTAssertEqual(m.inboxUnread, 2, "one Inbox message is hidden from the list")
         m.applyFolders([countsFolder("INBOX", .inbox, unseen: 3)])
         XCTAssertNil(m.countAdjust["Old"], "the deleted folder's adjustment is gone")
@@ -750,9 +752,21 @@ final class AppLogicTests: XCTestCase {
         var gone = countsMessage(7, "INBOX")
         gone.flags.insert("\\Deleted") // marked deleted by another client, not yet removed: the server still counts it
         XCTAssertEqual(m.currentUnread, 1, "before learning: the server's number")
-        m.noteUnread("INBOX", shown: m.unreadShown([gone]).count)
+        m.noteUnread("INBOX", hidden: [gone].count - m.unreadShown([gone]).count)
         XCTAssertEqual(m.currentUnread, 0, "the list hides it, so the number does too")
         XCTAssertEqual(m.countAdjust["INBOX"]?.unseenAt, 1, "learnt against the server's count of 1")
+    }
+
+    /// CR50: the unread query stops at 300, the server's count does not: 450 unread, 2 of the newest 300 hidden → 448.
+    func testUnreadCountAbove300() {
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 450)])
+        m.sidebarSelection = .folder("INBOX")
+        var raw = (1...300).map { countsMessage(UInt32($0), "INBOX") }
+        raw[0].flags.insert("\\Deleted")
+        raw[1].flags.insert("\\Deleted")
+        m.noteUnread("INBOX", hidden: raw.count - m.unreadShown(raw).count)
+        XCTAssertEqual(m.currentUnread, 448)
+        XCTAssertEqual(m.inboxUnread, 448, "the badge too")
     }
 
     /// CR31: one rule for the sidebar's numbers: Drafts counts all, Sent/Trash/Archive none, the rest unread.

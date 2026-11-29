@@ -1013,11 +1013,12 @@ final class AppModel {
         if unreadOnly {
             guard reset else { return }
             do {
-                let list = unreadShown(try await mail.unread(in: folder))
+                let raw = try await mail.unread(in: folder)
+                let list = unreadShown(raw)
                 guard folder == currentFolder, unreadOnly, mail === self.mail else { return }
                 messages = list
                 totalMessages = list.count
-                noteUnread(folder, shown: list.count)
+                noteUnread(folder, hidden: raw.count - list.count)
             } catch { report(error) }
             return
         }
@@ -1119,18 +1120,21 @@ final class AppModel {
     }
 
     /// Learns a folder's unread number from the same query "Unread only" shows, so the two always agree.
-    private func learnUnread(_ folder: String) async {
-        guard let mail, let f = folders.first(where: { $0.serverPath == folder }) else { return }
-        guard f.unseen > 0 else { noteUnread(folder, shown: 0); return }
+    /// Only when the server's count changed since, or `force` (snoozes changed what the list hides).
+    private func learnUnread(_ folder: String, force: Bool = false) async {
+        guard let mail, let f = folders.first(where: { $0.serverPath == folder }),
+              force || countAdjust[folder]?.unseenAt != f.unseen else { return }
+        guard f.unseen > 0 else { noteUnread(folder, hidden: 0); return }
         guard let raw = try? await mail.unread(in: folder) else { return }
-        noteUnread(folder, shown: unreadShown(raw).count)
+        noteUnread(folder, hidden: raw.count - unreadShown(raw).count)
     }
 
-    /// Records that `shown` of the folder's unread mails are listed (against the server's current count).
-    func noteUnread(_ folder: String, shown: Int) {
+    /// Records that `hidden` of the folder's unread mails are not listed (learnt at the server's current count).
+    /// What is hidden, not what is shown: the unread query stops at 300, the server's count does not.
+    func noteUnread(_ folder: String, hidden: Int) {
         guard let f = folders.first(where: { $0.serverPath == folder }) else { return }
         var a = countAdjust[folder] ?? CountAdjust()
-        a.unseen = max(0, f.unseen - shown)
+        a.unseen = max(0, hidden)
         a.unseenAt = f.unseen
         countAdjust[folder] = a
         if f.specialUse == .inbox { updateBadge() }
@@ -1145,7 +1149,7 @@ final class AppModel {
             if f.specialUse == .drafts {
                 guard countAdjust[f.serverPath] == nil, f.total > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
                 learnTotal(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
-            } else if ![.sent, .trash, .archive].contains(f.specialUse), countAdjust[f.serverPath]?.unseenAt != f.unseen {
+            } else if ![.sent, .trash, .archive].contains(f.specialUse) {
                 await learnUnread(f.serverPath)
             }
         }
@@ -1204,6 +1208,7 @@ final class AppModel {
             // Quietly: the next refresh shows the server's state anyway.
             try? await mail.setFlag("\\Seen", on: true, for: unread)
         }
+        for f in Set(list.map(\.folder)) { await learnUnread(f, force: true) }
     }
 
     /// Shows a snoozed message again now (and cancels its reminder).
@@ -1215,6 +1220,7 @@ final class AppModel {
         SnoozeStore.cancelReminders(keys: Array(keys))
         snoozes = SnoozeStore.remove(keys: keys, account: a.id)
         scheduleSnoozeWake()
+        await learnUnread(e.folder, force: true)
         await loadMessages(reset: true)
     }
 
@@ -1230,6 +1236,7 @@ final class AppModel {
             try? await mail.setFlag("\\Seen", on: false, for: due.map(\.summary))
             if refetchFolders { try? await reloadFolders() }
         }
+        for f in Set(due.map(\.folder)) { await learnUnread(f, force: true) }
         return true
     }
 
