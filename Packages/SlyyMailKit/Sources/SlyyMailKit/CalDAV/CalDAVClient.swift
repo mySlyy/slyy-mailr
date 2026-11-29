@@ -23,13 +23,16 @@ public struct CalDAVCalendar: Codable, Hashable, Sendable, Identifiable {
     public var color: String?
     public var ctag: String?
     public var isReadOnly: Bool
+    /// It can also hold tasks (VTODO): its supported-calendar-component-set lists VTODO, or the server names none.
+    public var supportsTasks: Bool
 
-    public init(url: String, name: String, color: String?, ctag: String?, isReadOnly: Bool) {
+    public init(url: String, name: String, color: String?, ctag: String?, isReadOnly: Bool, supportsTasks: Bool = true) {
         self.url = url
         self.name = name
         self.color = color
         self.ctag = ctag
         self.isReadOnly = isReadOnly
+        self.supportsTasks = supportsTasks
     }
 
     public var id: String { url }
@@ -185,10 +188,9 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
         let list = try await propfind(home, depth: "1", props: "<d:resourcetype/><d:displayname/><a:calendar-color/><cs:getctag/><c:supported-calendar-component-set/><d:current-user-privilege-set/>")
         return list.compactMap { r in
             guard r.resourceTypes.contains("calendar") else { return nil }
-            if let comps = r.props["supported-calendar-component-set"], !comps.children.isEmpty,
-               !comps.children.contains(where: { $0.attributes["name"]?.uppercased() == "VEVENT" }) {
-                return nil
-            }
+            // No component set means every kind of component (RFC 4791 §5.2.3).
+            let comps = r.props["supported-calendar-component-set"].map { Set($0.children.compactMap { $0.attributes["name"]?.uppercased() }) } ?? []
+            if !comps.isEmpty, !comps.contains("VEVENT") { return nil }
             let privileges = r.props["current-user-privilege-set"].map { Set($0.all("privilege").flatMap { $0.children.map(\.name) }) }
             let readOnly = privileges.map { !$0.contains("write") && !$0.contains("write-content") && !$0.contains("all") } ?? false
             let name = r.props["displayname"]?.text ?? ""
@@ -197,26 +199,27 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
                 name: name.isEmpty ? r.href.lastPathComponent : name,
                 color: r.props["calendar-color"]?.text.nilIfEmpty,
                 ctag: r.props["getctag"]?.text.nilIfEmpty,
-                isReadOnly: readOnly
+                isReadOnly: readOnly,
+                supportsTasks: comps.isEmpty || comps.contains("VTODO")
             )
         }
     }
 
-    /// Creates a calendar under the home collection.
+    /// Creates a calendar under the home collection, for events and tasks (as SOGo's default calendar).
     @discardableResult
-    public func makeCalendar(name: String, color: String = "#2F6FED") async throws -> CalDAVCalendar {
+    public func makeCalendar(name: String, color: String = "#2F6FED", components: [String] = ["VEVENT", "VTODO"]) async throws -> CalDAVCalendar {
         let home = try await discover()
         let url = home.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
         let body = """
         <?xml version="1.0" encoding="utf-8"?>
         <c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>
         <d:displayname>\(HTMLText.escape(name))</d:displayname><a:calendar-color>\(color)</a:calendar-color>
-        <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>
+        <c:supported-calendar-component-set>\(components.map { #"<c:comp name="\#($0)"/>"# }.joined())</c:supported-calendar-component-set>
         </d:prop></d:set></c:mkcalendar>
         """
         let r = try await send("MKCALENDAR", url, body: body)
         guard r.status == 201 || r.status == 200 else { throw CalDAVError.http(r.status, url.absoluteString) }
-        return CalDAVCalendar(url: url.absoluteString, name: name, color: color, ctag: nil, isReadOnly: false)
+        return CalDAVCalendar(url: url.absoluteString, name: name, color: color, ctag: nil, isReadOnly: false, supportsTasks: components.contains("VTODO"))
     }
 
     /// Objects with events overlapping [from, to) (recurring masters included; expand locally).
@@ -233,28 +236,56 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
 
     /// calendar-query REPORT for VEVENTs matching `eventFilter` (XML inside the VEVENT comp-filter).
     func query(_ calendar: CalDAVCalendar, eventFilter: String) async throws -> [CalendarObject] {
+        try await report(calendar, component: "VEVENT", filter: eventFilter).map { href, etag, ics in
+            var events = ICalendarReader.read(ics).events
+            for i in events.indices {
+                events[i].calendarURL = calendar.url
+                events[i].objectURL = href
+                events[i].etag = etag
+            }
+            return CalendarObject(url: href, etag: etag, ics: ics, events: events)
+        }
+    }
+
+    /// calendar-query REPORT for objects with a `component` (VEVENT, VTODO) matching `filter` (XML inside its comp-filter).
+    func report(_ calendar: CalDAVCalendar, component: String, filter: String) async throws -> [(href: String, etag: String?, ics: String)] {
         guard let url = URL(string: calendar.url) else { return [] }
         let body = """
         <?xml version="1.0" encoding="utf-8"?>
         <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
         <d:prop><d:getetag/><c:calendar-data/></d:prop>
-        <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">
-        \(eventFilter)
+        <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="\(component)">
+        \(filter)
         </c:comp-filter></c:comp-filter></c:filter></c:calendar-query>
         """
         let r = try await send("REPORT", url, body: body, depth: "1")
         guard r.status == 207 else { throw CalDAVError.http(r.status, url.absoluteString) }
         return parseMultistatus(r.data, base: r.url).compactMap { resp in
             guard let ics = resp.props["calendar-data"]?.text, !ics.isEmpty else { return nil }
-            let etag = resp.props["getetag"]?.text
-            var events = ICalendarReader.read(ics).events
-            for i in events.indices {
-                events[i].calendarURL = calendar.url
-                events[i].objectURL = resp.href.absoluteString
-                events[i].etag = etag
-            }
-            return CalendarObject(url: resp.href.absoluteString, etag: etag, ics: ics, events: events)
+            return (resp.href.absoluteString, resp.props["getetag"]?.text, ics)
         }
+    }
+
+    /// The calendar's tasks that are not done, plus done ones with a due date in [from, to): two queries
+    /// (due in the range; no COMPLETED date), filtered again here since servers differ in how they apply them.
+    public func tasks(in calendar: CalDAVCalendar, from: Date, to: Date) async throws -> [CalendarTask] {
+        let inRange = #"<c:time-range start="\#(ICalTime.formatUTC(from))" end="\#(ICalTime.formatUTC(to))"/>"#
+        let notCompleted = #"<c:prop-filter name="COMPLETED"><c:is-not-defined/></c:prop-filter>"#
+        var found: [String: (etag: String?, ics: String)] = [:]
+        for filter in [inRange, notCompleted] {
+            for o in try await report(calendar, component: "VTODO", filter: filter) { found[o.href] = (o.etag, o.ics) }
+        }
+        return found.flatMap { href, o in
+            ICalendarReader.tasks(o.ics).map { t in
+                var t = t
+                t.calendarURL = calendar.url
+                t.objectURL = href
+                t.etag = o.etag
+                return t
+            }
+        }
+        .filter { !$0.isDone || ($0.due >= from && $0.due < to) }
+        .sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
     }
 
     /// Reads one object (to update it without losing exceptions or alarms).

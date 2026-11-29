@@ -622,6 +622,7 @@ final class AppModel {
         editingEvent = nil
         selectedEvent = nil
         savedMeetings = [:]
+        resetTasks()
         resetContacts()
     }
 
@@ -1787,6 +1788,7 @@ final class AppModel {
             if calendars.isEmpty || force { calendars = try await cal.calendars() }
             events = try await cal.events(from: from, to: to)
             loadedRange = (from, to)
+            await loadTasks(from: from, to: to)
             await ReminderScheduler.schedule(visibleEvents)
         } catch {
             report(error)
@@ -1840,6 +1842,119 @@ final class AppModel {
             events.removeAll { $0.uid == event.uid }
             await loadEvents(force: true)
         } catch { report(error) }
+    }
+
+    // MARK: Follow-up tasks
+
+    /// Tasks (VTODO) in the account's calendars, loaded with the events: every open one, plus done ones due in the
+    /// loaded range. Follow-ups on mails are made with "Follow up…" in a message's menu.
+    private(set) var tasks: [CalendarTask] = []
+    /// The task whose details show (calendar aside on desktop, sheet on iPhone).
+    var selectedTask: CalendarTask?
+    /// "Follow up…" chosen from a message menu; RootView asks for the date.
+    var followUpRequest: FollowUpRequest?
+
+    /// Tasks of the calendars shown (hiding a calendar hides its tasks too).
+    var visibleTasks: [CalendarTask] {
+        tasks.filter { !hiddenCalendars.contains($0.calendarURL ?? "") }
+    }
+
+    /// Called by loadEvents. Tasks are extra: a server that can't list them must not spoil the events.
+    private func loadTasks(from: Date, to: Date) async {
+        guard let cal = calendarService, let list = try? await cal.tasks(from: from, to: to), cal === calendarService else { return }
+        tasks = list
+        if let t = selectedTask { selectedTask = list.first { $0.uid == t.uid } }
+    }
+
+    private func resetTasks() {
+        tasks = []
+        selectedTask = nil
+        followUpRequest = nil
+    }
+
+    /// "Follow up…" from a menu: asks for the date (suggesting the one the mail mentions when its text is known).
+    func requestFollowUp(_ s: MessageSummary, parsed: ParsedMessage?) {
+        followUpRequest = FollowUpRequest(summary: s, parsed: parsed, suggestion: parsed.flatMap { dateMentions(for: s, parsed: $0).first })
+    }
+
+    /// The prefilled title of a follow-up task.
+    nonisolated static func followUpTitle(_ s: MessageSummary) -> String {
+        String(localized: "Follow up: \(MessageBody.displaySubject(s.subject))")
+    }
+
+    /// Adds a task to follow up on a mail, due on a day (`allDay`) or at a time, to the calendar that holds tasks.
+    /// Returns false (with the error shown) when it could not be saved.
+    @discardableResult
+    func addFollowUp(for summary: MessageSummary, parsed: ParsedMessage?, title: String = "", due: Date, allDay: Bool, note: String) async -> Bool {
+        guard let cal = calendarService, hasCalendar else { return false }
+        var message = summary
+        if message.messageID == nil { message.messageID = parsed?.messageID }
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let task = CalendarTask.followUp(on: message, title: name.isEmpty ? Self.followUpTitle(summary) : name,
+                                         due: allDay ? Calendar.current.startOfDay(for: due) : due, allDay: allDay,
+                                         note: note.trimmingCharacters(in: .whitespacesAndNewlines))
+        do {
+            guard try await cal.taskCalendar() != nil else {
+                errorMessage = String(localized: "This account's calendar can't hold tasks, so the follow-up was not saved.")
+                return false
+            }
+            let saved = try await cal.addTask(task)
+            guard cal === calendarService else { return false }
+            tasks.append(saved)
+            tasks.sort { $0.due < $1.due }
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    /// Marks a task done, or not done again.
+    func toggleDone(_ task: CalendarTask) async {
+        guard let cal = calendarService else { return }
+        do {
+            let updated = try await cal.setDone(task, !task.isDone)
+            guard cal === calendarService else { return }
+            if let i = tasks.firstIndex(where: { $0.uid == updated.uid }) { tasks[i] = updated }
+            if selectedTask?.uid == updated.uid { selectedTask = updated }
+        } catch {
+            report(error)
+            await loadEvents(force: true) // changed elsewhere (ETag): show what the server has now
+        }
+    }
+
+    func deleteTask(_ task: CalendarTask) async {
+        guard let cal = calendarService else { return }
+        do {
+            try await cal.deleteTask(task)
+            tasks.removeAll { $0.uid == task.uid }
+            if selectedTask?.uid == task.uid { selectedTask = nil }
+        } catch {
+            report(error)
+        }
+    }
+
+    /// Finds the mail a task follows up on, by its Message-ID in any folder. iOS shows it in the mail view
+    /// (iPhone: the Mail tab); on the Mac the caller opens it in a conversation window. nil (with a message) when gone.
+    func openTaskMail(_ task: CalendarTask) async -> MessageSummary? {
+        guard let mail, let id = task.messageID else { return nil }
+        do {
+            guard let m = try await mail.message(withID: id) else {
+                errorMessage = String(localized: "The mail of this task was not found. It may have been deleted.")
+                return nil
+            }
+            #if os(iOS)
+            selectedTask = nil
+            select(.folder(m.folder))
+            selectedMessageIDs = [m.id]
+            phonePath = [m]
+            await open(m)
+            #endif
+            return m
+        } catch {
+            report(error)
+            return nil
+        }
     }
 
     // MARK: Contacts (CardDAV, read-only)
@@ -1959,13 +2074,14 @@ final class AppModel {
 extension AppModel {
     /// A model that never touches the Keychain or servers, filled with the given content (tests, screenshots).
     static func offline(account: AccountSettings?, folders: [IMAPFolder] = [], messages: [MessageSummary] = [],
-                        calendars: [CalDAVCalendar] = [], events: [CalendarEvent] = []) -> AppModel {
+                        calendars: [CalDAVCalendar] = [], events: [CalendarEvent] = [], tasks: [CalendarTask] = []) -> AppModel {
         let m = AppModel(sample: true)
         m.account = account
         m.folders = folders
         m.messages = messages
         m.calendars = calendars
         m.events = events
+        m.tasks = tasks
         return m
     }
 

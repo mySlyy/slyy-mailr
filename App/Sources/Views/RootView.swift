@@ -46,6 +46,12 @@ struct RootView: View {
                 .environment(model)
                 .presentationDetents([.large])
         }
+        // "Follow up…" from a message menu: when, and what.
+        .sheet(item: $model.followUpRequest) { request in
+            FollowUpPicker(request: request) { model.followUpRequest = nil }
+                .environment(model)
+                .presentationDetents([.large])
+        }
         #if os(macOS)
         // New messages open in their own resizable windows.
         .onAppear { model.openComposeWindow = { id in openWindow(id: "compose", value: id) } }
@@ -80,6 +86,10 @@ struct DesktopShell: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let e = model.selectedEvent {
                     EventDetailView(event: e)
+                        .frame(width: 310)
+                        .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+                } else if let t = model.selectedTask {
+                    TaskDetailView(task: t)
                         .frame(width: 310)
                         .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
                 }
@@ -164,6 +174,15 @@ struct PhoneShell: View {
             .environment(model)
             .presentationDetents([.medium, .large])
         }
+        .sheet(item: Binding(get: { model.selectedTask }, set: { model.selectedTask = $0 })) { t in
+            NavigationStack {
+                TaskDetailView(task: t)
+            }
+            .environment(model)
+            .presentationDetents([.medium, .large])
+        }
+        // "Open mail" on a task: the mail opens in the Mail tab.
+        .onChange(of: model.phonePath) { _, path in if !path.isEmpty && tab != 0 { tab = 0 } }
     }
 }
 

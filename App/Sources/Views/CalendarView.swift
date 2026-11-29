@@ -35,6 +35,7 @@ struct CalendarView: View {
         #endif
         .task(id: model.account?.id) { await model.loadEvents(force: false) }
         .refreshable { await model.loadEvents(force: true) }
+        .onChange(of: model.selectedEvent?.id) { _, id in if id != nil { model.selectedTask = nil } }
     }
 
     var effectiveMode: CalendarMode {
@@ -174,17 +175,18 @@ struct TimeGridView: View {
         GeometryReader { geo in
             let colWidth = max(40, (geo.size.width - gutter) / CGFloat(max(days.count, 1)))
             let byDay = CalendarEvent.byDay(model.visibleEvents, days: days)
+            let tasksByDay = CalendarTask.byDay(model.visibleTasks, days: days)
             VStack(spacing: 0) {
                 if days.count > 1 {
                     dayHeaders(colWidth)
                 }
-                allDayStrip(colWidth, byDay: byDay)
+                allDayStrip(colWidth, byDay: byDay, tasks: tasksByDay)
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         HStack(alignment: .top, spacing: 0) {
                             hourLabels
                             ForEach(days, id: \.self) { day in
-                                dayColumn(day, width: colWidth, events: byDay[day] ?? [])
+                                dayColumn(day, width: colWidth, events: byDay[day] ?? [], tasks: (tasksByDay[day] ?? []).filter { !$0.showsAllDay(on: day) })
                             }
                         }
                         .frame(height: hourHeight * 24)
@@ -215,7 +217,7 @@ struct TimeGridView: View {
         }
     }
 
-    func allDayStrip(_ w: CGFloat, byDay: [Date: [CalendarEvent]]) -> some View {
+    func allDayStrip(_ w: CGFloat, byDay: [Date: [CalendarEvent]], tasks: [Date: [CalendarTask]]) -> some View {
         HStack(alignment: .top, spacing: 0) {
             Text("all-day").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
                 .frame(width: gutter - 6, alignment: .trailing)
@@ -226,6 +228,13 @@ struct TimeGridView: View {
                     ForEach((byDay[d] ?? []).filter(\.isAllDay)) { e in
                         Button { model.selectedEvent = e } label: { EventChip(event: e) }
                             .buttonStyle(.plain)
+                    }
+                    // Tasks due that day (and overdue ones on today), after the events.
+                    ForEach((tasks[d] ?? []).filter { $0.showsAllDay(on: d) }) { t in
+                        Button { model.selectedEvent = nil; model.selectedTask = t } label: {
+                            TaskChip(task: t, day: d, selected: model.selectedTask?.id == t.id)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .padding(3)
@@ -259,8 +268,8 @@ struct TimeGridView: View {
         return Color.white
     }
 
-    /// `events`: the day's slice from CalendarEvent.byDay.
-    func dayColumn(_ day: Date, width: CGFloat, events: [CalendarEvent]) -> some View {
+    /// `events`: the day's slice from CalendarEvent.byDay; `tasks`: the day's tasks shown at their time.
+    func dayColumn(_ day: Date, width: CGFloat, events: [CalendarEvent], tasks: [CalendarTask]) -> some View {
         let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: day)!
         let timed = events.filter { !$0.isAllDay }
         let layout = Self.layout(timed)
@@ -290,6 +299,15 @@ struct TimeGridView: View {
                 .buttonStyle(.plain)
                 .frame(width: max(10, w - 2), height: h)
                 .offset(x: 3 + CGFloat(slot.0) * w, y: y + 1)
+            }
+            // Timed tasks: a one-line marker at their time, over the events.
+            ForEach(tasks) { t in
+                Button { model.selectedEvent = nil; model.selectedTask = t } label: {
+                    TaskChip(task: t, day: day, showTime: true, selected: model.selectedTask?.id == t.id)
+                }
+                .buttonStyle(.plain)
+                .frame(width: max(10, width - 10), height: 20)
+                .offset(x: 5, y: CGFloat(t.due.timeIntervalSince(day) / 3600) * hourHeight + 1)
             }
             if Calendar.current.isDateInToday(day) {
                 let y = CGFloat(Date().timeIntervalSince(day) / 3600) * hourHeight
@@ -399,6 +417,7 @@ struct MonthGridView: View {
         let month = Calendar.current.component(.month, from: model.calendarDate)
         let days = (0..<42).map { Calendar.current.date(byAdding: .day, value: $0, to: start)! }
         let byDay = CalendarEvent.byDay(model.visibleEvents, days: days)
+        let tasksByDay = CalendarTask.byDay(model.visibleTasks, days: days)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
@@ -416,7 +435,7 @@ struct MonthGridView: View {
                     GridRow {
                         ForEach(0..<7, id: \.self) { col in
                             let day = days[row * 7 + col]
-                            cell(day, inMonth: Calendar.current.component(.month, from: day) == month, events: byDay[day] ?? [])
+                            cell(day, inMonth: Calendar.current.component(.month, from: day) == month, events: byDay[day] ?? [], tasks: tasksByDay[day] ?? [])
                         }
                     }
                 }
@@ -424,9 +443,10 @@ struct MonthGridView: View {
         }
     }
 
-    /// `list`: the day's slice from CalendarEvent.byDay.
-    func cell(_ day: Date, inMonth: Bool, events list: [CalendarEvent]) -> some View {
+    /// `list`: the day's slice from CalendarEvent.byDay; `tasks`: from CalendarTask.byDay. Three lines at most, events first.
+    func cell(_ day: Date, inMonth: Bool, events list: [CalendarEvent], tasks: [CalendarTask]) -> some View {
         let today = Calendar.current.isDateInToday(day)
+        let shownTasks = tasks.prefix(max(0, 3 - list.count))
         return VStack(alignment: .leading, spacing: 3) {
             Text(day.formatted(.dateTime.day()))
                 .font(Slyy.font(13, today ? .bold : .regular))
@@ -445,8 +465,13 @@ struct MonthGridView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if list.count > 3 {
-                Text("+\(list.count - 3) more").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
+            ForEach(shownTasks) { t in
+                Button { model.selectedEvent = nil; model.selectedTask = t } label: { TaskMonthLine(task: t, day: day) }
+                    .buttonStyle(.plain)
+            }
+            let hidden = max(0, list.count - 3) + tasks.count - shownTasks.count
+            if hidden > 0 {
+                Text("+\(hidden) more").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
             }
             Spacer(minLength: 0)
         }
@@ -473,28 +498,32 @@ struct AgendaListView: View {
     struct Day: Identifiable {
         var date: Date
         var events: [CalendarEvent]
+        var tasks: [CalendarTask] = []
         var id: Date { date }
     }
 
-    static func days(from start: Date, count: Int, events: [CalendarEvent], today: Date = Date()) -> [Day] {
+    /// Days with events or tasks (CalendarTask.byDay: overdue ones on today); today always.
+    static func days(from start: Date, count: Int, events: [CalendarEvent], tasks: [CalendarTask] = [], today: Date = Date()) -> [Day] {
         let cal = Calendar.current
         let first = cal.startOfDay(for: start)
-        return (0..<count).compactMap { i in
-            let d = cal.date(byAdding: .day, value: i, to: first)!
+        let all = (0..<count).map { cal.date(byAdding: .day, value: $0, to: first)! }
+        let tasksByDay = CalendarTask.byDay(tasks, days: all, today: today, calendar: cal)
+        return all.compactMap { d in
             let end = cal.date(byAdding: .day, value: 1, to: d)!
             let list = events.filter { $0.overlaps(d, end) }
                 .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
-            return list.isEmpty && !cal.isDate(d, inSameDayAs: today) ? nil : Day(date: d, events: list)
+            let dayTasks = tasksByDay[d] ?? []
+            return list.isEmpty && dayTasks.isEmpty && !cal.isDate(d, inSameDayAs: today) ? nil : Day(date: d, events: list, tasks: dayTasks)
         }
     }
 
     var body: some View {
-        let days = Self.days(from: model.calendarDate, count: CalendarMode.agendaDays, events: model.visibleEvents)
+        let days = Self.days(from: model.calendarDate, count: CalendarMode.agendaDays, events: model.visibleEvents, tasks: model.visibleTasks)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                 ForEach(days) { day in
                     Section {
-                        if day.events.isEmpty {
+                        if day.events.isEmpty && day.tasks.isEmpty {
                             Text("No events").font(Slyy.font(14)).foregroundStyle(Slyy.muted)
                                 .padding(.horizontal, 18).padding(.vertical, 12)
                         }
@@ -502,6 +531,11 @@ struct AgendaListView: View {
                             AgendaRow(event: e, day: day.date)
                                 .contentShape(Rectangle())
                                 .onTapGesture { model.selectedEvent = e }
+                        }
+                        ForEach(day.tasks) { t in
+                            AgendaTaskRow(task: t, day: day.date)
+                                .contentShape(Rectangle())
+                                .onTapGesture { model.selectedEvent = nil; model.selectedTask = t }
                         }
                     } header: {
                         dayHeader(day.date)

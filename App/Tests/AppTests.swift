@@ -322,6 +322,44 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(cal.dateComponents([.day], from: t9, to: m.calendarDate).day, CalendarMode.agendaDays)
     }
 
+    /// Follow-up tasks: on their due day in the agenda, overdue ones on today, done ones only on their day.
+    func testTasksInTheAgendaAndOverdueOnToday() {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let t9 = cal.date(byAdding: .hour, value: 9, to: today)!
+        let lastWeek = cal.date(byAdding: .day, value: -5, to: today)!
+        let in2 = cal.date(byAdding: .day, value: 2, to: today)!
+        let overdue = CalendarTask(uid: "o", summary: "Chase offer", due: lastWeek, isAllDay: true)
+        let doneEarlier = CalendarTask(uid: "d", summary: "Done", due: lastWeek, isAllDay: true, isDone: true)
+        let soon = CalendarTask(uid: "s", summary: "Call back", due: cal.date(byAdding: .hour, value: 10, to: in2)!)
+        let meeting = CalendarEvent(summary: "Standup", start: cal.date(byAdding: .hour, value: 11, to: in2)!, end: cal.date(byAdding: .hour, value: 12, to: in2)!)
+        let days = AgendaListView.days(from: t9, count: 14, events: [meeting], tasks: [soon, doneEarlier, overdue], today: t9)
+        XCTAssertEqual(days.map(\.date), [today, in2], "a day with only a task shows; the done task's day is before the list")
+        XCTAssertEqual(days[0].tasks.map(\.uid), ["o"], "overdue tasks show on today")
+        XCTAssertTrue(days[0].events.isEmpty)
+        XCTAssertTrue(overdue.isOverdue(today: t9))
+        XCTAssertTrue(overdue.showsAllDay(on: today), "in today's all-day strip")
+        XCTAssertEqual(days[1].tasks.map(\.uid), ["s"])
+        XCTAssertEqual(days[1].events.map(\.summary), ["Standup"])
+        XCTAssertFalse(soon.showsAllDay(on: in2), "a timed task shows at its time")
+        XCTAssertFalse(doneEarlier.isOverdue(today: t9))
+
+        // Hiding a calendar hides its tasks too.
+        var inOther = soon
+        inOther.calendarURL = "https://dav.example.org/other/"
+        let m = AppModel.offline(account: nil, tasks: [overdue, inOther])
+        m.hiddenCalendars = ["https://dav.example.org/other/"]
+        XCTAssertEqual(m.visibleTasks.map(\.uid), ["o"])
+
+        let mail = MessageSummary(uid: 1, folder: "INBOX", flags: [], date: Date(), size: 1, from: [EmailAddress(name: "Bob", address: "bob@example.com")],
+                                  to: [], cc: [], subject: "Re: Angebot", messageID: "<a@b>", hasAttachments: false, isInvite: false)
+        let title = AppModel.followUpTitle(mail)
+        XCTAssertTrue(title.hasSuffix("Angebot") && !title.contains("Re:"), title)
+        let task = CalendarTask.followUp(on: mail, title: title, due: in2, allDay: true)
+        XCTAssertEqual(task.messageID, "<a@b>")
+        XCTAssertEqual(task.mailLine, "From Bob <bob@example.com>: Re: Angebot")
+    }
+
     func testHavenDraftReplacesMyTextButKeepsSignatureAndQuote() {
         var d = ComposeDraft()
         d.body = "Hallo,\n\n-- \nAnna Weber · Slyy"

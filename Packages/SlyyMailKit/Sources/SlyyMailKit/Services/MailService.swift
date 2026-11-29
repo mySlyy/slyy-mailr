@@ -157,6 +157,22 @@ public actor MailService {
         cache?.validate(uidValidity: sel.uidValidity, folder: folder, account: account.id)
     }
 
+    /// The message with this Message-ID (e.g. the mail a follow-up task links to), wherever it is now: `preferring`
+    /// first, then the Inbox, Archive, the other folders, Sent, and last Junk and Trash (Drafts are skipped).
+    /// nil when no folder has it; a folder that fails is skipped.
+    public func message(withID messageID: String, preferring: [String] = []) async throws -> MessageSummary? {
+        guard let id = MessageID.normalize(messageID) else { return nil }
+        let rank: [SpecialUse?: Int] = [.inbox: 0, .archive: 1, nil: 2, .sent: 3, .all: 4, .flagged: 4, .junk: 5, .trash: 6]
+        let list = try await folders().filter { $0.isSelectable && $0.specialUse != .drafts }
+        let ordered = list.sorted { (rank[$0.specialUse] ?? 2) < (rank[$1.specialUse] ?? 2) }.map(\.serverPath)
+        let order = preferring.filter(ordered.contains) + ordered.filter { !preferring.contains($0) }
+        for folder in order {
+            let hits = try? await withIMAP { c in try await c.summaries(folder: folder, uids: try await c.uids(withMessageIDs: [id], in: folder)) }
+            if let newest = hits?.max(by: { $0.uid < $1.uid }) { return newest }
+        }
+        return nil
+    }
+
     /// The whole conversation of a message: from its folder and from Sent (your replies), oldest first.
     public func conversation(of s: MessageSummary) async throws -> [MessageSummary] {
         var ids = [s.messageID].compactMap { $0 } + (s.references ?? []) + [s.inReplyTo].compactMap { $0 }

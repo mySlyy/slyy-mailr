@@ -138,6 +138,61 @@ public actor CalendarService {
         }
     }
 
+    // MARK: Tasks (VTODO)
+
+    /// Where new tasks go: the default calendar if it holds tasks, else the first writable one that does.
+    public func taskCalendar() async throws -> CalDAVCalendar? {
+        if calendarsCache.isEmpty { _ = try await calendars() }
+        if let def = try await defaultCalendar(), def.supportsTasks, !def.isReadOnly { return def }
+        return calendarsCache.first { $0.supportsTasks && !$0.isReadOnly }
+    }
+
+    /// Tasks not done yet, plus done ones due in [from, to), across the calendars that hold tasks; by due date.
+    public func tasks(from: Date, to: Date) async throws -> [CalendarTask] {
+        guard let caldav else { return [] }
+        if calendarsCache.isEmpty { _ = try await calendars() }
+        var all: [CalendarTask] = []
+        try await withThrowingTaskGroup(of: [CalendarTask].self) { group in
+            for cal in calendarsCache where cal.supportsTasks {
+                group.addTask { try await caldav.tasks(in: cal, from: from, to: to) }
+            }
+            for try await chunk in group { all += chunk }
+        }
+        return all.sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
+    }
+
+    /// Stores a new task (in its `calendarURL`, else in `taskCalendar()`); returns it with where it is stored.
+    @discardableResult
+    public func addTask(_ input: CalendarTask) async throws -> CalendarTask {
+        guard let caldav else { throw CalDAVError.discoveryFailed("no calendar server configured") }
+        var t = input
+        if t.calendarURL == nil { t.calendarURL = try await taskCalendar()?.url }
+        guard let calURL = t.calendarURL else { throw CalDAVError.discoveryFailed("no calendar that can hold tasks") }
+        let stored = try await caldav.put(ics: ICalendarWriter.object(t), uid: t.uid, calendarURL: calURL)
+        t.objectURL = stored.url
+        t.etag = stored.etag
+        return t
+    }
+
+    /// Marks a stored task done (now) or not done, keeping everything else in its object.
+    @discardableResult
+    public func setDone(_ task: CalendarTask, _ done: Bool = true) async throws -> CalendarTask {
+        guard let caldav, let url = task.objectURL else { throw CalDAVError.discoveryFailed("task not stored") }
+        let obj = try await caldav.object(at: url)
+        var t = task
+        t.isDone = done
+        t.completedAt = done ? Date() : nil
+        let stored = try await caldav.put(ics: ICalendarWriter.object(t, keeping: ICalComponent.parse(obj.ics)), uid: t.uid,
+                                          calendarURL: t.calendarURL ?? "", objectURL: url, etag: obj.etag ?? t.etag)
+        t.etag = stored.etag
+        return t
+    }
+
+    public func deleteTask(_ task: CalendarTask) async throws {
+        guard let caldav, let url = task.objectURL else { return }
+        try await caldav.delete(objectURL: url, etag: task.etag)
+    }
+
     /// Answers an invite from a mail: REPLY to the organizer and update my calendar.
     public func respond(to invite: CalendarEvent, status: ParticipationStatus, comment: String? = nil) async throws {
         guard let organizer = invite.organizer else { return }

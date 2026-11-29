@@ -268,6 +268,10 @@ struct MessageActions: View {
                                     suggestion: only.flatMap { s in parsed.flatMap { model.dateMentions(for: s, parsed: $0).first } })
             }
         }
+        // A task in the calendar to chase this mail later (one message, accounts with a calendar).
+        if list.count == 1, let only = list.first, model.hasCalendar {
+            Button("Follow up…") { model.requestFollowUp(only, parsed: parsed) }
+        }
         Menu("Move to") {
             ForEach(model.moveTargets) { f in
                 Button(f.pickerLabel) { Task { await model.move(list, to: f) } }
