@@ -558,6 +558,7 @@ final class AppModel {
     /// Forgets everything that belongs to the signed-in account (folders, lists, open message, search, selection,
     /// calendar, contacts, undo, caches), so a removed or newly activated account starts clean. App-wide settings stay.
     private func resetSession() {
+        readTimer?.cancel()
         sidebarSelection = .folder("INBOX")
         folders = []
         messages = []
@@ -1065,8 +1066,8 @@ final class AppModel {
         searchMentionIDs = []
     }
 
-    /// `markSeen: false`: shown without marking it read (the message moved to after a delete stays unread).
-    func open(_ s: MessageSummary?, markSeen: Bool = true) async {
+    /// Shows a message. An unread one becomes read only after it stayed in focus for `readAfter` (U toggles at once).
+    func open(_ s: MessageSummary?) async {
         guard let s, let mail else {
             openSummary = nil
             openMessage = nil
@@ -1088,8 +1089,9 @@ final class AppModel {
         isLoadingMessage = true
         defer { isLoadingMessage = false }
         do {
-            guard let m = try await loadBody(s, markSeen: markSeen), openSummary?.id == s.id else { return }
+            guard let m = try await loadBody(s, markSeen: false), openSummary?.id == s.id else { return }
             openMessage = m
+            markReadLater(s)
             expandedMessages.insert(s.id)
             if threaded && !sameConversation {
                 Task {
@@ -1097,7 +1099,7 @@ final class AppModel {
                     guard openSummary?.id == s.id else { return }
                     openConversation = convo
                     // Unread messages start unfolded, like the one just opened.
-                    if markSeen { for u in convo where !u.isSeen { await unfold(u, focusing: false) } }
+                    for u in convo where !u.isSeen { await unfold(u, focusing: false) }
                 }
             }
             contacts.add(m.from + m.to + m.cc)
@@ -1127,7 +1129,7 @@ final class AppModel {
         }
     }
 
-    func unfold(_ m: MessageSummary, focusing: Bool = true, markSeen: Bool = true) async {
+    func unfold(_ m: MessageSummary, focusing: Bool = true, markSeen: Bool = false) async {
         expandedMessages.insert(m.id)
         if focusing { focus(m) }
         do {
@@ -1142,6 +1144,22 @@ final class AppModel {
         // The Delete key and list actions then act on this message, not the whole conversation
         // (unless several rows are selected on purpose).
         if selectedMessageIDs.count <= 1, messages.contains(where: { $0.id == m.id }) { selectedMessageIDs = [m.id] }
+        markReadLater(m)
+    }
+
+    /// How long an unread message must stay in focus before it is marked read.
+    static let readAfter: Duration = .seconds(10)
+    @ObservationIgnored private var readTimer: Task<Void, Never>?
+
+    /// Marks `m` read once it has been the focused message for `readAfter`; focusing another one starts over.
+    private func markReadLater(_ m: MessageSummary) {
+        readTimer?.cancel()
+        guard !m.isSeen else { return }
+        readTimer = Task { [weak self] in
+            try? await Task.sleep(for: Self.readAfter)
+            guard !Task.isCancelled, let self, let s = self.openSummary, s.id == m.id, !s.isSeen else { return }
+            await self.toggleFlag("\\Seen", for: [s])
+        }
     }
 
     // MARK: Reply to a selection / one message
@@ -1188,8 +1206,8 @@ final class AppModel {
         }
         guard let mail else { return nil }
         let p = try await mail.message(s, markSeen: markSeen)
-        guard markSeen else { return p }
         conversationBodies[s.id] = p
+        guard markSeen else { return p }
         if !s.isSeen { setLocalFlag("\\Seen", on: true, ids: [s.id]) }
         return p
     }
@@ -1244,6 +1262,7 @@ final class AppModel {
 
     func toggleFlag(_ flag: String, for list: [MessageSummary]) async {
         guard let mail, !list.isEmpty else { return }
+        if flag == "\\Seen" { readTimer?.cancel() } // U decides; no automatic marking afterwards
         let on = !list.allSatisfy { $0.flags.contains(flag) }
         setLocalFlag(flag, on: on, ids: Set(list.map(\.id)))
         do { try await mail.setFlag(flag, on: on, for: list) } catch { report(error) }
@@ -1290,7 +1309,7 @@ final class AppModel {
                 openSummary = next
                 openMessage = conversationBodies[next.id]
                 if next.folder == currentFolder, selectedMessageIDs.isEmpty { selectedMessageIDs = [next.id] }
-                if openMessage == nil { Task { await unfold(next, markSeen: false) } } else { expandedMessages.insert(next.id) }
+                if openMessage == nil { Task { await unfold(next) } } else { expandedMessages.insert(next.id) }
             }
         } else if let s = openSummary, ids.contains(s.id) {
             openSummary = nil
@@ -1309,7 +1328,7 @@ final class AppModel {
         // The reader moves on to the next message of the list, shown but left unread.
         if openSummary == nil, let next {
             selectedMessageIDs = [next.id]
-            Task { await open(next, markSeen: false) }
+            Task { await open(next) }
         }
         do {
             try await mail.delete(list)
