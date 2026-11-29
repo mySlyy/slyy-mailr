@@ -854,12 +854,10 @@ struct AddressActions: View {
         Button("Write to \(address.address)") { model.compose(.to(address)) }
         Button("Video call") { model.call([address]) }
         Button("Copy address") { model.copyToClipboard(address.address) }
-        if model.hasCalendar {
-            if model.isInAddressBook(address.address) {
-                Button("In address book") {}.disabled(true)
-            } else {
-                Button("Add to address book") { Task { await model.addToAddressBook(address) } }
-            }
+        if model.isInAddressBook(address.address) {
+            Button("In address book") {}.disabled(true)
+        } else if model.hasCalendar {
+            Button("Add to address book") { Task { await model.addToAddressBook(address) } }
         }
     }
 }

@@ -6,7 +6,7 @@ import AppKit
 import UIKit
 #endif
 
-/// Contacts from the server's address books (CardDAV, read-only): a searchable list.
+/// Contacts from the server's address books (CardDAV; new ones are added from an address in a mail): a searchable list.
 /// Desktop: middle pane (the detail is ContactDetailPane); iPhone (`phone`): rows are NavigationLinks with a
 /// Contact value, so the NavigationStack around it needs `.navigationDestination(for: Contact.self)` (PhoneShell).
 struct ContactListView: View {
@@ -180,7 +180,7 @@ struct ContactDetailPane: View {
     }
 }
 
-/// A contact's details (read-only): emails with "Write mail", phones to select or copy, address, note.
+/// A contact's details (not edited in Mailr): emails with "Write mail", phones to select or copy, address, note.
 struct ContactDetailView: View {
     @Environment(AppModel.self) private var model
     let contact: Contact

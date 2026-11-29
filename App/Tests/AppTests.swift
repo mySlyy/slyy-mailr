@@ -775,6 +775,33 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.journal.leftovers().map(\.id), [d.id], "and still in the crash copy")
     }
 
+    /// CR66: without a send delay the mail takes the same way out, at once and without a Stop send row; a failed
+    /// send is reported and the mail kept, as after a delay.
+    func testSendWithoutDelayGoesOutAtOnceTheSameWay() async throws {
+        let m = AppModel.sample() // offline: every send and save fails
+        let oldDelay = m.sendDelay
+        defer { m.sendDelay = oldDelay }
+        m.sendDelay = 0
+        m.errorMessage = nil
+        var d = ComposeDraft()
+        d.to = "jan@example.com"
+        d.subject = "Sofort"
+        d.accountID = m.account?.id
+        m.queueSend(d)
+        XCTAssertTrue(m.pendingSends.isEmpty, "no delay: no row to stop")
+        for _ in 0..<100 where m.composeDraft == nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertNotNil(m.errorMessage, "the failed send is reported")
+        XCTAssertEqual(m.composeDraft?.id, d.id, "Drafts can't take it either: back in the writer")
+    }
+
+    /// CR68: Sent, Trash and Archive show no number, whatever they hold.
+    func testNumberlessFoldersShowNoCount() {
+        let folders = SpecialUse.allCases.map { countsFolder($0.rawValue, $0, unseen: 2) }
+        let m = AppModel.offline(account: nil, folders: folders)
+        let none = folders.filter { m.sidebarCount($0) == 0 }.map(\.specialUse)
+        XCTAssertEqual(Set(none), AppModel.numberless)
+    }
+
     /// CR52: one row per waiting mail; Stop send stops exactly that one.
     func testStopSendStopsTheMailOfItsRow() async {
         let m = AppModel.sample()
