@@ -11,6 +11,7 @@ struct SingleMessage: Codable, Hashable {
 /// With `single`, just that one message.
 struct ThreadWindow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     let summary: MessageSummary
     var single = false
     @State private var messages: [MessageSummary] = []
@@ -26,6 +27,13 @@ struct ThreadWindow: View {
         model.compose(kind)
         draft = model.composeDraft
         model.composeDraft = nil
+    }
+
+    /// What Flag, Archive and Trash act on: the conversation's mail, without my copies in Sent (unless that is all).
+    var targets: [MessageSummary] {
+        let sent = model.folders.first { $0.specialUse == .sent }?.serverPath
+        let own = messages.filter { $0.folder != sent }
+        return own.isEmpty ? messages : own
     }
 
     var latest: ParsedMessage? { messages.last.flatMap { bodies[$0.id] } }
@@ -61,10 +69,22 @@ struct ThreadWindow: View {
                             Text("\(messages.count) messages").font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.leading, 6)
                         }
                         Spacer(minLength: 16)
-                        ReplyButtons(shortcuts: true) { k in if let m = latestQuoted { compose(.answer(k, m)) } }
-                            .buttonStyle(.slyyOutline)
-                            .disabled(latest == nil)
                     }
+                    // The same actions as the reader: Reply · Reply all · Forward (newest message), then read/unread (U),
+                    // Flag, Archive, Move to Trash (⌘⌫) for the whole conversation, as on its row in the list.
+                    HStack(spacing: 4) {
+                        ReplyButtons(shortcuts: true) { k in if let m = latestQuoted { compose(.answer(k, m)) } }
+                            .disabled(latest == nil)
+                        Spacer(minLength: 16)
+                        MessageListActions(list: targets, trashShortcut: KeyboardShortcut(.delete, modifiers: .command),
+                                           flagged: { flag, on in
+                                               for i in messages.indices where targets.contains(where: { $0.id == messages[i].id }) {
+                                                   if on { messages[i].flags.insert(flag) } else { messages[i].flags.remove(flag) }
+                                               }
+                                           }, gone: { dismiss() })
+                            .disabled(messages.isEmpty)
+                    }
+                    .buttonStyle(.slyyOutline)
                     if loading {
                         ProgressView().controlSize(.small)
                     }
