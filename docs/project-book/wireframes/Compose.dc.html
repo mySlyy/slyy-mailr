@@ -20,8 +20,15 @@ button,input,textarea{font-family:inherit}
     <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2; flex-wrap: wrap;">
       <a href="Main.dc.html" style="padding: 7px 10px; color: #0a0a0a; text-decoration: none; border: 1px solid #e2e2e2;">Cancel</a>
       <strong style="flex: 1; text-align: center; font-size: 15px;">Re: Angebot Wärmepumpe</strong>
-      <button type="button" aria-label="Attach file" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg></button>
-      <button type="button" onClick="{{ addVideo }}" style="height: 36px; padding: 0 12px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg>Add video link</button>
+      <span role="tablist" aria-label="Writer mode" style="display: inline-flex; border: 1px solid #e2e2e2;">
+        <button type="button" role="tab" aria-selected="{{ writing }}" onClick="{{ showWrite }}" style="height: 34px; padding: 0 12px; border: none; cursor: pointer; background: {{ writeBg }}; color: {{ writeFg }}; font-weight: 600;">Write</button>
+        <button type="button" role="tab" aria-selected="{{ previewing }}" onClick="{{ showPreview }}" title="Preview: how the recipient sees it (⇧⌘P)" style="height: 34px; padding: 0 12px; border: none; border-left: 1px solid #e2e2e2; cursor: pointer; background: {{ previewBg }}; color: {{ previewFg }}; font-weight: 600;">Preview</button>
+      </span>
+      <button type="button" aria-label="Attach file" title="Attach file" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg></button>
+      <button type="button" aria-label="Insert link" title="Insert link (⌘K)" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg></button>
+      <button type="button" aria-label="Insert booking link" title="Insert booking link: the recipient picks a time with you" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></button>
+      <button type="button" onClick="{{ addVideo }}" aria-label="Add video link" title="Add video link" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></button>
+      <button type="button" aria-label="Add meeting invitation" title="Add meeting invitation" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="16" height="15"/><path d="M3 10h16M8 3v4M14 3v4"/><circle cx="18" cy="18" r="4" fill="#fff"/><path d="M18 16v4M16 18h4"/></svg></button>
       <a href="Main.dc.html" style="height: 36px; padding: 0 16px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-8-8 18-2-8z"/></svg>Send</a>
     </div>
 
@@ -53,27 +60,55 @@ button,input,textarea{font-family:inherit}
           <button type="button" onClick="{{ removeVideo }}" style="height: 32px; padding: 0 10px; border: 1px solid #a3a3a3; background: #ffffff; cursor: pointer;">Remove</button>
         </div>
       </sc-if>
-      <p style="margin: 0;">Hallo Herr Schott,</p>
-      <p style="margin: 0;">anbei das überarbeitete Angebot. Wollen wir die Details morgen kurz per Video besprechen?</p>
-      <p style="margin: 0; color: #5c5c5c; white-space: pre-line;">--
+      <sc-if value="{{ writing }}" hint-placeholder-val="{{ true }}">
+        <div aria-label="Message text (Markdown)" style="white-space: pre-wrap; outline: 1px dashed transparent;">Hallo Herr Schott,
+
+anbei das **überarbeitete Angebot**. Neu sind:
+
+- Montage und Inbetriebnahme
+- _5 Jahre_ Wartung
+
+Wollen wir die Details kurz besprechen? [Termin buchen](https://meetly.rocket.re-cloud.io/anna)
+
+<span style="color: #5c5c5c;">--
+Anna Weber · Slyy</span></div>
+        <span style="font-size: 12px; color: #5c5c5c;">Markdown: **bold**, _italic_, - lists, # headings, [text](link). Sent as formatted mail; the plain-text part keeps what you typed.</span>
+      </sc-if>
+      <sc-if value="{{ previewing }}" hint-placeholder-val="{{ false }}">
+        <div aria-label="Preview as the recipient sees it" style="border-left: 3px solid #2b3bff; padding-left: 12px;">
+          <p style="margin: 0 0 10px;">Hallo Herr Schott,</p>
+          <p style="margin: 0 0 6px;">anbei das <strong>überarbeitete Angebot</strong>. Neu sind:</p>
+          <ul style="margin: 0 0 10px; padding-left: 20px;"><li>Montage und Inbetriebnahme</li><li><em>5 Jahre</em> Wartung</li></ul>
+          <p style="margin: 0 0 10px;">Wollen wir die Details kurz besprechen? <a href="#">Termin buchen</a></p>
+          <p style="margin: 0; color: #5c5c5c; white-space: pre-line;">--
 Anna Weber · Slyy</p>
+        </div>
+        <span style="font-size: 12px; color: #5c5c5c;">Preview, read-only. Click Write (or ⇧⌘P) to edit.</span>
+      </sc-if>
       <blockquote style="margin: 8px 0 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 25 Nov 2026, Jürgen Schott wrote:<br>Können Sie das Angebot um die Montage ergänzen?</blockquote>
     </div>
     <div style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
       <span>Draft saved to Drafts · 09:52</span>
-      <span>Sent from anna@slyy.ai via smtp.slyy.ai · TLS</span>
     </div>
   </div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { video: true }; }
+  constructor(props) { super(props); this.state = { video: true, preview: false }; }
   renderVals() {
     return {
       hasVideo: this.state.video,
       addVideo: () => this.setState({ video: true }),
-      removeVideo: () => this.setState({ video: false })
+      removeVideo: () => this.setState({ video: false }),
+      writing: !this.state.preview,
+      previewing: this.state.preview,
+      showWrite: () => this.setState({ preview: false }),
+      showPreview: () => this.setState({ preview: true }),
+      writeBg: this.state.preview ? '#ffffff' : '#0a0a0a',
+      writeFg: this.state.preview ? '#0a0a0a' : '#ffffff',
+      previewBg: this.state.preview ? '#0a0a0a' : '#ffffff',
+      previewFg: this.state.preview ? '#ffffff' : '#0a0a0a'
     };
   }
 }
