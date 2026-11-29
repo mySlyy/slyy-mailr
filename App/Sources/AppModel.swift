@@ -126,12 +126,21 @@ struct ComposeDraft: Identifiable, Codable {
         }
     }
 
-    /// What the user can change, without the signature block: equal keys mean nothing was written.
+    /// Everything the user can change (quote and sender included): equal fingerprints mean nothing changed.
+    /// The one "changed?" test for autosave, the crash journal and (via `contentKey`) closing without asking.
+    var fingerprint: String { key(body: body) }
+
+    /// The fingerprint without the signature block: equal keys mean nothing was written.
     func contentKey(signature: String) -> String {
         var text = body
         if !signature.isEmpty { text = text.replacingOccurrences(of: Self.signatureDelimiter + signature, with: "") }
-        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [to, cc, bcc, subject, text, attachments.map(\.filename).joined(separator: "/"), videoURL?.absoluteString ?? "", meeting.map(Self.meetingKey) ?? ""].joined(separator: "\u{1F}")
+        return key(body: text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func key(body: String) -> String {
+        let files = attachments.map { "\($0.filename):\($0.data.count)" }.joined(separator: "/")
+        return [to, cc, bcc, subject, body, quoted, from?.email ?? "", accountID?.uuidString ?? "", files,
+                videoURL?.absoluteString ?? "", meeting.map(Self.meetingKey) ?? ""].joined(separator: "\u{1F}")
     }
 
     static func meetingKey(_ m: MeetingInvite) -> String {

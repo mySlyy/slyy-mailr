@@ -39,6 +39,28 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNotEqual(addressed.contentKey(signature: sig), opened)
     }
 
+    /// One "changed?" test (CR51): the quote, the sender and attachment contents count; the signature alone doesn't.
+    func testDraftFingerprintCoversQuoteSenderAndAttachments() {
+        let sig = "Anna"
+        var d = ComposeDraft()
+        d.body = ComposeDraft.signatureBlock(sig)
+        d.quoted = "\n\n> Original"
+        d.from = SenderIdentity(email: "anna@slyy.ai")
+        let opened = d.contentKey(signature: sig)
+        XCTAssertEqual(d.contentKey(signature: sig), opened, "signature-only body: untouched")
+        var quoteEdited = d
+        quoteEdited.quoted = "\n\n> Original, trimmed"
+        XCTAssertNotEqual(quoteEdited.contentKey(signature: sig), opened, "editing only the quote is a change")
+        XCTAssertNotEqual(quoteEdited.fingerprint, d.fingerprint)
+        var otherSender = d
+        otherSender.from = SenderIdentity(email: "info@slyy.ai")
+        XCTAssertNotEqual(otherSender.fingerprint, d.fingerprint, "a From change is saved")
+        var a = d, b = d
+        a.attachments = [OutgoingAttachment(filename: "x.pdf", mimeType: "application/pdf", data: Data([1]))]
+        b.attachments = [OutgoingAttachment(filename: "y.pdf", mimeType: "application/pdf", data: Data([1]))]
+        XCTAssertNotEqual(a.fingerprint, b.fingerprint, "a replaced attachment is a change")
+    }
+
     func testComposeAddsVideoLinkAndKeepsBccOutOfHeaders() {
         var d = ComposeDraft()
         d.to = "\"Schott, Jürgen\" <j@schott.de>, bob@slyy.ai"
