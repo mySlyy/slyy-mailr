@@ -48,6 +48,9 @@ public enum MessageThreads {
         return out
     }
 
+    /// "Re[2]:" / "Re(2):", compiled once.
+    private static let numberedReply = try! NSRegularExpression(pattern: #"^(re|aw)\s*[\[\(]\d+[\]\)]\s*:\s*"#, options: .caseInsensitive)
+
     /// "Re: AW: Fwd: Angebot" → "Angebot"
     public static func baseSubject(_ subject: String) -> String {
         var s = subject.trimmingCharacters(in: .whitespaces)
@@ -60,7 +63,7 @@ public enum MessageThreads {
                 changed = true
             }
             // "Re[2]:" / "Re(2):"
-            if let m = s.range(of: #"^(re|aw)\s*[\[\(]\d+[\]\)]\s*:\s*"#, options: [.regularExpression, .caseInsensitive]) {
+            if let m = numberedReply.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)).flatMap({ Range($0.range, in: s) }) {
                 s.removeSubrange(m)
                 changed = true
             }
@@ -118,10 +121,11 @@ public enum MessageThreads {
         // Subject fallback for replies that carry no threading headers.
         var bySubject: [String: String] = [:]
         for m in messages.sorted(by: { $0.date < $1.date }) {
-            let base = baseSubject(m.subject).lowercased()
+            let stripped = baseSubject(m.subject)
+            let base = stripped.lowercased()
             guard !base.isEmpty else { continue }
             let k = key(m)
-            let isReply = m.subject.count != baseSubject(m.subject).count
+            let isReply = m.subject.count != stripped.count
             let hasHeaders = !(m.references ?? []).isEmpty || m.inReplyTo != nil
             if let existing = bySubject[base], isReply && !hasHeaders {
                 union(k, existing)

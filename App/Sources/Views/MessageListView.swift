@@ -83,14 +83,15 @@ struct MessageListView: View {
                 LazyVStack(spacing: 0) {
                     if model.showsThreads {
                         ForEach(model.threads) { t in
+                            let list = targets(t)
                             ThreadRow(thread: t, me: model.account?.email, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
                                       selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
                                       expanded: model.expandedThreads.contains(t.id), onToggle: { model.toggleThread(t.id) })
                                 .contentShape(Rectangle())
                                 .onTapGesture { select(t.latest) }
                                 .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(t.latest) })
-                                .draggable(MailDrag.payload(targets(t))) { MailDragTag(count: targets(t).count) }
-                                .contextMenu { MessageMenu(list: targets(t)) }
+                                .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
+                                .contextMenu { MessageMenu(list: list) }
                             if t.count > 1 && model.expandedThreads.contains(t.id) {
                                 ForEach(t.messages.reversed()) { m in
                                     ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id))
@@ -103,14 +104,16 @@ struct MessageListView: View {
                             }
                         }
                     } else {
+                        let mentionID = model.firstMentionID
                         ForEach(model.messages) { m in
-                            if m.id == model.firstMentionID { MentionsDivider() }
+                            let list = targets(m)
+                            if m.id == mentionID { MentionsDivider() }
                             MessageRow(message: m, showRecipients: isSentLike, selected: model.selectedMessageIDs.contains(m.id))
                                 .contentShape(Rectangle())
                                 .onTapGesture { select(m) }
                                 .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
-                                .draggable(MailDrag.payload(targets(m))) { MailDragTag(count: targets(m).count) }
-                                .contextMenu { MessageMenu(list: targets(m)) }
+                                .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
+                                .contextMenu { MessageMenu(list: list) }
                         }
                     }
                     if model.canLoadMore {
@@ -488,8 +491,9 @@ struct PhoneInboxView: View {
                         .tag(t.id)
                     }
                 } else {
+                    let mentionID = model.firstMentionID
                     ForEach(model.messages) { m in
-                        if m.id == model.firstMentionID { MentionsDivider().listRowSeparator(.hidden) }
+                        if m.id == mentionID { MentionsDivider().listRowSeparator(.hidden) }
                         NavigationLink(value: m) {
                             MessageRow(message: m, showRecipients: false, phone: true)
                         }

@@ -141,7 +141,7 @@ public enum AssistantContext: Sendable {
         case let .reading(from, to, cc, date, subject, text, me, thread):
             var s = "The user (\(me)) is reading this mail.\nFrom: \(from)\nTo: \(to)\n"
             if !cc.isEmpty { s += "Cc: \(cc)\n" }
-            if let date { s += "Date: \(ISO8601DateFormatter().string(from: date))\n" }
+            if let date { s += "Date: \(MailAssistant.iso.string(from: date))\n" }
             s += "Subject: \(subject)\n\n\(String(text.prefix(limit)))\n"
             if !thread.isEmpty { s += "\nEarlier messages of this conversation, oldest first:\n\(String(thread.prefix(limit)))\n" }
             return s
@@ -164,6 +164,13 @@ public struct MailAssistant: Sendable {
     /// Tool output given back to the model is cut at this many characters.
     public static let toolResultLimit = 20_000
     static let searchLimit = 15
+    /// Built once (formatters are expensive); only read from after creation, which is thread-safe.
+    static let iso = ISO8601DateFormatter()
+    static let isoParsers = [ISO8601DateFormatter.Options.withInternetDateTime, [.withInternetDateTime, .withFractionalSeconds]].map { opts in
+        let f = ISO8601DateFormatter()
+        f.formatOptions = opts
+        return f
+    }
 
     public let client: HavenClient
     public var mailbox: MailboxAccess?
@@ -341,7 +348,7 @@ public struct MailAssistant: Sendable {
                             n = refs.count
                             emit(.source(n, h))
                         }
-                        lines.append("[\(n)] \(ISO8601DateFormatter().string(from: h.date)) · from \(h.from.first?.headerValue ?? "?") · to \(h.to.map(\.address).joined(separator: ", ")) · \(h.subject)")
+                        lines.append("[\(n)] \(Self.iso.string(from: h.date)) · from \(h.from.first?.headerValue ?? "?") · to \(h.to.map(\.address).joined(separator: ", ")) · \(h.subject)")
                     }
                     emit(.step("mail · searched “\(q)”, \(hits.count) \(hits.count == 1 ? "hit" : "hits")"))
                     result = lines.isEmpty ? "No mail found." : lines.joined(separator: "\n")
@@ -354,7 +361,7 @@ public struct MailAssistant: Sendable {
                     let m = refs[n - 1]
                     let body = (try? await mailbox.plainText(of: m)) ?? ""
                     emit(.step("mail · read [\(n)] \(m.subject)"))
-                    result = String("[\(n)] From: \(m.from.first?.headerValue ?? "")\nTo: \(m.to.map(\.headerValue).joined(separator: ", "))\nDate: \(ISO8601DateFormatter().string(from: m.date))\nSubject: \(m.subject)\n\n\(body)".prefix(Self.toolResultLimit))
+                    result = String("[\(n)] From: \(m.from.first?.headerValue ?? "")\nTo: \(m.to.map(\.headerValue).joined(separator: ", "))\nDate: \(Self.iso.string(from: m.date))\nSubject: \(m.subject)\n\n\(body)".prefix(Self.toolResultLimit))
                 default:
                     if writableNames.contains(call.name) {
                         // Not offered, but refuse explicitly if a model tries anyway.
@@ -401,9 +408,7 @@ public struct MailAssistant: Sendable {
 
     static func date(_ s: String?, timeZone: TimeZone) -> (Date, Bool)? {
         guard let s = s?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return nil }
-        for opts in [ISO8601DateFormatter.Options.withInternetDateTime, [.withInternetDateTime, .withFractionalSeconds]] {
-            let f = ISO8601DateFormatter()
-            f.formatOptions = opts
+        for f in isoParsers {
             if let d = f.date(from: s) { return (d, false) }
         }
         // Local time without offset: "2026-12-01T10:00" / "2026-12-01T10:00:00".

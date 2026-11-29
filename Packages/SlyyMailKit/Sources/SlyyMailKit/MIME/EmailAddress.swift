@@ -114,21 +114,28 @@ public enum RFC822Date {
         return df
     }
 
+    /// Built once: a DateFormatter is expensive and parse runs per FETCH line and per parsed message.
+    /// Parsing with a shared, unmodified formatter is thread-safe.
+    private static let parsers = formats.map(formatter)
+    /// `format` changes the time zone per call, so it is used under a lock.
+    private static let writer = formatter("EEE, dd MMM yyyy HH:mm:ss Z")
+    private static let writerLock = NSLock()
+
     public static func parse(_ raw: String) -> Date? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         // Drop trailing comments like "(CET)".
         if let p = s.firstIndex(of: "(") { s = String(s[..<p]).trimmingCharacters(in: .whitespaces) }
         s = s.replacingOccurrences(of: "  ", with: " ")
-        for f in formats {
-            if let d = formatter(f).date(from: s) { return d }
+        for f in parsers {
+            if let d = f.date(from: s) { return d }
         }
         return nil
     }
 
     public static func format(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let df = formatter("EEE, dd MMM yyyy HH:mm:ss Z")
-        df.timeZone = timeZone
-        return df.string(from: date)
+        writerLock.lock(); defer { writerLock.unlock() }
+        writer.timeZone = timeZone
+        return writer.string(from: date)
     }
 }
 
