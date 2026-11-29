@@ -1136,7 +1136,7 @@ final class AppModel {
         guard let mail, let f = folders.first(where: { $0.serverPath == folder }),
               force || countAdjust[folder]?.unseenAt != f.unseen else { return }
         guard f.unseen > 0 else { noteUnread(folder, hidden: 0); return }
-        guard let raw = try? await mail.unread(in: folder) else { return }
+        guard let raw = try? await mail.unread(in: folder), mail === self.mail else { return } // not into another account's folder of the same name
         noteUnread(folder, hidden: raw.count - unreadShown(raw).count)
     }
 
@@ -1159,6 +1159,7 @@ final class AppModel {
             guard mail === self.mail else { return } // switched accounts meanwhile: these folders are not shown any more
             if f.specialUse == .drafts {
                 guard countAdjust[f.serverPath] == nil, f.total > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
+                guard mail === self.mail else { return } // the Drafts of the account left: same path, other folder
                 learnTotal(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
             } else if ![.sent, .trash, .archive].contains(f.specialUse) {
                 await learnUnread(f.serverPath)
