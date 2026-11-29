@@ -956,7 +956,7 @@ final class AppModel {
         }
         if let f = try? await service.folders() {
             // The temporary service has no list, so no adjusted counts: its raw number is the best there is.
-            if temporary { setBadge(f.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0) } else { applyFolders(f) }
+            if temporary { setBadge(f.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0) } else if service === mail { applyFolders(f) }
         }
         if temporary { await service.disconnect() }
     }
@@ -1132,6 +1132,7 @@ final class AppModel {
     private func learnOtherFolderCounts() async {
         guard let mail else { return }
         for f in folders where f.isSelectable && f.serverPath != currentFolder {
+            guard mail === self.mail else { return } // switched accounts meanwhile: these folders are not shown any more
             if f.specialUse == .drafts {
                 guard countAdjust[f.serverPath] == nil, f.total > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
                 learnTotal(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
@@ -1679,9 +1680,13 @@ final class AppModel {
     }
 
     /// Reloads the folder list from the server (see applyFolders).
+    /// A list that arrives after the shown account changed (a slow server, a calendar load in between) is dropped:
+    /// it belongs to the account left and would replace the new account's folders.
     func reloadFolders() async throws {
-        guard let mail else { return }
-        applyFolders(try await mail.folders())
+        guard let service = mail else { return }
+        let list = try await service.folders()
+        guard service === mail else { return }
+        applyFolders(list)
     }
 
     /// New folder list: forgets the count adjustments of folders that are gone and updates the badge.
