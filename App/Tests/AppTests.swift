@@ -404,6 +404,22 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.countAdjust["INBOX"]?.unseen, 1)
         XCTAssertEqual(m.inboxUnread, 2)
     }
+
+    /// CR32: every "Move to" menu lists the same folders (not the open one, not \Noselect) under one label:
+    /// the name, the path only for a nested folder. CR43: one mapping from Reply / Reply all / Forward to the writer.
+    func testMoveTargetsAndReplyKinds() throws {
+        let parent = IMAPFolder(path: "Projects", serverPath: "Projects", name: "Projects", delimiter: "/", flags: ["\\Noselect"], specialUse: nil, unseen: 0, total: 0)
+        let nested = IMAPFolder(path: "Projects/Haven", serverPath: "Projects/Haven", name: "Haven", delimiter: "/", flags: [], specialUse: nil, unseen: 0, total: 0)
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0), countsFolder("Sent", .sent, unseen: 0), parent, nested])
+        m.sidebarSelection = .folder("INBOX")
+        XCTAssertEqual(m.moveTargets.map(\.serverPath), ["Sent", "Projects/Haven"])
+        XCTAssertEqual(m.moveTargets.map(\.pickerLabel), ["Sent", "Projects/Haven"])
+        XCTAssertEqual(countsFolder("Archive", .archive, unseen: 0).pickerLabel, "Archive")
+
+        let p = try XCTUnwrap(AppModel.sample().openMessage)
+        guard case .reply = ComposeKind.answer(.reply, p), case .replyAll = ComposeKind.answer(.replyAll, p),
+              case .forward = ComposeKind.answer(.forward, p) else { return XCTFail("wrong compose kind") }
+    }
 }
 
 #if os(macOS)

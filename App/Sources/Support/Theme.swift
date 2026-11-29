@@ -330,3 +330,32 @@ extension View {
         overlay(Rectangle().stroke(color, lineWidth: 1))
     }
 }
+
+/// Square icon button with a hairline: the writer toolbar (34 pt) and Meet now on the phone (44 pt).
+struct IconOutlineButton: View {
+    let icon: String
+    let label: LocalizedStringKey
+    var tooltip: LocalizedStringKey? = nil
+    var size: CGFloat = 34
+    var shortcut: KeyboardShortcut? = nil
+    let action: () -> Void
+
+    /// The outlined icon alone (a Menu's label).
+    static func outline(_ name: String, size: CGFloat = 34) -> some View { Image(systemName: name).frame(width: size, height: size).hairlineBorder() }
+
+    var body: some View {
+        Button(action: action) { Self.outline(icon, size: size) }
+            .buttonStyle(.plain)
+            .keyboardShortcut(shortcut)
+            .help(tooltip ?? label)
+            .accessibilityLabel(label)
+    }
+}
+
+/// An invisible button only there for its keyboard shortcut (nil: none right now, e.g. while typing in a field).
+@MainActor
+func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, action: @escaping () -> Void) -> some View {
+    Button(title, action: action)
+        .keyboardShortcut(shortcut)
+        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+}

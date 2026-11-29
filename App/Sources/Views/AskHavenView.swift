@@ -199,11 +199,7 @@ struct AskHavenBar: View {
                     #endif
                 }
                 // ⌘J focuses the bar from anywhere in the window.
-                Button("") { focused = true }
-                    .keyboardShortcut("j", modifiers: .command)
-                    .frame(width: 0, height: 0)
-                    .opacity(0)
-                    .accessibilityHidden(true)
+                hiddenShortcut("", KeyboardShortcut("j", modifiers: .command)) { focused = true }
             }
         }
         .padding(.horizontal, 16)

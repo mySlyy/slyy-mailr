@@ -108,19 +108,11 @@ struct MessageDetailView: View {
         // Several messages selected in the list (⌘A, ⌘/⇧-click): these act on all of them, as the list's menu does.
         let list = model.actionTargets(for: s)
         return HStack(spacing: 4) {
-            // Selected text in the mail: only that is quoted / forwarded.
-            Button("Reply") { model.compose(.reply(model.quoted(m, id: s.id))) }
-                .keyboardShortcut("r", modifiers: [.command])
-            // ⇧⌘R as in Apple Mail (⌘A selects all mail in the list).
-            Button("Reply all") { model.compose(.replyAll(model.quoted(m, id: s.id))) }
-                .keyboardShortcut("r", modifiers: [.command, .shift])
-            Button("Forward") { model.compose(.forward(model.quoted(m, id: s.id))) }
-                .keyboardShortcut("f", modifiers: .command)
+            // Selected text in the mail: only that is quoted / forwarded. ⌘R, ⇧⌘R, ⌘F.
+            ReplyButtons(shortcuts: true) { model.compose(.answer($0, model.quoted(m, id: s.id))) }
             Spacer()
             // U (no modifier, not while typing): read ↔ unread for the current message, or the selected ones.
-            Button(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read") { Task { await model.toggleFlag("\\Seen", for: list) } }
-            .keyboardShortcut(model.typingInField ? nil : KeyboardShortcut("u", modifiers: []))
-            .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            hiddenShortcut(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read", model.typingInField ? nil : KeyboardShortcut("u", modifiers: [])) { Task { await model.toggleFlag("\\Seen", for: list) } }
             if list.contains(where: model.isInJunk) {
                 Button("Not Junk") { Task { await model.notJunk(list) } }
             }
@@ -145,11 +137,7 @@ struct MessageDetailView: View {
 
     func phoneReplyBar(_ m: ParsedMessage) -> some View {
         HStack(spacing: 8) {
-            Button("Reply") { model.compose(.reply(model.quoted(m, id: model.openSummary?.id))) }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 44))
-            Button("Reply all") { model.compose(.replyAll(model.quoted(m, id: model.openSummary?.id))) }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 44))
-            Button("Forward") { model.compose(.forward(model.quoted(m, id: model.openSummary?.id))) }
+            ReplyButtons { model.compose(.answer($0, model.quoted(m, id: model.openSummary?.id))) }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 44))
             if model.havenState == .connected {
                 Button { askSheet = true } label: {
@@ -656,9 +644,7 @@ struct MessageBodyBlock: View {
             onSelection: { text in model.setQuoteSelection(text, for: summary.id) })
             .frame(height: height ?? initialHeight)
             HStack(spacing: 6) {
-                Button("Reply") { onCompose(.reply(model.quoted(parsed, id: summary.id))) }
-                Button("Reply all") { onCompose(.replyAll(model.quoted(parsed, id: summary.id))) }
-                Button("Forward") { onCompose(.forward(model.quoted(parsed, id: summary.id))) }
+                ReplyButtons { onCompose(.answer($0, model.quoted(parsed, id: summary.id))) }
             }
             .buttonStyle(SlyyOutlineButtonStyle(height: 30))
         }
@@ -680,9 +666,7 @@ struct MessageMoreMenu: View {
 
     var body: some View {
         Menu {
-            Button("Reply") { answer(.reply) }
-            Button("Reply all") { answer(.replyAll) }
-            Button("Forward") { answer(.forward) }
+            ReplyButtons(answer: answer)
             // The other actions in the main window only (the snooze picker is shown there).
             if onCompose == nil {
                 Divider()
@@ -711,13 +695,7 @@ struct MessageMoreMenu: View {
             var loaded = parsed
             if loaded == nil { loaded = await model.body(of: summary) }
             guard let p = loaded else { return }
-            let q = model.quoted(p, id: summary.id)
-            let k: ComposeKind
-            switch kind {
-            case .reply: k = .reply(q)
-            case .replyAll: k = .replyAll(q)
-            case .forward: k = .forward(q)
-            }
+            let k = ComposeKind.answer(kind, model.quoted(p, id: summary.id))
             if let onCompose {
                 onCompose(k)
             } else {
@@ -725,6 +703,26 @@ struct MessageMoreMenu: View {
                 model.compose(k)
             }
         }
+    }
+}
+
+/// Reply · Reply all · Forward. `shortcuts` (⌘R, ⇧⌘R as in Apple Mail, ⌘F): only the main window's action bar and the thread window.
+struct ReplyButtons: View {
+    var shortcuts = false
+    let answer: (ReplyKind) -> Void
+
+    var body: some View {
+        Button("Reply") { answer(.reply) }.keyboardShortcut(key("r", .command))
+        Button("Reply all") { answer(.replyAll) }.keyboardShortcut(key("r", [.command, .shift]))
+        Button("Forward") { answer(.forward) }.keyboardShortcut(key("f", .command))
+    }
+
+    func key(_ k: KeyEquivalent, _ m: EventModifiers) -> KeyboardShortcut? { shortcuts ? KeyboardShortcut(k, modifiers: m) : nil }
+}
+
+extension ComposeKind {
+    static func answer(_ kind: ReplyKind, _ m: ParsedMessage) -> ComposeKind {
+        kind == .reply ? .reply(m) : kind == .replyAll ? .replyAll(m) : .forward(m)
     }
 }
 

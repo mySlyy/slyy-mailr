@@ -222,10 +222,7 @@ struct ComposeView: View {
     /// Pastes my booking link (Settings → Calendar → Booking Link) where the cursor is in my text, else at its end.
     /// Icon: a person with a clock (the recipient picks a time with me), unlike the calendar icon of the invitation.
     func bookingButton(_ link: String) -> some View {
-        Button { paste(link) } label: { Image(systemName: "person.badge.clock").frame(width: 34, height: 34).hairlineBorder() }
-            .buttonStyle(.plain)
-            .help("Insert booking link: the recipient picks a time with you")
-            .accessibilityLabel("Insert booking link")
+        IconOutlineButton(icon: "person.badge.clock", label: "Insert booking link", tooltip: "Insert booking link: the recipient picks a time with you") { paste(link) }
     }
 
     func paste(_ text: String) {
@@ -247,11 +244,7 @@ struct ComposeView: View {
 
     /// ⌘K: insert a link at the cursor (replacing the selected text, which becomes the link's text).
     var linkButton: some View {
-        Button { startLink() } label: { Image(systemName: "link").frame(width: 34, height: 34).hairlineBorder() }
-            .buttonStyle(.plain)
-            .keyboardShortcut("k", modifiers: .command)
-            .help("Insert link (⌘K)")
-            .accessibilityLabel("Insert link")
+        IconOutlineButton(icon: "link", label: "Insert link", tooltip: "Insert link (⌘K)", shortcut: KeyboardShortcut("k", modifiers: .command)) { startLink() }
             .popover(isPresented: $linkSheet, arrowEdge: .bottom) {
                 LinkPrompt(text: $linkText, url: $linkURL, onSelection: linkOnSelection, onInsert: insertLink, onCancel: { linkSheet = false })
             }
@@ -308,13 +301,11 @@ struct ComposeView: View {
             }
             Button { importing = true } label: { Label("Files", systemImage: "folder") }
         } label: {
-            Image(systemName: SlyyIcon.attach).frame(width: 34, height: 34).hairlineBorder()
+            IconOutlineButton.outline(SlyyIcon.attach)
         }
         .accessibilityLabel("Attach")
         #else
-        Button { importing = true } label: { Image(systemName: SlyyIcon.attach).frame(width: 34, height: 34).hairlineBorder() }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Attach file")
+        IconOutlineButton(icon: SlyyIcon.attach, label: "Attach file") { importing = true }
         #endif
     }
 
@@ -330,16 +321,10 @@ struct ComposeView: View {
             attachButton
             linkButton
             if let booking = model.account?.bookingURL, !booking.isEmpty { bookingButton(booking) }
-            Button { addVideo() } label: { Image(systemName: SlyyIcon.video).frame(width: 34, height: 34).hairlineBorder() }
-                .buttonStyle(.plain)
+            IconOutlineButton(icon: SlyyIcon.video, label: "Add video link") { addVideo() }
                 .disabled(draft.videoURL != nil || draft.meeting?.videoURL != nil)
-                .help("Add video link")
-                .accessibilityLabel("Add video link")
             if model.hasCalendar {
-                Button { editingMeeting = true } label: { Image(systemName: "calendar.badge.plus").frame(width: 34, height: 34).hairlineBorder() }
-                    .buttonStyle(.plain)
-                    .help("Add meeting invitation")
-                    .accessibilityLabel("Add meeting invitation")
+                IconOutlineButton(icon: "calendar.badge.plus", label: "Add meeting invitation") { editingMeeting = true }
                     .popover(isPresented: $editingMeeting, arrowEdge: .bottom) {
                         MeetingEditor(
                             meeting: draft.meeting ?? newMeeting(),

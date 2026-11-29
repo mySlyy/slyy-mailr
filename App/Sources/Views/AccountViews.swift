@@ -397,11 +397,7 @@ struct SettingsView: View {
                     .keyboardShortcut(.cancelAction) // Esc
                 #else
                 // iPad with a keyboard: Esc closes Settings when it is shown as a sheet.
-                Button("") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .frame(width: 0, height: 0)
-                    .opacity(0)
-                    .accessibilityHidden(true)
+                hiddenShortcut("", KeyboardShortcut.cancelAction) { dismiss() }
                 #endif
             }
             .padding(.horizontal, 32)
