@@ -326,7 +326,7 @@ struct ContactDetailView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(threads) { t in
-                            ThreadRow(thread: t, me: model.account?.email, mine: model.account?.myAddresses ?? [], phone: phone)
+                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: phone)
                                 .contentShape(Rectangle())
                                 #if os(macOS)
                                 .onTapGesture(count: 2) { openWindow(value: t.latest) }

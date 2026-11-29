@@ -90,7 +90,7 @@ struct MessageListView: View {
                     if model.showsThreads {
                         ForEach(model.threads) { t in
                             let list = targets(t)
-                            ThreadRow(thread: t, me: model.account?.email, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
+                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
                                       selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
                                       expanded: model.expandedThreads.contains(t.id), onToggle: { model.toggleThread(t.id) })
                                 .contentShape(Rectangle())
@@ -537,7 +537,7 @@ struct PhoneInboxView: View {
                 if model.showsThreads {
                     ForEach(model.threads) { t in
                         NavigationLink(value: t.latest) {
-                            ThreadRow(thread: t, me: model.account?.email, mine: model.account?.myAddresses ?? [], phone: true)
+                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: true)
                         }
                         .modifier(PhoneRow(list: model.actionable(t.messages)))
                         .tag(t.id)
@@ -592,7 +592,6 @@ struct PhoneInboxView: View {
 /// One conversation in the list: participants, base subject, message count, unread dot.
 struct ThreadRow: View {
     let thread: MessageThread
-    let me: String?
     var mine: Set<String> = []
     var showRecipients = false
     var selected = false

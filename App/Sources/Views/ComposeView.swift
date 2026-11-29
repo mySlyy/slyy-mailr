@@ -3,6 +3,7 @@ import SlyyMailKit
 import UniformTypeIdentifiers
 #if os(iOS)
 import PhotosUI
+import GameController
 #else
 import AppKit
 #endif
@@ -38,6 +39,8 @@ struct ComposeView: View {
     @State private var lastSaved: String = ""
     /// The content as the window opened (signature left out), to tell whether anything was written since.
     @State private var openedKey: String?
+    /// `!untouched`, kept up to date when the content changes (not worked out again on every redraw).
+    @State private var dirty = false
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
@@ -131,7 +134,7 @@ struct ComposeView: View {
         #if os(macOS)
         // Sheet: opens at the ideal size. Own window: resizable from the minimum up, no maximum.
         .frame(minWidth: 680, idealWidth: 860, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity)
-        .navigationTitle(draft.subject.isEmpty ? String(localized: "New Message") : draft.subject)
+        .navigationTitle(title)
         // Esc also while the cursor is in the text (the text view would keep Esc for word completion).
         .background(EscapeKeyCatcher { cancelTapped() })
         .onDisappear {
@@ -143,9 +146,10 @@ struct ComposeView: View {
         #else
         .background(hiddenShortcut("Close", .cancelAction) { cancelTapped() }) // Esc on an iPad keyboard
         #endif
-        .interactiveDismissDisabled(!untouched)
+        .interactiveDismissDisabled(dirty)
         .onAppear {
             if openedKey == nil { openedKey = currentKey }
+            dirty = !untouched
         }
         .alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK", role: .cancel) { sendError = nil }
@@ -180,6 +184,7 @@ struct ComposeView: View {
         }
         #endif
         .task { await autosave() }
+        .onChange(of: journalKey) { dirty = !untouched }
         // Crash safety: written to disk a second after the last change.
         .task(id: journalKey) {
             guard model.autoSave else { return }
@@ -214,8 +219,21 @@ struct ComposeView: View {
     }
 
     var compact: Bool { sizeClass == .compact }
+    /// Shortcut hints (⇧⌘P) only with a keyboard: on iPhone and iPad only while one is attached.
+    var hasKeyboard: Bool { GCKeyboard.coalesced != nil }
     #else
     var compact: Bool { false }
+    var hasKeyboard: Bool { true }
+    #endif
+
+    var title: String { draft.subject.isEmpty ? String(localized: "New Message") : draft.subject }
+
+    #if os(macOS)
+    /// My own text's editor while it has the cursor: not the quote below (a text box too), not a field editor.
+    func bodyTextView() -> NSTextView? {
+        guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor, tv.string == draft.body else { return nil }
+        return tv
+    }
     #endif
 
     /// Pastes my booking link (Settings → Calendar → Booking Link) where the cursor is in my text, else at its end.
@@ -226,9 +244,8 @@ struct ComposeView: View {
 
     func paste(_ text: String) {
         #if os(macOS)
-        // At the cursor, but only in my text: the quote below is a text box too (a forward's, a reply's), and the
-        // link must not land there, out of sight. Elsewhere (or no cursor in my text): above the signature.
-        if let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor, tv.string == draft.body {
+        // At the cursor in my text (never in the quote, out of sight); otherwise above the signature.
+        if let tv = bodyTextView() {
             tv.insertText(text, replacementRange: tv.selectedRange())
             return
         }
@@ -247,7 +264,7 @@ struct ComposeView: View {
     /// clipboard when it holds one; otherwise the cursor lands in the brackets to type it.
     func markLink() {
         #if os(macOS)
-        guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor else { return }
+        guard let tv = bodyTextView() else { return }
         let r = tv.selectedRange(), words = (tv.string as NSString).substring(with: r)
         let clip = NSPasteboard.general.string(forType: .string).flatMap { $0.contains(".") ? LinkMarkup.normalizedURL($0) : nil }
         let w = LinkMarkup.wrap(words, address: clip)
@@ -279,14 +296,14 @@ struct ComposeView: View {
     var topBar: some View {
         HStack(spacing: 8) {
             if editingSavedDraft {
-                Button { Task { await deleteDraft() } } label: { Text("Delete").foregroundStyle(Slyy.danger) }
-                    .buttonStyle(.slyyOutline)
+                Button("Delete") { Task { await deleteDraft() } }
+                    .buttonStyle(SlyyOutlineButtonStyle(danger: true))
                     .help("Delete this draft")
             } else {
                 Button("Cancel") { cancelTapped() }
                     .buttonStyle(.slyyOutline)
             }
-            Text(draft.subject.isEmpty ? String(localized: "New message") : draft.subject)
+            Text(title)
                 .font(Slyy.font(15, .semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
@@ -447,7 +464,7 @@ struct ComposeView: View {
                 if let v = m.videoURL {
                     VideoLinkField(url: v) { draft.meeting?.videoURL = $0 }
                 }
-                Text("Everyone in To and Cc is invited. Saved in your calendar when you send.")
+                Text(MeetingEditor.inviteHint)
                     .font(Slyy.font(12))
                     .foregroundStyle(Slyy.muted)
             }
@@ -514,9 +531,8 @@ struct ComposeView: View {
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.ink2)
                 HStack(spacing: 8) {
-                    Button { Task { await deleteDraft() } } label: { Text("Discard").foregroundStyle(Slyy.danger) }
-                        .buttonStyle(.slyyOutline)
-                        .overlay(Rectangle().stroke(Slyy.danger, lineWidth: 1))
+                    Button("Discard") { Task { await deleteDraft() } }
+                        .buttonStyle(SlyyOutlineButtonStyle(danger: true))
                     Spacer(minLength: 16)
                     Button("Keep Editing") { confirmClose = false }
                         .buttonStyle(.slyyOutline)
@@ -587,7 +603,7 @@ struct ComposeView: View {
                         .lineLimit(1)
                 }
                 Button { previewHTML = previewing ? nil : draft.html } label: {
-                    Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: "  ⇧⌘P").foregroundColor(Slyy.muted)
+                    Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: hasKeyboard ? "  ⇧⌘P" : "").foregroundColor(Slyy.muted)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Slyy.ink2)
@@ -967,6 +983,8 @@ struct MeetingEditor: View {
         self.onCancel = onCancel
     }
 
+    static let inviteHint: LocalizedStringKey = "Everyone in To and Cc is invited. Saved in your calendar when you send."
+
     var durations: [Int] {
         var list = [15, 30, 45, 60, 90, 120]
         if !list.contains(meeting.minutes) { list.append(meeting.minutes); list.sort() }
@@ -1001,7 +1019,7 @@ struct MeetingEditor: View {
             }
             Toggle(isOn: $withVideo) { Text("Video link").font(Slyy.font(14)) }
                 .toggleStyle(SlyySwitchStyle())
-            Text("Everyone in To and Cc is invited. Saved in your calendar when you send.")
+            Text(Self.inviteHint)
                 .font(Slyy.font(12))
                 .foregroundStyle(Slyy.muted)
                 .fixedSize(horizontal: false, vertical: true)
