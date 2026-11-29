@@ -78,7 +78,9 @@ struct ComposeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let m = draft.meeting { meetingCard(m) }
                 if let v = draft.videoURL { videoCard(v) }
-                if previewing { preview } else {
+                // The editors stay in place while previewing (the preview lies over them): swapping them out made
+                // a fresh text view take the keyboard and scroll the whole window up under its title bar.
+                VStack(alignment: .leading, spacing: 12) {
                 TextEditor(text: $draft.body)
                     .font(Slyy.font(Self.textSize))
                     .lineSpacing(4)
@@ -100,6 +102,9 @@ struct ComposeView: View {
                         .accessibilityLabel("Quoted message")
                 }
                 }
+                .opacity(previewing ? 0 : 1)
+                .disabled(previewing) // no typing into the hidden text while previewing
+                .overlay { if previewing { preview.background(Color.white) } }
             }
             .padding(16)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -510,9 +515,8 @@ struct ComposeView: View {
 
     /// The mail as it will be sent (the same HTML), scrolling inside the writer.
     var preview: some View {
-        let me = EmailAddress(name: model.account?.displayName ?? "", address: model.account?.email ?? "")
-        return ScrollView {
-            MailHTMLView(html: draft.message(from: me).html ?? "", allowRemoteContent: false,
+        ScrollView {
+            MailHTMLView(html: draft.html, allowRemoteContent: false, zoom: model.bodyZoom,
                          onHeight: { previewHeight = min(max($0, 60), 20000) })
                 .frame(height: previewHeight)
         }
