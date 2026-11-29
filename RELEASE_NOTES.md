@@ -1,5 +1,6 @@
-Slyy Mailr 0.12.3 — multiple accounts, part 3
+Slyy Mailr 0.12.4 — fixes after switching accounts, safer delayed send
 
-- Calendar and Contacts show all your accounts together. Every event, task and contact is tagged with its account (name and colour), and you can filter: per account in the Calendar sidebar, "All · account" above the contacts list; the contacts search also finds the account name.
-- Changes go to the right account: editing, deleting, answering invitations, marking tasks done. New events can be put into any account's calendar.
-- One failing account no longer blocks the others (a small warning shows at that account).
+- Switching accounts no longer loses the mail folders (seen after using the Calendar) and no longer mixes up the Drafts and unread numbers of the two accounts.
+- Delayed send: a mail waiting to go out survives quitting the app; if sending fails it is kept in Drafts or reopened, never lost. Every waiting mail has its own "Stop send", also on iPhone.
+- A reply is marked as answered even when the reader has moved on to another mail.
+- Fixes from code check 2: writer, folder counts and the next message after a delete.
