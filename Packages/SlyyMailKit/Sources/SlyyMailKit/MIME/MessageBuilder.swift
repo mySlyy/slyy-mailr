@@ -154,9 +154,9 @@ public extension ParsedMessage {
     /// "On <date>, <sender> wrote:" for a reply; the forwarded-message header block for a forward.
     func quoteIntro(_ kind: ReplyKind) -> String {
         let when = date.map { DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short) } ?? ""
-        let who = from.first?.headerValue ?? ""
+        let who = from.first?.displayValue ?? ""
         if kind == .forward {
-            return "---------- Forwarded message ----------\nFrom: \(who)\nDate: \(when)\nSubject: \(subject)\nTo: \(to.map(\.headerValue).joined(separator: ", "))"
+            return "---------- Forwarded message ----------\nFrom: \(who)\nDate: \(when)\nSubject: \(subject)\nTo: \(to.map(\.displayValue).joined(separator: ", "))"
         }
         return "On \(when), \(who) wrote:"
     }

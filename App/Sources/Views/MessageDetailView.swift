@@ -164,18 +164,7 @@ struct MessageDetailView: View {
                 .textSelection(.enabled)
             HStack(alignment: .firstTextBaseline) {
                 if let from = m.from.first {
-                    Menu {
-                        Button("Write to \(from.address)") { model.compose(.to(from)) }
-                        Button("Video call") { model.call([from]) }
-                        Button("Copy address") { model.copyToClipboard(from.address) }
-                        if model.hasCalendar {
-                            if model.isInAddressBook(from.address) {
-                                Button("In address book") {}.disabled(true)
-                            } else {
-                                Button("Add to address book") { Task { await model.addToAddressBook(from) } }
-                            }
-                        }
-                    } label: {
+                    Menu { AddressActions(address: from) } label: {
                         (Text(from.name.isEmpty ? from.address : from.name).font(Slyy.font(14, .semibold)).foregroundStyle(Slyy.ink)
                          + Text(from.name.isEmpty ? "" : "  <\(from.address)>").font(Slyy.font(14)).foregroundStyle(Slyy.muted))
                     }
@@ -816,31 +805,62 @@ struct MailHeaderDetails: View {
     let summary: MessageSummary
     let parsed: ParsedMessage?
 
-    var rows: [(LocalizedStringKey, String)] {
-        let list: ([EmailAddress]) -> String = { $0.map(\.headerValue).joined(separator: ", ") }
-        var r: [(LocalizedStringKey, String)] = [("From", list(parsed?.from ?? summary.from))]
-        if let rt = parsed?.replyTo, !rt.isEmpty { r.append(("Reply-To", list(rt))) }
-        r.append(("To", list(parsed?.to ?? summary.to)))
+    /// Address rows (each address right-clickable) and text rows.
+    var addressRows: [(LocalizedStringKey, [EmailAddress])] {
+        var r: [(LocalizedStringKey, [EmailAddress])] = [("From", parsed?.from ?? summary.from)]
+        if let rt = parsed?.replyTo, !rt.isEmpty { r.append(("Reply-To", rt)) }
+        r.append(("To", parsed?.to ?? summary.to))
         let cc = parsed?.cc ?? summary.cc
-        if !cc.isEmpty { r.append(("Cc", list(cc))) }
-        r.append(("Date", (parsed?.date ?? summary.date).formatted(date: .complete, time: .standard)))
-        r.append(("Subject", parsed?.subject ?? summary.subject))
+        if !cc.isEmpty { r.append(("Cc", cc)) }
         return r
     }
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(addressRows.enumerated()), id: \.offset) { _, row in
                 GridRow {
                     Text(row.0).foregroundStyle(Slyy.muted)
-                    Text(row.1).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    // Each address on its own: right-click → write, call, copy, add to the address book.
+                    AddressFlow(spacing: 4) {
+                        ForEach(Array(row.1.enumerated()), id: \.offset) { i, a in
+                            Text(a.displayValue + (i < row.1.count - 1 ? "," : ""))
+                                .contextMenu { AddressActions(address: a) }
+                        }
+                    }
                 }
+            }
+            GridRow {
+                Text("Date").foregroundStyle(Slyy.muted)
+                Text((parsed?.date ?? summary.date).formatted(date: .complete, time: .standard)).textSelection(.enabled)
+            }
+            GridRow {
+                Text("Subject").foregroundStyle(Slyy.muted)
+                Text(parsed?.subject ?? summary.subject).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
         }
         .font(Slyy.font(12))
         .padding(.vertical, 8)
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// What can be done with an address in the reader (sender menu, right-click on any address in the mail headers).
+struct AddressActions: View {
+    @Environment(AppModel.self) private var model
+    let address: EmailAddress
+
+    var body: some View {
+        Button("Write to \(address.address)") { model.compose(.to(address)) }
+        Button("Video call") { model.call([address]) }
+        Button("Copy address") { model.copyToClipboard(address.address) }
+        if model.hasCalendar {
+            if model.isInAddressBook(address.address) {
+                Button("In address book") {}.disabled(true)
+            } else {
+                Button("Add to address book") { Task { await model.addToAddressBook(address) } }
+            }
+        }
     }
 }
 

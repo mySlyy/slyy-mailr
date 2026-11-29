@@ -440,3 +440,17 @@ final class QuoteBlockTests: XCTestCase {
         XCTAssertEqual(HTMLText.fromPlain("a > b"), "<div style=\"white-space:pre-wrap\">a &gt; b</div>", "a > inside a line is no quote")
     }
 }
+
+/// Names shown to people are never header-encoded (reader headers, "On … wrote:", forwarded block).
+final class DisplayAddressTests: XCTestCase {
+    func testDisplayValueStaysReadable() {
+        let a = EmailAddress(name: "Simplify-ERP™ | VyVo, Alieh", address: "alieh@vyvo.de")
+        XCTAssertEqual(a.displayValue, "Simplify-ERP™ | VyVo, Alieh <alieh@vyvo.de>")
+        XCTAssertTrue(a.headerValue.contains("=?UTF-8?"), "headers stay encoded")
+        XCTAssertEqual(EmailAddress(name: "", address: "x@y.de").displayValue, "x@y.de")
+        let m = ParsedMessage(data: Data("From: =?UTF-8?Q?J=C3=B6rg?= <j@x.de>\r\nTo: a@b.de\r\nSubject: Hi\r\nDate: Thu, 26 Nov 2026 10:00:00 +0100\r\n\r\nText\r\n".utf8))
+        let intro = m.draft(.reply, me: EmailAddress(address: "a@b.de"), myAddresses: ["a@b.de"]).text
+        XCTAssertTrue(intro.contains("Jörg <j@x.de> wrote:"), intro)
+        XCTAssertFalse(intro.contains("=?UTF-8?"))
+    }
+}

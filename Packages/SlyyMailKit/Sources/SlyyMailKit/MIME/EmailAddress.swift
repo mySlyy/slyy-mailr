@@ -14,6 +14,10 @@ public struct EmailAddress: Codable, Hashable, Sendable, Identifiable {
     /// "Name <a@b>" or just "a@b".
     public var display: String { name.isEmpty ? address : name }
 
+    /// For people to read (mail headers shown in the reader, the "On … wrote:" line): "Name <address>", never
+    /// header-encoded ("=?UTF-8?B?…").
+    public var displayValue: String { name.isEmpty ? address : "\(name) <\(address)>" }
+
     /// RFC 5322 form for headers, with the display name quoted/encoded as needed.
     public var headerValue: String {
         guard !name.isEmpty else { return address }
