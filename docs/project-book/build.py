@@ -118,6 +118,9 @@ new_items = '''
   [177, "read", "Conversation window has the reader\u2019s actions (shared component)", "Flag, Archive, Move to Trash \u2318\u232b, U; from Correspondence, search, double-click.", D, B],
   [178, "cal", "Follow-up tasks from mail (SOGo VTODO), shown subtly in the calendar", "Follow up\u2026 in the message menu; dashed outline + circle; open mail, done, delete; overdue on today.", D, B],
   [179, "read", "Search: \u201cMentioned in the text\u201d folds / unfolds", "", D, B],
+  [180, "write", "From picker across accounts: mail goes out through the chosen account", "Grouped by account with colour dots; Sent/Drafts/signature of that account; meetings only from the shown account.", D, B],
+  [181, "read", "Right-click any header address: write, call, copy, add to address book; readable names", "One AddressActions for sender menu and headers; displayValue instead of encoded header form.", D, B],
+  [182, "read", "Trash icon in reader and conversation window", "", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js

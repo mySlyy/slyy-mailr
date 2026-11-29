@@ -1,4 +1,5 @@
-Slyy Mailr 0.12.1
+Slyy Mailr 0.12.2
 
-- Follow-up tasks: "Follow up…" in a message's menu creates a task in your SOGo calendar (due date, optional note, link to the mail). Tasks show in the calendar with a dashed outline and a circle; click one to open the mail, mark it done or delete it. Overdue tasks show on today.
-- Search: "Mentioned in the text" folds and unfolds its results.
+- Writer: the From menu lists the addresses of all your accounts, grouped by account; the mail goes out through the account you pick (its server, Sent, Drafts and signature). Mails started in another account can be sent.
+- Reader: right-click any address in the mail headers to write to it, call, copy it or add it to your address book. Names show as written (no more "=?UTF-8?…"), also in "On … wrote:".
+- Reader and conversation window: Move to Trash is a trash icon (⌘⌫ unchanged).
