@@ -48,7 +48,7 @@ struct MailHTMLView: PlatformViewRepresentable {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
         html { -webkit-text-size-adjust: 100%; }
-        body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif; margin: 16px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }
+        body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif;\(Self.baseFontSize) margin: 16px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }
         img { max-width: 100%; height: auto; }
         pre, code { white-space: pre-wrap; }
         blockquote { border-left: 3px solid #c8c8c8; margin-left: 0; padding-left: 12px; color: #555; }
@@ -56,6 +56,13 @@ struct MailHTMLView: PlatformViewRepresentable {
         </style></head><body>\(body)</body></html>
         """
     }
+
+    /// Default text size of mails that set none: 12 pt on the Mac (⌘+ / ⌘− still scale it); the system size on iPhone/iPad.
+    #if os(macOS)
+    static let baseFontSize = " font-size: 12px;"
+    #else
+    static let baseFontSize = ""
+    #endif
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 

@@ -80,7 +80,7 @@ struct ComposeView: View {
                 if let v = draft.videoURL { videoCard(v) }
                 if previewing { preview } else {
                 TextEditor(text: $draft.body)
-                    .font(Slyy.font(14))
+                    .font(Slyy.font(Self.textSize))
                     .lineSpacing(4)
                     .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
                     .focused($focus, equals: .body)
@@ -90,7 +90,7 @@ struct ComposeView: View {
                     .layoutPriority(draft.quoted.isEmpty ? 1 : 0)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
-                        .font(Slyy.font(14))
+                        .font(Slyy.font(Self.textSize))
                         .lineSpacing(4)
                         .foregroundStyle(Slyy.ink2)
                         .scrollContentBackground(.hidden)
@@ -589,10 +589,17 @@ struct ComposeView: View {
         "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.quoted)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")|\(draft.from?.email ?? "")|\(draft.draftUID ?? 0)"
     }
 
+    /// Text size in the writer (my text and the quote): 12 pt on the Mac, 14 on iPhone/iPad.
+    #if os(macOS)
+    static let textSize: CGFloat = 12
+    #else
+    static let textSize: CGFloat = 14
+    #endif
+
     /// Height for my text above a quote: its lines (long ones wrap at ~90 characters), 4 to 14 lines.
     var bodyHeight: CGFloat {
         let lines = draft.body.components(separatedBy: "\n").reduce(0) { $0 + max(1, ($1.count + 89) / 90) }
-        return CGFloat(min(max(lines, 4), 14)) * 22 + 16
+        return CGFloat(min(max(lines, 4), 14)) * (Self.textSize + 8) + 16
     }
 
     var currentKey: String { draft.contentKey(signature: currentIdentity.map { model.signature(for: $0) } ?? "") }

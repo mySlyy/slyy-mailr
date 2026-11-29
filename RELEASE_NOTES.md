@@ -1,5 +1,5 @@
-Slyy Mailr 0.11.4
+Slyy Mailr 0.11.5
 
-- Unread mail becomes read only after it stayed in focus for 10 seconds; moving on earlier leaves it unread. U marks read/unread at once.
-- Click the sender's name: "Add to address book" saves them as a contact on your server (SOGo / CardDAV); it shows in Contacts at once. Already saved: "In address book".
-- Book-a-meeting button: the link goes into your own text (at the cursor, else above the signature), never into the quoted mail below.
+- Send delay: Send waits 10 seconds; "Stop send" in the sidebar keeps the mail in Drafts. Change it in Settings → Mail → Reading and Writing ("Send after").
+- Draft editor: a draft opened from Drafts has "Delete" instead of Cancel; Esc saves your changes and closes. Reopened drafts keep the quoted mail apart, in the normal colour.
+- Reader and writer use 12 pt text by default on the Mac (⌘+ / ⌘− still change the reader).

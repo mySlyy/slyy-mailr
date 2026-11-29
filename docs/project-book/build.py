@@ -103,6 +103,9 @@ new_items = '''
   [162, "write", "Forwards: the forwarded mail is the quote (normal colour), only my text in my colour", "", D, B],
   [163, "read", "Unread mail becomes read after 10 s in focus; U toggles at once", "Moving on earlier leaves it unread; U stops the timer. The conversation window still marks read on open.", D, B],
   [164, "cal", "Sender menu: Add to address book (stored on the CardDAV server)", "vCard 3.0 in the default book (SOGo personal); shows in Contacts at once; already there: In address book.", D, B],
+  [165, "write", "Send delay (default 10 s) with Stop send in the sidebar; stopped mails go to Drafts", "Settings \u2192 Reading and Writing \u2192 Send after (0\u201360 s). Recipient errors still shown in the writer.", D, B],
+  [166, "write", "Draft editor: Delete instead of Cancel, Esc saves and closes; reopened drafts keep the quote apart", "", D, B],
+  [167, "read", "12 pt default text size in reader and writer (Mac)", "", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
