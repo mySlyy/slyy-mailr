@@ -214,7 +214,9 @@ struct ComposeView: View {
 
     func paste(_ text: String) {
         #if os(macOS)
-        if focus == .body, let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable {
+        // At the cursor, but only in my text: the quote below is a text box too (a forward's, a reply's), and the
+        // link must not land there, out of sight. Elsewhere (or no cursor in my text): above the signature.
+        if let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor, tv.string == draft.body {
             tv.insertText(text, replacementRange: tv.selectedRange())
             return
         }
