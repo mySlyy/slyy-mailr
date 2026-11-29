@@ -1,6 +1,6 @@
 {
  "checked": "2026-11-29",
- "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings, 12 high priority. Spot-checked against the code. Integrating the duplicates would save about 384 lines; the efficiency items mainly cut server round-trips and work per redraw. Nothing is changed yet.",
+ "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings, 12 high priority. The 12 high ones were fixed on 29 Nov in five groups (calendar, counts and badge, account reset, reader, performance), with 22 new tests (+424 test lines). Production code grew by 140 lines net (+409 / -269): the fixes add behaviour (alias-aware meetings, server-side UID lookup, range-based recurrence, caches), which outweighed the duplicates removed (message window -57). The 32 medium and low findings are open; most of the ~380 lines of possible savings are among them.",
  "items": [
   {
    "kind": "C",
@@ -12,7 +12,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR1",
-   "status": "open"
+   "status": "fixed 0.11.0 (group cal: +25 lines net)"
   },
   {
    "kind": "C",
@@ -24,7 +24,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR2",
-   "status": "open"
+   "status": "fixed 0.11.0 (group counts: +26 lines net)"
   },
   {
    "kind": "C",
@@ -36,7 +36,7 @@
    "risk": "medium",
    "priority": "high",
    "id": "CR3",
-   "status": "open"
+   "status": "fixed 0.11.0 (group counts: +26 lines net)"
   },
   {
    "kind": "C",
@@ -48,7 +48,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR4",
-   "status": "open"
+   "status": "fixed 0.11.0 (group reset: +28 lines net)"
   },
   {
    "kind": "C",
@@ -60,7 +60,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR5",
-   "status": "open"
+   "status": "fixed 0.11.0 (group reader: +21 lines net)"
   },
   {
    "kind": "I",
@@ -72,7 +72,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR6",
-   "status": "open"
+   "status": "fixed 0.11.0 (group counts: +26 lines net)"
   },
   {
    "kind": "I",
@@ -84,7 +84,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR7",
-   "status": "open"
+   "status": "fixed 0.11.0 (group reader: +21 lines net)"
   },
   {
    "kind": "E",
@@ -96,7 +96,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR8",
-   "status": "open"
+   "status": "fixed 0.11.0 (group cal: +25 lines net)"
   },
   {
    "kind": "E",
@@ -108,7 +108,7 @@
    "risk": "medium",
    "priority": "high",
    "id": "CR9",
-   "status": "open"
+   "status": "fixed 0.11.0 (group cal: +25 lines net)"
   },
   {
    "kind": "E",
@@ -120,7 +120,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR10",
-   "status": "open"
+   "status": "fixed 0.11.0 (group perf: +32 lines net)"
   },
   {
    "kind": "E",
@@ -132,7 +132,7 @@
    "risk": "medium",
    "priority": "high",
    "id": "CR11",
-   "status": "open"
+   "status": "fixed 0.11.0 (group perf: +32 lines net)"
   },
   {
    "kind": "E",
@@ -144,7 +144,7 @@
    "risk": "low",
    "priority": "high",
    "id": "CR12",
-   "status": "open"
+   "status": "fixed 0.11.0 (group reader: +21 lines net)"
   },
   {
    "kind": "C",
