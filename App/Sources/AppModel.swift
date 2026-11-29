@@ -78,8 +78,8 @@ struct ComposeDraft: Identifiable, Codable {
     var blueReply = false
     /// Colour of my reply text (#RRGGBB), taken from Settings when the reply is started.
     var replyColor = Slyy.replyDefaultHex
-    /// The account the mail is written in (set when it opens). It is sent and saved only through that account,
-    /// so a window left open while switching accounts never goes out from the other one. nil = the active account.
+    /// The account the mail goes out through and is saved in: the one it was opened in, or the account of the From
+    /// address picked (`switchSender`). A window left open while switching accounts keeps it. nil = the active account.
     var accountID: UUID?
 
     var fullBody: String {
@@ -107,6 +107,24 @@ struct ComposeDraft: Identifiable, Codable {
         signature.isEmpty ? "" : "\n\n" + signatureDelimiter + signature
     }
     static let signatureDelimiter = "-- \n"
+
+    /// Changes the sender to `id` of the account `accountID` (another account's address: the mail goes out through,
+    /// and is saved in, that account) and swaps the signature block if the old one is still in the text.
+    /// Moving to another account forgets the Drafts copy of the old one (its UID means nothing in the new Drafts).
+    mutating func switchSender(to id: SenderIdentity, account accountID: UUID?, oldSignature: String, newSignature: String) {
+        let delimiter = Self.signatureDelimiter
+        if !oldSignature.isEmpty, body.contains(delimiter + oldSignature) {
+            body = body.replacingOccurrences(of: delimiter + oldSignature, with: newSignature.isEmpty ? "" : delimiter + newSignature)
+        } else if oldSignature.isEmpty, !newSignature.isEmpty, !body.contains(delimiter) {
+            body += Self.signatureBlock(newSignature)
+        }
+        from = id
+        if let accountID, accountID != self.accountID {
+            self.accountID = accountID
+            draftUID = nil
+            lastSaved = nil
+        }
+    }
 
     /// What the user can change, without the signature block: equal keys mean nothing was written.
     func contentKey(signature: String) -> String {
@@ -548,8 +566,8 @@ final class AppModel {
         await activate(a, password: pw)
     }
 
-    /// Before the shown account changes: mails waiting for their send delay go out now, through the account they
-    /// were written in (still the shown one here), instead of being lost or sent through the next account.
+    /// Before the shown account changes: mails waiting for their send delay go out now (through their own account,
+    /// while the original of a reply is still open to be marked answered), instead of being lost.
     /// A mail that can't be sent is kept in that account's Drafts, as after any failed send.
     private func flushPendingSends() async {
         let waiting = pendingSends
@@ -1745,16 +1763,30 @@ final class AppModel {
         var d = ComposeDraft()
         let id = a.defaultIdentity
         d.from = id
-        d.body = ComposeDraft.signatureBlock(signature(for: id))
+        d.body = ComposeDraft.signatureBlock(signature(for: id, in: a))
         return d
     }
 
-    /// The signature for an identity (its own, else the account's).
-    func signature(for id: SenderIdentity) -> String {
-        id.signature.isEmpty ? (account?.signature ?? "") : id.signature
+    /// The signature for an identity (its own, else that of its account `a`; default the shown one).
+    func signature(for id: SenderIdentity, in a: AccountSettings? = nil) -> String {
+        id.signature.isEmpty ? ((a ?? account)?.signature ?? "") : id.signature
     }
 
     var identities: [SenderIdentity] { account?.identities ?? [] }
+
+    /// Every stored account, the shown one in its latest state (the From menu's groups, in the switcher's order).
+    var senderAccounts: [AccountSettings] {
+        guard let account else { return accounts }
+        guard accounts.contains(where: { $0.id == account.id }) else { return [account] + accounts }
+        return accounts.map { $0.id == account.id ? account : $0 }
+    }
+
+    /// The account a mail goes out through and is saved in: the one of its From address (`accountID`), else the
+    /// shown one. nil when that account was removed from this device.
+    func sendingAccount(_ d: ComposeDraft) -> AccountSettings? {
+        guard let id = d.accountID else { return account }
+        return senderAccounts.first { $0.id == id }
+    }
 
     func isMine(_ address: String) -> Bool { account?.isMine(address) ?? false }
 
@@ -1766,8 +1798,8 @@ final class AppModel {
     /// Sends a message. Problems go to `onError` (the editor shows them on its own sheet or window), else to `errorMessage`.
     /// Why the draft can't be sent (no or bad recipients), checked before it goes into the send delay.
     func sendProblem(_ draft: ComposeDraft) -> String? {
-        guard let a = account else { return nil }
         if let problem = otherAccountProblem(draft) { return problem }
+        guard let a = sendingAccount(draft) else { return nil }
         let msg = draft.message(from: a.address)
         if draft.meeting != nil, (msg.to + msg.cc).isEmpty { return String(localized: "Add the people you are inviting under To or Cc.") }
         if msg.envelopeRecipients.isEmpty { return String(localized: "Add at least one recipient.") }
@@ -1816,13 +1848,13 @@ final class AppModel {
     }
 
     func send(_ draft: ComposeDraft, onError: ((String) -> Void)? = nil) async -> Bool {
-        guard let mail, let a = account else { return false }
         func fail(_ text: String) -> Bool {
             if let onError { onError(text) } else { errorMessage = text }
             return false
         }
-        var msg = draft.message(from: a.address)
         if let problem = sendProblem(draft) { return fail(problem) }
+        guard let a = sendingAccount(draft) else { return false }
+        var msg = draft.message(from: a.address)
         if let meeting = draft.meeting {
             // The event goes into my calendar first (no separate invitation mails); this mail is the invitation.
             guard let cal = calendarService, hasCalendar else {
@@ -1845,30 +1877,46 @@ final class AppModel {
                 return fail(String(localized: "The meeting could not be saved in your calendar, so the mail was not sent.") + "\n\n" + error.userText)
             }
         }
+        // Through the account of the From address: its SMTP server, its Sent, the draft removed from its Drafts.
+        guard let c = connection(for: draft) else { return false }
         do {
-            try await mail.send(msg, replacingDraft: draft.draftUID)
+            try await c.mail.send(msg, replacingDraft: draft.draftUID)
+            if c.temporary { await c.mail.disconnect() }
             companionsSentTotal = nil // the copy in Sent joins its conversation at the next list load
             if let meeting = draft.meeting { savedMeetings[meeting.uid] = nil }
             contacts.add(msg.to + msg.cc + msg.bcc)
-            if let original = openSummary, draft.inReplyTo != nil, draft.inReplyTo == openMessage?.messageID {
+            // The original is the mail open in the shown account: marked answered there, whichever account sent the reply.
+            if let mail, let original = openSummary, draft.inReplyTo != nil, draft.inReplyTo == openMessage?.messageID {
                 setLocalFlag("\\Answered", on: true, ids: [original.id])
                 try? await mail.setFlag("\\Answered", on: true, for: [original])
             }
             return true
         } catch {
-            if SignInError.isAuthFailure(error) { loginRejected() }
-            return fail(error.userText)
+            if c.temporary { await c.mail.disconnect() }
+            guard SignInError.isAuthFailure(error) else { return fail(error.userText) }
+            guard c.temporary else { loginRejected(); return fail(error.userText) }
+            // Not the shown account: no password prompt here; switching to it asks for the new one.
+            return fail(String(localized: "\(label(of: a)) rejected the password, so the mail was not sent. Switch to that account to enter the current password."))
         }
     }
 
-    /// The mail was written in the shown account (or in none in particular).
+    /// The mail is sent and saved through the shown account (its From address is one of the shown account's, or none).
     func belongsToShownAccount(_ d: ComposeDraft) -> Bool { d.accountID == nil || d.accountID == account?.id }
 
-    /// Why a mail written in another account can't be sent now (until the From picker can choose the account).
+    /// Why a mail from another account's address can't go out: that account is gone, its password is missing on
+    /// this device, or the mail carries a meeting (only the shown account's calendar can keep it).
     func otherAccountProblem(_ d: ComposeDraft) -> String? {
-        guard !belongsToShownAccount(d), let id = d.accountID else { return nil }
-        let name = accounts.first { $0.id == id }.map { label(of: $0) } ?? String(localized: "another account")
-        return String(localized: "This mail was written in \(name). Switch to that account to send it.")
+        guard !belongsToShownAccount(d) else { return nil }
+        guard let a = sendingAccount(d) else {
+            return String(localized: "The account this mail was written in is no longer on this device. Choose another address under From.")
+        }
+        if Keychain.password(for: a.id) == nil {
+            return String(localized: "The password for \(a.email) is missing on this device. Remove the account and add it again.")
+        }
+        if d.meeting != nil {
+            return String(localized: "Invitations go out from the shown account, whose calendar keeps the meeting. Choose one of its addresses under From.")
+        }
+        return nil
     }
 
     /// The account has a calendar server (CalDAV), so meetings can be added to mails.
@@ -1876,41 +1924,40 @@ final class AppModel {
 
     /// Discard in the writer: the draft's copies in Drafts go too (autosave may have stored some).
     func discardDraft(_ d: ComposeDraft) async {
-        guard let service = draftService(d) else { return }
-        let (mail, a, temporary) = service
+        guard let c = connection(for: d) else { return }
         do {
-            try await mail.deleteDraft(messageID: d.message(from: a.address).messageID, uid: d.draftUID)
+            try await c.mail.deleteDraft(messageID: d.message(from: c.account.address).messageID, uid: d.draftUID)
         } catch {
-            if !temporary { report(error) }
+            if !c.temporary { report(error) }
         }
-        if temporary { await mail.disconnect() }
+        if c.temporary { await c.mail.disconnect() }
     }
 
-    /// The connection a draft is saved or discarded through: the shown account's, or for a mail written in another
-    /// account (a window left open while switching) a short-lived one to that account, so it lands in its own Drafts.
-    private func draftService(_ d: ComposeDraft) -> (MailService, AccountSettings, temporary: Bool)? {
+    /// The one connection a mail is sent, saved or discarded through: the shown account's own; for a mail from
+    /// another account's address a short-lived one to that account (`temporary`: disconnected after use), so it goes
+    /// out through that account's server and lands in its own Sent and Drafts. nil without the account or its password.
+    private func connection(for d: ComposeDraft) -> (mail: MailService, account: AccountSettings, temporary: Bool)? {
         if belongsToShownAccount(d) {
             guard let mail, let account else { return nil }
             return (mail, account, false)
         }
-        guard let id = d.accountID, let a = accounts.first(where: { $0.id == id }), let pw = Keychain.password(for: id) else { return nil }
+        guard let a = sendingAccount(d), let pw = Keychain.password(for: a.id) else { return nil }
         return (MailService(account: a, password: pw), a, true)
     }
 
     /// Saves to Drafts; returns the draft with its new UID.
     func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft {
-        guard !draft.isEmpty, let service = draftService(draft) else { return draft }
-        let (mail, a, temporary) = service
+        guard !draft.isEmpty, let c = connection(for: draft) else { return draft }
         var d = draft
         do {
-            var m = d.message(from: a.address)
+            var m = d.message(from: c.account.address)
             // So the draft reopens from the Drafts folder with its meeting and video link (not on sent mail).
             m.extraHeaders = DraftExtras.headers(meeting: d.meeting, video: d.videoURL)
-            d.draftUID = try await mail.saveDraft(m, replacing: d.draftUID)
+            d.draftUID = try await c.mail.saveDraft(m, replacing: d.draftUID)
         } catch {
             // Autosave failures are not worth an alert; the user can still send.
         }
-        if temporary { await mail.disconnect() }
+        if c.temporary { await c.mail.disconnect() }
         return d
     }
 

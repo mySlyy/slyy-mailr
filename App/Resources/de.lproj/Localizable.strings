@@ -481,10 +481,12 @@
 "The mail window shows one account at a time: switch at the bottom of the sidebar or with ⌃⌘1, ⌃⌘2 … in this order. New mail is written from the shown account. The sections under “For …” edit the shown account; show another to edit it." = "Das Mailfenster zeigt jeweils ein Konto: Wechseln Sie unten in der Seitenleiste oder mit ⌃⌘1, ⌃⌘2 … in dieser Reihenfolge. Neue E-Mails werden vom angezeigten Konto geschrieben. Die Bereiche unter „Für …“ gelten für das angezeigte Konto; zeigen Sie ein anderes an, um es zu bearbeiten.";
 "Mail shows one account at a time: pick it here. New mail is written from the shown account. The sections under “For …” edit the shown account; show another to edit it." = "E-Mail zeigt jeweils ein Konto: Wählen Sie es hier. Neue E-Mails werden vom angezeigten Konto geschrieben. Die Bereiche unter „Für …“ gelten für das angezeigte Konto; zeigen Sie ein anderes an, um es zu bearbeiten.";
 "The password for %@ is missing on this device. Remove the account and add it again." = "Das Passwort für %@ fehlt auf diesem Gerät. Entfernen Sie das Konto und fügen Sie es erneut hinzu.";
-"This mail was written in %@. Switch to that account to send it." = "Diese E-Mail wurde in %@ geschrieben. Wechseln Sie zu diesem Konto, um sie zu senden.";
-"another account" = "einem anderen Konto";
 "This conversation belongs to another account." = "Diese Unterhaltung gehört zu einem anderen Konto.";
 "Switch back to that account to read and answer it." = "Wechseln Sie zurück zu diesem Konto, um sie zu lesen und zu beantworten.";
 "Show these results" = "Diese Ergebnisse zeigen";
 "Hide these results" = "Diese Ergebnisse ausblenden";
 "Move to Trash (⌘⌫)" = "In den Papierkorb (⌘⌫)";
+"sent via %@" = "gesendet über %@";
+"The account this mail was written in is no longer on this device. Choose another address under From." = "Das Konto, in dem diese E-Mail geschrieben wurde, ist nicht mehr auf diesem Gerät. Wählen Sie unter „Von“ eine andere Adresse.";
+"Invitations go out from the shown account, whose calendar keeps the meeting. Choose one of its addresses under From." = "Einladungen werden vom angezeigten Konto gesendet, dessen Kalender den Termin speichert. Wählen Sie unter „Von“ eine seiner Adressen.";
+"%@ rejected the password, so the mail was not sent. Switch to that account to enter the current password." = "%@ hat das Passwort abgelehnt, daher wurde die E-Mail nicht gesendet. Wechseln Sie zu diesem Konto, um das aktuelle Passwort einzugeben.";

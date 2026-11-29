@@ -183,9 +183,9 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.messages.count, shownMessages, "the shown account's state is untouched")
     }
 
-    /// A mail written in one account is not sent through another after switching (until the From picker
-    /// chooses accounts): the writer says so and keeps the mail.
-    func testMailWrittenInAnotherAccountIsNotSentFromTheShownOne() throws {
+    /// A mail written in one account keeps that account after switching: it goes out through it, not through the
+    /// shown one (sendProblem then only checks what that account needs: its password on this device).
+    func testMailWrittenInAnotherAccountKeepsItsAccount() throws {
         let m = AppModel.sample()
         let work = try XCTUnwrap(m.account)
         let privat = secondAccount()
@@ -196,10 +196,66 @@ final class AppLogicTests: XCTestCase {
         d.to = "k@x.de"
         XCTAssertNil(m.sendProblem(d))
         m.setSampleAccounts([work, privat], shown: privat.id)
-        XCTAssertEqual(m.sendProblem(d), "This mail was written in slyy.ai. Switch to that account to send it.")
         XCTAssertFalse(m.belongsToShownAccount(d))
+        XCTAssertEqual(m.sendingAccount(d)?.id, work.id, "still sent through the account it was written in")
+        XCTAssertEqual(m.sendProblem(d), "The password for anna@slyy.ai is missing on this device. Remove the account and add it again.",
+                       "the sample accounts have no password in the Keychain")
         d.accountID = nil
         XCTAssertNil(m.sendProblem(d), "a mail of no particular account goes out from the shown one")
+        d.accountID = UUID()
+        XCTAssertNil(m.sendingAccount(d))
+        XCTAssertEqual(m.sendProblem(d), "The account this mail was written in is no longer on this device. Choose another address under From.")
+    }
+
+    /// The From menu: every address of every account, grouped by account in the stored order (the shown one current).
+    func testSenderAddressesAreGroupedByAccount() throws {
+        let m = AppModel.sample()
+        let work = try XCTUnwrap(m.account)
+        var privat = secondAccount()
+        privat.aliases = [SenderIdentity(name: "Anna", email: "kontakt@posteo.de")]
+        m.setSampleAccounts([work, privat], shown: privat.id)
+        XCTAssertEqual(m.senderAccounts.map(\.id), [work.id, privat.id])
+        XCTAssertEqual(m.senderAccounts.map { $0.identities.map(\.email) }, [["anna@slyy.ai", "info@slyy.ai"], ["anna.weber@posteo.de", "kontakt@posteo.de"]])
+        XCTAssertEqual(m.senderAccounts.map { m.label(of: $0) }, ["slyy.ai", "Privat"])
+        m.setSampleAccounts([work])
+        XCTAssertEqual(m.senderAccounts.map(\.id), [work.id], "one account: one group, as before")
+    }
+
+    /// Picking another account's address moves the mail to that account (sent and saved there) and swaps the
+    /// signature; its Drafts UID of the old account is forgotten.
+    func testFromAnotherAccountSetsAccountAndSignature() throws {
+        let m = AppModel.sample()
+        var work = try XCTUnwrap(m.account)
+        work.signature = "Anna · Slyy"
+        m.setSampleAccount(work)
+        var privat = secondAccount()
+        privat.signature = "Anna privat"
+        m.setSampleAccounts([work, privat])
+        m.compose(.new)
+        var d = try XCTUnwrap(m.composeDraft)
+        XCTAssertEqual(d.body, "\n\n-- \nAnna · Slyy")
+        d.body = "Hallo" + d.body
+        d.draftUID = 42
+        let target = privat.identities[0]
+        d.switchSender(to: target, account: privat.id, oldSignature: m.signature(for: work.identities[0], in: work), newSignature: m.signature(for: target, in: privat))
+        XCTAssertEqual(d.accountID, privat.id)
+        XCTAssertEqual(m.sendingAccount(d)?.id, privat.id)
+        XCTAssertEqual(d.from?.email, "anna.weber@posteo.de")
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nAnna privat")
+        XCTAssertNil(d.draftUID, "the UID was one in the old account's Drafts")
+        XCTAssertEqual(d.message(from: privat.address).from.address, "anna.weber@posteo.de")
+
+        // An alias of the same account: the account and the stored copy stay; its own signature comes in.
+        d.draftUID = 7
+        let alias = work.identities[1]
+        d.switchSender(to: alias, account: work.id, oldSignature: "Anna privat", newSignature: m.signature(for: alias, in: work))
+        XCTAssertEqual(d.accountID, work.id)
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nSlyy · info@slyy.ai")
+        XCTAssertNil(d.draftUID, "moved back to the other account")
+        d.draftUID = 8
+        d.switchSender(to: work.identities[0], account: work.id, oldSignature: "Slyy · info@slyy.ai", newSignature: m.signature(for: work.identities[0], in: work))
+        XCTAssertEqual(d.draftUID, 8, "same account: the Drafts copy stays")
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nAnna · Slyy")
     }
 
     func testSettingsSectionsAreGroupedByAccount() {
