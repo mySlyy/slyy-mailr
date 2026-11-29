@@ -98,6 +98,7 @@ new_items = '''
   [157, "write", "Links-only rich-text writer (added 0.10.0, removed 0.10.1: -283 lines)", "Back to the plain text box; \u2318K selection fix stays.", D, B],
   [158, "write", "Preview in the writer footer (\u21e7\u2318P): the mail as sent, read-only", "Plain text box stays; Markdown rendering (bold, lists) would follow with Markdown-to-HTML on send.", D, B],
   [159, "write", "\u2318K wraps the selection as a Markdown link; link icon and popover removed (-92 lines)", "Clipboard address used at once, else the cursor waits in the brackets.", D, B],
+  [160, "read", "After a delete: move to the next message and leave it unread", "Next row below, else above; conversations count as one row; a click then marks it read.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js

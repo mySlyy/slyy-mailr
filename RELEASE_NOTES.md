@@ -1,4 +1,3 @@
-Slyy Mailr 0.11.1
+Slyy Mailr 0.11.2
 
-- Writer footer: "Preview ⇧⌘P" shows the mail exactly as it will be sent (read-only); "Write ⇧⌘P" goes back.
-- ⌘K wraps the selected words as a link, [words](address): with a web address on the clipboard at once, otherwise the cursor waits in the brackets to type it. The link icon and its popover are gone.
+- After deleting a message the reader moves to the next one in the list (or the previous one at the end) and leaves it unread; opening it marks it read.
