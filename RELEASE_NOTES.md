@@ -1,4 +1,4 @@
-Slyy Mailr 0.11.0 — code check (CRIE): 29 fixes
+Slyy Mailr 0.11.0 — code check (CRIE): 44 fixes
 
 Meetings and calendar
 - Meetings you organise from an alias work like ones from your main address (invitations sent, no "Declined" mail to yourself).
@@ -14,6 +14,8 @@ Mail
 - "Call" mails get your sender address and signature.
 - Not Junk, restoring from Trash and refreshes need fewer server round-trips.
 - Cached mail is cleared if the server renumbers a mailbox.
+- Replies to "AW:", "SV:" or "Antw:" mails get "Re: …"; forwards always "Fwd: …".
+- List rows show attachment, replied and flagged as the same small icons everywhere; "Move to" menus label folders the same way.
 
 Speed
 - Faster: date parsing (~2.8×), conversation grouping (~3.5×), message display (rendered once), calendar grids, network reading.

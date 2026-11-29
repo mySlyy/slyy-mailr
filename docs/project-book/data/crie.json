@@ -1,6 +1,6 @@
 {
  "checked": "2026-11-29",
- "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings. Fixed on 29 Nov in 0.11.0: the 12 high and 17 medium ones, in ten groups, with 51 new tests (+860 test lines). Production code grew by 241 lines net (+1,024 / -783; 17,642 → 17,883): the fixes add behaviour (alias-aware meetings, server-side UID lookup, range-based recurrence, UID-validity check, caches, one shared action menu), which outweighed the duplicates removed (shared iCalendar/vCard parser -41, message window -57, one SMTP path, one IMAP search). The 15 low findings follow in 0.11.1.",
+ "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings, all fixed on 29 Nov in 0.11.0 (13 groups of sub-agents; 12 high, 17 medium, 15 low), with 54 new tests (+931 test lines). Production code: +1,272 / -1,087, net +185 lines (17,642 → 17,827). By wave: high +140, medium +101, low -56. The fixes add behaviour (alias-aware meetings, server-side UID lookup, range-based recurrence, UID-validity check, caches, one action menu); the duplicates removed (one iCalendar/vCard parser -41, one socket stream, message window -57, one SMTP path, one IMAP search, shared buttons) only partly offset it. The estimated ~380 lines of savings did not materialise: shared helpers and their doc comments cost about as much as the copies they replaced.",
  "items": [
   {
    "kind": "C",
@@ -360,7 +360,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR30",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
   },
   {
    "kind": "C",
@@ -372,7 +372,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR31",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
   },
   {
    "kind": "C",
@@ -384,7 +384,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR32",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
   },
   {
    "kind": "R",
@@ -396,7 +396,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR33",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
   },
   {
    "kind": "R",
@@ -408,7 +408,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR34",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
   },
   {
    "kind": "R",
@@ -420,7 +420,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR35",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
   },
   {
    "kind": "R",
@@ -432,7 +432,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR36",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
   },
   {
    "kind": "I",
@@ -444,7 +444,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR37",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
   },
   {
    "kind": "I",
@@ -456,7 +456,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR38",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
   },
   {
    "kind": "I",
@@ -468,7 +468,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR39",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
   },
   {
    "kind": "I",
@@ -480,7 +480,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR40",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
   },
   {
    "kind": "I",
@@ -492,7 +492,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR41",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
   },
   {
    "kind": "I",
@@ -504,7 +504,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR42",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
   },
   {
    "kind": "I",
@@ -516,7 +516,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR43",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
   },
   {
    "kind": "E",
@@ -528,7 +528,7 @@
    "risk": "low",
    "priority": "low",
    "id": "CR44",
-   "status": "open"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
   }
  ]
 }
