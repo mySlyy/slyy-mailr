@@ -95,7 +95,7 @@ new_items = '''
   [154, "read", "Message window: Reply / Reply all / Forward right of the subject; click on the sender line shows the headers", "", D, N],
   [155, "org", "\u2318A selects all mail in the list, \u2318\u232b deletes the selection; Reply all on \u21e7\u2318R", "As in Apple Mail; \u2318Z brings deleted mail back.", D, B],
   [156, "write", "Booking-link button: new person-with-clock icon, distinct from the invitation calendar", "Removed in 0.9.2, back in 0.9.3; pastes the link from Settings \u2192 Calendar.", D, N],
-  [157, "write", "Links-only rich-text writer: links as linked words; \u2318K links the selection in place", "Clipboard address links at once, else address-only popover; click selects a link, \u2318K edits it. Drafts keep [words](address). ~270 lines, no libraries.", D, B],
+  [157, "write", "Links-only rich-text writer (added 0.10.0, removed 0.10.1: -283 lines)", "Back to the plain text box; \u2318K selection fix stays.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
