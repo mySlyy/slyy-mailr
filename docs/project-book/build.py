@@ -111,6 +111,9 @@ tot = L('totals')['rows'][0]
 commit = next(m['value'] for m in L('totals')['meta'] if m['label'] == 'Commit')
 mods, rel, cov, covf, fns, sec, rev, cln = (L(n)['rows'] for n in ['modules', 'releases', 'coverage', 'coverage_files', 'functions', 'security', 'review', 'cleanup'])
 f = lambda n: f'{n:,}'
+crie = json.load(open(os.path.join(HERE, 'data', 'crie.json')))
+_kn = {"C": "Conflicting", "R": "Redundant", "I": "Integrate", "E": "Efficiency"}
+crie_rows = [dict(r, kindname=_kn[r["kind"]]) for r in crie["items"]]
 def bars(rows, label, value, text, cls=lambda r: '', mx=None):
     mx = mx or max(value(r) for r in rows)
     out = ['<div class="bars">']
@@ -181,6 +184,10 @@ an = f'''
   <h3 id="an-cleanup">Cleanup backlog</h3>
   <p class="lead">Each item is marked in the code as <code>// CLEANUP(Cn)</code> and listed in <code>docs/CLEANUP.md</code>. All done on 28 Nov (commits 131b068 to b886029); the build passed.</p>
   {table([("#", "id", 0), ("Action", "action", 0), ("What", "summary", 0), ("Fix", "fix", 0), ("Files", "files", 0), ("~Lines", "lines", 1)], cln)}
+  <h3 id="an-crie">CRIE</h3>
+  <p class="lead">{esc(crie["lead"])}</p>
+  <div class="tiles">{"".join(f'<div class="tile"><span class="k">{k}</span><span class="v">{sum(1 for r in crie_rows if r["kind"] == c)}</span><span class="n">{n}</span></div>' for c, k, n in [("C", "Conflicting", "can disagree"), ("R", "Redundant", "unused or duplicated"), ("I", "Integrate", "should be one"), ("E", "Efficiency", "needless work")])}</div>
+  {table([("#", "id", 0), ("Kind", "kindname", 0), ("Priority", "priority", 0), ("Area", "area", 0), ("Finding", "summary", 0), ("Where and what", "detail", 0), ("Fix", "fix", 0), ("~Lines saved", "saving_lines", 1), ("Risk", "risk", 0), ("Status", "status", 0)], crie_rows, "priority")}
   <h3 id="an-security">Security and dependencies</h3>
   <p class="lead">No real secrets in the code; the two hits are test placeholders.</p>
   {table([("Level", "severity", 0), ("Area", "area", 0), ("Item", "item", 0), ("What it means", "detail", 0)], sec, "severity")}
@@ -198,7 +205,7 @@ toc = '<ol class="toc-list">' + ''.join([
     li('spec', 'Spec', [('spec-overview', 'Overview'), ('spec-architecture', 'Architecture'), ('spec-mail', 'Mail'), ('spec-calendar', 'Calendar'), ('spec-video', 'Video calls'), ('spec-nonfunctional', 'Contacts, security, targets'), ('spec-milestones', 'Milestones and open questions')]),
     li('wireframes', 'Wireframes', [('wf-desktop', 'Mac app')] + [(i, t) for i, t in wf_toc['desktop']] + [('wf-agent', 'Ask Haven proposal')] + wf_toc['agent'] + [('wf-mobile', 'iPhone')] + wf_toc['mobile']),
     li('backlog', 'Backlog', [('bl-' + k, n) for k, n in bl_toc]),
-    li('analytics', 'Code analytics', [('an-summary', 'Summary'), ('an-growth', 'Growth per release'), ('an-modules', 'Code by module'), ('an-coverage', 'Coverage'), ('an-review', 'Review findings'), ('an-cleanup', 'Cleanup backlog'), ('an-security', 'Security and dependencies'), ('an-functions', 'Longest functions')]),
+    li('analytics', 'Code analytics', [('an-summary', 'Summary'), ('an-growth', 'Growth per release'), ('an-modules', 'Code by module'), ('an-coverage', 'Coverage'), ('an-review', 'Review findings'), ('an-cleanup', 'Cleanup backlog'), ('an-crie', 'CRIE'), ('an-security', 'Security and dependencies'), ('an-functions', 'Longest functions')]),
 ]) + '</ol>'
 # mark wireframe sub-sub entries
 
