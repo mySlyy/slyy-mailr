@@ -433,3 +433,5 @@
 "Password rejected" = "Passwort abgelehnt";
 "The mail server refused the password for %@. If you changed it elsewhere, enter the new one." = "Der Mailserver hat das Passwort für %@ abgelehnt. Wenn Sie es anderswo geändert haben, geben Sie das neue ein.";
 "New password" = "Neues Passwort";
+"Year" = "Jahr";
+"Keys: D day · W week · M month · Y year" = "Tasten: D Tag · W Woche · M Monat · Y Jahr";

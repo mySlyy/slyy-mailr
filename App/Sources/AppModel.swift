@@ -15,7 +15,7 @@ enum SidebarItem: Hashable {
 }
 
 enum CalendarMode: String, CaseIterable, Identifiable {
-    case agenda, day, week, month
+    case agenda, day, week, month, year
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -23,6 +23,7 @@ enum CalendarMode: String, CaseIterable, Identifiable {
         case .day: return "Day"
         case .week: return "Week"
         case .month: return "Month"
+        case .year: return "Year"
         }
     }
     /// Modes offered in the switcher: the list is for narrow screens.
@@ -1773,6 +1774,9 @@ final class AppModel {
             let m = cal.dateInterval(of: .month, for: date)!
             let s = cal.dateInterval(of: .weekOfYear, for: m.start)!.start
             return (s, cal.date(byAdding: .day, value: 42, to: s)!)
+        case .year:
+            let y = cal.dateInterval(of: .year, for: date)!
+            return (y.start, y.end)
         }
     }
 
@@ -1793,8 +1797,20 @@ final class AppModel {
         }
     }
 
+    /// d / w / m / y in the calendar (not while typing): day, week, month or year view.
+    func showCalendar(_ mode: CalendarMode) {
+        guard calendarMode != mode else { return }
+        calendarMode = mode
+        Task { await loadEvents(force: false) }
+    }
+
     func moveCalendar(by step: Int) {
-        let comp: Calendar.Component = calendarMode == .day ? .day : calendarMode == .week ? .weekOfYear : calendarMode == .agenda ? .day : .month
+        let comp: Calendar.Component = switch calendarMode {
+        case .day, .agenda: .day
+        case .week: .weekOfYear
+        case .month: .month
+        case .year: .year
+        }
         let amount = calendarMode == .agenda ? step * CalendarMode.agendaDays : step
         calendarDate = Calendar.current.date(byAdding: comp, value: amount, to: calendarDate) ?? calendarDate
         Task { await loadEvents(force: false) }
