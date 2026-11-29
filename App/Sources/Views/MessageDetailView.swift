@@ -8,7 +8,6 @@ struct MessageDetailView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var allowImages = false
-    @State private var exporting: Attachment?
     /// iPhone: Ask Haven as a bottom sheet.
     @State private var askSheet = false
 
@@ -24,17 +23,18 @@ struct MessageDetailView: View {
                     if phone { phoneReplyBar(m) }
                 }
             } else if let m = model.openMessage, let s = model.openSummary {
+                let r = model.rendered(s.id, m)
                 VStack(alignment: .leading, spacing: 0) {
                     if !phone { actionBar(m, s) }
                     VStack(alignment: .leading, spacing: 0) {
                         VStack(alignment: .leading, spacing: 16) {
                             header(m, s)
                             DateMentionLine(summary: s, parsed: m)
-                            if let invite = invite(in: m) {
+                            if let invite = r.invite {
                                 InviteCard(invite: invite.event, method: invite.method, phone: phone)
                             }
-                            if !visibleAttachments(m).isEmpty { attachments(m) }
-                            if hasRemoteContent(m) && !(allowImages || model.loadsImages(from: m)) {
+                            if !r.files.isEmpty { AttachmentChips(attachments: r.files) }
+                            if r.hasRemoteContent && !(allowImages || model.loadsImages(from: m)) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "photo")
                                     Text("Remote images are blocked to protect your privacy.")
@@ -53,7 +53,7 @@ struct MessageDetailView: View {
                         .padding(.top, 20)
                         .padding(.bottom, 8)
                         .frame(maxWidth: 760, alignment: .leading)
-                        MailHTMLView(html: MessageBody.html(m), allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom, onMailto: { url in
+                        MailHTMLView(html: r.html, allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom, onMailto: { url in
                             model.compose(.mailto(url))
                         }, onSelection: { text in model.setQuoteSelection(text, for: s.id) })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -85,10 +85,6 @@ struct MessageDetailView: View {
             }
         }
         .background(Color.white)
-        .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
-                      document: exporting.map { AttachmentDocument(data: $0.data) },
-                      contentType: .data,
-                      defaultFilename: exporting?.filename) { _ in exporting = nil }
     }
 
     /// "Ask Haven about this mail…" with quick actions (only with Slyy Haven connected).
@@ -175,7 +171,7 @@ struct MessageDetailView: View {
 
     func header(_ m: ParsedMessage, _ s: MessageSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(m.subject.isEmpty ? String(localized: "(no subject)") : m.subject)
+            Text(MessageBody.subjectLine(m.subject))
                 .font(Slyy.font(phone ? 21 : 22, .semibold))
                 .tracking(-0.2)
                 .textSelection(.enabled)
@@ -201,7 +197,7 @@ struct MessageDetailView: View {
                 MessageMoreMenu(summary: s, parsed: m)
             }
             if !m.to.isEmpty || !m.cc.isEmpty {
-                Text(recipientLine(m))
+                Text(MessageHeaderRow.recipientLine(to: m.to, cc: m.cc))
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.muted)
                     .lineLimit(2)
@@ -210,24 +206,6 @@ struct MessageDetailView: View {
         }
     }
 
-    func recipientLine(_ m: ParsedMessage) -> String {
-        var s = String(localized: "To") + " " + m.to.map(\.display).joined(separator: ", ")
-        if !m.cc.isEmpty { s += " · " + String(localized: "Cc") + " " + m.cc.map(\.display).joined(separator: ", ") }
-        return s
-    }
-
-    func visibleAttachments(_ m: ParsedMessage) -> [Attachment] {
-        m.attachments.filter { !$0.isInline || $0.contentID == nil }
-    }
-
-    func attachments(_ m: ParsedMessage) -> some View {
-        AttachmentChips(attachments: visibleAttachments(m))
-    }
-
-    // MARK: Body
-
-    func hasRemoteContent(_ m: ParsedMessage) -> Bool { MessageBody.hasRemoteContent(m) }
-    func invite(in m: ParsedMessage) -> (event: CalendarEvent, method: String)? { MessageBody.invite(in: m) }
 }
 
 /// Invitation card from the wireframe: date badge, title, when, organizer, Join; RSVP strip below.
@@ -438,26 +416,15 @@ enum EventFormat {
 }
 
 enum MessageBody {
-    static func html(_ m: ParsedMessage) -> String {
-        if let html = m.htmlBody {
-            return InlineImages.resolve(html, attachments: m.attachments)
-        }
-        return HTMLText.fromPlain(m.textBody ?? "")
+    /// Subject for titles and list rows: without "Re:" / "Fwd:", "(no subject)" when empty.
+    static func displaySubject(_ subject: String) -> String {
+        MessageThreads.displaySubject(subject, placeholder: String(localized: "(no subject)"))
     }
 
-    static func hasRemoteContent(_ m: ParsedMessage) -> Bool {
-        guard let html = m.htmlBody?.lowercased() else { return false }
-        return html.contains("src=\"http") || html.contains("src='http") || html.contains("url(http") || html.contains("background=\"http")
-    }
-
-    static func invite(in m: ParsedMessage) -> (event: CalendarEvent, method: String)? {
-        for part in m.calendarParts {
-            let r = ICalendarReader.read(part)
-            if let e = r.events.first(where: { $0.recurrenceID == nil }) ?? r.events.first {
-                return (e, r.method ?? "PUBLISH")
-            }
-        }
-        return nil
+    /// One message's own subject, "Re:" / "Fwd:" kept (single reader, flat list rows).
+    static func subjectLine(_ subject: String) -> String {
+        let t = subject.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? String(localized: "(no subject)") : t
     }
 
     /// First words of the text, for folded messages ("Hallo Frau Weber, morgen 10 Uhr passt …").
@@ -478,7 +445,7 @@ struct ConversationAccordion: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(MessageThreads.baseSubject(model.openConversation.last?.subject ?? ""))
+                    Text(MessageBody.displaySubject(model.openConversation.last?.subject ?? ""))
                         .font(Slyy.font(phone ? 21 : 22, .semibold))
                         .tracking(-0.2)
                         .textSelection(.enabled)
@@ -511,104 +478,25 @@ struct ConversationAccordion: View {
 
 struct AccordionSection: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
-    @Environment(\.openWindow) private var openWindow
-    #endif
     let summary: MessageSummary
     var phone = false
-    @State private var bodyHeight: CGFloat = 120
-    @State private var allowImages = false
-    @State private var showHeaders = false
 
     var open: Bool { model.expandedMessages.contains(summary.id) }
     var focused: Bool { model.openSummary?.id == summary.id }
-    var mine: Bool { model.isMine(summary.from.first?.address ?? "") }
     var parsed: ParsedMessage? { model.conversationBodies[summary.id] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 0) {
-                // The arrow: the mail's full headers (From, To, Cc, Reply-To, date, subject); the row itself folds.
-                Button {
-                    showHeaders.toggle()
-                    if showHeaders && !open { Task { await model.unfold(summary) } }
-                } label: {
-                    Image(systemName: showHeaders ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Slyy.muted)
-                        .frame(width: 22, height: 30)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.leading, 6)
-                .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
-                .accessibilityLabel(showHeaders ? "Hide details" : "Show details")
-                Button {
-                    Task { await model.toggleFold(summary) }
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Circle().fill(summary.isSeen ? Color.clear : Slyy.accent).frame(width: 7, height: 7)
-                        Text(mine ? String(localized: "Me") : (summary.from.first?.display ?? "?"))
-                            .font(Slyy.font(14, .semibold))
-                            .lineLimit(1)
-                        if mine { MonoTag(text: "SENT", background: Slyy.ink2) }
-                        if open {
-                            Text(recipients).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
-                        } else {
-                            Text(parsed.map(MessageBody.preview) ?? summary.subject)
-                                .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
-                        }
-                        Spacer(minLength: 8)
-                        if summary.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
-                        Text(summary.date.formatted(date: .abbreviated, time: .shortened))
-                            .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                    }
-                    .padding(.leading, 4)
-                    .padding(.trailing, 4)
-                    .padding(.vertical, 10)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                #if os(macOS)
-                // Double-click: just this message in its own window.
-                .simultaneousGesture(TapGesture(count: 2).onEnded { openWindow(value: SingleMessage(summary: summary)) })
-                #endif
-                // Outside the toggle button, so these don't fold the message.
-                OpenInWindowButton(summary: summary)
-                MessageMoreMenu(summary: summary, parsed: parsed)
-                    .padding(.trailing, 8)
-            }
-            .background(open ? Slyy.sidebar : Color.white)
-            if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed).padding(.leading, 34) }
-
+            // A click on the row folds; the chevron in front shows the mail's headers.
+            MessageHeaderRow(summary: summary, parsed: parsed, open: open, onFold: { Task { await model.toggleFold(summary) } })
             if open {
                 VStack(alignment: .leading, spacing: 12) {
                     if let p = parsed {
                         if focused { DateMentionLine(summary: summary, parsed: p) }
-                        if let inv = MessageBody.invite(in: p) {
-                            InviteCard(invite: inv.event, method: inv.method, phone: phone)
+                        MessageBodyBlock(summary: summary, parsed: p, phone: phone, minHeight: 60, initialHeight: 120) { kind in
+                            model.focus(summary)
+                            model.compose(kind)
                         }
-                        if !p.attachments.filter({ !$0.isInline || $0.contentID == nil }).isEmpty {
-                            AttachmentChips(attachments: p.attachments.filter { !$0.isInline || $0.contentID == nil })
-                        }
-                        if MessageBody.hasRemoteContent(p) && !(allowImages || model.loadsImages(from: p)) {
-                            HStack(spacing: 6) {
-                                Button("Load images") { allowImages = true }
-                                Button("Always from this sender") { model.alwaysLoadImages(from: p) }
-                            }
-                            .buttonStyle(SlyyOutlineButtonStyle(height: 28))
-                        }
-                        MailHTMLView(html: MessageBody.html(p), allowRemoteContent: allowImages || model.loadsImages(from: p), zoom: model.bodyZoom, onHeight: { h in
-                            bodyHeight = min(max(h, 60), 20000)
-                        }, onMailto: { url in model.compose(.mailto(url)) },
-                        onSelection: { text in model.setQuoteSelection(text, for: summary.id) })
-                        .frame(height: bodyHeight)
-                        HStack(spacing: 6) {
-                            Button("Reply") { model.focus(summary); model.compose(.reply(model.quoted(p, id: summary.id))) }
-                            Button("Reply all") { model.focus(summary); model.compose(.replyAll(model.quoted(p, id: summary.id))) }
-                            Button("Forward") { model.focus(summary); model.compose(.forward(model.quoted(p, id: summary.id))) }
-                        }
-                        .buttonStyle(SlyyOutlineButtonStyle(height: 30))
                     } else {
                         ProgressView().controlSize(.small).padding(8)
                     }
@@ -620,10 +508,153 @@ struct AccordionSection: View {
         }
         .overlay(Rectangle().stroke(focused && open ? Slyy.ink : Slyy.line, lineWidth: 1))
     }
+}
 
-    var recipients: String {
-        let to = (parsed?.to ?? summary.to).map(\.display).joined(separator: ", ")
-        return to.isEmpty ? "" : String(localized: "to \(to)")
+/// The header line of one message in a conversation (reader accordion and thread window): sender ("Me" for my own),
+/// SENT for my messages filed outside the folder being viewed (pulled in from Sent), "To … · Cc …" (or, folded, the
+/// first words), date, ↗ and ⋮. A click on the sender line shows the mail's headers; in the reader's conversation that
+/// click folds the message instead (`onFold`) and the chevron in front of it shows the headers.
+struct MessageHeaderRow: View {
+    @Environment(AppModel.self) private var model
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    let summary: MessageSummary
+    let parsed: ParsedMessage?
+    /// Unfolded (the reader's conversation; always in the thread window): recipients instead of the preview.
+    var open = true
+    /// Reader conversation: a click on the row folds / unfolds; nil: it shows the headers.
+    var onFold: (() -> Void)? = nil
+    /// Shown in a window of its own already (no ↗, no double-click).
+    var single = false
+    /// Where Reply / Forward of the ⋮ menu are written (the thread window's sheet); nil: the main window.
+    var onCompose: ((ComposeKind) -> Void)? = nil
+    /// Full mail headers (From, Reply-To, To, Cc, Date, Subject).
+    @State private var showHeaders = false
+
+    var foldable: Bool { onFold != nil }
+    var mine: Bool { model.isMine(summary.from.first?.address ?? "") }
+
+    var sender: String {
+        if mine { return String(localized: "Me") }
+        let name = (parsed?.from ?? summary.from).first?.display ?? ""
+        return name.isEmpty ? String(localized: "(unknown)") : name
+    }
+
+    /// "To Anna, Ben · Cc Carl", each part only when there are such recipients.
+    static func recipientLine(to: [EmailAddress], cc: [EmailAddress]) -> String {
+        var parts: [String] = []
+        if !to.isEmpty { parts.append(String(localized: "To") + " " + to.map(\.display).joined(separator: ", ")) }
+        if !cc.isEmpty { parts.append(String(localized: "Cc") + " " + cc.map(\.display).joined(separator: ", ")) }
+        return parts.joined(separator: " · ")
+    }
+
+    func toggleHeaders() {
+        withAnimation(.easeOut(duration: 0.15)) { showHeaders.toggle() }
+        if showHeaders && !open { Task { await model.unfold(summary) } }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 0) {
+                if foldable {
+                    Button { toggleHeaders() } label: {
+                        Image(systemName: showHeaders ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Slyy.muted)
+                            .frame(width: 22, height: 30)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.leading, 6)
+                    .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
+                    .accessibilityLabel(showHeaders ? "Hide details" : "Show details")
+                }
+                Button {
+                    if let onFold { onFold() } else { toggleHeaders() }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        if foldable {
+                            Circle().fill(summary.isSeen ? Color.clear : Slyy.accent).frame(width: 7, height: 7)
+                        }
+                        Text(sender)
+                            .font(Slyy.font(14, .semibold))
+                            .lineLimit(1)
+                        if mine && summary.folder != model.currentFolder { MonoTag(text: "SENT", background: Slyy.ink2) }
+                        Text(open ? Self.recipientLine(to: parsed?.to ?? summary.to, cc: parsed?.cc ?? summary.cc)
+                                  : (parsed.map(MessageBody.preview) ?? summary.subject))
+                            .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
+                        Spacer(minLength: 8)
+                        if summary.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
+                        Text(summary.date.formatted(date: .abbreviated, time: .shortened))
+                            .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                    }
+                    .padding(.horizontal, foldable ? 4 : 0)
+                    .padding(.vertical, foldable ? 10 : 0)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                #if os(macOS)
+                // Double-click: just this message in its own window.
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    if !single { openWindow(value: SingleMessage(summary: summary)) }
+                })
+                #endif
+                // Outside the row's button, so these don't fold the message or show its headers.
+                if !single { OpenInWindowButton(summary: summary) }
+                MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose)
+                    .padding(.trailing, foldable ? 8 : 0)
+            }
+            .background(foldable ? (open ? Slyy.sidebar : Color.white) : Color.clear)
+            if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed).padding(.leading, foldable ? 34 : 0) }
+        }
+    }
+}
+
+/// An open message's body in a conversation (reader accordion and thread window): invite, attachment chips,
+/// "Load images", the mail at its own height, Reply / Reply all / Forward. The rendering is computed once per
+/// message (AppModel.rendered), not on every redraw.
+struct MessageBodyBlock: View {
+    @Environment(AppModel.self) private var model
+    let summary: MessageSummary
+    let parsed: ParsedMessage
+    var phone = false
+    var spacing: CGFloat = 12
+    /// Smallest height of the mail, and its height until the web view reports its own.
+    var minHeight: CGFloat = 40
+    var initialHeight: CGFloat = 80
+    /// Where Reply / Reply all / Forward and mailto: links are written.
+    let onCompose: (ComposeKind) -> Void
+    @State private var allowImages = false
+    @State private var height: CGFloat?
+
+    var body: some View {
+        let r = model.rendered(summary.id, parsed)
+        let remote = allowImages || model.loadsImages(from: parsed)
+        VStack(alignment: .leading, spacing: spacing) {
+            if let inv = r.invite {
+                InviteCard(invite: inv.event, method: inv.method, phone: phone)
+            }
+            if !r.files.isEmpty { AttachmentChips(attachments: r.files) }
+            if r.hasRemoteContent && !remote {
+                HStack(spacing: 6) {
+                    Button("Load images") { allowImages = true }
+                    Button("Always from this sender") { model.alwaysLoadImages(from: parsed) }
+                }
+                .buttonStyle(SlyyOutlineButtonStyle(height: 28))
+            }
+            MailHTMLView(html: r.html, allowRemoteContent: remote, zoom: model.bodyZoom, onHeight: { h in
+                height = min(max(h, minHeight), 20000)
+            }, onMailto: { url in onCompose(.mailto(url)) },
+            onSelection: { text in model.setQuoteSelection(text, for: summary.id) })
+            .frame(height: height ?? initialHeight)
+            HStack(spacing: 6) {
+                Button("Reply") { onCompose(.reply(model.quoted(parsed, id: summary.id))) }
+                Button("Reply all") { onCompose(.replyAll(model.quoted(parsed, id: summary.id))) }
+                Button("Forward") { onCompose(.forward(model.quoted(parsed, id: summary.id))) }
+            }
+            .buttonStyle(SlyyOutlineButtonStyle(height: 30))
+        }
     }
 }
 
@@ -787,7 +818,7 @@ struct OpenInWindowButton: View {
     }
 }
 
-/// The mail's headers, shown with the arrow left of the sender: From, Reply-To, To, Cc, date, subject.
+/// The mail's headers (From, Reply-To, To, Cc, date, subject), flapped out from MessageHeaderRow.
 struct MailHeaderDetails: View {
     let summary: MessageSummary
     let parsed: ParsedMessage?

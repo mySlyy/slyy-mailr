@@ -50,6 +50,12 @@ public enum MessageThreads {
 
     /// "Re[2]:" / "Re(2):", compiled once.
     private static let numberedReply = try! NSRegularExpression(pattern: #"^(re|aw)\s*[\[\(]\d+[\]\)]\s*:\s*"#, options: .caseInsensitive)
+    /// Subject as shown in titles and list rows: the base subject, or `placeholder` when that is empty
+    /// (the app passes its localized "(no subject)", see MessageBody.displaySubject).
+    public static func displaySubject(_ subject: String, placeholder: String) -> String {
+        let base = baseSubject(subject)
+        return base.isEmpty ? placeholder : base
+    }
 
     /// "Re: AW: Fwd: Angebot" → "Angebot"
     public static func baseSubject(_ subject: String) -> String {
