@@ -64,8 +64,10 @@ final class HavenRun {
         running = true
         task = Task {
             defer { running = false; toolNote = nil; task = nil }
+            // Interim (I-14): the agent runs on Pi-Host via Haven's assist/run; until Haven or the DART offers it,
+            // Ask Haven stays visible and says so.
             guard let a = await model.assistant() else {
-                error = String(localized: "Slyy Haven is not available.")
+                error = String(localized: "Ask Haven is not available yet.")
                 return
             }
             assistant = a
@@ -81,6 +83,8 @@ final class HavenRun {
                     }
                 }
             } catch is CancellationError {
+            } catch HavenClient.Failure.notAvailable {
+                error = String(localized: "Ask Haven is not available yet.")
             } catch HavenClient.Failure.closed {
                 model.havenConnectionLost()
                 error = HavenClient.Failure.closed.localizedDescription

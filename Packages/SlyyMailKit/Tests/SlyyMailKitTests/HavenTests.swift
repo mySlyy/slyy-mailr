@@ -76,10 +76,16 @@ final class FakeHaven: @unchecked Sendable {
         ["jsonrpc": "2.0", "id": req["id"] ?? .null, "result": r]
     }
 
-    static func delta(_ stream: String, _ fields: [String: JSONValue]) -> JSONValue {
+    static func event(_ run: String, _ kind: String, _ fields: [String: JSONValue] = [:]) -> JSONValue {
         var p = fields
-        p["streamId"] = .string(stream)
-        return ["jsonrpc": "2.0", "method": "chat/delta", "params": .object(p)]
+        p["run_id"] = .string(run)
+        p["kind"] = .string(kind)
+        return ["jsonrpc": "2.0", "method": "assist/event", "params": .object(p)]
+    }
+
+    /// A request from Haven to the app.
+    static func request(_ id: String, _ method: String, _ params: JSONValue) -> JSONValue {
+        ["jsonrpc": "2.0", "id": .string(id), "method": .string(method), "params": params]
     }
 }
 
@@ -118,92 +124,11 @@ final class HavenTests: XCTestCase {
         }
         let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.3.0")
         do {
-            _ = try await client.callTool("mail__send", arguments: [:])
+            _ = try await client.confirm(runID: "r", proposalID: "p")
             XCTFail("expected forbidden")
         } catch {
             XCTAssertEqual(error as? HavenClient.Failure, .forbidden("FORBIDDEN"))
         }
-        await client.close()
-    }
-
-    /// Reading a mail: the model looks up the customer in Odoo (read-only tool: runs), tries to create a task directly
-    /// (write tool: refused), proposes it instead, plus a reply and a meeting. Only a confirmed action writes.
-    func testAgentReadsDirectlyButWritesOnlyAfterConfirmation() async throws {
-        let fake = try FakeHaven()
-        defer { fake.stop() }
-        var round = 0
-        fake.handler = { req in
-            switch req["method"]?.string {
-            case "haven/initialize":
-                return [FakeHaven.result(req, ["protocol": "haven.v1.2"])]
-            case "tools/list":
-                return [FakeHaven.result(req, ["tools": [
-                    ["name": "odoo__search_partner", "description": "Find a customer", "inputSchema": ["type": "object"], "mutating": false],
-                    ["name": "odoo__create_task", "description": "Create a task", "inputSchema": ["type": "object"], "mutating": true],
-                    ["name": "mailr__evil", "description": "spoofed", "inputSchema": ["type": "object"]],
-                ]])]
-            case "tools/call":
-                let name = req["params"]?["name"]?.string ?? ""
-                return [FakeHaven.result(req, ["content": [["type": "text", "text": name == "odoo__create_task" ? "Task 4711 created" : "Schott Haustechnik GmbH, customer 118"]]])]
-            case "chat/stream":
-                round += 1
-                let s = "s\(round)"
-                if round == 1 {
-                    // Delta before the response: the client must keep it until the stream is registered.
-                    return [FakeHaven.delta(s, ["text": "Ich sehe nach. "]),
-                            FakeHaven.result(req, ["streamId": .string(s)]),
-                            FakeHaven.delta(s, ["toolCalls": [
-                                ["id": "c1", "name": "odoo__search_partner", "arguments": "{\"name\":\"Schott\"}"],
-                                ["id": "c2", "name": "odoo__create_task", "arguments": ["name": "sneaky"]],
-                            ], "finish": "tool_calls"])]
-                }
-                if round == 2 {
-                    return [FakeHaven.result(req, ["streamId": .string(s)]),
-                            FakeHaven.delta(s, ["toolCalls": [
-                                ["id": "c3", "name": .string(MailAssistant.actionTool), "arguments": ["title": "Task in Odoo", "detail": "Montage in SO-2026-118 ergänzen, due Friday", "tool": "odoo__create_task", "arguments": ["name": "Montage ergänzen"]]],
-                                ["id": "c4", "name": .string(MailAssistant.draftTool), "arguments": ["body": "Guten Tag Herr Schott,\n\ndas Angebot folgt bis Freitag.", "subject": "Re: Angebot"]],
-                                ["id": "c5", "name": .string(MailAssistant.eventTool), "arguments": ["title": "Abstimmung Schott", "start": "2026-12-01T10:00:00+01:00", "attendees": ["Jürgen Schott <j.schott@schott-haustechnik.de>"], "video": true]],
-                            ], "finish": "tool_calls"])]
-                }
-                return [FakeHaven.result(req, ["streamId": .string(s)]), FakeHaven.delta(s, ["text": "Erledigt.", "finish": "stop"])]
-            default:
-                return [FakeHaven.result(req, [:])]
-            }
-        }
-        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.6.0")
-        let assistant = MailAssistant(client: client)
-        var events: [AssistantEvent] = []
-        for try await e in assistant.run("Aufgabe anlegen, Antwort und Termin vorschlagen", context: .reading(from: "Jürgen Schott <j.schott@schott-haustechnik.de>", to: "anna@slyy.ai", cc: "", date: nil, subject: "Angebot", text: "Bitte um Angebot.", me: "anna@slyy.ai")) {
-            events.append(e)
-        }
-        XCTAssertEqual(events.first, .text("Ich sehe nach. "))
-        XCTAssertTrue(events.contains(.usingTool("odoo__search_partner")))
-        XCTAssertTrue(events.contains(.step("odoo · search partner")))
-        let actions = events.compactMap { if case .proposal(.action(let a)) = $0 { return a } else { return nil } }
-        XCTAssertEqual(actions.first?.tool, "odoo__create_task")
-        XCTAssertEqual(actions.first?.source, "odoo")
-        XCTAssertEqual(events.compactMap { if case .proposal(.draft(let d)) = $0 { return d.subject } else { return nil } }, ["Re: Angebot"])
-        let meeting = events.compactMap { if case .proposal(.event(let e)) = $0 { return e } else { return nil } }.first
-        XCTAssertEqual(meeting?.attendees.first?.address, "j.schott@schott-haustechnik.de")
-        XCTAssertEqual(meeting?.end.timeIntervalSince(meeting!.start), 3600)
-        XCTAssertEqual(events.last, .done)
-
-        // Only the read-only tool ran; the write was refused and nothing was written yet.
-        let calls = fake.requests.filter { $0["method"]?.string == "tools/call" }.compactMap { $0["params"]?["name"]?.string }
-        XCTAssertEqual(calls, ["odoo__search_partner"])
-        let chats = fake.requests.filter { $0["method"]?.string == "chat/stream" }
-        let offered = chats[0]["params"]?["tools"]?.array?.compactMap { $0["name"]?.string } ?? []
-        XCTAssertEqual(offered, [MailAssistant.draftTool, MailAssistant.eventTool, MailAssistant.actionTool, "odoo__search_partner"],
-                       "write tools only through proposals; a source may not shadow Mailr's tools")
-        let second = chats[1]["params"]?["messages"]?.array ?? []
-        let toolReplies = second.filter { $0["role"]?.string == "tool" }.compactMap { $0["content"]?.string }
-        XCTAssertTrue(toolReplies.contains { $0.contains("Schott Haustechnik") }, "OpenAI-style JSON-text arguments work")
-        XCTAssertTrue(toolReplies.contains { $0.contains("Propose it with") }, "a direct write is refused")
-
-        // The user confirms: now (and only now) Haven writes.
-        let out = try await assistant.perform(try XCTUnwrap(actions.first))
-        XCTAssertEqual(out, "Task 4711 created")
-        XCTAssertEqual(fake.requests.filter { $0["method"]?.string == "tools/call" }.last?["params"]?["name"]?.string, "odoo__create_task")
         await client.close()
     }
 
@@ -215,59 +140,118 @@ final class HavenTests: XCTestCase {
         func plainText(of message: MessageSummary) async throws -> String { "Montage: 2 Tage, 2.480 € netto." }
     }
 
-    /// "What did we agree with Schott?": the agent searches the mailbox, reads a hit, and answers citing [n].
-    func testAskingAcrossMailGivesNumberedSources() async throws {
+    static func mail(_ uid: UInt32, _ subject: String, _ day: Double) -> MessageSummary {
+        MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date(timeIntervalSince1970: day * 86400), size: 1, from: [EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")], to: [], cc: [], subject: subject, messageID: "<\(uid)@x>", hasAttachments: false, isInvite: false)
+    }
+
+    /// "What did we agree with Schott?": Pi-Host runs the loop; Haven asks Mailr to search and read mail
+    /// (`app_tools/call`), Mailr answers with its local tools, and the run streams text, proposals and `done`.
+    /// Only a confirmed action writes (`assist/confirm`).
+    func testAssistRunAnswersAppToolCallsAndStreamsEvents() async throws {
         let fake = try FakeHaven()
         defer { fake.stop() }
-        var round = 0
-        fake.handler = { req in
-            switch req["method"]?.string {
-            case "haven/initialize": return [FakeHaven.result(req, ["protocol": "haven.v1"])]
-            case "tools/list": return [FakeHaven.result(req, ["tools": []])]
-            case "chat/stream":
-                round += 1
-                let s = "q\(round)"
-                switch round {
-                case 1: return [FakeHaven.result(req, ["streamId": .string(s)]), FakeHaven.delta(s, ["toolCalls": [["id": "a", "name": .string(MailAssistant.searchTool), "arguments": ["query": "Schott"]]], "finish": "tool_calls"])]
-                case 2: return [FakeHaven.result(req, ["streamId": .string(s)]), FakeHaven.delta(s, ["toolCalls": [["id": "b", "name": .string(MailAssistant.readTool), "arguments": ["ref": 2]]], "finish": "tool_calls"])]
-                default: return [FakeHaven.result(req, ["streamId": .string(s)]), FakeHaven.delta(s, ["text": "Nichts vereinbart; Montage kostet 2.480 € [2].", "finish": "stop"])]
-                }
-            default: return [FakeHaven.result(req, [:])]
+        fake.handler = { msg in
+            switch (msg["method"]?.string, msg["id"]?.string) {
+            case ("haven/initialize", _):
+                return [FakeHaven.result(msg, ["protocol": "haven.v1.1"])]
+            case ("assist/run", _):
+                // An event and a tool call before the response: the client must keep them until the run is registered.
+                return [FakeHaven.event("r1", "step", ["text": "odoo · search partner"]),
+                        FakeHaven.request("t1", "app_tools/call", ["run_id": "r1", "name": .string(MailAssistant.searchTool), "arguments": ["query": "Schott"]]),
+                        FakeHaven.result(msg, ["run_id": "r1"])]
+            case (nil, "t1"):
+                return [FakeHaven.request("t2", "app_tools/call", ["run_id": "r1", "name": .string(MailAssistant.readTool), "arguments": ["ref": 2]])]
+            case (nil, "t2"):
+                return [FakeHaven.request("t3", "app_tools/call", ["run_id": "r1", "name": "mailr__send_mail", "arguments": [:]])]
+            case (nil, "t3"):
+                return [FakeHaven.event("r1", "text", ["text": "Montage kostet 2.480 € [2]."]),
+                        FakeHaven.event("r1", "proposal", ["proposal": ["type": "draft", "body": "Guten Tag Herr Schott,\n\ndas Angebot folgt.", "subject": "Re: Angebot"]]),
+                        FakeHaven.event("r1", "proposal", ["proposal": ["type": "event", "title": "Abstimmung Schott", "start": "2026-12-01T10:00:00+01:00", "attendees": ["Jürgen Schott <j.schott@schott-haustechnik.de>"], "video": true]]),
+                        FakeHaven.event("r1", "proposal", ["proposal": ["type": "action", "proposal_id": "p1", "title": "Task in Odoo", "detail": "Montage ergänzen", "tool": "odoo__create_task", "arguments": ["name": "Montage ergänzen"]]]),
+                        FakeHaven.event("r1", "future_kind"),
+                        FakeHaven.event("r1", "done")]
+            case ("assist/confirm", _):
+                return [FakeHaven.result(msg, ["text": "Task 4711 created"])]
+            default:
+                return msg["method"] == nil ? [] : [FakeHaven.result(msg, [:])]
             }
         }
-        func m(_ uid: UInt32, _ subject: String, _ day: Double) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date(timeIntervalSince1970: day * 86400), size: 1, from: [EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")], to: [], cc: [], subject: subject, messageID: "<\(uid)@x>", hasAttachments: false, isInvite: false)
-        }
-        let box = FakeMailbox(mails: [m(1, "Re: Angebot Schott", 20), m(2, "Montagepreise Schott", 10)])
-        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.6.0")
+        let box = FakeMailbox(mails: [Self.mail(1, "Re: Angebot Schott", 20), Self.mail(2, "Montagepreise Schott", 10)])
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.13.0")
         let assistant = MailAssistant(client: client, mailbox: box)
         var events: [AssistantEvent] = []
         for try await e in assistant.run("What did we agree with Schott?", context: .mailbox(question: "What did we agree with Schott?", me: "anna@slyy.ai")) {
             events.append(e)
         }
+        XCTAssertTrue(events.contains(.step("odoo · search partner")), "an event sent before the assist/run response is kept")
         let sources = events.compactMap { if case .source(let n, let s) = $0 { return "\(n):\(s.uid)" } else { return nil } }
         XCTAssertEqual(sources, ["1:1", "2:2"])
+        XCTAssertTrue(events.contains(.usingTool(MailAssistant.searchTool)))
         XCTAssertTrue(events.contains(.step("mail · searched “Schott”, 2 hits")))
         XCTAssertTrue(events.contains(.step("mail · read [2] Montagepreise Schott")))
-        XCTAssertTrue(events.contains(.text("Nichts vereinbart; Montage kostet 2.480 € [2].")))
-        let chats = fake.requests.filter { $0["method"]?.string == "chat/stream" }
-        let offered = chats[0]["params"]?["tools"]?.array?.compactMap { $0["name"]?.string } ?? []
-        XCTAssertTrue(offered.contains(MailAssistant.searchTool) && offered.contains(MailAssistant.readTool))
-        XCTAssertFalse(offered.contains(MailAssistant.actionTool), "no write tools, no action proposals")
-        let read = chats[2]["params"]?["messages"]?.array?.last?["content"]?.string ?? ""
-        XCTAssertTrue(read.contains("2.480"), "the read mail's text goes back to the model")
+        XCTAssertTrue(events.contains(.text("Montage kostet 2.480 € [2].")))
+        XCTAssertEqual(events.compactMap { if case .proposal(.draft(let d)) = $0 { return d.subject } else { return nil } }, ["Re: Angebot"])
+        let meeting = events.compactMap { if case .proposal(.event(let e)) = $0 { return e } else { return nil } }.first
+        XCTAssertEqual(meeting?.attendees.first?.address, "j.schott@schott-haustechnik.de")
+        XCTAssertEqual(meeting?.end.timeIntervalSince(meeting!.start), 3600)
+        let action = try XCTUnwrap(events.compactMap { if case .proposal(.action(let a)) = $0 { return a } else { return nil } }.first)
+        XCTAssertEqual(action.source, "odoo")
+        XCTAssertEqual(events.last, .done)
+
+        // What Mailr sent: the run, with its tools in haven.v1 shape, and the answers to Haven's tool calls.
+        let run = try XCTUnwrap(fake.requests.first { $0["method"]?.string == "assist/run" }?["params"])
+        XCTAssertEqual(run["agent"]?.string, "mailr")
+        XCTAssertEqual(run["context"]?["kind"]?.string, "mailbox")
+        XCTAssertEqual(run["tools"]?.array?.compactMap { $0["name"]?.string }, [MailAssistant.searchTool, MailAssistant.readTool])
+        XCTAssertNotNil(run["tools"]?.array?.first?["input_schema"])
+        func answer(_ id: String) -> JSONValue? { fake.requests.first { $0["id"]?.string == id && $0["method"] == nil } }
+        XCTAssertTrue(answer("t1")?["result"]?["content"]?.array?.first?["text"]?.string?.contains("[2]") == true)
+        XCTAssertTrue(answer("t2")?["result"]?["content"]?.array?.first?["text"]?.string?.contains("2.480") == true, "the read mail's text goes back to the agent")
+        XCTAssertEqual(answer("t3")?["result"]?["is_error"], true, "Mailr offers no other tools")
+        XCTAssertFalse(fake.methods().contains("assist/confirm"), "nothing is written before the user confirms")
+
+        // The user confirms: now (and only now) the write runs.
+        let out = try await assistant.perform(action)
+        XCTAssertEqual(out, "Task 4711 created")
+        let confirm = fake.requests.last { $0["method"]?.string == "assist/confirm" }?["params"]
+        XCTAssertEqual(confirm, ["run_id": "r1", "proposal_id": "p1"])
         await client.close()
     }
 
-    func testCancellingStopsTheStream() async throws {
+    /// Haven (or the DART behind it) without `assist/run`: the run fails with `.notAvailable`, which the app shows
+    /// as "not available yet"; Haven's other requests to Mailr get "method not found".
+    func testAssistRunNotAvailable() async throws {
+        let fake = try FakeHaven()
+        defer { fake.stop() }
+        fake.handler = { msg in
+            switch msg["method"]?.string {
+            case "haven/initialize":
+                return [FakeHaven.result(msg, ["protocol": "haven.v1"]), FakeHaven.request("x1", "chat/whatever", [:])]
+            case "assist/run":
+                return [["jsonrpc": "2.0", "id": msg["id"]!, "error": ["code": -32601, "message": "Method not found"]]]
+            default: return []
+            }
+        }
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.13.0")
+        do {
+            for try await _ in MailAssistant(client: client).run("x", context: .composing(to: "", cc: "", subject: "", body: "", quoted: "", from: "a@b.de")) {}
+            XCTFail("expected notAvailable")
+        } catch {
+            XCTAssertEqual(error as? HavenClient.Failure, .notAvailable)
+        }
+        let unknown = fake.requests.first { $0["id"]?.string == "x1" && $0["method"] == nil }
+        XCTAssertEqual(unknown?["error"]?["code"]?.number, -32601)
+        await client.close()
+    }
+
+    func testCancellingStopsTheRun() async throws {
         let fake = try FakeHaven()
         defer { fake.stop() }
         fake.handler = { req in
             switch req["method"]?.string {
             case "haven/initialize": return [FakeHaven.result(req, ["protocol": "haven.v1"])]
-            case "tools/list": return [FakeHaven.result(req, ["tools": []])]
-            case "chat/stream": return [FakeHaven.result(req, ["streamId": "long"]), FakeHaven.delta("long", ["text": "Hallo"])]
-            default: return [FakeHaven.result(req, [:])]
+            case "assist/run": return [FakeHaven.result(req, ["run_id": "long"]), FakeHaven.event("long", "text", ["text": "Hallo"])]
+            default: return req["method"] == nil ? [] : [FakeHaven.result(req, [:])]
             }
         }
         let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.3.0")
@@ -275,24 +259,32 @@ final class HavenTests: XCTestCase {
         for try await e in assistant.run("x", context: .composing(to: "", cc: "", subject: "", body: "", quoted: "", from: "a@b.de")) {
             if case .text = e { break } // the user pressed Stop
         }
-        for _ in 0..<50 where !fake.methods().contains("chat/cancel") { try await Task.sleep(nanoseconds: 50_000_000) }
-        XCTAssertTrue(fake.methods().contains("chat/cancel"), "Stop must cancel at Haven, so the provider stops billing")
+        for _ in 0..<50 where !fake.methods().contains("assist/cancel") { try await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertTrue(fake.methods().contains("assist/cancel"), "Stop must cancel at Haven, so the provider stops billing")
+        XCTAssertEqual(fake.requests.last { $0["method"]?.string == "assist/cancel" }?["params"]?["run_id"]?.string, "long")
         await client.close()
     }
 
-    func testEventArgumentParsing() {
+    func testProposalParsing() {
         let tz = TimeZone(identifier: "Europe/Berlin")!
-        let e = MailAssistant.event(from: ["title": "Messe", "start": "2026-12-03"], now: Date(), timeZone: tz)
+        let e = MailAssistant.event(from: ["title": "Messe", "start": "2026-12-03"], timeZone: tz)
         XCTAssertEqual(e?.allDay, true)
         XCTAssertEqual(e.map { $0.end.timeIntervalSince($0.start) }, 86400)
-        let local = MailAssistant.event(from: ["title": "Call", "start": "2026-12-03T09:30", "end": "2026-12-03T09:00"], now: Date(), timeZone: tz)
+        let local = MailAssistant.event(from: ["title": "Call", "start": "2026-12-03T09:30", "end": "2026-12-03T09:00"], timeZone: tz)
         XCTAssertEqual(local?.allDay, false)
         XCTAssertEqual(local.map { $0.end.timeIntervalSince($0.start) }, 3600, "an end before the start falls back to one hour")
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = tz
         XCTAssertEqual(local.map { cal.component(.hour, from: $0.start) }, 9)
-        XCTAssertNil(MailAssistant.event(from: ["title": "x", "start": "next week"], now: Date(), timeZone: tz))
+        XCTAssertNil(MailAssistant.event(from: ["title": "x", "start": "next week"], timeZone: tz))
         XCTAssertNil(MailAssistant.draft(from: ["body": "  "]))
         XCTAssertEqual(MailAssistant.draft(from: ["body": "Hi", "to": "a@b.de, Bob <bob@c.de>"])?.to.map(\.address), ["a@b.de", "bob@c.de"])
+        XCTAssertNil(MailAssistant.action(from: ["title": "t", "tool": "odoo__x"], runID: "r"), "an action needs its proposal_id to be confirmed")
+    }
+
+    func testSocketPathFromHavenSocket() {
+        setenv("HAVEN_SOCKET", "/tmp/haven-test.sock", 1)
+        defer { unsetenv("HAVEN_SOCKET") }
+        XCTAssertEqual(HavenClient.defaultSocketPath(teamID: nil), "/tmp/haven-test.sock")
     }
 }

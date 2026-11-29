@@ -1,14 +1,14 @@
 import Foundation
 
-/// Client for Slyy Haven (protocol haven.v1): JSON-RPC 2.0 over the local socket that Haven owns.
-/// Haven holds model keys and data-source credentials; Mailr only asks for model classes and tools.
+/// Client for Slyy Haven (haven.v1 plus the haven.v1.1 `assist/*` methods): JSON-RPC 2.0 over the local socket that Haven owns.
+/// Haven holds model keys and data-source credentials; the agent loop runs on Pi-Host in the user's DART.
+/// Mailr starts a run with `assist/run`, answers `app_tools/call` requests with its own tools (read local mail)
+/// and receives the run as `assist/event` notifications (docs/proposals/haven-v1.1-app-tools.md).
 ///
-/// Wire assumptions until the haven.v1 JSON Schema exists (then the generated HavenKit replaces this file):
-/// - one JSON object per line (newline-delimited JSON) in both directions,
-/// - `chat/stream` returns `{"streamId"}` and the reply arrives as `chat/delta` notifications
-///   `{"streamId", "text"?, "toolCalls"?: [{"id","name","arguments"}], "finish"?: "stop"|"tool_calls"|"length"|"error", "error"?}`,
-/// - messages use the chat shape `{"role","content","toolCalls"?,"toolCallId"?}`.
+/// Wire assumption until the haven.v1 JSON Schema exists (then the generated HavenKit replaces this file):
+/// one JSON object per line (newline-delimited JSON) in both directions.
 public actor HavenClient {
+    /// Announced in `haven/initialize`; a haven.v1.0 Haven answers `assist/run` with -32601 (`.notAvailable`).
     public static let protocolVersion = "haven.v1"
 
     public enum Failure: Error, LocalizedError, Equatable {
@@ -17,6 +17,8 @@ public actor HavenClient {
         case grantDenied(String)
         case forbidden(String)
         case budgetExceeded
+        /// Haven (or the DART behind it) does not know the method (JSON-RPC -32601), e.g. no `assist/run` yet.
+        case notAvailable
         case rpc(code: Int, message: String)
         case closed
 
@@ -27,12 +29,14 @@ public actor HavenClient {
             case .grantDenied(let m): return "Slyy Haven did not allow this: \(m)"
             case .forbidden(let m): return "Not allowed: \(m)"
             case .budgetExceeded: return "Mailr has reached its AI budget for this month (Slyy Haven settings)."
+            case .notAvailable: return "Ask Haven is not available yet."
             case .rpc(_, let m): return m
             case .closed: return "The connection to Slyy Haven was closed."
             }
         }
 
         static func from(code: Int, message: String, data: JSONValue?) -> Failure {
+            if code == -32601 { return .notAvailable }
             switch data?["code"]?.string ?? message {
             case "PROTOCOL_MISMATCH": return .protocolMismatch(data?["required"]?.string ?? message)
             case "GRANT_DENIED": return .grantDenied(message)
@@ -43,69 +47,34 @@ public actor HavenClient {
         }
     }
 
+    /// A tool Mailr offers to the agent for one run (`assist/run` `tools`).
     public struct Tool: Codable, Hashable, Sendable {
         public var name: String
         public var description: String
         public var inputSchema: JSONValue
-        public var mutating: Bool?
 
-        public init(name: String, description: String, inputSchema: JSONValue, mutating: Bool? = nil) {
+        enum CodingKeys: String, CodingKey {
+            case name, description
+            case inputSchema = "input_schema"
+        }
+
+        public init(name: String, description: String, inputSchema: JSONValue) {
             self.name = name
             self.description = description
             self.inputSchema = inputSchema
-            self.mutating = mutating
         }
     }
 
-    public struct ToolCall: Codable, Hashable, Sendable {
-        public var id: String
-        public var name: String
-        public var arguments: JSONValue
-
-        public init(id: String, name: String, arguments: JSONValue) {
-            self.id = id
-            self.name = name
-            self.arguments = arguments
-        }
-    }
-
-    public struct Message: Codable, Hashable, Sendable {
-        public var role: String
-        public var content: String
-        public var toolCalls: [ToolCall]?
-        public var toolCallId: String?
-
-        public init(role: String, content: String, toolCalls: [ToolCall]? = nil, toolCallId: String? = nil) {
-            self.role = role
-            self.content = content
-            self.toolCalls = toolCalls
-            self.toolCallId = toolCallId
-        }
-
-        public static func system(_ s: String) -> Message { Message(role: "system", content: s) }
-        public static func user(_ s: String) -> Message { Message(role: "user", content: s) }
-    }
-
-    public struct Source: Codable, Hashable, Sendable {
-        public var id: String
-        public var name: String
-        public var kind: String?
-        public var state: String?
-        public var scope: String?
-    }
-
-    public enum StreamEvent: Sendable, Equatable {
-        case text(String)
-        case toolCalls([ToolCall])
-        case finished(String)
-    }
+    /// Answers one `app_tools/call` (tool name, arguments) with its result.
+    public typealias AppToolHandler = @Sendable (String, JSONValue) async throws -> JSONValue
 
     private let stream: ByteStream
     private let reader: BufferedStream
     private var nextID = 1
     private var pending: [Int: CheckedContinuation<JSONValue, Error>] = [:]
-    private var streams: [String: AsyncThrowingStream<StreamEvent, Error>.Continuation] = [:]
-    /// Deltas that arrive before `chat/stream` has returned its stream id.
+    /// Open runs: their `assist/event` params, and who answers their `app_tools/call`.
+    private var runs: [String: (events: AsyncThrowingStream<JSONValue, Error>.Continuation, tools: AppToolHandler)] = [:]
+    /// Messages for a run that arrive before `assist/run` has returned its run id.
     private var early: [String: [JSONValue]] = [:]
     private var readTask: Task<Void, Never>?
     private var isClosed = false
@@ -118,7 +87,7 @@ public actor HavenClient {
 
     /// Default socket: `haven.sock` in the shared Slyy app-group container (`<Team ID>.ai.slyy`).
     public static func defaultSocketPath(teamID: String?) -> String? {
-        if let override = ProcessInfo.processInfo.environment["SLYY_HAVEN_SOCKET"], !override.isEmpty { return override }
+        if let override = ProcessInfo.processInfo.environment["HAVEN_SOCKET"], !override.isEmpty { return override }
         #if canImport(Darwin)
         guard let teamID, !teamID.isEmpty,
               let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "\(teamID).ai.slyy") else { return nil }
@@ -142,7 +111,7 @@ public actor HavenClient {
         let r = try await call("haven/initialize", [
             "protocol": .string(Self.protocolVersion),
             "client": ["name": .string(app), "version": .string(version)],
-            "capabilities": ["tools": true, "streaming": true],
+            "capabilities": ["app_tools": true, "streaming": true],
         ])
         // "haven.v1.3" is fine for a haven.v1 client (minor additions); "haven.v2" is not.
         if let p = r["protocol"]?.string, Self.major(p) != Self.major(Self.protocolVersion) {
@@ -166,40 +135,29 @@ public actor HavenClient {
 
     public func models() async throws -> JSONValue { try await call("models/list", [:]) }
 
-    public func sources() async throws -> [Source] {
-        let r = try await call("sources/list", [:])
-        return try (r["sources"] ?? r).decode([Source].self)
-    }
-
-    public func tools() async throws -> [Tool] {
-        let r = try await call("tools/list", [:])
-        return try (r["tools"] ?? r).decode([Tool].self)
-    }
-
-    /// Calls a namespaced source tool (`<source>__<tool>`). Writes need Mailr's write grant; Haven asks the user to confirm.
-    public func callTool(_ name: String, arguments: JSONValue) async throws -> JSONValue {
-        try await call("tools/call", ["name": .string(name), "arguments": arguments])
-    }
-
-    /// Starts a completion for a model class (fast, smart, vision, embed) and streams its reply.
-    public func chat(class modelClass: String, messages: [Message], tools: [Tool]) async throws -> (id: String, events: AsyncThrowingStream<StreamEvent, Error>) {
-        var params: [String: JSONValue] = ["class": .string(modelClass), "messages": try JSONValue.from(messages)]
-        if !tools.isEmpty { params["tools"] = try JSONValue.from(tools) }
-        let r = try await call("chat/stream", .object(params))
-        guard let id = r["streamId"]?.string else { throw Failure.rpc(code: -32603, message: "chat/stream returned no streamId") }
-        let (events, cont) = AsyncThrowingStream<StreamEvent, Error>.makeStream()
-        streams[id] = cont
+    /// Starts an agent run on Pi-Host. `tools` are Mailr's app tools; `appTools` answers Haven's `app_tools/call`
+    /// for this run. The stream yields each `assist/event` params object until `done` (or throws on `error`).
+    public func assist(prompt: String, context: JSONValue, tools: [Tool], appTools: @escaping AppToolHandler) async throws -> (runID: String, events: AsyncThrowingStream<JSONValue, Error>) {
+        let r = try await call("assist/run", ["agent": "mailr", "prompt": .string(prompt), "context": context, "tools": try JSONValue.from(tools)])
+        guard let id = r["run_id"]?.string else { throw Failure.rpc(code: -32603, message: "assist/run returned no run_id") }
+        let (events, cont) = AsyncThrowingStream<JSONValue, Error>.makeStream()
+        runs[id] = (cont, appTools)
         cont.onTermination = { [weak self] reason in
             guard case .cancelled = reason else { return }
             Task { await self?.cancel(id) }
         }
-        for delta in early.removeValue(forKey: id) ?? [] { deliver(delta) }
+        for msg in early.removeValue(forKey: id) ?? [] { handle(msg) }
         return (id, events)
     }
 
-    public func cancel(_ streamID: String) async {
-        streams.removeValue(forKey: streamID)?.finish()
-        _ = try? await call("chat/cancel", ["streamId": .string(streamID)])
+    public func cancel(_ runID: String) async {
+        runs.removeValue(forKey: runID)?.events.finish()
+        _ = try? await call("assist/cancel", ["run_id": .string(runID)])
+    }
+
+    /// The user confirmed a proposed write: Pi-Host runs it (Haven checks Mailr's write grant).
+    public func confirm(runID: String, proposalID: String) async throws -> JSONValue {
+        try await call("assist/confirm", ["run_id": .string(runID), "proposal_id": .string(proposalID)])
     }
 
     // MARK: JSON-RPC plumbing
@@ -226,7 +184,8 @@ public actor HavenClient {
     }
 
     private func handle(_ msg: JSONValue) {
-        if let id = msg["id"]?.number, msg["method"] == nil {
+        let method = msg["method"]?.string
+        if method == nil, let id = msg["id"]?.number {
             guard let cont = pending.removeValue(forKey: Int(id)) else { return }
             if let err = msg["error"] {
                 cont.resume(throwing: Failure.from(code: Int(err["code"]?.number ?? 0), message: err["message"]?.string ?? "error", data: err["data"]))
@@ -235,43 +194,50 @@ public actor HavenClient {
             }
             return
         }
-        if msg["method"]?.string == "chat/delta", let p = msg["params"] {
-            deliver(p)
+        let p = msg["params"] ?? .null
+        switch (method, msg["id"]) {
+        case ("assist/event", nil):
+            guard let runID = p["run_id"]?.string else { return }
+            guard let run = runs[runID] else { early[runID, default: []].append(msg); return }
+            switch p["kind"]?.string {
+            case "done":
+                runs.removeValue(forKey: runID)
+                run.events.finish()
+            case "error":
+                runs.removeValue(forKey: runID)
+                let e = p["error"]
+                run.events.finish(throwing: Failure.from(code: Int(e?["code"]?.number ?? -32000), message: e?["message"]?.string ?? "agent error", data: e?["data"]))
+            default:
+                run.events.yield(p)
+            }
+        case ("app_tools/call", let id?):
+            guard let runID = p["run_id"]?.string else { return reply(id, error: (-32602, "run_id is required")) }
+            guard let run = runs[runID] else { early[runID, default: []].append(msg); return }
+            let name = p["name"]?.string ?? ""
+            let args = p["arguments"] ?? .object([:])
+            Task {
+                do { self.reply(id, result: try await run.tools(name, args)) } catch { self.reply(id, error: (-32602, error.localizedDescription)) }
+            }
+        case (.some, let id?):
+            reply(id, error: (-32601, "method not found"))
+        default:
+            break
         }
     }
 
-    private func deliver(_ p: JSONValue) {
-        guard let id = p["streamId"]?.string else { return }
-        guard let cont = streams[id] else {
-            early[id, default: []].append(p)
-            return
-        }
-        if let t = p["text"]?.string, !t.isEmpty { cont.yield(.text(t)) }
-        if let calls = p["toolCalls"]?.array, !calls.isEmpty {
-            let parsed = calls.compactMap { c -> ToolCall? in
-                guard let name = c["name"]?.string else { return nil }
-                var args = c["arguments"] ?? .object([:])
-                if case .string(let s) = args { args = JSONValue.parse(s) ?? .object([:]) } // OpenAI style: JSON text
-                return ToolCall(id: c["id"]?.string ?? UUID().uuidString, name: name, arguments: args)
-            }
-            cont.yield(.toolCalls(parsed))
-        }
-        if let finish = p["finish"]?.string {
-            streams.removeValue(forKey: id)
-            if finish == "error" {
-                cont.finish(throwing: Failure.rpc(code: -32000, message: p["error"]?["message"]?.string ?? p["error"]?.string ?? "model error"))
-            } else {
-                cont.yield(.finished(finish))
-                cont.finish()
-            }
-        }
+    /// Answers a request Haven sent to Mailr.
+    private func reply(_ id: JSONValue, result: JSONValue? = nil, error: (code: Int, message: String)? = nil) {
+        var msg: [String: JSONValue] = ["jsonrpc": "2.0", "id": id]
+        if let error { msg["error"] = ["code": .number(Double(error.code)), "message": .string(error.message)] } else { msg["result"] = result ?? .null }
+        let line = JSONValue.object(msg).jsonText + "\n"
+        Task { try? await reader.write(line) }
     }
 
     private func failAll(_ error: Error) {
         for (_, c) in pending { c.resume(throwing: error) }
         pending.removeAll()
-        for (_, s) in streams { s.finish(throwing: error) }
-        streams.removeAll()
+        for (_, r) in runs { r.events.finish(throwing: error) }
+        runs.removeAll()
     }
 
     private func call(_ method: String, _ params: JSONValue) async throws -> JSONValue {
