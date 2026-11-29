@@ -526,7 +526,7 @@ struct HavenAnswerView: View {
     /// A reply to the newest cited mail, with Haven's answer as a starting point below the greeting.
     func followUpMail() async {
         guard let first = run.sources.map(\.mail).max(by: { $0.date < $1.date }), let p = await model.parsedMessage(first) else { return }
-        model.compose(.reply(p))
+        model.compose(.reply(p), among: [first])
     }
 }
 

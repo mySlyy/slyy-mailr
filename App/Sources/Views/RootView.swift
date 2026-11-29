@@ -131,6 +131,7 @@ struct PhoneShell: View {
             NavigationStack(path: $model.phonePath) {
                 PhoneInboxView()
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { PendingSendBar(phone: true) } // Stop send, list and reader
             .tabItem { Label("Mail", systemImage: "envelope") }
             .badge(model.inboxUnread)
             .tag(0)

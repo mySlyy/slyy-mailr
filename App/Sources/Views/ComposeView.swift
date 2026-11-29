@@ -602,10 +602,10 @@ struct ComposeView: View {
         sending = true
         defer { sending = false }
         await quietAutosave()
-        // Wrong recipients are said here, in the writer; then the mail waits its send delay (Stop send in the sidebar).
+        // Wrong recipients are said here, in the writer; then the mail waits its send delay (Stop send).
         if let problem = model.sendProblem(draft) { sendError = problem; stopAutosave = false; return }
         model.queueSend(draft)
-        close()
+        close(keepingCrashCopy: true) // until the mail is out (`queueSend`)
     }
 
     /// Stops autosave and waits for a save that is already running.
@@ -671,11 +671,12 @@ struct ComposeView: View {
         if saved.draftUID != nil { DraftJournal.standard.remove(d.id) }
     }
 
-    /// Normal close (sent, saved to Drafts, discarded): the crash copy is no longer needed.
-    func close() {
+    /// Normal close (saved to Drafts, discarded): the crash copy is no longer needed. A sent mail keeps it while it
+    /// waits for its send delay.
+    func close(keepingCrashCopy: Bool = false) {
         closed = true
         confirmClose = false
-        DraftJournal.standard.remove(draft.id)
+        if !keepingCrashCopy { DraftJournal.standard.remove(draft.id) }
         dismiss()
     }
 

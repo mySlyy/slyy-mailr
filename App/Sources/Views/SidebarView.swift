@@ -115,7 +115,7 @@ struct SidebarView: View {
                 .buttonStyle(.plain)
                 .help("The mail server refused your password. It was probably changed elsewhere.")
             }
-            if let p = model.pendingSends.last { pendingSend(p) }
+            PendingSendBar()
             if let others = model.otherUnreadSummary {
                 // Unread mail in the accounts not shown: a click opens the switcher.
                 Button { showAccounts = true } label: {
@@ -268,28 +268,6 @@ struct SidebarView: View {
         }
     }
 
-    /// A mail waiting for its send delay: the seconds left and Stop send (keeps it in Drafts).
-    func pendingSend(_ p: AppModel.PendingSend) -> some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let left = max(0, Int(p.due.timeIntervalSince(ctx.date).rounded(.up)))
-            let n = model.pendingSends.count
-            HStack(spacing: 8) {
-                Text(n > 1 ? LocalizedStringKey("Sending \(n) mails in \(left) s") : LocalizedStringKey("Sending in \(left) s"))
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.muted)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Button("Stop send") { Task { await model.stopSend(p.id) } }
-                    .buttonStyle(.plain)
-                    .font(Slyy.font(13, .semibold))
-                    .foregroundStyle(Slyy.accent)
-                    .help("Keep this mail in Drafts instead of sending it")
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 6)
-        }
-    }
-
     var accountName: String {
         guard let a = model.account else { return "" }
         return a.displayName.isEmpty ? a.email : a.displayName
@@ -411,5 +389,46 @@ extension Color {
         guard s.count == 6 || s.count == 8, let v = UInt64(s, radix: 16) else { return nil }
         let rgb = s.count == 8 ? v >> 8 : v
         self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
+    }
+}
+
+/// Mails waiting for their send delay, one row each: the seconds left, the subject and Stop send (keeps that mail in
+/// Drafts). In the sidebar (Mac, iPad) and, with `phone`, above the iPhone's tab bar.
+struct PendingSendBar: View {
+    @Environment(AppModel.self) private var model
+    var phone = false
+
+    var body: some View {
+        if !model.pendingSends.isEmpty {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                VStack(spacing: phone ? 6 : 2) {
+                    ForEach(model.pendingSends) { p in row(p, now: ctx.date) }
+                }
+            }
+            .padding(.horizontal, phone ? 16 : 6)
+            .padding(.vertical, 6)
+            .background(phone ? Color.white : Color.clear)
+            .overlay(alignment: .top) { if phone { Rectangle().fill(Slyy.line).frame(height: 1) } }
+        }
+    }
+
+    func row(_ p: AppModel.PendingSend, now: Date) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Sending in \(p.secondsLeft(at: now)) s")
+                    .font(Slyy.font(phone ? 14 : 13))
+                    .foregroundStyle(Slyy.muted)
+                Text(p.draft.subject.isEmpty ? String(localized: "(no subject)") : p.draft.subject)
+                    .font(Slyy.font(12))
+                    .foregroundStyle(Slyy.muted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 4)
+            Button("Stop send") { Task { await model.stopSend(p.id) } }
+                .buttonStyle(.plain)
+                .font(Slyy.font(phone ? 14 : 13, .semibold))
+                .foregroundStyle(Slyy.accent)
+                .help("Keep this mail in Drafts instead of sending it")
+        }
     }
 }

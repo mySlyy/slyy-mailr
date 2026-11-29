@@ -24,7 +24,7 @@ struct ThreadWindow: View {
     @State private var accountID: UUID?
 
     func compose(_ kind: ComposeKind) {
-        model.compose(kind)
+        model.compose(kind, among: messages) // a reply's original is one of this window's messages
         draft = model.composeDraft
         model.composeDraft = nil
     }
