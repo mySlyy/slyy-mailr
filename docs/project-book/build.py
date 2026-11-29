@@ -126,7 +126,7 @@ mods, rel, cov, covf, fns, sec, rev, cln = (L(n)['rows'] for n in ['modules', 'r
 f = lambda n: f'{n:,}'
 crie = json.load(open(os.path.join(HERE, 'data', 'crie.json')))
 _kn = {"C": "Conflicting", "R": "Redundant", "I": "Integrate", "E": "Efficiency"}
-crie_rows = [dict(r, kindname=_kn[r["kind"]]) for r in crie["items"]]
+crie_rows = sorted([dict(r, kindname=_kn[r["kind"]]) for r in crie["items"]], key=lambda r: (not r.get("check", "").startswith("2"), int(r["id"][2:])))
 def bars(rows, label, value, text, cls=lambda r: '', mx=None):
     mx = mx or max(value(r) for r in rows)
     out = ['<div class="bars">']
@@ -199,8 +199,8 @@ an = f'''
   {table([("#", "id", 0), ("Action", "action", 0), ("What", "summary", 0), ("Fix", "fix", 0), ("Files", "files", 0), ("~Lines", "lines", 1)], cln)}
   <h3 id="an-crie">CRIE</h3>
   <p class="lead">{esc(crie["lead"])}</p>
-  <div class="tiles">{"".join(f'<div class="tile"><span class="k">{k}</span><span class="v">{sum(1 for r in crie_rows if r["kind"] == c)}</span><span class="n">{n}</span></div>' for c, k, n in [("C", "Conflicting", "can disagree"), ("R", "Redundant", "unused or duplicated"), ("I", "Integrate", "should be one"), ("E", "Efficiency", "needless work")])}</div>
-  {table([("#", "id", 0), ("Kind", "kindname", 0), ("Priority", "priority", 0), ("Area", "area", 0), ("Finding", "summary", 0), ("Where and what", "detail", 0), ("Fix", "fix", 0), ("~Lines saved", "saving_lines", 1), ("Risk", "risk", 0), ("Status", "status", 0)], crie_rows, "priority")}
+  <div class="tiles">{"".join(f'<div class="tile"><span class="k">{k}</span><span class="v">{sum(1 for r in crie_rows if r["kind"] == c and r["status"] == "open")}</span><span class="n">{n}</span></div>' for c, k, n in [("C", "Conflicting", "open, can disagree"), ("R", "Redundant", "open, unused or duplicated"), ("I", "Integrate", "open, should be one"), ("E", "Efficiency", "open, needless work")])}</div>
+  {table([("#", "id", 0), ("Check", "check", 0), ("Kind", "kindname", 0), ("Priority", "priority", 0), ("Area", "area", 0), ("Finding", "summary", 0), ("Where and what", "detail", 0), ("Fix", "fix", 0), ("~Lines saved", "saving_lines", 1), ("Risk", "risk", 0), ("Status", "status", 0)], crie_rows, "priority")}
   <h3 id="an-security">Security and dependencies</h3>
   <p class="lead">No real secrets in the code; the two hits are test placeholders.</p>
   {table([("Level", "severity", 0), ("Area", "area", 0), ("Item", "item", 0), ("What it means", "detail", 0)], sec, "severity")}

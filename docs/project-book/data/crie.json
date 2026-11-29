@@ -1,6 +1,6 @@
 {
  "checked": "2026-11-29",
- "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings, all fixed on 29 Nov in 0.11.0 (13 groups of sub-agents; 12 high, 17 medium, 15 low), with 54 new tests (+931 test lines). Production code: +1,272 / -1,087, net +185 lines (17,642 → 17,827). By wave: high +140, medium +101, low -56. The fixes add behaviour (alias-aware meetings, server-side UID lookup, range-based recurrence, UID-validity check, caches, one action menu); the duplicates removed (one iCalendar/vCard parser -41, one socket stream, message window -57, one SMTP path, one IMAP search, shared buttons) only partly offset it. The estimated ~380 lines of savings did not materialise: shared helpers and their doc comments cost about as much as the copies they replaced.",
+ "lead": "Check 1 (29 Nov, morning): 44 findings, all fixed in 0.11.0. Check 2 (29 Nov, evening), over the code added since (send delay, read timer, unread counting, contacts, preview, drafts, launch): 36 findings, 8 high. CR45 (an open message deleted on the server stayed in the reader) is fixed; the others are open. Spot-checked against the code.",
  "items": [
   {
    "kind": "C",
@@ -12,7 +12,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR1",
-   "status": "fixed 0.11.0 (group cal: +25 lines net)"
+   "status": "fixed 0.11.0 (group cal: +25 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -24,7 +25,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR2",
-   "status": "fixed 0.11.0 (group counts: +26 lines net)"
+   "status": "fixed 0.11.0 (group counts: +26 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -36,7 +38,8 @@
    "risk": "medium",
    "priority": "high",
    "id": "CR3",
-   "status": "fixed 0.11.0 (group counts: +26 lines net)"
+   "status": "fixed 0.11.0 (group counts: +26 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -48,7 +51,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR4",
-   "status": "fixed 0.11.0 (group reset: +28 lines net)"
+   "status": "fixed 0.11.0 (group reset: +28 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -60,7 +64,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR5",
-   "status": "fixed 0.11.0 (group reader: +21 lines net)"
+   "status": "fixed 0.11.0 (group reader: +21 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -72,7 +77,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR6",
-   "status": "fixed 0.11.0 (group counts: +26 lines net)"
+   "status": "fixed 0.11.0 (group counts: +26 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -84,7 +90,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR7",
-   "status": "fixed 0.11.0 (group reader: +21 lines net)"
+   "status": "fixed 0.11.0 (group reader: +21 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -96,7 +103,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR8",
-   "status": "fixed 0.11.0 (group cal: +25 lines net)"
+   "status": "fixed 0.11.0 (group cal: +25 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -108,7 +116,8 @@
    "risk": "medium",
    "priority": "high",
    "id": "CR9",
-   "status": "fixed 0.11.0 (group cal: +25 lines net)"
+   "status": "fixed 0.11.0 (group cal: +25 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -120,7 +129,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR10",
-   "status": "fixed 0.11.0 (group perf: +32 lines net)"
+   "status": "fixed 0.11.0 (group perf: +32 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -132,7 +142,8 @@
    "risk": "medium",
    "priority": "high",
    "id": "CR11",
-   "status": "fixed 0.11.0 (group perf: +32 lines net)"
+   "status": "fixed 0.11.0 (group perf: +32 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -144,7 +155,8 @@
    "risk": "low",
    "priority": "high",
    "id": "CR12",
-   "status": "fixed 0.11.0 (group reader: +21 lines net)"
+   "status": "fixed 0.11.0 (group reader: +21 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -156,7 +168,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR13",
-   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -168,7 +181,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR14",
-   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -180,7 +194,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR15",
-   "status": "fixed 0.11.0 (group model: +33 lines net)"
+   "status": "fixed 0.11.0 (group model: +33 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -192,7 +207,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR16",
-   "status": "fixed 0.11.0 (group actions: +18 lines net)"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -204,7 +220,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR17",
-   "status": "fixed 0.11.0 (group actions: +18 lines net)"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -216,7 +233,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR18",
-   "status": "fixed 0.11.0 (group actions: +18 lines net)"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "R",
@@ -228,7 +246,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR19",
-   "status": "fixed 0.11.0 (group actions: +18 lines net)"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "R",
@@ -240,7 +259,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR20",
-   "status": "fixed 0.11.0 (group calviews: +20 lines net)"
+   "status": "fixed 0.11.0 (group calviews: +20 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -252,7 +272,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR21",
-   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -264,7 +285,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR22",
-   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -276,7 +298,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR23",
-   "status": "fixed 0.11.0 (group parsing: -8 lines net)"
+   "status": "fixed 0.11.0 (group parsing: -8 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -288,7 +311,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR24",
-   "status": "fixed 0.11.0 (group model: +33 lines net)"
+   "status": "fixed 0.11.0 (group model: +33 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -300,7 +324,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR25",
-   "status": "fixed 0.11.0 (group model: +33 lines net)"
+   "status": "fixed 0.11.0 (group model: +33 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -312,7 +337,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR26",
-   "status": "fixed 0.11.0 (group parsing: -8 lines net)"
+   "status": "fixed 0.11.0 (group parsing: -8 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -324,7 +350,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR27",
-   "status": "fixed 0.11.0 (group parsing: -8 lines net)"
+   "status": "fixed 0.11.0 (group parsing: -8 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -336,7 +363,8 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR28",
-   "status": "fixed 0.11.0 (group model: +33 lines net)"
+   "status": "fixed 0.11.0 (group model: +33 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -348,7 +376,8 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR29",
-   "status": "fixed 0.11.0 (group calviews: +20 lines net)"
+   "status": "fixed 0.11.0 (group calviews: +20 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -360,7 +389,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR30",
-   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -372,7 +402,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR31",
-   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "C",
@@ -384,7 +415,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR32",
-   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "R",
@@ -396,7 +428,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR33",
-   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "R",
@@ -408,7 +441,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR34",
-   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "R",
@@ -420,7 +454,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR35",
-   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "R",
@@ -432,7 +467,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR36",
-   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -444,7 +480,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR37",
-   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -456,7 +493,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR38",
-   "status": "fixed 0.11.0 (group lowlib: -60 lines net)"
+   "status": "fixed 0.11.0 (group lowlib: -60 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -468,7 +506,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR39",
-   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -480,7 +519,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR40",
-   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -492,7 +532,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR41",
-   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -504,7 +545,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR42",
-   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "I",
@@ -516,7 +558,8 @@
    "risk": "low",
    "priority": "low",
    "id": "CR43",
-   "status": "fixed 0.11.0 (group lowviews: -3 lines net)"
+   "status": "fixed 0.11.0 (group lowviews: -3 lines net)",
+   "check": "1 · 29 Nov"
   },
   {
    "kind": "E",
@@ -528,7 +571,476 @@
    "risk": "low",
    "priority": "low",
    "id": "CR44",
-   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)"
+   "status": "fixed 0.11.0 (group lowmodel: +7 lines net)",
+   "check": "1 · 29 Nov"
+  },
+  {
+   "id": "CR45",
+   "kind": "C",
+   "area": "App · reader",
+   "summary": "A message deleted on the server (e.g. by a server rule) left the list but stayed in the reader.",
+   "detail": "loadMessages replaced the list but never checked the open message; only deletes inside Mailr closed it (removeLocally).",
+   "fix": "After each reload, open messages no longer on the server leave the reader like a delete (dropVanished), judged only within the loaded page.",
+   "saving_lines": -14,
+   "risk": "low",
+   "priority": "high",
+   "status": "fixed (commit 189653b)",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "Library · conversations",
+   "summary": "The conversation search keeps a random 8 of a thread's Message-IDs, so on long threads the root can be left out and results change between runs.",
+   "detail": "IMAPClient.swift:566 `Array(Set(messageIDs))…prefix(8)` (Set has no order); MailService.swift:162-176 puts the root first, then passes Array(Set(...)); ids not normalized here, unlike uids(withMessageIDs:) :576.",
+   "fix": "Order-keeping de-duplication by MessageID.key; root first, own id second.",
+   "saving_lines": 0,
+   "risk": "low",
+   "priority": "high",
+   "id": "CR46",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · send delay",
+   "summary": "With the send delay, a reply is marked Answered only if the reader still shows the original 10 s later, so usually it is not.",
+   "detail": "AppModel.swift:1679 checks openSummary/openMessage when the delayed send runs (queueSend :1611-1615).",
+   "fix": "Remember the replied message in the draft and flag that one.",
+   "saving_lines": 0,
+   "risk": "low",
+   "priority": "high",
+   "id": "CR47",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · send delay",
+   "summary": "A mail waiting out its send delay lives only in memory: quitting, removing or re-activating the account during the delay loses it silently or sends it through another connection.",
+   "detail": "ComposeView close() deletes the crash copy at queue time; resetSession/removeAccount don't cancel sendTasks; send() then fails at its guard without a message.",
+   "fix": "Keep the crash copy until sent; on reset send now or save to Drafts; report failures.",
+   "saving_lines": -6,
+   "risk": "medium",
+   "priority": "high",
+   "id": "CR48",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · next message",
+   "summary": "Only Delete moves the reader to the next message; Archive, Move, Snooze and Not Junk leave it empty; 'next' also groups by threaded while the list uses showsThreads.",
+   "detail": "delete() :1369-1375 vs archive :1419, move :1425, snooze :970, rescueFromJunk :269; nextAfterRemoving :1329 uses threaded, list uses showsThreads :183.",
+   "fix": "Move the next-row step into removeLocally; use showsThreads.",
+   "saving_lines": 3,
+   "risk": "low",
+   "priority": "high",
+   "id": "CR49",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · unread counting",
+   "summary": "A folder's unread number (and the Inbox badge) can't go above 300: the correction is server count minus a list capped at 300.",
+   "detail": "noteUnread :913 `f.unseen - shown`; IMAPClient.unread limit 300 (IMAPClient.swift:526).",
+   "fix": "Store what the list hides (raw − shown), not what it shows.",
+   "saving_lines": 0,
+   "risk": "low",
+   "priority": "high",
+   "id": "CR50",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · writer",
+   "summary": "The writer decides 'changed?' three ways; two ignore the quote and the sender, so editing only the quote closes on Esc without asking and the edit is lost.",
+   "detail": "ComposeView.swift:589 journalKey vs :639 autosave fingerprint vs AppModel.swift:108-113 contentKey (untouched :605).",
+   "fix": "One ComposeDraft.fingerprint used by all three.",
+   "saving_lines": 3,
+   "risk": "low",
+   "priority": "high",
+   "id": "CR51",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · send delay",
+   "summary": "Stop send counts every waiting mail but stops only the newest; on iPhone there is no Stop send at all, although Settings offers the delay everywhere.",
+   "detail": "SidebarView.swift:104, 189-196; PhoneShell has no sidebar; AccountViews.swift:748-756.",
+   "fix": "One PendingSendBar (one row per mail) in the sidebar and on iPhone; neutral Settings hint.",
+   "saving_lines": 0,
+   "risk": "low",
+   "priority": "high",
+   "id": "CR52",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "Library · reply / forward quote",
+   "summary": "The quote intro shows header-encoded names, e.g. 'Jörg' as '=?UTF-8?Q?J=C3=B6rg?=' in the quoted text.",
+   "detail": "MessageBuilder.swift:157, 159 use headerValue (EmailAddress.swift:18-21 encodes non-ASCII names) for body text.",
+   "fix": "A readable displayValue ('Name <address>') for the intro.",
+   "saving_lines": 0,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR53",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "Library · attachments",
+   "summary": "Reader and Forward disagree on what is an attachment: an inline file without Content-ID shows as a chip but is dropped from a forward; a CID image the HTML never uses is neither shown nor listed.",
+   "detail": "RenderedMessage.swift:18 `!isInline || contentID == nil` vs MessageBuilder.swift:207 `!isInline`; MIMEParser.swift:340; mapping to OutgoingAttachment repeated MessageBuilder.swift:207 and AppModel.swift:1538.",
+   "fix": "One ParsedMessage.files rule (hidden only if inline with a CID the HTML references); Attachment.outgoing.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR54",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "Library · links",
+   "summary": "⌘K's link builder doesn't clean the selected words like the old builder did, so a selection with ']' or a line break gives a link that is sent as literal '[…](…)'.",
+   "detail": "MessageBuilder.swift:255-260 wrap() inserts words raw; make() :242-245 cleans but only tests use it; pattern :231 rejects ']', newlines, >200 chars.",
+   "fix": "wrap() cleans the label (']' and newlines → space, max 200); drop make() or reuse it.",
+   "saving_lines": 4,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR55",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "Library · vCard / iCalendar writing",
+   "summary": "The new vCard writer has its own escaper (CRLF not handled) and doesn't fold long lines, unlike the iCalendar writer.",
+   "detail": "VCard.swift:31-40 vs ICalComponent.swift:125-148; ICalText.unescape :150 only forwards; doc comment VCard.swift:28 sits on the wrong function.",
+   "fix": "ContentLine.escape/fold shared by both writers; drop ICalText.unescape.",
+   "saving_lines": 6,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR56",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · read timer",
+   "summary": "The reader waits 10 s before marking read, but the conversation window, the single-message window and Reply on a folded message mark read at once (one server command per message).",
+   "detail": "conversationForWindow :716-725 markSeen:true per message; body(of:) default markSeen:true (ThreadWindow.swift:72, MessageDetailView.swift:703); stale comments :1237, :1371.",
+   "fix": "One rule: load without marking, one batched mark (or timer) per window; fix comments.",
+   "saving_lines": 4,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR57",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · address book",
+   "summary": "'Add to address book' can create a duplicate contact and then lose it from the list when a contacts load is already running.",
+   "detail": "addToAddressBook :1832-1844 awaits loadContacts, which returns at once while another load runs (:1808); the running load then overwrites the list (:1815).",
+   "fix": "Await the running load; merge the new contact; one setAddressBook helper with an email set.",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR58",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · drafts",
+   "summary": "A draft reopened from Drafts loses the alias it was written from and goes out from the main address.",
+   "detail": "compose(.draft) :1543-1545 doesn't restore d.from (only .again does, :1546-1548).",
+   "fix": "Restore the sender for both.",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR59",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · writer keys",
+   "summary": "Esc in the writer has three owners: an AppKit key catcher and two differently written cancel shortcuts.",
+   "detail": "ComposeView.swift:128 EscapeKeyCatcher, :279 Cancel .cancelAction, :275 hidden Close.",
+   "fix": "Catcher on the Mac, one iOS-only hidden shortcut.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR60",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · text size",
+   "summary": "The 14 pt mail text is set in three places; the preview ignores ⌘+/⌘− and differs from the writer on iPad.",
+   "detail": "ComposeView.swift:593, WebViews.swift:60-65, Theme.swift:49; preview :515 passes no zoom.",
+   "fix": "One Slyy.mailTextSize; preview passes bodyZoom; shared editor style.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR61",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "App · unread counting",
+   "summary": "Every Inbox push and refresh downloads up to 300 unread summaries just to count them, even when nothing changed.",
+   "detail": "loadMessages :816 always awaits learnUnread; other folders already skip via unseenAt (:925).",
+   "fix": "Same unseenAt guard inside learnUnread; relearn after snooze changes.",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR62",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "App · writer preview",
+   "summary": "The preview builds a whole outgoing message on every redraw, including each height report, only to read HTML that draft.html already has.",
+   "detail": "ComposeView.swift:513-516 draft.message(from:).html.",
+   "fix": "Use draft.html (frozen while previewing).",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "medium",
+   "id": "CR63",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "App · contacts correspondence",
+   "summary": "Each contact view searches every folder again with no cache and regroups already de-duplicated results; on iOS rows do nothing on tap.",
+   "detail": "ContactsView.swift:314-317, AppModel.swift:1316-1321, MailService.swift:125-132; ContactsView.swift:303-306 Mac only.",
+   "fix": "Cache per contact; one de-duplication; iOS tap opens the message.",
+   "saving_lines": 2,
+   "risk": "medium",
+   "priority": "medium",
+   "id": "CR64",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "C",
+   "area": "App · writer strings",
+   "summary": "'New Message' vs 'New message', a meeting hint written twice, Delete and Discard styled differently, ⇧⌘P shown on iPhone.",
+   "detail": "ComposeView.swift:126/281, :399/:952, :272/:466, :540-545.",
+   "fix": "One title, one hint string, one danger style, shortcut text only with a keyboard.",
+   "saving_lines": 3,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR65",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "R",
+   "area": "App · send delay",
+   "summary": "send(onError:) has an unused parameter, a misplaced doc comment, and 'send, else save to Drafts' is written twice.",
+   "detail": "AppModel.swift:1579-1637, 1604, 1615.",
+   "fix": "Drop onError; one sendOrKeep helper; one queue path.",
+   "saving_lines": 7,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR66",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "R",
+   "area": "App · model",
+   "summary": "unfold(markSeen:) and the single-message snooze overload have no callers.",
+   "detail": "AppModel.swift:1174, 957-959.",
+   "fix": "Remove both.",
+   "saving_lines": 4,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR67",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "R",
+   "area": "App · unread counting",
+   "summary": "The 'which folders show no number' rule is written twice again in the model (CR31 had unified it).",
+   "detail": "AppModel.swift:891 and :925.",
+   "fix": "One shared set / countKind(f).",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR68",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "R",
+   "area": "App · shared views",
+   "summary": "IconOutlineButton.shortcut and ThreadRow.me are never used.",
+   "detail": "Theme.swift:340, 352; MessageListView.swift:550 (passed at :86, :497, ContactsView.swift:301).",
+   "fix": "Remove both.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR69",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "R",
+   "area": "App · writer state",
+   "summary": "editingSavedDraft is an optional set in onAppear; it could be a plain Bool set in init.",
+   "detail": "ComposeView.swift:24, 139, 271, 443.",
+   "fix": "State(initialValue:) in init.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR70",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "I",
+   "area": "Library · IMAP search",
+   "summary": "'SELECT, search, fetch newest N summaries' is written four times.",
+   "detail": "IMAPClient.swift:527 (unread), 534-550 (search), 557-560 (correspondence), 568-571 (conversation).",
+   "fix": "One private searchSummaries(parts, in:, limit:).",
+   "saving_lines": 6,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR71",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "I",
+   "area": "Library · Message-ID identity",
+   "summary": "'Same message: by Message-ID, else folder+UID' is written three ways with three different fallback keys.",
+   "detail": "MailService.swift:130 (correspondence), :179 (conversation), MessageThreads.swift:131, 108.",
+   "fix": "MessageSummary.identity and one unique(_:) helper.",
+   "saving_lines": 3,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR72",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "I",
+   "area": "Library · IMAP connections",
+   "summary": "The push watcher has its own copy of 'get secret, connect IMAP'.",
+   "detail": "MailService.swift:21-24, 41-47 vs MailWatcher :336-358.",
+   "fix": "One static connectIMAP helper.",
+   "saving_lines": 4,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR73",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "I",
+   "area": "App · writer ⌘K / booking",
+   "summary": "⌘K and the booking button find the text view differently: the booking link stays out of the quote, ⌘K doesn't.",
+   "detail": "ComposeView.swift:221 vs :240.",
+   "fix": "One bodyTextView() for both.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR74",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "I",
+   "area": "App · contacts",
+   "summary": "Address-book availability is checked via hasCalendar in three views; 'in address book' scans all contacts per redraw; comments still say read-only.",
+   "detail": "SidebarView.swift:85, RootView.swift:131, MessageDetailView.swift:179-180; AppModel.swift:1826; ContactsView.swift:9, 157.",
+   "fix": "hasContacts; an email set; fix comments.",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR75",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "Library · IMAP summaries",
+   "summary": "Every fetched summary decodes its Subject twice.",
+   "detail": "IMAPClient.swift:811 and :814.",
+   "fix": "Decode once.",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR76",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "Library · invites",
+   "summary": "A mail with a calendar part has its iCalendar parsed up to three times when opened.",
+   "detail": "RenderedMessage.swift:26-33, AppModel.swift:1149-1150, CalendarService.swift:183.",
+   "fix": "RenderedMessage keeps each part's method; AppModel reads it from there.",
+   "saving_lines": 2,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR77",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "Library · transport",
+   "summary": "The socket stream zero-fills and copies a 64 KiB buffer on every read and copies whole messages on write; the TCP connect skips the shared platform shims.",
+   "detail": "FDByteStream.swift:45, 48, 59; POSIXByteStream.swift:27-31 (Glibc direct, dead timeout arg overwritten at ByteStream.swift:92).",
+   "fix": "Read/write through withUnsafe…Bytes; move connect next to the shims.",
+   "saving_lines": 3,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR78",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "App · launch",
+   "summary": "At launch the cached Inbox and the stored account/password are read twice, and the list regrouped three times, because activate() wipes what init restored.",
+   "detail": "init :405-414, bootstrap :467-469, activate→resetSession :614, :571, :590.",
+   "fix": "One showCached helper; init activates directly; skip the reset when nothing is loaded yet.",
+   "saving_lines": 4,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR79",
+   "status": "open",
+   "check": "2 · 29 Nov"
+  },
+  {
+   "kind": "E",
+   "area": "App · writer",
+   "summary": "Each keystroke builds several full copies of the text (including a long quote) for keys and heights.",
+   "detail": "journalKey :589, contentKey via untouched :136, bodyHeight twice :89.",
+   "fix": "Hash the shared fingerprint; compute bodyHeight once; cache 'dirty'.",
+   "saving_lines": 1,
+   "risk": "low",
+   "priority": "low",
+   "id": "CR80",
+   "status": "open",
+   "check": "2 · 29 Nov"
   }
  ]
 }
