@@ -73,19 +73,15 @@ struct SidebarView: View {
                         }
                         .buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .calendar))
                         if model.sidebarSelection == .calendar {
-                            ForEach(model.calendars) { c in
-                                CalendarToggle(calendar: c) {
-                                    HStack(spacing: 8) {
-                                        Rectangle().fill(Color(hex: c.color) ?? Slyy.accent).frame(width: 10, height: 10)
-                                        Text(c.name).lineLimit(1)
-                                    }
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
+                            if model.showsAccountTags {
+                                // Several accounts: their calendars grouped under each account, which has its own switch.
+                                ForEach(model.calendarAccounts) { a in calendarAccountGroup(a) }
+                            } else {
+                                ForEach(model.calendars) { c in calendarRow(c) }
                             }
                         }
-                        // Address books on the same DAV server as the calendar (SOGo, Radicale, …).
-                        if model.hasCalendar {
+                        // Address books on the same DAV servers as the calendars (SOGo, Radicale, …), of every account.
+                        if model.hasContacts {
                             Button { model.select(.contacts) } label: {
                                 HStack {
                                     Text("Contacts")
@@ -176,6 +172,50 @@ struct SidebarView: View {
 
     var nextEvent: CalendarEvent? {
         model.visibleEvents.first { $0.start > Date() && !$0.isAllDay }
+    }
+
+    /// One calendar's switch: its colour and name.
+    func calendarRow(_ c: CalDAVCalendar) -> some View {
+        CalendarToggle(calendar: c) {
+            HStack(spacing: 8) {
+                Rectangle().fill(Color(hex: c.color) ?? Slyy.accent).frame(width: 10, height: 10)
+                Text(c.name).lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+    }
+
+    /// An account in the calendar list: its colour dot, label and switch (off hides all its calendars), a quiet
+    /// warning when its calendar could not be loaded, then its calendars.
+    func calendarAccountGroup(_ a: AccountSettings) -> some View {
+        let on = !model.hiddenCalendarAccounts.contains(a.id)
+        let name = model.label(of: a)
+        return VStack(alignment: .leading, spacing: 1) {
+            Toggle(isOn: Binding(get: { on }, set: { model.setCalendarAccount(a.id, shown: $0) })) {
+                HStack(spacing: 6) {
+                    Circle().fill(model.color(of: a)).frame(width: 8, height: 8)
+                    Text(name).font(Slyy.font(13, .semibold)).lineLimit(1)
+                    if let error = model.calendarErrors[a.id] {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 10))
+                            .foregroundStyle(Slyy.orange)
+                            .help(String(localized: "The calendar of \(name) could not be loaded: \(error)"))
+                            .accessibilityLabel(String(localized: "The calendar of \(name) could not be loaded: \(error)"))
+                    }
+                }
+            }
+            .toggleStyle(SlyyCheckboxStyle())
+            .padding(.horizontal, 8)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+            .help(on ? String(localized: "Hide all calendars of \(name)") : String(localized: "Show the calendars of \(name)"))
+            ForEach(model.calendars.filter { $0.accountID == a.id }) { c in
+                calendarRow(c).padding(.leading, 14)
+            }
+            .disabled(!on)
+            .opacity(on ? 1 : 0.45)
+        }
     }
 
     @ViewBuilder

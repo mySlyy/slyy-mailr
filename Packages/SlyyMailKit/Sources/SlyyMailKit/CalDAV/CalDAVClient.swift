@@ -35,7 +35,11 @@ public struct CalDAVCalendar: Codable, Hashable, Sendable, Identifiable {
         self.supportsTasks = supportsTasks
     }
 
-    public var id: String { url }
+    /// The account it belongs to (merged calendars); set when loaded.
+    public var accountID: UUID?
+
+    /// Unique across accounts: the account and the URL (two accounts can share a login or a path on another host).
+    public var id: String { AccountScope.key(accountID, url) }
 }
 
 /// A stored calendar resource (.ics) with its events (master + exceptions).

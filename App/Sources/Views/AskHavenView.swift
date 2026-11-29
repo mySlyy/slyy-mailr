@@ -248,7 +248,8 @@ struct AskHavenBar: View {
     func review(_ e: EventProposal) {
         var event = e.calendarEvent(organizer: model.account?.address)
         if e.video { event.videoURL = model.newMeetingURL() }
-        event.calendarURL = model.calendars.first { !$0.isReadOnly }?.url
+        model.placeInDefaultCalendar(&event)
+        if event.organizer != nil, let owner = model.owner(event.accountID) { event.organizer = owner.address }
         reviewing = event
     }
 

@@ -1058,11 +1058,13 @@ struct ShownCalendarsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if model.calendars.isEmpty {
+            // The shown account's calendars (the calendar view shows every account's).
+            let own = model.calendars.filter { $0.accountID == nil || $0.accountID == model.account?.id }
+            if own.isEmpty {
                 Text((model.account?.caldavURL ?? "").isEmpty ? "The calendar is off: no calendar server set." : "No calendars loaded yet.")
                     .font(Slyy.font(13)).foregroundStyle(Slyy.muted)
             }
-            ForEach(model.calendars) { c in
+            ForEach(own) { c in
                 CalendarToggle(calendar: c) {
                     HStack(spacing: 8) {
                         Text(c.name)
@@ -1083,8 +1085,8 @@ struct CalendarToggle<Content: View>: View {
 
     var body: some View {
         Toggle(isOn: Binding(
-            get: { !model.hiddenCalendars.contains(calendar.url) },
-            set: { on in if on { model.hiddenCalendars.remove(calendar.url) } else { model.hiddenCalendars.insert(calendar.url) } }
+            get: { !model.hiddenCalendars.contains(calendar.id) },
+            set: { on in if on { model.hiddenCalendars.remove(calendar.id) } else { model.hiddenCalendars.insert(calendar.id) } }
         ), label: label)
         .toggleStyle(SlyyCheckboxStyle())
     }

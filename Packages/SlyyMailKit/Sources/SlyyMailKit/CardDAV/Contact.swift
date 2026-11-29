@@ -62,6 +62,8 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     public var href: String?
     public var etag: String?
     public var addressBookURL: String?
+    /// The account whose address book it is in (merged contacts); set when loaded, never written into the vCard.
+    public var accountID: UUID?
 
     public var fullName = ""
     public var familyName = ""
@@ -90,6 +92,9 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         self.id = id
         self.uid = uid
     }
+
+    /// Unique across accounts (`id` is the card's URL, which two accounts sharing a login both see).
+    public var key: String { AccountScope.key(accountID, id) }
 
     /// "Given Family" from N, with prefix/suffix.
     public var structuredName: String {
@@ -138,10 +143,11 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
 
     /// Search over name, organisation, title, emails and phones; every word of `query` must match somewhere.
     /// Case and accents are ignored ("muller" finds "Müller"); phone numbers also match by digits only.
-    public func matches(_ query: String) -> Bool {
+    /// `alsoIn`: more texts a word may match (e.g. the label of the contact's account).
+    public func matches(_ query: String, alsoIn extra: [String] = []) -> Bool {
         let words = query.split(whereSeparator: \.isWhitespace).map { SearchResults.fold(String($0)) }
         guard !words.isEmpty else { return true }
-        let texts = ([displayName, structuredName, nickname, organization, department, title] + emails.map(\.value) + phones.map(\.value)).map(SearchResults.fold)
+        let texts = ([displayName, structuredName, nickname, organization, department, title] + emails.map(\.value) + phones.map(\.value) + extra).map(SearchResults.fold)
         let phoneDigits = phones.map { $0.value.filter(\.isNumber) }
         return words.allSatisfy { w in
             if texts.contains(where: { $0.contains(w) }) { return true }
@@ -155,13 +161,14 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     /// cards without REV after them, by name.
     public static func sortedByNewest(_ list: [Contact]) -> [Contact] {
         let byName = sortedByName(list)
-        let rank = Dictionary(uniqueKeysWithValues: byName.enumerated().map { ($1.id, $0) })
+        // By `key`: merged lists can hold one card twice (two accounts sharing a login).
+        let rank = Dictionary(byName.enumerated().map { ($1.key, $0) }, uniquingKeysWith: { a, _ in a })
         return list.sorted { a, b in
             switch (a.revision, b.revision) {
             case let (x?, y?) where x != y: return x > y
             case (_?, nil): return true
             case (nil, _?): return false
-            default: return rank[a.id]! < rank[b.id]!
+            default: return rank[a.key, default: 0] < rank[b.key, default: 0]
             }
         }
     }
@@ -173,7 +180,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
             if x.isEmpty != y.isEmpty { return !x.isEmpty }
             let r = x.compare(y, options: [.caseInsensitive, .diacriticInsensitive, .numeric])
             if r != .orderedSame { return r == .orderedAscending }
-            return a.id < b.id
+            return a.key < b.key
         }
     }
 }

@@ -61,10 +61,16 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
     public var calendarURL: String?
     public var objectURL: String?
     public var etag: String?
+    /// The account it was loaded from (merged calendars); set when loaded, never written into iCalendar.
+    public var accountID: UUID?
 
+    /// Unique across accounts: an invitation between two of my accounts is in both calendars with one UID.
     public var id: String {
-        uid + (recurrenceID.map { "#\(Int($0.timeIntervalSince1970))" } ?? "")
+        AccountScope.prefix(accountID) + uid + (recurrenceID.map { "#\(Int($0.timeIntervalSince1970))" } ?? "")
     }
+
+    /// Its calendar's `CalDAVCalendar.id` (account and URL).
+    public var calendarKey: String { AccountScope.key(accountID, calendarURL ?? "") }
 
     public var duration: TimeInterval { end.timeIntervalSince(start) }
     public var isRecurring: Bool { recurrence != nil }

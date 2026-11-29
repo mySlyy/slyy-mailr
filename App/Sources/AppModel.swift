@@ -401,8 +401,18 @@ final class AppModel {
     }
 
     // Calendar
+    /// The calendars of every account with a calendar server (merged; each tagged with its account), by account order.
     private(set) var calendars: [CalDAVCalendar] = []
+    /// Calendars switched off, by `CalDAVCalendar.id` (account and URL: unique across accounts).
     var hiddenCalendars: Set<String> = []
+    /// Accounts whose calendars are all switched off (the account's own switch in the sidebar); on this device.
+    /// Only applies with more than one calendar account (`showsAccountTags`).
+    var hiddenCalendarAccounts: Set<UUID> = AppModel.storedIDs("hiddenCalendarAccounts") {
+        didSet { UserDefaults.standard.set(hiddenCalendarAccounts.map(\.uuidString).sorted(), forKey: "hiddenCalendarAccounts") }
+    }
+    /// Why an account's calendar could not be loaded (several accounts: shown quietly at the account in the sidebar).
+    private(set) var calendarErrors: [UUID: String] = [:]
+    /// Events of all calendar accounts, by start; each tagged with its account.
     private(set) var events: [CalendarEvent] = []
     var calendarDate = Date()
     var calendarMode: CalendarMode = .week
@@ -424,11 +434,16 @@ final class AppModel {
     @ObservationIgnored private var savedMeetings: [String: CalendarEvent] = [:]
 
     // Contacts
+    /// The contacts of every account with a DAV server (merged, newest first; each tagged with its account).
     private(set) var addressBookContacts: [Contact] = []
     private(set) var isLoadingContacts = false
     private(set) var contactsLoaded = false
-    /// Why the last load failed (shown in the contacts pane), nil after a successful load.
-    private(set) var contactsError: String?
+    /// Why the last load of an account's contacts failed, by account; emptied for an account once it loads.
+    private(set) var contactsErrors: [UUID: String] = [:]
+    /// Contacts shows only this account's contacts (nil: every account's); on this device.
+    var contactsAccountFilter: UUID? = UserDefaults.standard.string(forKey: "contactsAccountFilter").flatMap(UUID.init(uuidString:)) {
+        didSet { UserDefaults.standard.set(contactsAccountFilter?.uuidString, forKey: "contactsAccountFilter") }
+    }
     var selectedContactID: String?
     var contactSearch = ""
 
@@ -462,8 +477,9 @@ final class AppModel {
         folders.first { $0.serverPath == currentFolder }
     }
 
+    /// Events of the calendars switched on, without accounts switched off.
     var visibleEvents: [CalendarEvent] {
-        events.filter { !hiddenCalendars.contains($0.calendarURL ?? "") }
+        AccountScope.shown(events.filter { !hiddenCalendars.contains($0.calendarKey) }, hiding: hiddenAccountsInCalendar)
     }
 
     func report(_ error: Error) {
@@ -726,6 +742,7 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: MailNotifier.key(id))
         accounts.removeAll { $0.id == id }
         otherUnread[id] = nil
+        forgetCalendarAndContacts(of: id)
         guard wasActive else { persistAccounts(); return }
         account = nil
         mail = nil
@@ -773,6 +790,8 @@ final class AppModel {
         phonePath = []
         calendars = []
         events = []
+        calendarErrors = [:]
+        calendarGeneration &+= 1
         loadedRange = nil
         editingEvent = nil
         selectedEvent = nil
@@ -793,6 +812,7 @@ final class AppModel {
         mail = m
         startCalendarService(password: password)
         contactsService = ContactsService(account: a, password: password)
+        otherDAV[a.id] = nil // the shown account uses the two above
         resetSession()
         snoozes = SnoozeStore.entries(account: a.id)
         // Show cached list immediately, then sync.
@@ -1790,9 +1810,10 @@ final class AppModel {
 
     func isMine(_ address: String) -> Bool { account?.isMine(address) ?? false }
 
-    /// My answer to an event, whichever of my addresses was invited.
+    /// My answer to an event, whichever of my addresses was invited (the addresses of the event's account).
     func myStatus(in event: CalendarEvent) -> ParticipationStatus? {
-        event.attendees.first { isMine($0.email) }?.status
+        let me = owner(event.accountID)
+        return event.attendees.first { me?.isMine($0.email) ?? false }?.status
     }
 
     /// Sends a message. Problems go to `onError` (the editor shows them on its own sheet or window), else to `errorMessage`.
@@ -1961,10 +1982,108 @@ final class AppModel {
         return d
     }
 
+    // MARK: Calendars and contacts of all accounts
+
+    /// Calendar and contacts services of an account that is not shown: made when first needed (from its Keychain
+    /// password), kept until the account is removed, its settings change or it is shown (then it uses the shown ones).
+    private struct DAVServices {
+        let settings: AccountSettings
+        let calendar: CalendarService
+        let contacts: ContactsService
+    }
+    @ObservationIgnored private var otherDAV: [UUID: DAVServices] = [:]
+    /// Changes whenever the shown account's state is reset: a calendar or contacts load started before is dropped.
+    @ObservationIgnored private var calendarGeneration = 0
+
+    /// Accounts with a calendar server (CalDAV address), in stored order: their calendars and contacts are merged.
+    var calendarAccounts: [AccountSettings] { accounts.filter { !$0.caldavURL.isEmpty } }
+
+    /// More than one account has a calendar: records show their account, and Calendar and Contacts filter by it.
+    /// With one, everything looks as it always did.
+    var showsAccountTags: Bool { calendarAccounts.count > 1 }
+
+    /// Some account has a calendar server, so there are contacts to show.
+    var hasContacts: Bool { hasCalendar || !calendarAccounts.isEmpty }
+
+    /// The accounts switched off in the calendar (none with a single calendar account: nothing can stay hidden).
+    var hiddenAccountsInCalendar: Set<UUID> { showsAccountTags ? hiddenCalendarAccounts : [] }
+
+    /// Shows or hides all calendars of an account (its switch in the sidebar).
+    func setCalendarAccount(_ id: UUID, shown: Bool) {
+        if shown { hiddenCalendarAccounts.remove(id) } else { hiddenCalendarAccounts.insert(id) }
+    }
+
+    nonisolated static func storedIDs(_ key: String) -> Set<UUID> {
+        Set((UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    /// The account a calendar record or contact belongs to; for untagged ones (an invitation in a mail, samples) and
+    /// those of an account no longer here, the shown account.
+    func owner(_ id: UUID?) -> AccountSettings? {
+        id.flatMap { id in accounts.first { $0.id == id } } ?? account
+    }
+
+    /// The account a record shows (its label and colour); nil with a single calendar account or for untagged records.
+    func accountTag(_ id: UUID?) -> (label: String, color: Color)? {
+        guard showsAccountTags, let id, let a = accounts.first(where: { $0.id == id }) else { return nil }
+        return (label(of: a), color(of: a))
+    }
+
+    /// The calendar service a record of account `id` is written through: the shown account's own (also for untagged
+    /// records, e.g. an invitation in a mail of the shown account), another account's made when first needed.
+    func accountCalendar(_ id: UUID?) -> CalendarService? {
+        guard let id, id != account?.id else { return calendarService }
+        return otherServices(id)?.calendar
+    }
+
+    private func otherServices(_ id: UUID) -> DAVServices? {
+        guard let a = accounts.first(where: { $0.id == id }), !a.caldavURL.isEmpty else { otherDAV[id] = nil; return nil }
+        if let s = otherDAV[id], s.settings == a { return s }
+        guard let pw = Keychain.password(for: id) else { return nil }
+        // Its own mail service only sends invitations, updates and replies (SMTP, connected per mail); no IMAP.
+        let s = DAVServices(settings: a, calendar: CalendarService(account: a, password: pw, mail: MailService(account: a, password: pw)),
+                            contacts: ContactsService(account: a, password: pw))
+        otherDAV[id] = s
+        return s
+    }
+
+    /// Every calendar account with the services its calendar and contacts load through (the shown account's own).
+    private func davSources() -> [(id: UUID, calendar: CalendarService, contacts: ContactsService)] {
+        calendarAccounts.compactMap { a in
+            if a.id == account?.id {
+                guard let c = calendarService, let k = contactsService else { return nil }
+                return (id: a.id, calendar: c, contacts: k)
+            }
+            return otherServices(a.id).map { (id: a.id, calendar: $0.calendar, contacts: $0.contacts) }
+        }
+    }
+
+    /// Drops what belongs to a removed account: its services, calendars, events, tasks, contacts and filter entries.
+    private func forgetCalendarAndContacts(of id: UUID) {
+        otherDAV[id] = nil
+        hiddenCalendarAccounts.remove(id)
+        if contactsAccountFilter == id { contactsAccountFilter = nil }
+        calendarErrors[id] = nil
+        contactsErrors[id] = nil
+        let hadEvents = events.contains { $0.accountID == id }
+        calendars.removeAll { $0.accountID == id }
+        events.removeAll { $0.accountID == id }
+        tasks.removeAll { $0.accountID == id }
+        if selectedEvent?.accountID == id { selectedEvent = nil }
+        if selectedTask?.accountID == id { selectedTask = nil }
+        if addressBookContacts.contains(where: { $0.accountID == id }) {
+            addressBookContacts.removeAll { $0.accountID == id }
+            contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
+            if let key = selectedContactID, !addressBookContacts.contains(where: { $0.key == key }) { selectedContactID = nil }
+        }
+        if hadEvents { Task { await ReminderScheduler.schedule(visibleEvents) } }
+    }
+
     // MARK: Invites
 
+    /// Answers an invitation: through the calendar of the event's account (an invitation in a mail: the shown one).
     func respond(to invite: CalendarEvent, status: ParticipationStatus) async {
-        guard let cal = calendarService else { return }
+        guard let cal = accountCalendar(invite.accountID) else { return }
         do {
             try await cal.respond(to: invite, status: status)
             loadedRange = nil
@@ -1996,22 +2115,54 @@ final class AppModel {
         }
     }
 
+    /// Loads the calendars, events and tasks of every calendar account at once and merges them (each tagged with its
+    /// account). An account that fails keeps what it had and its error is noted (`calendarErrors`); the others load.
     func loadEvents(force: Bool) async {
-        guard let cal = calendarService, await cal.isAvailable else { return }
+        var available: [(id: UUID, calendar: CalendarService)] = []
+        for s in davSources() where await s.calendar.isAvailable { available.append((id: s.id, calendar: s.calendar)) }
+        guard !available.isEmpty else { return }
         // Load a wider window than visible so paging feels instant.
         let (vs, ve) = range(for: calendarDate, mode: calendarMode)
         if !force, let r = loadedRange, r.0 <= vs, r.1 >= ve { return }
         let from = Calendar.current.date(byAdding: .day, value: -21, to: vs)!
         let to = Calendar.current.date(byAdding: .day, value: 42, to: ve)!
-        do {
-            if calendars.isEmpty || force { calendars = try await cal.calendars() }
-            events = try await cal.events(from: from, to: to)
-            loadedRange = (from, to)
-            await loadTasks(from: from, to: to)
-            await ReminderScheduler.schedule(visibleEvents)
-        } catch {
-            report(error)
+        let generation = calendarGeneration
+        // An account's calendar list is fetched again when forced or not known yet.
+        let jobs = available.map { s in (s.id, s.calendar, force || !calendars.contains { $0.accountID == s.id }) }
+        let loaded = await withTaskGroup(of: AccountCalendarLoad.self) { group in
+            for (id, service, reload) in jobs {
+                group.addTask { await AccountCalendarLoad.fetch(id, service, calendars: reload, from: from, to: to) }
+            }
+            var all: [AccountCalendarLoad] = []
+            for await r in group { all.append(r) }
+            return all
         }
+        guard generation == calendarGeneration else { return } // the shown account changed meanwhile
+        var freshCalendars: [UUID: [CalDAVCalendar]] = [:]
+        var freshEvents: [UUID: [CalendarEvent]] = [:]
+        var freshTasks: [UUID: [CalendarTask]] = [:]
+        var failure: Error?
+        for r in loaded {
+            if let e = r.error {
+                calendarErrors[r.account] = e.userText
+                failure = e
+                continue
+            }
+            calendarErrors[r.account] = nil
+            if let c = r.calendars { freshCalendars[r.account] = c }
+            freshEvents[r.account] = r.events
+            if let t = r.tasks { freshTasks[r.account] = t } // tasks are extra: a server that can't list them keeps the events
+        }
+        let order = calendarAccounts.map(\.id)
+        calendarErrors = calendarErrors.filter { order.contains($0.key) }
+        calendars = AccountScope.merge(calendars, fresh: freshCalendars, accounts: order)
+        events = AccountScope.mergeEvents(events, fresh: freshEvents, accounts: order)
+        tasks = AccountScope.mergeTasks(tasks, fresh: freshTasks, accounts: order)
+        if let t = selectedTask { selectedTask = tasks.first { $0.id == t.id } }
+        if failure == nil { loadedRange = (from, to) } // else paging tries again
+        // One calendar account: its error shows as it always did; with several, quietly at the account (sidebar).
+        if available.count == 1, let failure { report(failure) }
+        await ReminderScheduler.schedule(visibleEvents)
     }
 
     /// d / w / m / y in the calendar (not while typing): day, week, month or year view.
@@ -2038,9 +2189,23 @@ final class AppModel {
         sidebarSelection = .calendar
         let start = date ?? Self.nextHalfHour()
         var e = CalendarEvent(summary: "", start: start, end: start.addingTimeInterval(3600), timeZoneID: TimeZone.current.identifier)
-        e.organizer = a.address
-        e.calendarURL = calendars.first { !$0.isReadOnly }?.url
+        placeInDefaultCalendar(&e)
+        e.organizer = owner(e.accountID)?.address ?? a.address
         editingEvent = e
+    }
+
+    /// Where a new event goes: the shown account's first writable calendar; when the shown account has no calendar
+    /// server, the first writable calendar of another account. Sets the calendar and the account.
+    func placeInDefaultCalendar(_ e: inout CalendarEvent) {
+        let writable = calendars.filter { !$0.isReadOnly }
+        let shown = account?.id
+        if let c = writable.first(where: { $0.accountID == nil || $0.accountID == shown }) ?? (hasCalendar ? nil : writable.first) {
+            e.calendarURL = c.url
+            e.accountID = c.accountID // nil for untagged (sample) calendars: the shown account
+        } else {
+            e.calendarURL = nil // the account's default calendar, once saved
+            e.accountID = shown
+        }
     }
 
     static func nextHalfHour() -> Date {
@@ -2051,8 +2216,9 @@ final class AppModel {
         return cal.date(bySetting: .second, value: 0, of: cal.date(byAdding: .minute, value: add, to: now)!) ?? now
     }
 
+    /// Saves an event in its account's calendar (invitations go out from that account).
     func save(event: CalendarEvent, notify: Bool) async -> Bool {
-        guard let cal = calendarService else { return false }
+        guard let cal = accountCalendar(event.accountID) else { return false }
         do {
             let saved = try await cal.save(event, notify: notify)
             contacts.add(saved.attendees.map { EmailAddress(name: $0.name, address: $0.email) })
@@ -2066,11 +2232,11 @@ final class AppModel {
     }
 
     func delete(event: CalendarEvent) async {
-        guard let cal = calendarService else { return }
+        guard let cal = accountCalendar(event.accountID) else { return }
         do {
             try await cal.delete(event)
             selectedEvent = nil
-            events.removeAll { $0.uid == event.uid }
+            events.removeAll { $0.uid == event.uid && $0.accountID == event.accountID }
             await loadEvents(force: true)
         } catch { report(error) }
     }
@@ -2085,16 +2251,9 @@ final class AppModel {
     /// "Follow up…" chosen from a message menu; RootView asks for the date.
     var followUpRequest: FollowUpRequest?
 
-    /// Tasks of the calendars shown (hiding a calendar hides its tasks too).
+    /// Tasks of the calendars shown (hiding a calendar or an account hides its tasks too).
     var visibleTasks: [CalendarTask] {
-        tasks.filter { !hiddenCalendars.contains($0.calendarURL ?? "") }
-    }
-
-    /// Called by loadEvents. Tasks are extra: a server that can't list them must not spoil the events.
-    private func loadTasks(from: Date, to: Date) async {
-        guard let cal = calendarService, let list = try? await cal.tasks(from: from, to: to), cal === calendarService else { return }
-        tasks = list
-        if let t = selectedTask { selectedTask = list.first { $0.uid == t.uid } }
+        AccountScope.shown(tasks.filter { !hiddenCalendars.contains($0.calendarKey) }, hiding: hiddenAccountsInCalendar)
     }
 
     private func resetTasks() {
@@ -2113,7 +2272,8 @@ final class AppModel {
         String(localized: "Follow up: \(MessageBody.displaySubject(s.subject))")
     }
 
-    /// Adds a task to follow up on a mail, due on a day (`allDay`) or at a time, to the calendar that holds tasks.
+    /// Adds a task to follow up on a mail, due on a day (`allDay`) or at a time, to the calendar that holds tasks
+    /// (of the shown account: the mail is in it).
     /// Returns false (with the error shown) when it could not be saved.
     @discardableResult
     func addFollowUp(for summary: MessageSummary, parsed: ParsedMessage?, title: String = "", due: Date, allDay: Bool, note: String) async -> Bool {
@@ -2142,12 +2302,12 @@ final class AppModel {
 
     /// Marks a task done, or not done again.
     func toggleDone(_ task: CalendarTask) async {
-        guard let cal = calendarService else { return }
+        guard let cal = accountCalendar(task.accountID) else { return }
         do {
             let updated = try await cal.setDone(task, !task.isDone)
-            guard cal === calendarService else { return }
-            if let i = tasks.firstIndex(where: { $0.uid == updated.uid }) { tasks[i] = updated }
-            if selectedTask?.uid == updated.uid { selectedTask = updated }
+            // Not found when the shown account changed meanwhile (the lists were reset).
+            if let i = tasks.firstIndex(where: { $0.id == updated.id }) { tasks[i] = updated }
+            if selectedTask?.id == updated.id { selectedTask = updated }
         } catch {
             report(error)
             await loadEvents(force: true) // changed elsewhere (ETag): show what the server has now
@@ -2155,11 +2315,11 @@ final class AppModel {
     }
 
     func deleteTask(_ task: CalendarTask) async {
-        guard let cal = calendarService else { return }
+        guard let cal = accountCalendar(task.accountID) else { return }
         do {
             try await cal.deleteTask(task)
-            tasks.removeAll { $0.uid == task.uid }
-            if selectedTask?.uid == task.uid { selectedTask = nil }
+            tasks.removeAll { $0.id == task.id }
+            if selectedTask?.id == task.id { selectedTask = nil }
         } catch {
             report(error)
         }
@@ -2169,6 +2329,11 @@ final class AppModel {
     /// (iPhone: the Mail tab); on the Mac the caller opens it in a conversation window. nil (with a message) when gone.
     func openTaskMail(_ task: CalendarTask) async -> MessageSummary? {
         guard let mail, let id = task.messageID else { return nil }
+        // The mail is in the task's account; only the shown account's mail can be searched.
+        if let other = task.accountID, other != account?.id, let a = accounts.first(where: { $0.id == other }) {
+            errorMessage = String(localized: "This task belongs to \(label(of: a)). Switch to that account to open its mail.")
+            return nil
+        }
         do {
             guard let m = try await mail.message(withID: id) else {
                 errorMessage = String(localized: "The mail of this task was not found. It may have been deleted.")
@@ -2190,35 +2355,64 @@ final class AppModel {
 
     // MARK: Contacts (CardDAV, read-only)
 
-    /// Loads all contacts of all address books on the account's DAV server (once; `force` reloads).
+    /// Loads all contacts of all address books of every account with a DAV server, at once (once; `force` reloads),
+    /// merged newest first and tagged with their account. An account that fails keeps what it had; its error shows.
     /// Their email addresses also feed the address suggestions in the writer.
     func loadContacts(force: Bool) async {
-        guard let service = contactsService, await service.isAvailable else { return }
+        var sources: [(id: UUID, service: ContactsService)] = []
+        for s in davSources() where await s.contacts.isAvailable { sources.append((id: s.id, service: s.contacts)) }
+        guard !sources.isEmpty else { return }
         if contactsLoaded && !force { return }
         if isLoadingContacts { return }
         isLoadingContacts = true
         defer { isLoadingContacts = false }
-        do {
-            let list = try await service.contacts()
-            guard service === contactsService else { return }
-            addressBookContacts = list
-            contactsError = nil
-            contactsLoaded = true
-            contacts.setDirectory(list.flatMap(\.emailAddresses))
-            if let id = selectedContactID, !list.contains(where: { $0.id == id }) { selectedContactID = nil }
-        } catch {
-            guard service === contactsService else { return }
-            contactsError = error.userText
+        let generation = calendarGeneration
+        let loaded = await withTaskGroup(of: (UUID, Result<[Contact], Error>).self) { group in
+            for (id, service) in sources {
+                group.addTask {
+                    do { return (id, .success(try await service.contacts())) } catch { return (id, .failure(error)) }
+                }
+            }
+            var all: [(UUID, Result<[Contact], Error>)] = []
+            for await r in group { all.append(r) }
+            return all
         }
+        guard generation == calendarGeneration else { return } // the shown account changed meanwhile
+        var fresh: [UUID: [Contact]] = [:]
+        for (id, result) in loaded {
+            switch result {
+            case .success(let list):
+                fresh[id] = list
+                contactsErrors[id] = nil
+            case .failure(let error):
+                contactsErrors[id] = error.userText
+            }
+        }
+        let order = calendarAccounts.map(\.id)
+        contactsErrors = contactsErrors.filter { order.contains($0.key) }
+        guard !fresh.isEmpty else { return } // nothing loaded: the list stays, the error shows
+        addressBookContacts = AccountScope.mergeContacts(addressBookContacts, fresh: fresh, accounts: order)
+        contactsLoaded = true
+        contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
+        if let key = selectedContactID, !addressBookContacts.contains(where: { $0.key == key }) { selectedContactID = nil }
     }
 
-    /// Whether the address is already in an address book on the server (case ignored).
+    /// Why contacts could not be loaded (shown in the contacts pane); with several accounts, one line per account.
+    var contactsError: String? {
+        guard !contactsErrors.isEmpty else { return nil }
+        guard showsAccountTags else { return contactsErrors.values.first }
+        let lines = calendarAccounts.compactMap { a in contactsErrors[a.id].map { "\(label(of: a)): \($0)" } }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
+    /// Whether the address is already in an address book on the server, of any account (case ignored).
     func isInAddressBook(_ address: String) -> Bool {
         let a = address.lowercased()
         return addressBookContacts.contains { c in c.emails.contains { $0.value.lowercased() == a } }
     }
 
-    /// Adds a mail address as a new contact on the server (CardDAV); it shows in Contacts at once.
+    /// Adds a mail address as a new contact on the server (CardDAV), in the shown account's address book;
+    /// it shows in Contacts at once.
     func addToAddressBook(_ address: EmailAddress) async {
         guard let service = contactsService else { return }
         await loadContacts(force: false)
@@ -2233,22 +2427,32 @@ final class AppModel {
         }
     }
 
-    /// Contacts matching the search field (name, organisation, emails, phones; case and accents ignored).
-    var filteredContacts: [Contact] {
-        let q = contactSearch.trimmingCharacters(in: .whitespaces)
-        return q.isEmpty ? addressBookContacts : addressBookContacts.filter { $0.matches(q) }
+    /// The account Contacts is filtered to; nil for all of them (also when that account is gone or the only one).
+    var shownContactsAccount: UUID? {
+        guard showsAccountTags, let id = contactsAccountFilter, calendarAccounts.contains(where: { $0.id == id }) else { return nil }
+        return id
     }
 
+    /// Contacts of the account filter matching the search field (name, organisation, emails, phones, and with several
+    /// accounts the account's label; case and accents ignored).
+    var filteredContacts: [Contact] {
+        let list = AccountScope.only(addressBookContacts, account: shownContactsAccount)
+        let q = contactSearch.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return list }
+        return list.filter { $0.matches(q, alsoIn: accountTag($0.accountID).map { [$0.label] } ?? []) }
+    }
+
+    /// The selected contact (`selectedContactID` holds its `key`, unique across accounts).
     var selectedContact: Contact? {
-        guard let id = selectedContactID else { return nil }
-        return addressBookContacts.first { $0.id == id }
+        guard let key = selectedContactID else { return nil }
+        return addressBookContacts.first { $0.key == key }
     }
 
     private func resetContacts() {
         addressBookContacts = []
         isLoadingContacts = false
         contactsLoaded = false
-        contactsError = nil
+        contactsErrors = [:]
         selectedContactID = nil
         contactSearch = ""
         contacts.setDirectory([])
@@ -2300,6 +2504,29 @@ final class AppModel {
     }
 }
 
+/// One account's part of the merged calendar, loaded off the main actor (`AppModel.loadEvents`).
+struct AccountCalendarLoad: Sendable {
+    let account: UUID
+    /// nil: not fetched again (the account's calendars stay as they were).
+    var calendars: [CalDAVCalendar]?
+    var events: [CalendarEvent] = []
+    /// nil: the server could not list tasks (they are extra: the events still count).
+    var tasks: [CalendarTask]?
+    var error: Error?
+
+    static func fetch(_ account: UUID, _ service: CalendarService, calendars reload: Bool, from: Date, to: Date) async -> AccountCalendarLoad {
+        var r = AccountCalendarLoad(account: account)
+        do {
+            if reload { r.calendars = try await service.calendars() }
+            r.events = try await service.events(from: from, to: to)
+            r.tasks = try? await service.tasks(from: from, to: to)
+        } catch {
+            r.error = error
+        }
+        return r
+    }
+}
+
 // MARK: - Test seam (sample data lives in App/Tests)
 
 extension AppModel {
@@ -2325,6 +2552,12 @@ extension AppModel {
         accounts = list
         account = list.first { $0.id == shown } ?? list.first
         self.otherUnread = otherUnread
+    }
+
+    /// Tests: address-book contacts as if loaded.
+    func setSampleContacts(_ list: [Contact]) {
+        addressBookContacts = list
+        contactsLoaded = true
     }
 
     /// Tests: shows a message and its conversation as if it had been opened.

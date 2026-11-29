@@ -141,7 +141,7 @@ struct PhoneShell: View {
             .tabItem { Label("Calendar", systemImage: "calendar") }
             .tag(1)
 
-            if model.hasCalendar {
+            if model.hasContacts {
                 NavigationStack {
                     ContactListView(phone: true)
                         .navigationDestination(for: Contact.self) { c in

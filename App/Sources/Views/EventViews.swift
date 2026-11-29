@@ -7,7 +7,8 @@ struct EventDetailView: View {
     let event: CalendarEvent
     @State private var confirmDelete = false
 
-    var isMine: Bool { model.account.map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
+    /// Organised by me: by an address of the event's account.
+    var isMine: Bool { model.owner(event.accountID).map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
     var myStatus: ParticipationStatus? { model.myStatus(in: event) }
 
     var body: some View {
@@ -27,6 +28,9 @@ struct EventDetailView: View {
                 }
                 Text(EventFormat.medium(event) + (event.isRecurring ? "\n" + repeatText : ""))
                     .foregroundStyle(Slyy.ink2)
+                if let tag = model.accountTag(event.accountID) {
+                    AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+                }
                 if let v = event.videoURL {
                     Button { model.join(v) } label: { Label("Join video call", systemImage: SlyyIcon.video) }
                         .buttonStyle(.slyyAccent(fullWidth: true, height: 44))
@@ -47,7 +51,7 @@ struct EventDetailView: View {
                         }
                         ForEach(event.attendees) { a in
                             HStack {
-                                Text(a.name.isEmpty ? a.email : a.name) + Text(model.isMine(a.email) ? " (you)" : "")
+                                Text(a.name.isEmpty ? a.email : a.name) + Text(model.owner(event.accountID)?.isMine(a.email) == true ? " (you)" : "")
                                 Spacer()
                                 Text(a.email.caseInsensitiveCompare(event.organizer?.address ?? "") == .orderedSame ? String(localized: "Organizer") : EventFormat.status(a.status))
                                     .font(Slyy.font(12))
@@ -175,7 +179,8 @@ struct EventEditorView: View {
     }
 
     var isNew: Bool { event.objectURL == nil }
-    var isMine: Bool { model.account.map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
+    /// Organised by me: by an address of the account whose calendar keeps the event.
+    var isMine: Bool { model.owner(event.accountID).map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
     var sendsInvites: Bool { !allPeople.isEmpty && isMine && notify }
 
     var allPeople: [EmailAddress] {
@@ -243,12 +248,29 @@ struct EventEditorView: View {
                         labeled("Location") {
                             TextField("Optional", text: $event.location).textFieldStyle(SlyyFieldStyle(padding: 9))
                         }
-                        if model.calendars.filter({ !$0.isReadOnly }).count > 1 && isNew {
+                        let writable = model.calendars.filter { !$0.isReadOnly }
+                        if writable.count > 1 && isNew {
                             fieldRow("Calendar") {
-                                Picker("Calendar", selection: Binding(get: { event.calendarURL ?? "" }, set: { event.calendarURL = $0 })) {
-                                    ForEach(model.calendars.filter { !$0.isReadOnly }) { Text($0.name).tag($0.url) }
+                                Picker("Calendar", selection: calendarBinding) {
+                                    if model.showsAccountTags {
+                                        // Grouped by account: the event is stored, and its invitations sent, by that account.
+                                        ForEach(model.calendarAccounts) { a in
+                                            let own = writable.filter { $0.accountID == a.id }
+                                            if !own.isEmpty {
+                                                Section(model.label(of: a)) {
+                                                    ForEach(own) { Text($0.name).tag($0.id) }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        ForEach(writable) { Text($0.name).tag($0.id) }
+                                    }
                                 }
                                 .pickerStyle(.menu)
+                            }
+                        } else if let tag = model.accountTag(event.accountID) {
+                            labeled("Account") {
+                                AccountTagLabel(tag: tag).padding(.vertical, 9)
                             }
                         }
                     }
@@ -407,6 +429,20 @@ struct EventEditorView: View {
         event.videoURL = on ? (event.videoURL ?? model.newMeetingURL()) : nil
     }
 
+    /// The calendar picked for a new event (by `CalDAVCalendar.id`); a calendar of another account moves the event
+    /// to that account, which then organises it (when it was organised by the account before).
+    var calendarBinding: Binding<String> {
+        Binding(get: { event.calendarKey }, set: { key in
+            guard let c = model.calendars.first(where: { $0.id == key }) else { return }
+            let before = model.owner(event.accountID)
+            event.calendarURL = c.url
+            event.accountID = c.accountID
+            if let org = event.organizer, before?.isMine(org.address) == true, let now = model.owner(event.accountID) {
+                event.organizer = now.address
+            }
+        })
+    }
+
     var startBinding: Binding<Date> {
         Binding(get: { event.start }, set: { new in
             let d = event.duration
@@ -440,16 +476,32 @@ struct EventEditorView: View {
             e.recurrence = nil
         }
         let old = Dictionary(e.attendees.map { ($0.email.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
-        let organizerEmail = e.organizer?.address.lowercased() ?? model.account?.email.lowercased() ?? ""
+        let organizerEmail = e.organizer?.address.lowercased() ?? model.owner(e.accountID)?.email.lowercased() ?? ""
         e.attendees = people.filter { $0.address.lowercased() != organizerEmail }.map { a in
             old[a.address.lowercased()] ?? Attendee(email: a.address, name: a.name)
         }
         if e.attendees.isEmpty {
             e.organizer = isNew ? nil : e.organizer
         } else if e.organizer == nil {
-            e.organizer = model.account?.address
+            e.organizer = model.owner(e.accountID)?.address
         }
         if await model.save(event: e, notify: notify) { dismiss() }
+    }
+}
+
+/// An account's colour dot and label: which account a calendar record or contact belongs to. Only shown with
+/// several accounts (`AppModel.accountTag` is nil with one).
+struct AccountTagLabel: View {
+    let tag: (label: String, color: Color)
+    /// "Account: <label>" (details) instead of the bare label (rows).
+    var titled = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Circle().fill(tag.color).frame(width: 7, height: 7)
+            Text(titled ? String(localized: "Account: \(tag.label)") : tag.label).lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -502,6 +502,84 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(task.mailLine, "From Bob <bob@example.com>: Re: Angebot")
     }
 
+    /// Calendars and contacts of several accounts: every record carries its account (label and colour), Calendar and
+    /// Contacts filter by account, calendars are told apart by account and URL. With one calendar account none of
+    /// that shows and nothing is filtered.
+    func testMergedCalendarAndContactsByAccount() throws {
+        let keys = ["hiddenCalendarAccounts", "contactsAccountFilter", "accounts.v1", "activeAccount"]
+        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        let work = try XCTUnwrap(AppModel.sample().account)
+        var privat = secondAccount()
+        privat.caldavURL = "https://posteo.de/dav/"
+        let url = "https://dav.example.org/anna/calendar/" // the same calendar URL in both accounts
+        func cal(_ a: AccountSettings) -> CalDAVCalendar {
+            var c = CalDAVCalendar(url: url, name: "Kalender", color: a.id == work.id ? "#2B3BFF" : "#E67E22", ctag: nil, isReadOnly: false)
+            c.accountID = a.id
+            return c
+        }
+        func event(_ title: String, _ a: AccountSettings) -> CalendarEvent {
+            var e = CalendarEvent(uid: "same-uid", summary: title, start: Date(), end: Date().addingTimeInterval(3600))
+            e.calendarURL = url
+            e.accountID = a.id
+            return e
+        }
+        func contact(_ name: String, _ a: AccountSettings) -> Contact {
+            var c = Contact(id: "https://dav.example.org/anna/book/1.vcf")
+            c.fullName = name
+            c.accountID = a.id
+            return c
+        }
+        var task = CalendarTask(uid: "t", summary: "Nachfassen", due: Date())
+        task.calendarURL = url
+        task.accountID = privat.id
+        let m = AppModel.offline(account: work, calendars: [cal(work), cal(privat)], events: [event("Jour fixe", work), event("Zahnarzt", privat)], tasks: [task])
+        m.setSampleContacts([contact("Heiko Meier", work), contact("Mama", privat)])
+
+        // One calendar account: no tags, no filters; a switch left from before hides nothing.
+        m.hiddenCalendarAccounts = [work.id]
+        m.contactsAccountFilter = privat.id
+        XCTAssertFalse(m.showsAccountTags)
+        XCTAssertNil(m.accountTag(work.id))
+        XCTAssertEqual(Set(m.visibleEvents.map(\.summary)), ["Jour fixe", "Zahnarzt"])
+        XCTAssertEqual(m.filteredContacts.count, 2)
+        m.hiddenCalendarAccounts = []
+        m.contactsAccountFilter = nil
+
+        // Two: tagged, and filtered by account.
+        m.setSampleAccounts([work, privat])
+        XCTAssertTrue(m.showsAccountTags)
+        XCTAssertEqual(m.accountTag(privat.id)?.label, "Privat")
+        XCTAssertEqual(m.accountTag(privat.id)?.color, m.color(of: privat))
+        XCTAssertNil(m.accountTag(nil), "untagged records show no account")
+        XCTAssertEqual(m.color(of: event("Zahnarzt", privat)), Color(sixDigitHex: "#E67E22"), "each event in its own account's calendar colour")
+        m.hiddenCalendars = [cal(privat).id]
+        XCTAssertEqual(m.visibleEvents.map(\.summary), ["Jour fixe"], "the same URL switched off in one account only")
+        XCTAssertTrue(m.visibleTasks.isEmpty)
+        m.hiddenCalendars = []
+        m.setCalendarAccount(work.id, shown: false)
+        XCTAssertEqual(m.visibleEvents.map(\.summary), ["Zahnarzt"], "an account switched off hides all its calendars")
+        XCTAssertEqual(m.visibleTasks.map(\.uid), ["t"])
+        XCTAssertEqual(UserDefaults.standard.stringArray(forKey: "hiddenCalendarAccounts"), [work.id.uuidString], "kept on this device")
+        m.setCalendarAccount(work.id, shown: true)
+        XCTAssertEqual(m.visibleEvents.count, 2)
+
+        m.contactsAccountFilter = privat.id
+        XCTAssertEqual(m.filteredContacts.map(\.displayName), ["Mama"])
+        m.contactsAccountFilter = nil
+        m.contactSearch = "privat"
+        XCTAssertEqual(m.filteredContacts.map(\.displayName), ["Mama"], "the search also matches the account's label")
+        m.contactSearch = ""
+        XCTAssertEqual(Set(m.filteredContacts.map(\.key)).count, 2, "one card URL in two accounts: two contacts")
+
+        // Records belong to their account; a new event to the shown account's calendar.
+        XCTAssertEqual(m.owner(privat.id)?.id, privat.id)
+        XCTAssertEqual(m.owner(nil)?.id, work.id, "untagged (an invitation in a mail): the shown account")
+        m.newEvent(at: nil)
+        XCTAssertEqual(m.editingEvent?.accountID, work.id)
+        XCTAssertEqual(m.editingEvent?.calendarKey, cal(work).id)
+        XCTAssertEqual(m.editingEvent?.organizer?.address, work.email)
+    }
+
     func testHavenDraftReplacesMyTextButKeepsSignatureAndQuote() {
         var d = ComposeDraft()
         d.body = "Hallo,\n\n-- \nAnna Weber · Slyy"

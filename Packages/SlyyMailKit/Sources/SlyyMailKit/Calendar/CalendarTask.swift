@@ -23,8 +23,13 @@ public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
     public var calendarURL: String?
     public var objectURL: String?
     public var etag: String?
+    /// The account it was loaded from (merged calendars); set when loaded, never written into iCalendar.
+    public var accountID: UUID?
 
-    public var id: String { uid }
+    public var id: String { AccountScope.prefix(accountID) + uid }
+
+    /// Its calendar's `CalDAVCalendar.id` (account and URL).
+    public var calendarKey: String { AccountScope.key(accountID, calendarURL ?? "") }
 
     public init(uid: String = UUID().uuidString.lowercased(), summary: String, due: Date, isAllDay: Bool = false,
                 timeZoneID: String? = TimeZone.current.identifier, notes: String = "", isDone: Bool = false, completedAt: Date? = nil,

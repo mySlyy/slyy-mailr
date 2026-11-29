@@ -42,14 +42,16 @@ struct ContactListView: View {
                             .foregroundStyle(Slyy.muted)
                     }
                 }
+                if model.showsAccountTags { accountFilter }
                 TextField("Search name, company, email, phone", text: $model.contactSearch)
                     .textFieldStyle(SlyyFieldStyle(padding: 8))
                     .focused($searchFocused)
                     .onChange(of: searchFocused) { _, f in model.typingInField = f }
                 if let error = model.contactsError {
+                    // Several accounts: one account failing is a quiet note, the others' contacts still show.
                     Text(error)
-                        .font(Slyy.font(13))
-                        .foregroundStyle(Slyy.danger)
+                        .font(Slyy.font(model.showsAccountTags ? 12 : 13))
+                        .foregroundStyle(model.showsAccountTags ? Slyy.orange : Slyy.danger)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -58,16 +60,17 @@ struct ContactListView: View {
 
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(list) { c in
+                    // By `key`: one card can be in two accounts' lists (a shared login).
+                    ForEach(list, id: \.key) { c in
                         if phone {
                             NavigationLink(value: c) {
-                                ContactRow(contact: c, phone: true)
+                                ContactRow(contact: c, phone: true, tag: model.accountTag(c.accountID))
                             }
                             .buttonStyle(.plain)
                         } else {
-                            ContactRow(contact: c, selected: model.selectedContactID == c.id)
+                            ContactRow(contact: c, selected: model.selectedContactID == c.key, tag: model.accountTag(c.accountID))
                                 .contentShape(Rectangle())
-                                .onTapGesture { model.selectedContactID = c.id }
+                                .onTapGesture { model.selectedContactID = c.key }
                         }
                     }
                 }
@@ -92,6 +95,24 @@ struct ContactListView: View {
         #endif
         .task(id: model.account?.id) { await model.loadContacts(force: false) }
     }
+
+    /// Several accounts: which account's contacts to list (All · <label> · …); segments for up to three accounts,
+    /// else a menu.
+    @ViewBuilder
+    var accountFilter: some View {
+        let picker = Picker("Account", selection: Binding<UUID?>(get: { model.shownContactsAccount }, set: { model.contactsAccountFilter = $0 })) {
+            Text("All").tag(UUID?.none)
+            ForEach(model.calendarAccounts) { a in
+                Text(model.label(of: a)).tag(UUID?.some(a.id))
+            }
+        }
+        .labelsHidden()
+        if model.calendarAccounts.count <= 3 {
+            picker.pickerStyle(.segmented)
+        } else {
+            picker.pickerStyle(.menu).fixedSize()
+        }
+    }
 }
 
 /// One contact in the list: name, then company and preferred email.
@@ -99,6 +120,8 @@ struct ContactRow: View {
     let contact: Contact
     var selected = false
     var phone = false
+    /// Its account's label and colour (several accounts only).
+    var tag: (label: String, color: Color)?
 
     var subtitle: String {
         [contact.organization, contact.primaryEmail ?? ""]
@@ -122,6 +145,9 @@ struct ContactRow: View {
                 }
             }
             Spacer(minLength: 0)
+            if let tag {
+                AccountTagLabel(tag: tag).font(Slyy.font(11)).foregroundStyle(Slyy.muted)
+            }
         }
         .padding(.horizontal, phone ? 18 : 16)
         .padding(.vertical, 10)
@@ -139,7 +165,7 @@ struct ContactDetailPane: View {
     var body: some View {
         if let c = model.selectedContact {
             ContactDetailView(contact: c)
-                .id(c.id)
+                .id(c.key)
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "person.crop.circle")
@@ -289,9 +315,10 @@ struct ContactDetailView: View {
         #endif
     }
 
-    /// All conversations with this contact; double-click opens one in its own window (reply / forward there).
+    /// All conversations with this contact in the shown account's mail (whichever account's address book the contact
+    /// is in: the mail window shows one account); double-click opens one in its own window (reply / forward there).
     var correspondence: some View {
-        section("Correspondence") {
+        section(model.showsAccountTags ? LocalizedStringKey("Correspondence in \(model.account.map { model.label(of: $0) } ?? "")") : LocalizedStringKey("Correspondence")) {
             if let threads {
                 if threads.isEmpty {
                     Text("No mail with this contact yet").foregroundStyle(Slyy.muted)
@@ -311,7 +338,7 @@ struct ContactDetailView: View {
                 ProgressView().controlSize(.small)
             }
         }
-        .task(id: contact.id) {
+        .task(id: contact.key) {
             threads = nil
             threads = await model.correspondence(with: contact.emailAddresses.map(\.address))
         }
@@ -328,6 +355,9 @@ struct ContactDetailView: View {
                     Text(orgLine)
                         .foregroundStyle(Slyy.ink2)
                         .textSelection(.enabled)
+                }
+                if let tag = model.accountTag(contact.accountID) {
+                    AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 }
                 if !contact.nickname.isEmpty && contact.nickname != contact.displayName {
                     Text(contact.nickname)

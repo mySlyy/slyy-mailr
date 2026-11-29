@@ -490,3 +490,10 @@
 "The account this mail was written in is no longer on this device. Choose another address under From." = "Das Konto, in dem diese E-Mail geschrieben wurde, ist nicht mehr auf diesem Gerät. Wählen Sie unter „Von“ eine andere Adresse.";
 "Invitations go out from the shown account, whose calendar keeps the meeting. Choose one of its addresses under From." = "Einladungen werden vom angezeigten Konto gesendet, dessen Kalender den Termin speichert. Wählen Sie unter „Von“ eine seiner Adressen.";
 "%@ rejected the password, so the mail was not sent. Switch to that account to enter the current password." = "%@ hat das Passwort abgelehnt, daher wurde die E-Mail nicht gesendet. Wechseln Sie zu diesem Konto, um das aktuelle Passwort einzugeben.";
+"Account: %@" = "Konto: %@";
+"All" = "Alle";
+"Correspondence in %@" = "Korrespondenz in %@";
+"Hide all calendars of %@" = "Alle Kalender von %@ ausblenden";
+"Show the calendars of %@" = "Die Kalender von %@ einblenden";
+"The calendar of %@ could not be loaded: %@" = "Der Kalender von %@ konnte nicht geladen werden: %@";
+"This task belongs to %@. Switch to that account to open its mail." = "Diese Aufgabe gehört zu %@. Wechseln Sie zu diesem Konto, um ihre E-Mail zu öffnen.";

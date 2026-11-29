@@ -357,8 +357,9 @@ struct TimeGridView: View {
 }
 
 extension AppModel {
+    /// The colour of the event's calendar (calendars are told apart by account and URL).
     func color(of event: CalendarEvent) -> Color {
-        Color(hex: calendars.first { $0.url == event.calendarURL }?.color) ?? Slyy.accent
+        Color(hex: calendars.first { $0.id == event.calendarKey }?.color) ?? Slyy.accent
     }
 
     func iDeclined(_ event: CalendarEvent) -> Bool {
@@ -396,6 +397,7 @@ struct EventBlock: View {
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(selected ? Slyy.accent : color.opacity(0.14))
+        .overlay(alignment: .leading) { AccountStripe(account: event.accountID) }
         .overlay(alignment: .top) { Rectangle().fill(selected ? Slyy.accent : color).frame(height: 3) }
         .overlay(selected ? Rectangle().stroke(Slyy.ink, lineWidth: 2).padding(-1) : nil)
         .opacity(declined ? 0.55 : 1)
@@ -415,6 +417,21 @@ struct EventChip: View {
             .padding(.vertical, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(model.color(of: event).opacity(0.18))
+            .overlay(alignment: .leading) { AccountStripe(account: event.accountID) }
+    }
+}
+
+/// With several accounts: a thin bar in the colour of the event's account along the left edge of its chip
+/// (the fill keeps the calendar's colour). Nothing with one account.
+struct AccountStripe: View {
+    @Environment(AppModel.self) private var model
+    let account: UUID?
+
+    var body: some View {
+        if let tag = model.accountTag(account) {
+            Rectangle().fill(tag.color).frame(width: 3)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -465,7 +482,10 @@ struct MonthGridView: View {
             ForEach(list.prefix(3)) { e in
                 Button { model.selectedEvent = e } label: {
                     HStack(spacing: 4) {
-                        Rectangle().fill(model.color(of: e)).frame(width: 3, height: 12)
+                        HStack(spacing: 1) {
+                            if let tag = model.accountTag(e.accountID) { Rectangle().fill(tag.color).frame(width: 2, height: 12) }
+                            Rectangle().fill(model.color(of: e)).frame(width: 3, height: 12)
+                        }
                         Text(e.isAllDay ? e.summary : "\(e.start.formatted(date: .omitted, time: .shortened)) \(e.summary)")
                             .lineLimit(1)
                     }
@@ -601,6 +621,9 @@ struct AgendaRow: View {
                     .lineLimit(2)
                 if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
                     Text(event.location).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
+                }
+                if let tag = model.accountTag(event.accountID) {
+                    AccountTagLabel(tag: tag).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                 }
             }
             Spacer(minLength: 8)

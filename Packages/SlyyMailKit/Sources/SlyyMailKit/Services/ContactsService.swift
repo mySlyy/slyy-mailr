@@ -1,6 +1,7 @@
 import Foundation
 
 /// Contacts from the account's CardDAV server, found on the CalDAV server's host; new ones can be added.
+/// Contacts it returns carry the account's id (`accountID`), for the merged contacts of all accounts.
 public actor ContactsService {
     public let account: AccountSettings
     private let carddav: CardDAVClient?
@@ -40,7 +41,7 @@ public actor ContactsService {
             }
             for try await chunk in group { all += chunk }
         }
-        return Contact.sortedByNewest(all)
+        return Contact.sortedByNewest(AccountScope.tag(all, account.id))
     }
 
     /// Stores a new contact for a mail address on the server, in the default address book (SOGo's
@@ -62,6 +63,7 @@ public actor ContactsService {
         var c = VCard.parseOne(card) ?? Contact(uid: uid)
         c.href = url
         c.addressBookURL = book.url
+        c.accountID = account.id
         return c
     }
 }

@@ -14,6 +14,7 @@ public enum ITIPError: Error, LocalizedError, Equatable {
 }
 
 /// Calendar operations: CalDAV storage plus iTIP mails to attendees (invites, updates, cancellations, replies).
+/// Calendars, events and tasks it returns carry the account's id (`accountID`), for the merged calendar of all accounts.
 public actor CalendarService {
     public let account: AccountSettings
     private let caldav: CalDAVClient?
@@ -39,6 +40,7 @@ public actor CalendarService {
         if list.isEmpty {
             list = [try await caldav.makeCalendar(name: "Calendar")]
         }
+        list = AccountScope.tag(list, account.id)
         calendarsCache = list
         return list
     }
@@ -63,7 +65,7 @@ public actor CalendarService {
             }
             for try await chunk in group { all += chunk }
         }
-        return all.sorted { $0.start < $1.start }
+        return AccountScope.tag(all, account.id).sorted { $0.start < $1.start }
     }
 
     /// Creates or updates an event. Sends REQUEST mails to attendees when I'm the organizer and `notify` is true.
@@ -106,6 +108,7 @@ public actor CalendarService {
         let stored = try await caldav.put(ics: ics, uid: e.uid, calendarURL: calURL, objectURL: e.objectURL, etag: e.etag)
         e.objectURL = stored.url
         e.etag = stored.etag
+        e.accountID = account.id
 
         if notify, e.isOrganized(byAnyOf: account.myAddresses) {
             let others = e.attendees.filter { !account.isMine($0.email) }
@@ -158,7 +161,7 @@ public actor CalendarService {
             }
             for try await chunk in group { all += chunk }
         }
-        return all.sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
+        return AccountScope.tag(all, account.id).sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
     }
 
     /// Stores a new task (in its `calendarURL`, else in `taskCalendar()`); returns it with where it is stored.
@@ -171,6 +174,7 @@ public actor CalendarService {
         let stored = try await caldav.put(ics: ICalendarWriter.object(t), uid: t.uid, calendarURL: calURL)
         t.objectURL = stored.url
         t.etag = stored.etag
+        t.accountID = account.id
         return t
     }
 
@@ -185,6 +189,7 @@ public actor CalendarService {
         let stored = try await caldav.put(ics: ICalendarWriter.object(t, keeping: ICalComponent.parse(obj.ics)), uid: t.uid,
                                           calendarURL: t.calendarURL ?? "", objectURL: url, etag: obj.etag ?? t.etag)
         t.etag = stored.etag
+        t.accountID = account.id
         return t
     }
 

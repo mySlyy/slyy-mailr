@@ -292,6 +292,9 @@ struct TaskDetailView: View {
                         Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted)
                     }
                 }
+                if let tag = model.accountTag(task.accountID) {
+                    AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+                }
                 if !task.notes.isEmpty {
                     Text(task.notes)
                         .font(Slyy.font(13))
