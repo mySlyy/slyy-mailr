@@ -42,6 +42,12 @@ public enum MessageID {
 
     /// Comparison key: the normalized id, lowercased (servers and clients differ in case).
     public static func key(_ id: String?) -> String? { normalize(id)?.lowercased() }
+
+    /// The ids normalized, each once (compared by `key`), in the order given.
+    public static func unique(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return ids.compactMap(normalize).filter { seen.insert($0.lowercased()).inserted }
+    }
 }
 
 public enum MessageThreads {

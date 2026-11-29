@@ -561,9 +561,10 @@ public actor IMAPClient {
     }
 
     /// Messages in a folder that belong to a conversation: the given Message-IDs themselves,
-    /// and anything whose References or In-Reply-To mention them.
+    /// and anything whose References or In-Reply-To mention them. Only the first 8 distinct ids are searched,
+    /// so callers put the important ones (root, the message itself) first.
     public func conversation(folder serverPath: String, messageIDs: [String]) async throws -> [MessageSummary] {
-        let ids = Array(Set(messageIDs)).filter { !$0.isEmpty }.prefix(8)
+        let ids = MessageID.unique(messageIDs).prefix(8)
         guard !ids.isEmpty else { return [] }
         try await select(serverPath)
         let keys = ids.flatMap { id in ["Message-ID", "References", "In-Reply-To"].map { [Part.text("HEADER \($0) "), .astring(id)] } }
