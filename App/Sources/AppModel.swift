@@ -67,7 +67,7 @@ struct ComposeDraft: Identifiable, Codable {
     var lastSaved: Date?
     /// Sender address (account address or an alias); nil = the account address.
     var from: SenderIdentity?
-    /// Quoted original of a reply, kept below the new text (shown and sent in the normal colour).
+    /// Quoted original of a reply or forward, kept below the new text (shown and sent in the normal colour).
     var quoted = ""
     /// The original as HTML for the HTML part of a reply/forward (plain `quoted` stays for the text part and the editor).
     var quotedHTML: String?
@@ -139,14 +139,11 @@ struct ComposeDraft: Identifiable, Codable {
         to = Self.headerList(m.to)
         cc = Self.headerList(m.cc)
         subject = m.subject
+        // Reply or forward: my text above (editable, in my colour if enabled), the original separately below
+        // in the normal colour (a forward's "Forwarded message" block too).
         let sig = Self.signatureBlock(signature)
-        if m.inReplyTo != nil {
-            // Reply: my text above (editable, blue if enabled), the quote separately below.
-            body = sig.isEmpty ? "\n" : sig
-            quoted = m.text
-        } else {
-            body = sig + m.text
-        }
+        body = sig.isEmpty ? "\n" : sig
+        quoted = m.text
         attachments = m.attachments
         inReplyTo = m.inReplyTo
         references = m.references

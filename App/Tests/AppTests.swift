@@ -189,6 +189,12 @@ final class AppLogicTests: XCTestCase {
 
         m.compose(.forward(orig))
         XCTAssertEqual(m.composeDraft?.blueReply, true, "my text is in my colour in forwards too")
+        let fwd = try XCTUnwrap(m.composeDraft)
+        XCTAssertTrue(fwd.quoted.contains("Forwarded message"), "the forwarded mail is the quote, not my text")
+        XCTAssertFalse(fwd.body.contains("Forwarded message"))
+        let fwdHTML = try XCTUnwrap(fwd.message(from: m.account!.address).html)
+        let mineEnd = try XCTUnwrap(fwdHTML.range(of: "</div></div>"))
+        XCTAssertTrue(fwdHTML[mineEnd.upperBound...].contains("Forwarded message"), "forwarded block outside my colour")
         m.compose(.new)
         XCTAssertEqual(m.composeDraft?.blueReply, true, "and in new mails")
         m.blueReplies = false
