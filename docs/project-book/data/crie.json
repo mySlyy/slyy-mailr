@@ -1,6 +1,6 @@
 {
  "checked": "2026-11-29",
- "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings, 12 high priority. The 12 high ones were fixed on 29 Nov in five groups (calendar, counts and badge, account reset, reader, performance), with 22 new tests (+424 test lines). Production code grew by 140 lines net (+409 / -269): the fixes add behaviour (alias-aware meetings, server-side UID lookup, range-based recurrence, caches), which outweighed the duplicates removed (message window -57). The 32 medium and low findings are open; most of the ~380 lines of possible savings are among them.",
+ "lead": "CRIE check of 29 Nov 2026 over the library, the app model and the views: 44 findings. Fixed on 29 Nov in 0.11.0: the 12 high and 17 medium ones, in ten groups, with 51 new tests (+860 test lines). Production code grew by 241 lines net (+1,024 / -783; 17,642 → 17,883): the fixes add behaviour (alias-aware meetings, server-side UID lookup, range-based recurrence, UID-validity check, caches, one shared action menu), which outweighed the duplicates removed (shared iCalendar/vCard parser -41, message window -57, one SMTP path, one IMAP search). The 15 low findings follow in 0.11.1.",
  "items": [
   {
    "kind": "C",
@@ -156,7 +156,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR13",
-   "status": "open"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
   },
   {
    "kind": "C",
@@ -168,7 +168,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR14",
-   "status": "open"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
   },
   {
    "kind": "C",
@@ -180,7 +180,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR15",
-   "status": "open"
+   "status": "fixed 0.11.0 (group model: +33 lines net)"
   },
   {
    "kind": "C",
@@ -192,7 +192,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR16",
-   "status": "open"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)"
   },
   {
    "kind": "C",
@@ -204,7 +204,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR17",
-   "status": "open"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)"
   },
   {
    "kind": "C",
@@ -216,7 +216,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR18",
-   "status": "open"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)"
   },
   {
    "kind": "R",
@@ -228,7 +228,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR19",
-   "status": "open"
+   "status": "fixed 0.11.0 (group actions: +18 lines net)"
   },
   {
    "kind": "R",
@@ -240,7 +240,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR20",
-   "status": "open"
+   "status": "fixed 0.11.0 (group calviews: +20 lines net)"
   },
   {
    "kind": "I",
@@ -252,7 +252,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR21",
-   "status": "open"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
   },
   {
    "kind": "I",
@@ -264,7 +264,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR22",
-   "status": "open"
+   "status": "fixed 0.11.0 (group mailcore: +38 lines net)"
   },
   {
    "kind": "I",
@@ -276,7 +276,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR23",
-   "status": "open"
+   "status": "fixed 0.11.0 (group parsing: -8 lines net)"
   },
   {
    "kind": "I",
@@ -288,7 +288,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR24",
-   "status": "open"
+   "status": "fixed 0.11.0 (group model: +33 lines net)"
   },
   {
    "kind": "I",
@@ -300,7 +300,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR25",
-   "status": "open"
+   "status": "fixed 0.11.0 (group model: +33 lines net)"
   },
   {
    "kind": "E",
@@ -312,7 +312,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR26",
-   "status": "open"
+   "status": "fixed 0.11.0 (group parsing: -8 lines net)"
   },
   {
    "kind": "E",
@@ -324,7 +324,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR27",
-   "status": "open"
+   "status": "fixed 0.11.0 (group parsing: -8 lines net)"
   },
   {
    "kind": "E",
@@ -336,7 +336,7 @@
    "risk": "medium",
    "priority": "medium",
    "id": "CR28",
-   "status": "open"
+   "status": "fixed 0.11.0 (group model: +33 lines net)"
   },
   {
    "kind": "E",
@@ -348,7 +348,7 @@
    "risk": "low",
    "priority": "medium",
    "id": "CR29",
-   "status": "open"
+   "status": "fixed 0.11.0 (group calviews: +20 lines net)"
   },
   {
    "kind": "C",
