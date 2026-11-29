@@ -410,3 +410,7 @@
 "Pager" = "Pager";
 "Main" = "Zentrale";
 "Other" = "Andere";
+"Write" = "Schreiben";
+"Preview" = "Vorschau";
+"Back to writing (⇧⌘P)" = "Zurück zum Schreiben (⇧⌘P)";
+"Preview: the mail as the recipient sees it (⇧⌘P)" = "Vorschau: die Mail, wie der Empfänger sie sieht (⇧⌘P)";

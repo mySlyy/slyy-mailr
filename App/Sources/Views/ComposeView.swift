@@ -21,6 +21,9 @@ struct ComposeView: View {
     #endif
     @State private var confirmClose = false
     @State private var editingMeeting = false
+    /// Preview (⇧⌘P in the footer): the mail as the recipient sees it, read-only.
+    @State private var previewing = false
+    @State private var previewHeight: CGFloat = 200
     /// Why Send failed, shown on this sheet / window (not on the main window behind it).
     @State private var sendError: String?
     /// Closed by Cancel / Send / Save Draft (not by the window's close button).
@@ -73,6 +76,7 @@ struct ComposeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let m = draft.meeting { meetingCard(m) }
                 if let v = draft.videoURL { videoCard(v) }
+                if previewing { preview } else {
                 TextEditor(text: $draft.body)
                     .font(Slyy.font(14))
                     .lineSpacing(4)
@@ -92,6 +96,7 @@ struct ComposeView: View {
                         .layoutPriority(1)
                         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
                         .accessibilityLabel("Quoted message")
+                }
                 }
             }
             .padding(16)
@@ -231,10 +236,12 @@ struct ComposeView: View {
         guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor else { return }
         let r = tv.selectedRange(), words = (tv.string as NSString).substring(with: r)
         let clip = NSPasteboard.general.string(forType: .string).flatMap { $0.contains(".") ? LinkMarkup.normalizedURL($0) : nil }
-        let markup = "[\(words)](\(clip ?? ""))"
-        tv.insertText(markup, replacementRange: r)
-        let at = clip == nil ? markup.utf16.count - 1 : (words.isEmpty ? 1 : markup.utf16.count)
-        tv.setSelectedRange(NSRange(location: r.location + at, length: 0))
+        let w = LinkMarkup.wrap(words, address: clip)
+        tv.insertText(w.text, replacementRange: r)
+        let caret = NSRange(location: r.location + w.cursor, length: 0)
+        tv.setSelectedRange(caret)
+        // The text box re-reads its text right after; put the cursor back once that has happened.
+        DispatchQueue.main.async { if NSMaxRange(caret) <= (tv.string as NSString).length { tv.setSelectedRange(caret) } }
         #endif
     }
 
@@ -493,11 +500,23 @@ struct ComposeView: View {
         .bottomHairline()
     }
 
-    /// Only what's useful: the draft status, and a warning if the mail would go out unencrypted. Nothing to say: no bar.
-    @ViewBuilder var footer: some View {
+    /// The mail as it will be sent (the same HTML), scrolling inside the writer.
+    var preview: some View {
+        let me = EmailAddress(name: model.account?.displayName ?? "", address: model.account?.email ?? "")
+        return ScrollView {
+            MailHTMLView(html: draft.message(from: me).html ?? "", allowRemoteContent: false,
+                         onHeight: { previewHeight = min(max($0, 60), 20000) })
+                .frame(height: previewHeight)
+        }
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 2) }
+        .accessibilityLabel("Preview")
+    }
+
+    /// The draft status, Preview / Write (⇧⌘P), and a warning if the mail would go out unencrypted.
+    var footer: some View {
         let unencrypted = model.account?.smtp.security == .plain
-        if draft.recovered || draft.lastSaved != nil || unencrypted {
-            HStack(spacing: 12) {
+        return HStack(spacing: 12) {
                 if draft.recovered {
                     Text("Recovered after Mailr quit unexpectedly").foregroundStyle(Slyy.accent)
                 } else if let saved = draft.lastSaved {
@@ -509,13 +528,19 @@ struct ComposeView: View {
                         .foregroundStyle(Slyy.danger)
                         .lineLimit(1)
                 }
+                Button { previewing.toggle() } label: {
+                    Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: "  ⇧⌘P").foregroundColor(Slyy.muted)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Slyy.ink2)
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                .help(previewing ? LocalizedStringKey("Back to writing (⇧⌘P)") : LocalizedStringKey("Preview: the mail as the recipient sees it (⇧⌘P)"))
             }
             .font(Slyy.font(12))
             .foregroundStyle(Slyy.muted)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
-        }
     }
 
     func send() async {

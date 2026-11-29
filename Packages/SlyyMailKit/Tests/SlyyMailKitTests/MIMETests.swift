@@ -385,6 +385,18 @@ final class HTMLTextTests: XCTestCase {
 }
 
 final class LinkMarkupTests: XCTestCase {
+    func testWrapPlacesTheCursor() {
+        let a = LinkMarkup.wrap("Angebot", address: nil)
+        XCTAssertEqual(a.text, "[Angebot]()")
+        XCTAssertEqual(a.cursor, 10, "between ( and ) to type the address")
+        let b = LinkMarkup.wrap("", address: "https://x.de")
+        XCTAssertEqual(b.text, "[](https://x.de)")
+        XCTAssertEqual(b.cursor, 1, "between [ and ] to type the words")
+        let c = LinkMarkup.wrap("Tür 👋", address: "https://x.de")
+        XCTAssertEqual(c.cursor, c.text.utf16.count, "after the link; UTF-16 like NSTextView")
+        XCTAssertEqual(LinkMarkup.wrap("", address: nil).cursor, 3, "[]( | )")
+    }
+
     func testNamedLinkInHTMLAndPlain() {
         let text = "See the [CloudFest booklet](https://www.cloudfest.com/CF27.pdf?a=1&b=2) and https://slyy.ai."
         let html = HTMLText.fromPlain(text)

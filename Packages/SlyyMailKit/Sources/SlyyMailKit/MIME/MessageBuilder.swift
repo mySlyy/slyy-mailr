@@ -249,6 +249,16 @@ public enum LinkMarkup {
         regex.replacing(in: text, with: "$1 ($2)")
     }
 
+    /// ⌘K in the writer: the selected words as a Markdown link, and where the cursor goes (UTF-16 offset
+    /// from the start of the insert). No address: the cursor waits between the round brackets to type it;
+    /// an address but no words: between the square brackets; both: right after the link.
+    public static func wrap(_ words: String, address: String?) -> (text: String, cursor: Int) {
+        let text = "[\(words)](\(address ?? ""))"
+        let n = text.utf16.count
+        guard let address, !address.isEmpty else { return (text, n - 1) }
+        return (text, words.isEmpty ? 1 : n)
+    }
+
     /// A web address the user typed or pasted, completed with https:// when it has none.
     public static func normalizedURL(_ raw: String) -> String? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
