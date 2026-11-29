@@ -137,18 +137,14 @@ struct MessageListView: View {
         .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
         // ⌘Z: back from the Trash (not while typing in a field, where it stays the text's undo).
         .background {
-            Button("Undo Move to Trash") { Task { await model.undoLastTrash() } }
-                .keyboardShortcut(model.typingInField || !model.canUndoTrash ? nil : KeyboardShortcut("z", modifiers: .command))
-                .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            hiddenShortcut("Undo Move to Trash", model.typingInField || !model.canUndoTrash ? nil : KeyboardShortcut("z", modifiers: .command)) { Task { await model.undoLastTrash() } }
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
-            Button("Select All") { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
-                .keyboardShortcut(model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command))
-                .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
             // ⌘⌫ (the only owner on the Mac, also with a message open): the selection or the open message, as ⌫ and
             // the reader's Move to Trash. Not while typing: there it deletes to the start of the line.
-            Button("Move to Trash") { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
-            .keyboardShortcut(model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut(.delete, modifiers: .command))
-            .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            hiddenShortcut("Move to Trash", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut(.delete, modifiers: .command)) {
+                Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) }
+            }
         }
         #endif
     }
@@ -274,8 +270,8 @@ struct MessageActions: View {
             }
         }
         Menu("Move to") {
-            ForEach(model.folders.filter { $0.isSelectable && $0.serverPath != model.currentFolder }) { f in
-                Button(f.path) { Task { await model.move(list, to: f) } }
+            ForEach(model.moveTargets) { f in
+                Button(f.pickerLabel) { Task { await model.move(list, to: f) } }
             }
         }
         if list.count == 1, let only = list.first {
@@ -286,6 +282,27 @@ struct MessageActions: View {
         }
         Divider()
         Button("Move to Trash", role: .destructive) { Task { await model.delete(list, undo: undoManager) } }
+    }
+}
+
+extension AppModel {
+    /// Where messages can be moved: every selectable folder but the open one ("Move to" menus).
+    var moveTargets: [IMAPFolder] { folders.filter { $0.isSelectable && $0.serverPath != currentFolder } }
+}
+
+extension IMAPFolder {
+    /// Name in folder pickers: the name, the whole path only for a nested folder.
+    var pickerLabel: String { depth > 0 ? path : name }
+}
+
+/// Attachment / replied / flagged as small icons, the same in message and conversation rows.
+struct StatusIcons: View {
+    var attachment = false, replied = false, flagged = false
+
+    var body: some View {
+        if attachment { Image(systemName: "paperclip").imageScale(.small).accessibilityLabel("Attachment") }
+        if replied { Image(systemName: "arrowshape.turn.up.left").imageScale(.small).accessibilityLabel("Replied") }
+        if flagged { Image(systemName: "flag.fill").imageScale(.small).foregroundStyle(Slyy.orange).accessibilityLabel("Flagged") }
     }
 }
 
@@ -318,14 +335,10 @@ struct MessageRow: View {
                         .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink)
                         .lineLimit(1)
                 }
-                if let detail = detailLine {
-                    HStack(spacing: 6) {
-                        if message.hasAttachments { Image(systemName: "paperclip").imageScale(.small) }
-                        Text(detail)
-                    }
+                if message.hasAttachments || message.isAnswered || message.isFlagged {
+                    HStack(spacing: 6) { StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged) }
                     .font(Slyy.font(13))
                     .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
-                    .lineLimit(1)
                 }
             }
         }
@@ -334,14 +347,6 @@ struct MessageRow: View {
         .background(selected ? Slyy.tint : Color.white)
         .bottomHairline()
         .accessibilityElement(children: .combine)
-    }
-
-    var detailLine: String? {
-        var parts: [String] = []
-        if message.hasAttachments { parts.append(String(localized: "Attachment")) }
-        if message.isAnswered { parts.append(String(localized: "Replied")) }
-        if message.isFlagged { parts.append(String(localized: "Flagged")) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     var people: String {
@@ -381,8 +386,8 @@ struct PhoneInboxView: View {
             bulkButton(list.allSatisfy(\.isSeen) && !list.isEmpty ? "Unread" : "Read", icon: "envelope.badge") { await model.toggleFlag("\\Seen", for: list) }
             bulkButton(list.allSatisfy(\.isFlagged) && !list.isEmpty ? "Unflag" : "Flag", icon: "flag") { await model.toggleFlag("\\Flagged", for: list) }
             Menu {
-                ForEach(model.folders.filter { $0.isSelectable && $0.serverPath != model.currentFolder }) { f in
-                    Button(f.path) { Task { await model.move(list, to: f); endSelecting() } }
+                ForEach(model.moveTargets) { f in
+                    Button(f.pickerLabel) { Task { await model.move(list, to: f); endSelecting() } }
                 }
             } label: {
                 VStack(spacing: 3) { Image(systemName: "folder"); Text("Move").font(Slyy.font(11)) }.frame(maxWidth: .infinity, minHeight: 50)
@@ -422,7 +427,7 @@ struct PhoneInboxView: View {
             HStack {
                 Menu {
                     ForEach(model.folders.filter(\.isSelectable)) { f in
-                        Button(f.name) { model.select(.folder(f.serverPath)) }
+                        Button(f.pickerLabel) { model.select(.folder(f.serverPath)) }
                     }
                 } label: {
                     HStack(spacing: 8) {
@@ -443,11 +448,7 @@ struct PhoneInboxView: View {
                         .font(Slyy.font(15))
                         .frame(minHeight: 44)
                         .disabled(model.messages.isEmpty)
-                    Button { model.meetNow() } label: {
-                        Image(systemName: SlyyIcon.video).frame(width: 44, height: 44).hairlineBorder()
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Meet now")
+                    IconOutlineButton(icon: SlyyIcon.video, label: "Meet now", size: 44) { model.meetNow() }
                     Button { model.compose(.new) } label: {
                         Image(systemName: SlyyIcon.compose).foregroundStyle(.white).frame(width: 44, height: 44).background(Slyy.ink)
                     }
@@ -599,8 +600,7 @@ struct ThreadRow: View {
                             .lineLimit(1)
                     }
                     HStack(spacing: 6) {
-                        if thread.hasAttachments { Image(systemName: "paperclip").imageScale(.small) }
-                        if thread.isFlagged { Image(systemName: "flag.fill").imageScale(.small).foregroundStyle(Slyy.orange) }
+                        StatusIcons(attachment: thread.hasAttachments, replied: thread.messages.contains(where: \.isAnswered), flagged: thread.isFlagged)
                         Text(thread.unreadCount > 0 ? String(localized: "\(thread.unreadCount) unread · \(thread.count) messages") : String(localized: "\(thread.count) messages"))
                     }
                     .font(Slyy.font(13))
@@ -628,7 +628,7 @@ struct ThreadChildRow: View {
             Text(mine ? String(localized: "Me") : (message.from.first?.display ?? "?"))
                 .font(Slyy.font(13, message.isSeen ? .regular : .semibold))
                 .lineLimit(1)
-            if message.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
+            StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged).foregroundStyle(Slyy.muted)
             Spacer(minLength: 6)
             Text(MessageRow.shortDate(message.date)).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
         }

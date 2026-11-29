@@ -42,16 +42,9 @@ struct ThreadWindow: View {
                             Text("\(messages.count) messages").font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.leading, 6)
                         }
                         Spacer(minLength: 16)
-                        Group {
-                            Button("Reply") { if let m = latestQuoted { compose(.reply(m)) } }
-                                .keyboardShortcut("r", modifiers: .command)
-                            Button("Reply all") { if let m = latestQuoted { compose(.replyAll(m)) } }
-                                .keyboardShortcut("r", modifiers: [.command, .shift])
-                            Button("Forward") { if let m = latestQuoted { compose(.forward(m)) } }
-                                .keyboardShortcut("f", modifiers: .command)
-                        }
-                        .buttonStyle(.slyyOutline)
-                        .disabled(latest == nil)
+                        ReplyButtons(shortcuts: true) { k in if let m = latestQuoted { compose(.answer(k, m)) } }
+                            .buttonStyle(.slyyOutline)
+                            .disabled(latest == nil)
                     }
                     if loading {
                         ProgressView().controlSize(.small)
