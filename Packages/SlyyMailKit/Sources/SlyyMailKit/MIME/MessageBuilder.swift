@@ -269,6 +269,21 @@ public enum LinkMarkup {
     }
 }
 
+/// A saved draft's text is my text plus the quoted original; reopening it splits them again, so the quote
+/// is shown and sent apart from my text (and not in my colour). The split is at the first quote intro:
+/// "On … wrote:" (Mailr's own), "Am … schrieb …:" or a "Forwarded message" line.
+public enum QuoteSplit {
+    static let intro = try! NSRegularExpression(
+        pattern: #"^(On .+ wrote:|Am .+ schrieb .*:|-{5,} ?Forwarded message ?-{5,})\s*$"#, options: [.anchorsMatchLines, .caseInsensitive])
+
+    public static func split(_ text: String) -> (mine: String, quote: String) {
+        let ns = text as NSString
+        guard let m = intro.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return (text, "") }
+        let mine = ns.substring(to: m.range.location).replacingOccurrences(of: #"\n+$"#, with: "\n", options: .regularExpression)
+        return (mine, "\n\n" + ns.substring(from: m.range.location))
+    }
+}
+
 public enum HTMLText {
     /// HTML → readable text for quotes, plain alternatives and the assistant: no markup, comments, styles or
     /// scripts; the HTML source's own line breaks and indentation are just spaces; <br> is one line break,

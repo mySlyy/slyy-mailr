@@ -20,6 +20,8 @@ struct ComposeView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @State private var confirmClose = false
+    /// Opened from the Drafts folder: the top-left button deletes it, Esc saves and closes (no question).
+    @State private var editingSavedDraft: Bool?
     @State private var editingMeeting = false
     /// Preview (⇧⌘P in the footer): the mail as the recipient sees it, read-only.
     @State private var previewing = false
@@ -128,14 +130,14 @@ struct ComposeView: View {
             // Window closed with its close button: the text is kept in Drafts instead of being lost.
             guard !closed, !untouched else { return }
             let d = draft
-            Task {
-                let saved = await model.saveDraft(d)
-                if saved.draftUID != nil { DraftJournal.standard.remove(d.id) }
-            }
+            Task { await keepInDrafts(d) }
         }
         #endif
         .interactiveDismissDisabled(!untouched)
-        .onAppear { if openedKey == nil { openedKey = currentKey } }
+        .onAppear {
+            if openedKey == nil { openedKey = currentKey }
+            if editingSavedDraft == nil { editingSavedDraft = draft.draftUID != nil }
+        }
         .alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK", role: .cancel) { sendError = nil }
         } message: {
@@ -266,9 +268,16 @@ struct ComposeView: View {
 
     var topBar: some View {
         HStack(spacing: 8) {
-            Button("Cancel") { cancelTapped() }
-                .buttonStyle(.slyyOutline)
-                .keyboardShortcut(.cancelAction)
+            if editingSavedDraft == true {
+                Button { Task { await deleteDraft() } } label: { Text("Delete").foregroundStyle(Slyy.danger) }
+                    .buttonStyle(.slyyOutline)
+                    .help("Delete this draft")
+                    .background(hiddenShortcut("Close", .cancelAction) { cancelTapped() }) // Esc (iPad keyboard)
+            } else {
+                Button("Cancel") { cancelTapped() }
+                    .buttonStyle(.slyyOutline)
+                    .keyboardShortcut(.cancelAction)
+            }
             Text(draft.subject.isEmpty ? String(localized: "New message") : draft.subject)
                 .font(Slyy.font(15, .semibold))
                 .lineLimit(1)
@@ -425,11 +434,14 @@ struct ComposeView: View {
     }
 
     /// Cancel button and Esc: closes an untouched message, else asks; with the question open, Esc keeps editing.
+    /// A draft opened from Drafts: Esc keeps the changes in Drafts and closes, without asking.
     func cancelTapped() {
         if confirmClose {
             confirmClose = false
         } else if untouched {
             close()
+        } else if editingSavedDraft == true {
+            Task { await saveAndClose() }
         } else {
             focus = nil // so Return answers the question instead of typing a new line
             confirmClose = true
@@ -451,19 +463,13 @@ struct ComposeView: View {
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.ink2)
                 HStack(spacing: 8) {
-                    Button {
-                        Task {
-                            await quietAutosave()
-                            await model.discardDraft(draft)
-                            close()
-                        }
-                    } label: { Text("Discard").foregroundStyle(Slyy.danger) }
+                    Button { Task { await deleteDraft() } } label: { Text("Discard").foregroundStyle(Slyy.danger) }
                         .buttonStyle(.slyyOutline)
                         .overlay(Rectangle().stroke(Slyy.danger, lineWidth: 1))
                     Spacer(minLength: 16)
                     Button("Keep Editing") { confirmClose = false }
                         .buttonStyle(.slyyOutline)
-                    Button("Save Draft") { Task { _ = await model.saveDraft(draft); close() } }
+                    Button("Save Draft") { Task { await saveAndClose() } }
                         .buttonStyle(.slyyPrimary(height: 34))
                         .keyboardShortcut(.defaultAction)
                 }
@@ -583,7 +589,6 @@ struct ComposeView: View {
         "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.quoted)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")|\(draft.from?.email ?? "")|\(draft.draftUID ?? 0)"
     }
 
-    /// Normal close (sent, saved to Drafts, discarded): the crash copy is no longer needed.
     /// Height for my text above a quote: its lines (long ones wrap at ~90 characters), 4 to 14 lines.
     var bodyHeight: CGFloat {
         let lines = draft.body.components(separatedBy: "\n").reduce(0) { $0 + max(1, ($1.count + 89) / 90) }
@@ -596,6 +601,27 @@ struct ComposeView: View {
     /// A draft recovered after a crash always asks, so its text isn't dropped by accident.
     var untouched: Bool { draft.isEmpty || (!draft.recovered && openedKey == currentKey) }
 
+    /// Delete (a saved draft) / Discard: every copy in Drafts goes, the window closes.
+    func deleteDraft() async {
+        await quietAutosave()
+        await model.discardDraft(draft)
+        close()
+    }
+
+    /// Esc on a saved draft, Save Draft: the latest text into Drafts, then close.
+    func saveAndClose() async {
+        await quietAutosave()
+        await keepInDrafts(draft)
+        close()
+    }
+
+    /// Saves to Drafts; once it is there, the crash copy is no longer needed.
+    func keepInDrafts(_ d: ComposeDraft) async {
+        let saved = await model.saveDraft(d)
+        if saved.draftUID != nil { DraftJournal.standard.remove(d.id) }
+    }
+
+    /// Normal close (sent, saved to Drafts, discarded): the crash copy is no longer needed.
     func close() {
         closed = true
         confirmClose = false

@@ -1484,7 +1484,10 @@ final class AppModel {
                     d.to = ComposeDraft.headerList(m.to)
                     d.cc = ComposeDraft.headerList(m.cc)
                     d.subject = m.subject
-                    d.body = m.plainText
+                    // My text and the quoted original apart again (the quote stays in the normal colour).
+                    let parts = QuoteSplit.split(m.plainText)
+                    d.body = parts.mine
+                    d.quoted = parts.quote
                     d.meeting = DraftExtras.meeting(in: m.headers)
                     if let video = DraftExtras.video(in: m.headers) {
                         d.videoURL = video

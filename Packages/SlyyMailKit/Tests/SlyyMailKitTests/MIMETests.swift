@@ -385,6 +385,18 @@ final class HTMLTextTests: XCTestCase {
 }
 
 final class LinkMarkupTests: XCTestCase {
+    func testReopenedDraftSplitsMyTextFromTheQuote() {
+        let reply = "Danke!\n\n-- \nAnna\n\nOn 28 Nov 2026 at 22:32, AI Insider <a@x.com> wrote:\n> 16 Evaluations"
+        let r = QuoteSplit.split(reply)
+        XCTAssertEqual(r.mine, "Danke!\n\n-- \nAnna\n")
+        XCTAssertEqual(r.quote, "\n\nOn 28 Nov 2026 at 22:32, AI Insider <a@x.com> wrote:\n> 16 Evaluations")
+        let fwd = QuoteSplit.split("Lesen!\n\n---------- Forwarded message ----------\nFrom: x")
+        XCTAssertEqual(fwd.mine, "Lesen!\n")
+        XCTAssertTrue(fwd.quote.hasPrefix("\n\n---------- Forwarded message"))
+        XCTAssertEqual(QuoteSplit.split("Am 3. Mai 2026 um 10:00 schrieb Jan <j@x.de>:\n> hi").mine, "")
+        XCTAssertEqual(QuoteSplit.split("Just my text, no quote").quote, "")
+    }
+
     func testWrapPlacesTheCursor() {
         let a = LinkMarkup.wrap("Angebot", address: nil)
         XCTAssertEqual(a.text, "[Angebot]()")
