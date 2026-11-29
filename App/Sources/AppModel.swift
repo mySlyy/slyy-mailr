@@ -213,6 +213,9 @@ final class AppModel {
     /// Conversations in the list (not while showing search results, which are single messages).
     var showsThreads: Bool { threaded && !isSearchActive }
     /// The first "mentioned in the text" result, where the list shows its divider.
+    /// Search: the "Mentioned in the text" results folded away (a click on their divider), kept for the session.
+    var mentionsFolded = false
+    func foldedMention(_ m: MessageSummary) -> Bool { mentionsFolded && searchMentionIDs.contains(m.id) }
     var firstMentionID: String? { searchMentionIDs.isEmpty ? nil : messages.first { searchMentionIDs.contains($0.id) }?.id }
     private(set) var isRefreshing = false
     /// The message being written in a sheet (iOS, and the Mac's fallback before a window can be opened).
