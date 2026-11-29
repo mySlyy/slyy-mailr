@@ -130,6 +130,15 @@ final class AddressEntryTests: XCTestCase {
         XCTAssertEqual(AddressEntry.commit("a@x.de, b@y.de"), "a@x.de, b@y.de, ")
         XCTAssertEqual(AddressEntry.commit(" , "), "")
     }
+
+    /// Writer and event editor offer contacts the same way (CRIE CR20).
+    func testOfferedHidesExactMatchAndTakenContacts() {
+        let anna = EmailAddress(name: "Anna Weber", address: "anna@z.de"), annika = EmailAddress(name: "", address: "annika@z.de")
+        XCTAssertEqual(AddressEntry.offered([anna, annika], current: "ann"), [anna, annika])
+        XCTAssertEqual(AddressEntry.offered([anna, annika], current: "Anna@Z.de"), [], "typed exactly: nothing to pick")
+        XCTAssertEqual(AddressEntry.offered([anna, annika], current: "ann", taken: [anna.id]), [annika], "already a guest")
+        XCTAssertEqual(AddressEntry.offered([], current: "ann"), [])
+    }
 }
 
 final class ChipFlowTests: XCTestCase {

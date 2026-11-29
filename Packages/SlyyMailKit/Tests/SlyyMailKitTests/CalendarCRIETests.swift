@@ -246,3 +246,49 @@ final class AliasOrganizerTests: XCTestCase {
     }
 }
 #endif
+
+/// Calendar grids split events by day once per redraw; each day's slice equals the old per-cell filter (CRIE CR29).
+final class EventsByDayTests: XCTestCase {
+    let berlin = TimeZone(identifier: "Europe/Berlin")!
+    var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = berlin; return c }
+
+    func date(_ s: String) -> Date { ICalTime.parse(s, tzid: berlin.identifier)!.date }
+
+    func event(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {
+        CalendarEvent(uid: id, summary: id, start: date(start), end: date(end), isAllDay: allDay, timeZoneID: allDay ? nil : berlin.identifier)
+    }
+
+    func testSlicesEqualPerDayFilter() {
+        // Six weeks over the DST change (25 Oct 2026), like the month grid.
+        let first = date("20261019T000000")
+        let days = (0..<42).map { cal.date(byAdding: .day, value: $0, to: first)! }
+        let events = [
+            event("normal", "20261020T090000", "20261020T100000"),
+            event("late", "20261020T230000", "20261021T010000"),
+            event("allday", "20261022T000000", "20261023T000000", allDay: true),
+            event("allday3", "20261024T000000", "20261027T000000", allDay: true),
+            event("multi", "20261025T120000", "20261103T080000"),
+            event("zero", "20261028T150000", "20261028T150000"),
+            event("zeroMidnight", "20261029T000000", "20261029T000000"),
+            event("endsAtMidnight", "20261030T220000", "20261031T000000"),
+            event("before", "20261001T090000", "20261002T090000"),
+            event("spansAll", "20261001T090000", "20261231T090000"),
+            event("after", "20261201T090000", "20261201T100000"),
+            event("zeroAtEnd", "20261130T000000", "20261130T000000"),
+            event("normal2", "20261020T080000", "20261020T083000"),
+        ]
+        let byDay = CalendarEvent.byDay(events, days: days, calendar: cal)
+        XCTAssertEqual(byDay.count, days.count)
+        for d in days {
+            let end = cal.date(byAdding: .day, value: 1, to: d)!
+            XCTAssertEqual(byDay[d]?.map(\.uid), events.filter { $0.overlaps(d, end) }.map(\.uid), "\(d)")
+        }
+        XCTAssertEqual(byDay[date("20261020T000000")]?.map(\.uid), ["normal", "late", "spansAll", "normal2"], "input order kept")
+        XCTAssertEqual(byDay[date("20261021T000000")]?.map(\.uid), ["late", "spansAll"])
+        XCTAssertEqual(byDay[date("20261026T000000")]?.map(\.uid), ["allday3", "multi", "spansAll"])
+        XCTAssertEqual(byDay[date("20261027T000000")]?.map(\.uid), ["multi", "spansAll"], "all-day ends at midnight, not on the next day")
+        XCTAssertEqual(byDay[date("20261029T000000")]?.map(\.uid), ["multi", "zeroMidnight", "spansAll"])
+        XCTAssertEqual(byDay[date("20261031T000000")]?.map(\.uid), ["multi", "spansAll"])
+        XCTAssertEqual(CalendarEvent.byDay(events, days: [], calendar: cal), [:])
+    }
+}

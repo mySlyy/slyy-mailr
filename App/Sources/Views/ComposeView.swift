@@ -671,8 +671,7 @@ struct AddressField<Trailing: View>: View {
     /// Contacts matching what is being typed (none once it is exactly one of them).
     var suggestions: [EmailAddress] {
         guard editing, !current.isEmpty else { return [] }
-        let list = model.contacts.suggestions(for: current)
-        return list.contains(where: { $0.address.caseInsensitiveCompare(current) == .orderedSame }) ? [] : list
+        return AddressEntry.offered(model.contacts.suggestions(for: current), current: current)
     }
 
     var editing: Bool { focus.wrappedValue == field }
@@ -709,18 +708,9 @@ struct AddressField<Trailing: View>: View {
                         .textFieldStyle(.plain)
                         .focused(focus, equals: field)
                         .onSubmit {
-                            let list = suggestions
-                            if list.indices.contains(highlighted) { pick(list[highlighted]) } else { text = AddressEntry.commit(text) }
+                            if !ContactSuggestions.take(suggestions, at: highlighted, pick) { text = AddressEntry.commit(text) }
                         }
-                        .onKeyPress(.downArrow) { move(+1) }
-                        .onKeyPress(.upArrow) { move(-1) }
-                        .onKeyPress(.tab) {
-                            let list = suggestions
-                            guard list.indices.contains(highlighted) else { return .ignored }
-                            pick(list[highlighted])
-                            return .handled
-                        }
-                        .onChange(of: current) { _, _ in highlighted = 0 }
+                        .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick)
                         .onKeyPress(.delete) {
                             // Backspace in an empty field deletes the last chip.
                             guard current.isEmpty, !chipTexts.isEmpty else { return .ignored }
@@ -746,38 +736,12 @@ struct AddressField<Trailing: View>: View {
             .padding(.vertical, 8)
             let shown = suggestions
             if !shown.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { i, s in
-                        Button { pick(s) } label: {
-                            HStack(spacing: 6) {
-                                Text(s.name.isEmpty ? s.address : s.name).font(Slyy.font(14, .semibold))
-                                if !s.name.isEmpty { Text(s.address).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
-                                Spacer()
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 8)
-                            .background(i == highlighted ? Slyy.tint : Color.white)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .onHover { inside in if inside { highlighted = i } }
-                    }
-                }
-                .frame(maxWidth: 420)
-                .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
-                .padding(.leading, 82)
-                .padding(.bottom, 6)
+                ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: pick)
+                    .padding(.leading, 82)
+                    .padding(.bottom, 6)
             }
         }
         .bottomHairline()
-    }
-
-    /// ↑/↓ in the suggestions (only while they show; otherwise the keys keep their usual meaning).
-    func move(_ step: Int) -> KeyPress.Result {
-        let count = suggestions.count
-        guard count > 0 else { return .ignored }
-        highlighted = (highlighted + step + count) % count
-        return .handled
     }
 
     func setCurrent(_ value: String) {
@@ -793,6 +757,62 @@ struct AddressField<Trailing: View>: View {
 
     func pick(_ a: EmailAddress) {
         text = AddressEntry.join(chipTexts + [a.headerValue], current: "")
+    }
+}
+
+/// The contacts offered under an address input, in the writer and the event editor. The highlighted row is the one
+/// ↑/↓ move to and Return/Tab take (`contactSuggestionKeys` on the text field); hovering a row highlights it.
+struct ContactSuggestions: View {
+    let suggestions: [EmailAddress]
+    @Binding var highlighted: Int
+    var pick: (EmailAddress) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(suggestions.enumerated()), id: \.element.id) { i, s in
+                Button { pick(s) } label: {
+                    HStack(spacing: 6) {
+                        Text(s.name.isEmpty ? s.address : s.name).font(Slyy.font(14, .semibold))
+                        if !s.name.isEmpty { Text(s.address).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                    .background(i == highlighted ? Slyy.tint : Color.white)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { inside in if inside { highlighted = i } }
+            }
+        }
+        .frame(maxWidth: 420)
+        .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
+    }
+
+    /// Return or Tab: picks the highlighted suggestion; false when none shows (the field then does its own thing).
+    static func take(_ suggestions: [EmailAddress], at highlighted: Int, _ pick: (EmailAddress) -> Void) -> Bool {
+        guard suggestions.indices.contains(highlighted) else { return false }
+        pick(suggestions[highlighted])
+        return true
+    }
+}
+
+extension View {
+    /// Keys for ContactSuggestions on the address text field: ↑/↓ move the highlight (only while suggestions show;
+    /// otherwise the keys keep their usual meaning), Tab takes it; a new `query` starts again at the first row.
+    /// Return goes through the field's onSubmit with `ContactSuggestions.take`.
+    func contactSuggestionKeys(_ suggestions: [EmailAddress], highlighted: Binding<Int>, query: String,
+                               pick: @escaping (EmailAddress) -> Void) -> some View {
+        func move(_ step: Int) -> KeyPress.Result {
+            let count = suggestions.count
+            guard count > 0 else { return .ignored }
+            highlighted.wrappedValue = (highlighted.wrappedValue + step + count) % count
+            return .handled
+        }
+        return onKeyPress(.downArrow) { move(+1) }
+            .onKeyPress(.upArrow) { move(-1) }
+            .onKeyPress(.tab) { ContactSuggestions.take(suggestions, at: highlighted.wrappedValue, pick) ? .handled : .ignored }
+            .onChange(of: query) { _, _ in highlighted.wrappedValue = 0 }
     }
 }
 
