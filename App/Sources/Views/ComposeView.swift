@@ -21,7 +21,7 @@ struct ComposeView: View {
     #endif
     @State private var confirmClose = false
     /// Opened from the Drafts folder: the top-left button deletes it, Esc saves and closes (no question).
-    @State private var editingSavedDraft: Bool?
+    @State private var editingSavedDraft: Bool
     @State private var editingMeeting = false
     /// Preview (⇧⌘P in the footer): the mail as the recipient sees it, read-only.
     @State private var previewing = false
@@ -43,6 +43,7 @@ struct ComposeView: View {
 
     init(draft: ComposeDraft) {
         _draft = State(initialValue: draft)
+        _editingSavedDraft = State(initialValue: draft.draftUID != nil)
     }
 
     var body: some View {
@@ -81,6 +82,7 @@ struct ComposeView: View {
                 // The editors stay in place while previewing (the preview lies over them): swapping them out made
                 // a fresh text view take the keyboard and scroll the whole window up under its title bar.
                 VStack(alignment: .leading, spacing: 12) {
+                let textHeight = bodyHeight
                 TextEditor(text: $draft.body)
                     .font(Slyy.font(Self.textSize))
                     .lineSpacing(4)
@@ -88,7 +90,7 @@ struct ComposeView: View {
                     .focused($focus, equals: .body)
                     .scrollContentBackground(.hidden)
                     // With a quote: only as tall as my text (it grows while I write), the quote gets the rest.
-                    .frame(minHeight: draft.quoted.isEmpty ? 120 : bodyHeight, maxHeight: draft.quoted.isEmpty ? .infinity : bodyHeight)
+                    .frame(minHeight: draft.quoted.isEmpty ? 120 : textHeight, maxHeight: draft.quoted.isEmpty ? .infinity : textHeight)
                     .layoutPriority(draft.quoted.isEmpty ? 1 : 0)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
@@ -141,7 +143,6 @@ struct ComposeView: View {
         .interactiveDismissDisabled(!untouched)
         .onAppear {
             if openedKey == nil { openedKey = currentKey }
-            if editingSavedDraft == nil { editingSavedDraft = draft.draftUID != nil }
         }
         .alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK", role: .cancel) { sendError = nil }
@@ -273,7 +274,7 @@ struct ComposeView: View {
 
     var topBar: some View {
         HStack(spacing: 8) {
-            if editingSavedDraft == true {
+            if editingSavedDraft {
                 Button { Task { await deleteDraft() } } label: { Text("Delete").foregroundStyle(Slyy.danger) }
                     .buttonStyle(.slyyOutline)
                     .help("Delete this draft")
@@ -488,7 +489,7 @@ struct ComposeView: View {
             confirmClose = false
         } else if untouched {
             close()
-        } else if editingSavedDraft == true {
+        } else if editingSavedDraft {
             Task { await saveAndClose() }
         } else {
             focus = nil // so Return answers the question instead of typing a new line
@@ -631,9 +632,12 @@ struct ComposeView: View {
     }
 
     /// Saves to the Drafts folder every 10 s while there are unsaved changes.
-    /// Changes whenever anything in the mail changes.
-    var journalKey: String {
-        "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.quoted)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")|\(draft.from?.email ?? "")|\(draft.draftUID ?? 0)"
+    /// Changes whenever anything in the mail changes (or autosave stored it under a new UID).
+    var journalKey: Int {
+        var h = Hasher()
+        h.combine(draft.fingerprint)
+        h.combine(draft.draftUID)
+        return h.finalize()
     }
 
     /// Text size in the writer (my text and the quote).
@@ -683,7 +687,7 @@ struct ComposeView: View {
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             guard model.autoSave else { continue }
-            let fingerprint = "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")"
+            let fingerprint = draft.fingerprint
             guard !untouched, fingerprint != lastSaved, !sending, !stopAutosave, !savingNow else { continue }
             savingNow = true
             let saved = await model.saveDraft(draft)
