@@ -404,6 +404,37 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.countAdjust["INBOX"]?.unseen, 1)
         XCTAssertEqual(m.inboxUnread, 2)
     }
+
+    /// CR31: one rule for the sidebar's numbers: Drafts counts all, Sent/Trash/Archive none, the rest unread.
+    func testSidebarCountRule() {
+        var drafts = countsFolder("Drafts", .drafts, unseen: 0)
+        drafts.total = 4
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3), drafts, countsFolder("Sent", .sent, unseen: 2),
+                                                         countsFolder("Trash", .trash, unseen: 2), countsFolder("Archive", .archive, unseen: 2), countsFolder("Work", nil, unseen: 5)])
+        XCTAssertEqual(m.folders.map { m.sidebarCount($0) }, [3, 4, 0, 0, 0, 5])
+        XCTAssertEqual(m.inboxFolder?.serverPath, "INBOX")
+    }
+
+    /// CR44: takeDue hands back what is due and what stays, and stores only what stays.
+    func testTakeDueReturnsDueAndRest() {
+        let store = UserDefaults(suiteName: "snooze-test")!
+        store.removePersistentDomain(forName: "snooze-test")
+        let id = UUID(), now = Date()
+        let past = SnoozeEntry(countsMessage(1, "INBOX"), until: now.addingTimeInterval(-60))
+        let future = SnoozeEntry(countsMessage(2, "INBOX"), until: now.addingTimeInterval(3600))
+        SnoozeStore.save([past, future], account: id, store: store)
+        let (due, rest) = SnoozeStore.takeDue(account: id, now: now, store: store)
+        XCTAssertEqual(due.map(\.key), [past.key])
+        XCTAssertEqual(rest.map(\.key), [future.key])
+        XCTAssertEqual(SnoozeStore.entries(account: id, store: store).map(\.key), [future.key], "only what stays is stored")
+    }
+
+    /// CR35 / CR40: shared address-list and error-text helpers.
+    func testHeaderListAndErrorText() {
+        let list = [EmailAddress(name: "Schott, Jürgen", address: "j@schott.de"), EmailAddress(name: "", address: "bob@slyy.ai")]
+        XCTAssertEqual(EmailAddress.parseList(ComposeDraft.headerList(list)).map(\.address), ["j@schott.de", "bob@slyy.ai"])
+        XCTAssertFalse(TransportError.timeout.userText.isEmpty)
+    }
 }
 
 #if os(macOS)
