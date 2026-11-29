@@ -114,12 +114,14 @@ struct MessageListView: View {
                         ForEach(model.messages) { m in
                             let list = targets(m)
                             if m.id == mentionID { MentionsDivider() }
+                            if !model.foldedMention(m) {
                             MessageRow(message: m, showRecipients: isSentLike, selected: model.selectedMessageIDs.contains(m.id))
                                 .contentShape(Rectangle())
                                 .onTapGesture { select(m) }
                                 .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
                                 .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
                                 .contextMenu { MessageActions(list: list) }
+                            }
                         }
                     }
                     if model.canLoadMore {
@@ -237,13 +239,25 @@ struct MailDragTag: View {
 }
 
 /// In search results: the messages below only mention the words in their text.
+/// "Mentioned in the text": search hits only in the text, below the direct ones. A click folds / unfolds them.
 struct MentionsDivider: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
-        Text("Mentioned in the text")
+        Button { model.mentionsFolded.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: model.mentionsFolded ? "chevron.right" : "chevron.down").font(.system(size: 10, weight: .semibold))
+                Text("Mentioned in the text")
+                Text("\(model.searchMentionIDs.count)").font(Slyy.mono(11))
+                Spacer()
+            }
             .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-            .bottomHairline()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(model.mentionsFolded ? LocalizedStringKey("Show these results") : LocalizedStringKey("Hide these results"))
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+        .bottomHairline()
     }
 }
 
@@ -532,11 +546,13 @@ struct PhoneInboxView: View {
                     let mentionID = model.firstMentionID
                     ForEach(model.messages) { m in
                         if m.id == mentionID { MentionsDivider().listRowSeparator(.hidden) }
-                        NavigationLink(value: m) {
-                            MessageRow(message: m, showRecipients: false, phone: true)
+                        if !model.foldedMention(m) {
+                            NavigationLink(value: m) {
+                                MessageRow(message: m, showRecipients: false, phone: true)
+                            }
+                            .modifier(PhoneRow(list: [m]))
+                            .tag(m.id)
                         }
-                        .modifier(PhoneRow(list: [m]))
-                        .tag(m.id)
                     }
                 }
                 if model.canLoadMore && !selecting {
