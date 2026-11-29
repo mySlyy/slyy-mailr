@@ -999,7 +999,7 @@ struct ReadingForm: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                Text("(Stop send in the sidebar keeps the mail in Drafts)").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("(Stop send keeps the mail in Drafts)").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
             }
             Text("These apply right away.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
         }

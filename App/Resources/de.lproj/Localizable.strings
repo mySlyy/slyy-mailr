@@ -419,14 +419,14 @@
 "Double-click to open" = "Doppelklick zum Öffnen";
 "Add to address book" = "Zum Adressbuch hinzufügen";
 "In address book" = "Im Adressbuch";
-"Sending %lld mails in %lld s" = "%lld Mails werden in %lld s gesendet";
 "Sending in %lld s" = "Wird in %lld s gesendet";
+"The mail could not be sent because its account is not connected." = "Die Mail konnte nicht gesendet werden, weil ihr Konto nicht verbunden ist.";
 "Stop send" = "Senden stoppen";
 "Keep this mail in Drafts instead of sending it" = "Diese Mail in den Entwürfen behalten statt senden";
 "Send after" = "Senden nach";
 "at once" = "sofort";
 "%lld seconds" = "%lld Sekunden";
-"(Stop send in the sidebar keeps the mail in Drafts)" = "(„Senden stoppen“ in der Seitenleiste behält die Mail in den Entwürfen)";
+"(Stop send keeps the mail in Drafts)" = "(„Senden stoppen“ behält die Mail in den Entwürfen)";
 "Delete this draft" = "Diesen Entwurf löschen";
 "Password rejected · Enter new password" = "Passwort abgelehnt · Neues Passwort eingeben";
 "The mail server refused your password. It was probably changed elsewhere." = "Der Mailserver hat Ihr Passwort abgelehnt. Es wurde wahrscheinlich anderswo geändert.";

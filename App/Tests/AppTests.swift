@@ -659,6 +659,99 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(m.pendingSends.isEmpty, "stopped")
     }
 
+    /// CR47: a reply remembers the mail it answers when it is started, so that one is marked answered when the reply
+    /// goes out after its delay, whatever the reader shows by then. A forward answers nothing.
+    func testReplyRemembersTheMailItAnswers() throws {
+        let m = AppModel.sample()
+        let account = try XCTUnwrap(m.account)
+        let avis = try XCTUnwrap(m.messages.first { $0.uid == 4 }) // Message-ID <4@slyy.ai>
+        func parsed(_ id: String) -> ParsedMessage {
+            ParsedMessage(data: OutgoingMessage(from: EmailAddress(name: "Brandt Logistik", address: "dispo@brandt-logistik.de"), to: [account.address],
+                                                subject: "Lieferavis KW 49", text: "Avis", messageID: id).render())
+        }
+        XCTAssertNotEqual(m.openSummary?.id, avis.id, "the reader shows another mail")
+        m.compose(.reply(parsed("<4@SLYY.ai>")))
+        XCTAssertEqual(m.composeDraft?.repliedTo, RepliedMessage(summary: avis, accountID: account.id), "found in the list, ids compared without case")
+        m.composeDraft = nil
+        m.compose(.forward(parsed("<4@slyy.ai>")))
+        XCTAssertNotNil(m.composeDraft)
+        XCTAssertNil(m.composeDraft?.repliedTo, "a forward is not an answer")
+        m.composeDraft = nil
+        var archived = avis
+        archived.folder = "Archive"
+        m.compose(.replyAll(parsed("<4@slyy.ai>")), among: [archived])
+        XCTAssertEqual(m.composeDraft?.repliedTo?.summary.folder, "Archive", "a conversation window's own messages come first")
+        m.composeDraft = nil
+        m.compose(.reply(parsed("<nowhere@example.com>")))
+        XCTAssertNil(m.composeDraft?.repliedTo, "not loaded: nothing to mark")
+    }
+
+    /// CR47 / CR48: the original travels in the crash copy; journals written before it existed still open.
+    func testRepliedToSurvivesTheJournal() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let journal = DraftJournal(directory: dir)
+        let avis = try XCTUnwrap(AppModel.sample().messages.first { $0.uid == 4 })
+        var d = ComposeDraft()
+        d.to = "dispo@brandt-logistik.de"
+        d.repliedTo = RepliedMessage(summary: avis, accountID: UUID())
+        journal.save(d)
+        let back = journal.leftovers().first?.repliedTo
+        XCTAssertEqual(back?.summary.id, avis.id)
+        XCTAssertEqual(back?.accountID, d.repliedTo?.accountID)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(d)) as? [String: Any])
+        json["repliedTo"] = nil
+        let old = try JSONDecoder().decode(ComposeDraft.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.repliedTo)
+        XCTAssertEqual(old.id, d.id)
+    }
+
+    /// CR48: a mail waiting for its send delay keeps its crash copy (a quit reopens it at the next launch). When its
+    /// account goes it is sent at once; a failed send is said, and the mail is kept (back in the writer when Drafts
+    /// can't take it either), never dropped.
+    func testWaitingMailIsNeverDroppedSilently() async {
+        let m = AppModel.sample() // offline: every send and save fails
+        let oldDelay = m.sendDelay, oldAutoSave = m.autoSave
+        defer { m.sendDelay = oldDelay; if !oldAutoSave { m.autoSave = false } }
+        m.autoSave = true
+        m.sendDelay = 10
+        m.errorMessage = nil
+        var d = ComposeDraft()
+        d.to = "jan@example.com"
+        d.subject = "Hallo"
+        d.accountID = m.account?.id
+        m.queueSend(d)
+        XCTAssertEqual(m.journal.leftovers().map(\.id), [d.id], "the crash copy stays while it waits")
+        await m.flushPendingSends { $0.accountID == UUID() }
+        XCTAssertEqual(m.pendingSends.count, 1, "another account going leaves it waiting")
+        await m.flushPendingSends { $0.accountID == d.accountID }
+        XCTAssertTrue(m.pendingSends.isEmpty, "its account going: sent now")
+        XCTAssertNotNil(m.errorMessage, "the failed send is reported")
+        XCTAssertEqual(m.composeDraft?.id, d.id, "Drafts can't take it either: back in the writer")
+        XCTAssertEqual(m.journal.leftovers().map(\.id), [d.id], "and still in the crash copy")
+    }
+
+    /// CR52: one row per waiting mail; Stop send stops exactly that one.
+    func testStopSendStopsTheMailOfItsRow() async {
+        let m = AppModel.sample()
+        let old = m.sendDelay
+        defer { m.sendDelay = old }
+        m.sendDelay = 30
+        var first = ComposeDraft(), second = ComposeDraft()
+        first.to = "jan@example.com"; first.subject = "Erste"
+        second.to = "jan@example.com"; second.subject = "Zweite"
+        m.queueSend(first)
+        m.queueSend(second)
+        XCTAssertEqual(m.pendingSends.map(\.draft.subject), ["Erste", "Zweite"])
+        await m.stopSend(m.pendingSends[0].id)
+        XCTAssertEqual(m.pendingSends.map(\.draft.subject), ["Zweite"], "the older one stopped, the newer still waits")
+        let now = Date()
+        let p = AppModel.PendingSend(draft: second, due: now.addingTimeInterval(9.2))
+        XCTAssertEqual(p.secondsLeft(at: now), 10)
+        XCTAssertEqual(p.secondsLeft(at: now.addingTimeInterval(20)), 0)
+        await m.stopSend(m.pendingSends[0].id)
+    }
+
     /// A message deleted on the server (not in Mailr) leaves the reader at the next reload, like the list.
     func testMessageDeletedOnTheServerLeavesTheReader() {
         func msg(_ uid: UInt32) -> MessageSummary {

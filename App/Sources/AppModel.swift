@@ -81,6 +81,9 @@ struct ComposeDraft: Identifiable, Codable {
     /// The account the mail goes out through and is saved in: the one it was opened in, or the account of the From
     /// address picked (`switchSender`). A window left open while switching accounts keeps it. nil = the active account.
     var accountID: UUID?
+    /// The mail this one answers (Reply, Reply all), remembered when the reply is started: it is marked answered once
+    /// the reply has gone out, whatever the reader shows by then. nil for new mails, forwards and older journals.
+    var repliedTo: RepliedMessage?
 
     var fullBody: String {
         guard let videoURL else { return body }
@@ -183,6 +186,12 @@ struct ComposeDraft: Identifiable, Codable {
 
     /// Addresses as they go into the To or Cc field.
     static func headerList(_ list: [EmailAddress]) -> String { list.map(\.headerValue).joined(separator: ", ") }
+}
+
+/// The original of a reply: the message (folder and UID) and the account it lies in.
+struct RepliedMessage: Codable, Equatable {
+    var summary: MessageSummary
+    var accountID: UUID
 }
 
 @MainActor
@@ -593,17 +602,15 @@ final class AppModel {
         await activate(a, password: pw)
     }
 
-    /// Before the shown account changes: mails waiting for their send delay go out now (through their own account,
-    /// while the original of a reply is still open to be marked answered), instead of being lost.
-    /// A mail that can't be sent is kept in that account's Drafts, as after any failed send.
-    private func flushPendingSends() async {
-        let waiting = pendingSends
+    /// Before the shown account changes or an account is removed: mails waiting for their send delay (all, or those
+    /// `matching`) go out now through their own account, instead of being lost. A mail that can't be sent is kept in
+    /// Drafts, else in the crash copy (see `deliver`).
+    func flushPendingSends(matching: (ComposeDraft) -> Bool = { _ in true }) async {
+        let waiting = pendingSends.filter { matching($0.draft) }
         guard !waiting.isEmpty else { return }
         for p in waiting { sendTasks[p.id]?.cancel(); sendTasks[p.id] = nil }
-        pendingSends = []
-        for p in waiting {
-            if await !send(p.draft) { _ = await saveDraft(p.draft) }
-        }
+        pendingSends.removeAll { p in waiting.contains { $0.id == p.id } }
+        for p in waiting { await deliver(p.draft) }
     }
 
     /// The name of an account in the switcher and Settings (its label, else the domain; see `AccountList.label`).
@@ -664,7 +671,8 @@ final class AppModel {
     func recoverUnsentDrafts() {
         guard autoSave, recovered.isEmpty, !recoveryDone else { return }
         recoveryDone = true
-        recovered = DraftJournal.standard.leftovers()
+        // Not the mails waiting for their send delay right now (their crash copies stay until they are out).
+        recovered = journal.leftovers().filter { d in !pendingSends.contains { $0.draft.id == d.id } }
         openNextRecovered()
     }
 
@@ -739,8 +747,9 @@ final class AppModel {
         guard id == account?.id || accounts.contains(where: { $0.id == id }) else { return }
         let wasActive = id == account?.id
         let next = AccountList.nextActive(afterRemoving: id, from: accounts, active: account?.id)
+        // Send was pressed: its mails go out before the account goes (all of them when it is the shown one).
+        await flushPendingSends { wasActive || $0.accountID == id }
         if wasActive {
-            await flushPendingSends() // Send was pressed: they go out before the account goes
             otherUnreadLoop?.cancel()
             await watcher?.stop()
             watcher = nil
@@ -1733,7 +1742,8 @@ final class AppModel {
 
     // MARK: Compose
 
-    func compose(_ kind: ComposeKind) {
+    /// Opens the writer. `among`: messages a conversation window has loaded itself, searched first for a reply's original.
+    func compose(_ kind: ComposeKind, among: [MessageSummary] = []) {
         guard let a = account else { return }
         switch kind {
         case .new:
@@ -1750,6 +1760,7 @@ final class AppModel {
             var d = ComposeDraft(m.draft(kindOf, me: id.address, myAddresses: a.myAddresses), signature: signature(for: id))
             d.from = id
             d.quotedHTML = m.htmlQuote(kindOf) // an HTML mail is quoted as HTML, not as its source
+            if kindOf != .forward { d.repliedTo = original(of: m, among: among).map { RepliedMessage(summary: $0, accountID: a.id) } }
             present(d)
         case .mailto(let url):
             var d = newDraft(a)
@@ -1800,6 +1811,13 @@ final class AppModel {
                 } catch { report(error) }
             }
         }
+    }
+
+    /// The loaded message `m` is (by its Message-ID): in `among`, the open message, the open conversation or the list.
+    /// nil when it has no Message-ID or is not loaded.
+    func original(of m: ParsedMessage, among: [MessageSummary] = []) -> MessageSummary? {
+        guard let key = MessageID.key(m.messageID) else { return nil }
+        return (among + [openSummary].compactMap { $0 } + openConversation + messages + companions).first { MessageID.key($0.messageID) == key }
     }
 
     /// A new mail from the default sender, with that address's signature.
@@ -1858,15 +1876,24 @@ final class AppModel {
     var sendDelay: Int = UserDefaults.standard.object(forKey: "sendDelay") as? Int ?? 10 {
         didSet { UserDefaults.standard.set(sendDelay, forKey: "sendDelay") }
     }
-    struct PendingSend: Identifiable { let id = UUID(); let draft: ComposeDraft; let due: Date }
-    /// Mails waiting for their send delay (the sidebar shows "Stop send").
+    struct PendingSend: Identifiable {
+        let id = UUID(); let draft: ComposeDraft; let due: Date
+        /// Whole seconds until it goes out, as the countdown shows them.
+        func secondsLeft(at now: Date) -> Int { max(0, Int(due.timeIntervalSince(now).rounded(.up))) }
+    }
+    /// Mails waiting for their send delay, oldest first (`PendingSendBar`: one row each with Stop send).
     private(set) var pendingSends: [PendingSend] = []
     @ObservationIgnored private var sendTasks: [UUID: Task<Void, Never>] = [:]
 
-    /// Send: goes out after `sendDelay` seconds unless stopped. If sending fails, the mail is kept in Drafts.
+    /// The crash copies of sent mails until they are out (the editor's journal; tests use their own).
+    @ObservationIgnored var journal = DraftJournal.standard
+
+    /// Send: goes out after `sendDelay` seconds unless stopped. Its crash copy stays until then, so a mail still
+    /// waiting when Mailr quits reopens at the next launch.
     func queueSend(_ draft: ComposeDraft) {
+        if autoSave { journal.save(draft) }
         guard sendDelay > 0 else {
-            Task { if await !send(draft) { _ = await saveDraft(draft) } }
+            Task { await deliver(draft) }
             return
         }
         let p = PendingSend(draft: draft, due: Date().addingTimeInterval(Double(sendDelay)))
@@ -1877,8 +1904,13 @@ final class AppModel {
             guard !Task.isCancelled, let self else { return }
             self.pendingSends.removeAll { $0.id == p.id }
             self.sendTasks[p.id] = nil
-            if await !self.send(draft) { _ = await self.saveDraft(draft) }
+            await self.deliver(draft)
         }
+    }
+
+    /// Sends a mail whose delay is over; once it is out its crash copy goes. A failed send is reported and the mail kept.
+    func deliver(_ draft: ComposeDraft) async {
+        if await send(draft) { journal.remove(draft.id) } else { await keepUnsent(draft) }
     }
 
     /// Stop send: the mail does not go out and is kept in Drafts to edit later.
@@ -1887,9 +1919,21 @@ final class AppModel {
         sendTasks[id] = nil
         guard let i = pendingSends.firstIndex(where: { $0.id == id }) else { return }
         let p = pendingSends.remove(at: i)
-        _ = await saveDraft(p.draft)
+        await keepUnsent(p.draft)
         if currentFolderInfo?.specialUse == .drafts { await loadMessages(reset: true) }
         try? await reloadFolders()
+    }
+
+    /// A mail that did not go out: into Drafts (then its crash copy goes); if that fails too, back into the writer
+    /// (after the one open now, if any), never dropped.
+    private func keepUnsent(_ draft: ComposeDraft) async {
+        if await storeDraft(draft) != nil {
+            journal.remove(draft.id)
+        } else if composeDraft == nil {
+            present(draft)
+        } else {
+            recovered.append(draft)
+        }
     }
 
     func send(_ draft: ComposeDraft, onError: ((String) -> Void)? = nil) async -> Bool {
@@ -1897,8 +1941,9 @@ final class AppModel {
             if let onError { onError(text) } else { errorMessage = text }
             return false
         }
+        let notConnected = String(localized: "The mail could not be sent because its account is not connected.")
         if let problem = sendProblem(draft) { return fail(problem) }
-        guard let a = sendingAccount(draft) else { return false }
+        guard let a = sendingAccount(draft) else { return fail(notConnected) }
         var msg = draft.message(from: a.address)
         if let meeting = draft.meeting {
             // The event goes into my calendar first (no separate invitation mails); this mail is the invitation.
@@ -1923,18 +1968,14 @@ final class AppModel {
             }
         }
         // Through the account of the From address: its SMTP server, its Sent, the draft removed from its Drafts.
-        guard let c = connection(for: draft) else { return false }
+        guard let c = connection(for: draft) else { return fail(notConnected) }
         do {
             try await c.mail.send(msg, replacingDraft: draft.draftUID)
+            if let original = draft.repliedTo { await markAnswered(original, sentThrough: c) }
             if c.temporary { await c.mail.disconnect() }
             companionsSentTotal = nil // the copy in Sent joins its conversation at the next list load
             if let meeting = draft.meeting { savedMeetings[meeting.uid] = nil }
             contacts.add(msg.to + msg.cc + msg.bcc)
-            // The original is the mail open in the shown account: marked answered there, whichever account sent the reply.
-            if let mail, let original = openSummary, draft.inReplyTo != nil, draft.inReplyTo == openMessage?.messageID {
-                setLocalFlag("\\Answered", on: true, ids: [original.id])
-                try? await mail.setFlag("\\Answered", on: true, for: [original])
-            }
             return true
         } catch {
             if c.temporary { await c.mail.disconnect() }
@@ -1982,28 +2023,49 @@ final class AppModel {
     /// another account's address a short-lived one to that account (`temporary`: disconnected after use), so it goes
     /// out through that account's server and lands in its own Sent and Drafts. nil without the account or its password.
     private func connection(for d: ComposeDraft) -> (mail: MailService, account: AccountSettings, temporary: Bool)? {
-        if belongsToShownAccount(d) {
+        connection(account: d.accountID)
+    }
+
+    /// The connection to an account (nil = the shown one): see `connection(for:)`.
+    private func connection(account id: UUID?) -> (mail: MailService, account: AccountSettings, temporary: Bool)? {
+        if id == nil || id == account?.id {
             guard let mail, let account else { return nil }
             return (mail, account, false)
         }
-        guard let a = sendingAccount(d), let pw = Keychain.password(for: a.id) else { return nil }
+        guard let a = senderAccounts.first(where: { $0.id == id }), let pw = Keychain.password(for: a.id) else { return nil }
         return (MailService(account: a, password: pw), a, true)
+    }
+
+    /// After a reply went out: its original is marked answered in its own account (through the connection the reply
+    /// went out on when that is the same account), whatever the reader shows now.
+    private func markAnswered(_ original: RepliedMessage, sentThrough c: (mail: MailService, account: AccountSettings, temporary: Bool)) async {
+        if original.accountID == account?.id { setLocalFlag("\\Answered", on: true, ids: [original.summary.id]) }
+        let same = c.account.id == original.accountID
+        guard let o = same ? Optional(c) : connection(account: original.accountID) else { return }
+        try? await o.mail.setFlag("\\Answered", on: true, for: [original.summary])
+        if o.temporary, !same { await o.mail.disconnect() }
     }
 
     /// Saves to Drafts; returns the draft with its new UID.
     func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft {
-        guard !draft.isEmpty, let c = connection(for: draft) else { return draft }
+        await storeDraft(draft) ?? draft
+    }
+
+    /// Saves to Drafts: the draft with its new UID, nil when it could not be saved (empty, no connection, server error).
+    private func storeDraft(_ draft: ComposeDraft) async -> ComposeDraft? {
+        guard !draft.isEmpty, let c = connection(for: draft) else { return nil }
         var d = draft
+        var saved = true
         do {
             var m = d.message(from: c.account.address)
             // So the draft reopens from the Drafts folder with its meeting and video link (not on sent mail).
             m.extraHeaders = DraftExtras.headers(meeting: d.meeting, video: d.videoURL)
             d.draftUID = try await c.mail.saveDraft(m, replacing: d.draftUID)
         } catch {
-            // Autosave failures are not worth an alert; the user can still send.
+            saved = false // autosave failures are not worth an alert; the user can still send
         }
         if c.temporary { await c.mail.disconnect() }
-        return d
+        return saved ? d : nil
     }
 
     // MARK: Calendars and contacts of all accounts
@@ -2558,6 +2620,7 @@ extension AppModel {
     static func offline(account: AccountSettings?, folders: [IMAPFolder] = [], messages: [MessageSummary] = [],
                         calendars: [CalDAVCalendar] = [], events: [CalendarEvent] = [], tasks: [CalendarTask] = []) -> AppModel {
         let m = AppModel(sample: true)
+        m.journal = DraftJournal(directory: FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString)"))
         m.account = account
         m.accounts = account.map { [$0] } ?? []
         m.folders = folders
