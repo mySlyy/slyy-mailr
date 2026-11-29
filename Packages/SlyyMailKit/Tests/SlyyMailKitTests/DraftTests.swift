@@ -1,9 +1,10 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// A tiny stateful IMAP server: folders with UIDs, Message-IDs and \Deleted flags; UIDPLUS optional.
+/// A tiny stateful IMAP server: folders with UIDs, Message-IDs, subjects and \Deleted flags; UIDPLUS optional.
 final class FakeIMAPStore: @unchecked Sendable {
-    struct Mail { var uid: UInt32; var messageID: String; var deleted = false }
+    struct Mail { var uid: UInt32; var messageID: String; var deleted = false; var subject = "" }
+    var uidValidity: UInt32 = 1
     let uidplus: Bool
     var folders: [String: [Mail]] = ["INBOX": [], "Drafts": [], "Sent": [], "Trash": []]
     var nextUID: UInt32 = 1
@@ -28,6 +29,25 @@ final class FakeIMAPStore: @unchecked Sendable {
         let rest = s[s.index(after: a)...]
         guard let b = rest.firstIndex(of: "\"") else { return nil }
         return String(rest[..<b])
+    }
+
+    private static func allQuoted(_ s: String) -> [String] {
+        s.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
+    }
+
+    /// FETCH replies with the headers (or the whole source for BODY.PEEK[]) as a literal.
+    private func fetch(_ mails: [(seq: Int, mail: Mail)], items: String, tag: String) -> [String] {
+        var out: [String] = []
+        for (seq, m) in mails {
+            let header = "Message-ID: \(m.messageID)\r\nSubject: \(m.subject)\r\n\r\n"
+            let full = items.uppercased().contains("BODY.PEEK[]")
+            let text = full ? header + "body of \(m.subject)\r\n" : header
+            let key = full ? "BODY[]" : "BODY[HEADER.FIELDS (MESSAGE-ID SUBJECT)]"
+            out.append("* \(seq) FETCH (UID \(m.uid) FLAGS (\(m.deleted ? "\\Deleted" : "")) \(key) {\(text.utf8.count)}")
+            out += text.components(separatedBy: "\r\n").dropLast()
+            out.append(")")
+        }
+        return out + ["\(tag) OK"]
     }
 
     private static func uidSet(_ s: String) -> Set<UInt32> {
@@ -70,7 +90,7 @@ final class FakeIMAPStore: @unchecked Sendable {
             "\(tag) OK"]
         case "SELECT", "EXAMINE":
             selected = FakeIMAPStore.quoted(Substring(rest)) ?? rest
-            return ["* \(folders[selected!]?.count ?? 0) EXISTS", "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT \(nextUID)] ok", "\(tag) OK [READ-WRITE] selected"]
+            return ["* \(folders[selected!]?.count ?? 0) EXISTS", "* OK [UIDVALIDITY \(uidValidity)] ok", "* OK [UIDNEXT \(nextUID)] ok", "\(tag) OK [READ-WRITE] selected"]
         case "APPEND":
             appendTag = tag
             appendFolder = FakeIMAPStore.quoted(Substring(rest)) ?? ""
@@ -80,6 +100,14 @@ final class FakeIMAPStore: @unchecked Sendable {
         case "EXPUNGE":
             folders[selected ?? ""]?.removeAll { $0.deleted }
             return ["\(tag) OK"]
+        case "FETCH":
+            // FETCH low:high items (sequence numbers)
+            let a = rest.split(separator: " ", maxSplits: 1).map(String.init)
+            let r = (a.first ?? "").split(separator: ":").compactMap { Int($0) }
+            let list = folders[selected ?? ""] ?? []
+            let lo = r.first ?? 1, hi = r.last ?? lo
+            let hits = list.enumerated().filter { $0.offset + 1 >= lo && $0.offset + 1 <= hi }.map { ($0.offset + 1, $0.element) }
+            return fetch(hits, items: a.count > 1 ? a[1] : "", tag: tag)
         case "UID":
             guard let f = selected else { return ["\(tag) BAD no mailbox"] }
             let args = rest.split(separator: " ", maxSplits: 1).map(String.init)
@@ -87,9 +115,9 @@ final class FakeIMAPStore: @unchecked Sendable {
             case "SEARCH":
                 let q = args.count > 1 ? args[1] : ""
                 let hits: [UInt32]
-                if q.uppercased().hasPrefix("HEADER MESSAGE-ID") {
-                    let id = FakeIMAPStore.quoted(Substring(q)) ?? ""
-                    hits = (folders[f] ?? []).filter { $0.messageID.contains(id) }.map(\.uid)
+                if q.uppercased().hasPrefix("HEADER MESSAGE-ID") || q.uppercased().hasPrefix("OR HEADER MESSAGE-ID") {
+                    let ids = FakeIMAPStore.allQuoted(q)
+                    hits = (folders[f] ?? []).filter { m in ids.contains { m.messageID.lowercased().contains($0.lowercased()) } }.map(\.uid) // SEARCH ignores case
                 } else if q.uppercased() == "DELETED" {
                     hits = (folders[f] ?? []).filter(\.deleted).map(\.uid)
                 } else {
@@ -103,6 +131,19 @@ final class FakeIMAPStore: @unchecked Sendable {
                 if a.count > 1, a[1].contains("\\Deleted") {
                     for i in folders[f]!.indices where set.contains(folders[f]![i].uid) { folders[f]![i].deleted = add }
                 }
+                return ["\(tag) OK"]
+            case "FETCH":
+                let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
+                let set = FakeIMAPStore.uidSet(a.first ?? "")
+                let hits = (folders[f] ?? []).enumerated().filter { set.contains($0.element.uid) }.map { ($0.offset + 1, $0.element) }
+                return fetch(hits, items: a.count > 1 ? a[1] : "", tag: tag)
+            case "COPY", "MOVE":
+                let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
+                let set = FakeIMAPStore.uidSet(a.first ?? "")
+                let target = FakeIMAPStore.quoted(Substring(a.count > 1 ? a[1] : "")) ?? (a.count > 1 ? a[1] : "")
+                let moving = (folders[f] ?? []).filter { set.contains($0.uid) }
+                if args.first?.uppercased() == "MOVE" { folders[f]?.removeAll { set.contains($0.uid) } }
+                for var m in moving { m.uid = nextUID; nextUID += 1; m.deleted = false; folders[target, default: []].append(m) }
                 return ["\(tag) OK"]
             case "EXPUNGE":
                 guard uidplus else { return ["\(tag) BAD no UIDPLUS"] }

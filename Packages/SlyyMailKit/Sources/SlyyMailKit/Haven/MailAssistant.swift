@@ -111,7 +111,7 @@ extension MailService: MailboxAccess {
         var hits: [MessageSummary] = []
         for p in paths { hits += (try? await search(in: p, text: query)) ?? [] }
         var seen = Set<String>()
-        return hits.sorted { $0.date > $1.date }.filter { seen.insert($0.messageID ?? $0.id).inserted }.prefix(limit).map { $0 }
+        return hits.sorted { $0.date > $1.date }.filter { seen.insert($0.threadKey ?? $0.id).inserted }.prefix(limit).map { $0 }
     }
 
     public func plainText(of m: MessageSummary) async throws -> String {

@@ -277,9 +277,9 @@ public struct ParsedMessage: Sendable {
         cc = EmailAddress.parseList(root.headers["Cc"] ?? "")
         replyTo = EmailAddress.parseList(root.headers["Reply-To"] ?? "")
         date = root.headers["Date"].flatMap(RFC822Date.parse)
-        messageID = root.headers["Message-ID"]?.trimmingCharacters(in: .whitespaces)
-        inReplyTo = root.headers["In-Reply-To"]?.trimmingCharacters(in: .whitespaces)
-        references = (root.headers["References"] ?? "").split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        messageID = MessageID.normalize(root.headers["Message-ID"])
+        inReplyTo = MessageID.normalize(root.headers["In-Reply-To"])
+        references = MessageThreads.ids(in: root.headers["References"] ?? "")
         var text: String?
         var html: String?
         var atts: [Attachment] = []

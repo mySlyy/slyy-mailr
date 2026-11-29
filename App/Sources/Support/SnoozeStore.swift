@@ -40,7 +40,7 @@ enum SnoozeStore {
 
     /// Message-ID when present (survives moves between folders), else folder + UID.
     static func key(for s: MessageSummary) -> String {
-        if let id = s.messageID?.trimmingCharacters(in: .whitespaces), !id.isEmpty { return "mid:" + id.lowercased() }
+        if let id = s.threadKey { return "mid:" + id }
         return "uid:\(s.folder)#\(s.uid)"
     }
 

@@ -786,8 +786,8 @@ final class AppModel {
                 messages = shown
             } else {
                 let known = Set(messages.map(\.id))
-                let knownIDs = Set(messages.compactMap { $0.messageID?.lowercased() })
-                messages += shown.filter { !known.contains($0.id) && !($0.messageID.map { knownIDs.contains($0.lowercased()) } ?? false) }
+                let knownIDs = Set(messages.compactMap(\.threadKey))
+                messages += shown.filter { !known.contains($0.id) && !($0.threadKey.map { knownIDs.contains($0) } ?? false) }
             }
             contacts.add(r.messages.flatMap(\.from))
             if reset { await loadCompanions(for: folder) }
@@ -818,12 +818,12 @@ final class AppModel {
         let keys = Set(snoozes.map(\.key))
         var newest: [String: UInt32] = [:]
         for m in list where !m.flags.contains("\\Deleted") {
-            if let id = m.messageID?.lowercased(), !id.isEmpty { newest["\(m.folder)|\(id)"] = max(newest["\(m.folder)|\(id)"] ?? 0, m.uid) }
+            if let id = m.threadKey { newest["\(m.folder)|\(id)"] = max(newest["\(m.folder)|\(id)"] ?? 0, m.uid) }
         }
         return list.filter { m in
             if m.flags.contains("\\Deleted") { return false }
             if !keys.isEmpty, keys.contains(SnoozeStore.key(for: m)) { return false }
-            if let id = m.messageID?.lowercased(), !id.isEmpty, newest["\(m.folder)|\(id)"] != m.uid { return false }
+            if let id = m.threadKey, newest["\(m.folder)|\(id)"] != m.uid { return false }
             return true
         }
     }

@@ -131,6 +131,10 @@ public struct MessageSummary: Codable, Hashable, Sendable, Identifiable {
     public var isFlagged: Bool { flags.contains("\\Flagged") }
     public var isAnswered: Bool { flags.contains("\\Answered") }
     public var isDraft: Bool { flags.contains("\\Draft") }
+    /// Lowercased normalized Message-ID: the key every comparison of "same message" uses.
+    public var threadKey: String? { MessageID.key(messageID) }
+    /// Keys of In-Reply-To and References.
+    var parentKeys: [String] { ((references ?? []) + [inReplyTo].compactMap { $0 }).compactMap(MessageID.key) }
 }
 
 public struct SelectedMailbox: Sendable, Equatable {
@@ -521,11 +525,7 @@ public actor IMAPClient {
     /// Unread messages of a folder (UID SEARCH UNSEEN), newest `limit`.
     public func unread(folder serverPath: String, limit: Int = 300) async throws -> [MessageSummary] {
         try await select(serverPath)
-        let r = try await command("UID SEARCH UNSEEN")
-        var uids: [UInt32] = []
-        for line in r.untagged where line.first?.text?.uppercased() == "SEARCH" {
-            uids += line.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } }
-        }
+        let uids = try await searchUIDs([.text("UID SEARCH UNSEEN")])
         return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
     }
 
@@ -546,11 +546,7 @@ public actor IMAPClient {
             }
             parts.append(.astring(term))
         }
-        let r = try await command(parts, name: "SEARCH")
-        var uids: [UInt32] = []
-        for line in r.untagged where line.first?.text?.uppercased() == "SEARCH" {
-            uids += line.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } }
-        }
+        let uids = try await searchUIDs(parts)
         return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
     }
 
@@ -560,26 +556,34 @@ public actor IMAPClient {
         let ids = Array(Set(messageIDs)).filter { !$0.isEmpty }.prefix(8)
         guard !ids.isEmpty else { return [] }
         try await select(serverPath)
-        var keys: [[Part]] = []
-        for id in ids {
-            for field in ["Message-ID", "References", "In-Reply-To"] {
-                keys.append([.text("HEADER \(field) "), .astring(id)])
-            }
-        }
-        // OR k1 OR k2 ... kn
-        var parts: [Part] = [.text("UID SEARCH ")]
-        for (i, k) in keys.enumerated() {
-            if i < keys.count - 1 { parts.append(.text("OR ")) }
-            parts += k
-            parts.append(.text(" "))
-        }
-        if case .text(let t)? = parts.last, t == " " { parts.removeLast() }
-        let r = try await command(parts, name: "SEARCH")
-        var uids: [UInt32] = []
-        for line in r.untagged where line.first?.text?.uppercased() == "SEARCH" {
-            uids += line.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } }
-        }
+        let keys = ids.flatMap { id in ["Message-ID", "References", "In-Reply-To"].map { [Part.text("HEADER \($0) "), .astring(id)] } }
+        let uids = try await searchUIDs(IMAPClient.anyOf(keys))
         return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(200)))
+    }
+
+    /// UIDs of the messages in a folder with any of these Message-IDs (one SEARCH for all of them).
+    public func uids(withMessageIDs messageIDs: [String], in serverPath: String) async throws -> [UInt32] {
+        let ids = Array(Set(messageIDs.compactMap(MessageID.normalize))).sorted()
+        guard !ids.isEmpty else { return [] }
+        try await select(serverPath)
+        return try await searchUIDs(IMAPClient.anyOf(ids.map { [.text("HEADER Message-ID "), .astring($0)] }))
+    }
+
+    /// `UID SEARCH k1` or `UID SEARCH OR k1 OR k2 … kn`.
+    static func anyOf(_ keys: [[Part]]) -> [Part] {
+        var parts: [Part] = [.text("UID SEARCH")]
+        for (i, k) in keys.enumerated() {
+            parts.append(.text(i < keys.count - 1 ? " OR " : " "))
+            parts += k
+        }
+        return parts
+    }
+
+    /// Runs a UID SEARCH and returns the UIDs of its `* SEARCH` lines.
+    private func searchUIDs(_ parts: [Part]) async throws -> [UInt32] {
+        let r = try await command(parts, name: "SEARCH")
+        return r.untagged.filter { $0.first?.text?.uppercased() == "SEARCH" }
+            .flatMap { $0.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } } }
     }
 
     /// Full RFC 5322 source of one message (does not set \Seen).
@@ -630,11 +634,7 @@ public actor IMAPClient {
         // A plain EXPUNGE removes every message flagged \Deleted, including ones another client
         // only marked. Unmark those for the duration of the EXPUNGE and mark them again afterwards.
         let ours = Set(uids)
-        let r = try await command("UID SEARCH DELETED")
-        var others: [UInt32] = []
-        for line in r.untagged where line.first?.text?.uppercased() == "SEARCH" {
-            others += line.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } }.filter { !ours.contains($0) }
-        }
+        let others = try await searchUIDs([.text("UID SEARCH DELETED")]).filter { !ours.contains($0) }
         guard !others.isEmpty else {
             try await command("EXPUNGE")
             return
@@ -799,10 +799,10 @@ public actor IMAPClient {
             to: EmailAddress.parseList(headers["To"] ?? ""),
             cc: EmailAddress.parseList(headers["Cc"] ?? ""),
             subject: EncodedWord.decode(headers["Subject"] ?? ""),
-            messageID: headers["Message-ID"],
+            messageID: MessageID.normalize(headers["Message-ID"]),
             hasAttachments: ct.value == "multipart/mixed",
             isInvite: IMAPClient.looksLikeInvite(contentType: ct, contentClass: headers["Content-Class"], subject: EncodedWord.decode(headers["Subject"] ?? "")),
-            inReplyTo: MessageThreads.ids(in: headers["In-Reply-To"] ?? "").first,
+            inReplyTo: MessageID.normalize(headers["In-Reply-To"]),
             references: MessageThreads.ids(in: headers["References"] ?? "")
         )
     }

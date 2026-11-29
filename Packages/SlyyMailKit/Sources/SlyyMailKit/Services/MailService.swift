@@ -28,9 +28,14 @@ public actor MailService {
         let imap = IMAPClient(endpoint: account.imap)
         try await imap.connect(user: account.username, password: password, oauth: account.usesOAuth)
         await imap.logout()
-        let smtp = SMTPClient(endpoint: account.smtp)
+        let smtp = SMTPClient(endpoint: account.smtp, heloName: heloName(account))
         try await smtp.connect(user: account.username, password: password, oauth: account.usesOAuth)
         await smtp.quit()
+    }
+
+    /// The name this app greets SMTP servers with (EHLO/HELO): the account's domain.
+    static func heloName(_ account: AccountSettings) -> String {
+        account.domain.isEmpty ? "slyy-mail.local" : account.domain
     }
 
     func imap() async throws -> IMAPClient {
@@ -97,7 +102,11 @@ public actor MailService {
     }
 
     public func messages(in folder: String, page: Int) async throws -> (messages: [MessageSummary], total: Int) {
-        let r = try await withIMAP { try await $0.summaries(folder: folder, page: page) }
+        let r = try await withIMAP { c in
+            let r = try await c.summaries(folder: folder, page: page)
+            await checkValidity(c, folder: folder)
+            return r
+        }
         if page == 0 { cache?.storeSummaries(r.messages, folder: folder, account: account.id) }
         return r
     }
@@ -117,13 +126,24 @@ public actor MailService {
         if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id) {
             data = cached
         } else {
-            data = try await withIMAP { try await $0.fetchMessage(folder: s.folder, uid: s.uid) }
+            data = try await withIMAP { c in
+                let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
+                await checkValidity(c, folder: s.folder)
+                return data
+            }
             cache?.storeBody(data, uid: s.uid, folder: s.folder, account: account.id)
         }
         if markSeen && !s.isSeen {
             try? await withIMAP { try await $0.setFlags(folder: s.folder, uids: [s.uid], add: ["\\Seen"]) }
         }
         return ParsedMessage(data: data)
+    }
+
+    /// Cached UIDs belong to one UIDVALIDITY of a folder: when the server reports another one
+    /// (mailbox recreated or renumbered), the folder's cached bodies and list are dropped.
+    private func checkValidity(_ c: IMAPClient, folder: String) async {
+        guard let sel = await c.selected, sel.path == folder else { return }
+        cache?.validate(uidValidity: sel.uidValidity, folder: folder, account: account.id)
     }
 
     /// The whole conversation of a message: from its folder and from Sent (your replies), oldest first.
@@ -138,16 +158,16 @@ public actor MailService {
             all += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: ids) }) ?? []
         }
         // Second round: replies to replies that only reference intermediate messages.
-        let known = Set(all.compactMap(\.messageID))
-        let more = known.subtracting(ids)
+        let asked = Set(ids.compactMap(MessageID.key))
+        let more = Set(all.filter { $0.threadKey.map { !asked.contains($0) } ?? false }.compactMap(\.messageID))
         if !more.isEmpty {
             for f in folders {
                 all += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: Array(more)) }) ?? []
             }
         }
         var seen = Set<String>()
-        let unique = all.filter { m in seen.insert(m.messageID ?? m.id).inserted }
-        let thread = MessageThreads.group(unique).first { t in t.messages.contains { $0.id == s.id || ($0.messageID != nil && $0.messageID == s.messageID) } }
+        let unique = all.filter { m in seen.insert(m.threadKey ?? m.id).inserted }
+        let thread = MessageThreads.group(unique).first { t in t.messages.contains { $0.id == s.id || ($0.threadKey != nil && $0.threadKey == s.threadKey) } }
         return thread?.messages ?? [s]
     }
 
@@ -184,11 +204,17 @@ public actor MailService {
     @discardableResult
     public func restoreFromTrash(_ messages: [MessageSummary]) async throws -> Int {
         let trash = try await folderPath(.trash)
+        let wanted = messages.filter { $0.folder != trash && $0.threadKey != nil }
+        guard !wanted.isEmpty else { return 0 }
+        // One SEARCH for all Message-IDs, then their headers tell which Trash copy is which (newest wins).
+        let copies = try await withIMAP { c in
+            try await c.summaries(folder: trash, uids: try await c.uids(withMessageIDs: wanted.compactMap(\.messageID), in: trash))
+        }
+        var newest: [String: UInt32] = [:]
+        for c in copies { if let k = c.threadKey { newest[k] = max(newest[k] ?? 0, c.uid) } }
         var byFolder: [String: [UInt32]] = [:]
-        for m in messages where m.folder != trash {
-            guard let id = m.messageID else { continue }
-            let found = try await withIMAP { try await self.searchMessageID(id, in: trash, client: $0) }
-            if let uid = found.max() { byFolder[m.folder, default: []].append(uid) }
+        for m in wanted {
+            if let uid = m.threadKey.flatMap({ newest.removeValue(forKey: $0) }) { byFolder[m.folder, default: []].append(uid) }
         }
         for (folder, uids) in byFolder {
             try await withIMAP(retry: false) { try await $0.move(folder: trash, uids: uids, to: folder) }
@@ -222,23 +248,14 @@ public actor MailService {
 
     /// Sends via SMTP, then files a copy in Sent and removes the draft it came from.
     public func send(_ message: OutgoingMessage, replacingDraft draftUID: UInt32? = nil) async throws {
-        let data = message.render()
-        let smtp = SMTPClient(endpoint: account.smtp, heloName: account.domain.isEmpty ? "slyy-mail.local" : account.domain)
-        try await smtp.connect(user: account.username, password: try await secret(), oauth: account.usesOAuth)
-        do {
-            try await smtp.send(from: message.from.address, recipients: message.envelopeRecipients, data: data)
-        } catch {
-            await smtp.quit()
-            throw error
-        }
-        await smtp.quit()
+        let data = try await deliver(message)
         if !account.serverSavesSent, let sent = try? await folderPath(.sent) {
             _ = try? await withIMAP(retry: false) { try await $0.append(folder: sent, message: data, flags: ["\\Seen"]) }
         }
         // The draft this came from: by UID if known, else by its Message-ID (drafts keep one across autosaves).
         if let drafts = try? await folderPath(.drafts) {
             try? await withIMAP(retry: false) { c in
-                let uids = try await draftUIDs(c, drafts: drafts, messageID: message.messageID, known: draftUID)
+                let uids = if let draftUID { [draftUID] } else { try await c.uids(withMessageIDs: [message.messageID], in: drafts) }
                 try await c.expunge(folder: drafts, uids: uids)
             }
         }
@@ -253,7 +270,7 @@ public actor MailService {
         var stale = oldUID.map { [$0] } ?? []
         if uid == nil {
             // Every copy of this draft; the newest (highest UID) is the one just appended.
-            let found = (try? await withIMAP { try await self.searchMessageID(message.messageID, in: drafts, client: $0) }) ?? []
+            let found = (try? await withIMAP { try await $0.uids(withMessageIDs: [message.messageID], in: drafts) }) ?? []
             uid = found.max()
             stale += found
         }
@@ -262,34 +279,15 @@ public actor MailService {
         return uid
     }
 
-    /// UIDs of the draft copies to remove: `known` if given, else every copy with this Message-ID.
     /// Deletes every copy of a draft from Drafts: the known UID and all with its Message-ID (Discard in the writer).
     public func deleteDraft(messageID: String, uid: UInt32?) async throws {
         let drafts = try await folderPath(.drafts)
         try await withIMAP(retry: false) { c in
-            var uids = Set(try await self.searchMessageID(messageID, in: drafts, client: c))
+            var uids = Set(try await c.uids(withMessageIDs: [messageID], in: drafts))
             if let uid { uids.insert(uid) }
             guard !uids.isEmpty else { return }
             try await c.expunge(folder: drafts, uids: uids.sorted())
         }
-    }
-
-    private func draftUIDs(_ c: IMAPClient, drafts: String, messageID: String, known: UInt32?) async throws -> [UInt32] {
-        if let known { return [known] }
-        return try await searchMessageID(messageID, in: drafts, client: c)
-    }
-
-    /// `UID SEARCH HEADER Message-ID <id>` in one folder.
-    private func searchMessageID(_ messageID: String, in folder: String, client c: IMAPClient) async throws -> [UInt32] {
-        let id = messageID.trimmingCharacters(in: .whitespaces)
-        guard !id.isEmpty else { return [] }
-        _ = try await c.select(folder)
-        let r = try await c.command([.text("UID SEARCH HEADER Message-ID "), .astring(id)], name: "SEARCH")
-        var uids: [UInt32] = []
-        for line in r.untagged where line.first?.text?.uppercased() == "SEARCH" {
-            uids += line.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } }
-        }
-        return uids
     }
 
     /// Sends an iTIP message (REQUEST/CANCEL/REPLY) as an email.
@@ -297,11 +295,23 @@ public actor MailService {
         guard !recipients.isEmpty else { return }
         var msg = OutgoingMessage(from: from ?? account.address, to: recipients, subject: subject, text: text)
         msg.calendar = CalendarAttachment(method: method, ics: ics)
-        let data = msg.render()
-        let smtp = SMTPClient(endpoint: account.smtp, heloName: account.domain.isEmpty ? "slyy-mail.local" : account.domain)
+        try await deliver(msg)
+    }
+
+    /// Connect, send, quit over SMTP (quit also after a failed send); returns the rendered message.
+    @discardableResult
+    private func deliver(_ message: OutgoingMessage) async throws -> Data {
+        let data = message.render()
+        let smtp = SMTPClient(endpoint: account.smtp, heloName: Self.heloName(account))
         try await smtp.connect(user: account.username, password: try await secret(), oauth: account.usesOAuth)
-        defer { Task { await smtp.quit() } }
-        try await smtp.send(from: msg.from.address, recipients: msg.envelopeRecipients, data: data)
+        do {
+            try await smtp.send(from: message.from.address, recipients: message.envelopeRecipients, data: data)
+        } catch {
+            await smtp.quit()
+            throw error
+        }
+        await smtp.quit()
+        return data
     }
 }
 

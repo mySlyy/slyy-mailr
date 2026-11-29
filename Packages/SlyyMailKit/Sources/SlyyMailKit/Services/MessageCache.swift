@@ -58,6 +58,21 @@ public final class MessageCache: @unchecked Sendable {
         try? FileManager.default.removeItem(at: dir(account, folder).appendingPathComponent("\(uid).eml"))
     }
 
+    /// Remembers the folder's UIDVALIDITY; when it differs from the stored one, the folder's cached
+    /// bodies and list are removed first (its UIDs now name other messages). 0 (not reported) is ignored.
+    public func validate(uidValidity: UInt32, folder: String, account: UUID) {
+        guard uidValidity != 0 else { return }
+        lock.lock(); defer { lock.unlock() }
+        let d = dir(account, folder)
+        let file = d.appendingPathComponent("uidvalidity")
+        let stored = (try? String(contentsOf: file, encoding: .utf8)).flatMap { UInt32($0) }
+        guard stored != uidValidity else { return }
+        if stored != nil, let items = try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil) {
+            for url in items { try? FileManager.default.removeItem(at: url) }
+        }
+        try? Data(String(uidValidity).utf8).write(to: file, options: .atomic)
+    }
+
     public func prune() {
         lock.lock(); defer { lock.unlock() }
         let cutoff = Date().addingTimeInterval(-Double(maxAgeDays) * 86400)

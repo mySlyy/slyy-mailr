@@ -14,7 +14,7 @@ public struct SearchResults: Equatable, Sendable {
         var unique: [MessageSummary] = []
         for m in hits.sorted(by: { $0.date > $1.date }) {
             guard seenUID.insert(m.uid).inserted else { continue }
-            if let id = m.messageID?.lowercased(), !id.isEmpty, !seenID.insert(id).inserted { continue }
+            if let id = m.threadKey, !seenID.insert(id).inserted { continue }
             unique.append(m)
         }
         let terms = SearchQuery(query).terms.map(Self.fold)

@@ -34,8 +34,23 @@ public struct MessageThread: Identifiable, Hashable, Sendable {
     }
 }
 
+/// The one way Message-ID, In-Reply-To and References are read and compared.
+public enum MessageID {
+    /// A Message-ID header value as stored: the first `<…>` id without whitespace; a value without
+    /// angle brackets (some mailers) is kept with its whitespace removed. Nil when empty.
+    public static func normalize(_ header: String?) -> String? {
+        guard let header else { return nil }
+        if let id = MessageThreads.ids(in: header).first { return id }
+        let bare = header.filter { !$0.isWhitespace }
+        return bare.isEmpty ? nil : bare
+    }
+
+    /// Comparison key: the normalized id, lowercased (servers and clients differ in case).
+    public static func key(_ id: String?) -> String? { normalize(id)?.lowercased() }
+}
+
 public enum MessageThreads {
-    /// "<a@b> <c@d>" → ["<a@b>", "<c@d>"]
+    /// "<a@b> <c@d>" → ["<a@b>", "<c@d>"] (also folded, comma-separated or with comments in between).
     public static func ids(in header: String) -> [String] {
         var out: [String] = []
         var current = ""
@@ -80,8 +95,8 @@ public enum MessageThreads {
     /// Oldest first; a message that references another sorts after it even when clocks or
     /// second-resolution Date headers say otherwise.
     static func inConversationOrder(_ a: MessageSummary, _ b: MessageSummary) -> Bool {
-        if let ida = a.messageID, (b.references ?? []).contains(ida) || b.inReplyTo == ida { return true }
-        if let idb = b.messageID, (a.references ?? []).contains(idb) || a.inReplyTo == idb { return false }
+        if let ida = a.threadKey, b.parentKeys.contains(ida) { return true }
+        if let idb = b.threadKey, a.parentKeys.contains(idb) { return false }
         if a.date != b.date { return a.date < b.date }
         return (a.references ?? []).count < (b.references ?? []).count
     }
@@ -91,8 +106,8 @@ public enum MessageThreads {
     /// that is also in the folder (Bcc to myself) is not shown twice.
     public static func group(_ messages: [MessageSummary], companions: [MessageSummary]) -> [MessageThread] {
         guard !companions.isEmpty else { return group(messages) }
-        let own = Set(messages.compactMap { $0.messageID?.lowercased() })
-        let extra = companions.filter { c in c.messageID.map { !own.contains($0.lowercased()) } ?? false }
+        let own = Set(messages.compactMap(\.threadKey))
+        let extra = companions.filter { c in c.threadKey.map { !own.contains($0) } ?? false }
         let primary = Set(messages.map(\.id))
         return group(messages + extra).filter { t in t.messages.contains { primary.contains($0.id) } }
     }
@@ -115,14 +130,12 @@ public enum MessageThreads {
             let ra = find(a), rb = find(b)
             if ra != rb { parent[max(ra, rb)] = min(ra, rb) }
         }
-        func key(_ m: MessageSummary) -> String { m.messageID?.lowercased() ?? "uid:\(m.id)" }
+        func key(_ m: MessageSummary) -> String { m.threadKey ?? "uid:\(m.id)" }
 
         for m in messages {
             let k = key(m)
             if parent[k] == nil { parent[k] = k }
-            for ref in (m.references ?? []) + (m.inReplyTo.map { [$0] } ?? []) {
-                union(k, ref.lowercased())
-            }
+            for ref in m.parentKeys { union(k, ref) }
         }
         // Subject fallback for replies that carry no threading headers.
         var bySubject: [String: String] = [:]
