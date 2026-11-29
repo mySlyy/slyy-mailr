@@ -1,3 +1,3 @@
-Slyy Mailr 0.11.8
+Slyy Mailr 0.11.9
 
-- Unread numbers fixed: "n unread", the sidebar and the app badge now count exactly what "Unread only" shows (hidden, snoozed or deleted-elsewhere mail no longer counts), and are relearnt whenever the server's number changes.
+- Launch: the window opens straight on your mail (no brief flash of the account setup screen).
