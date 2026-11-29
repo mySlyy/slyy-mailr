@@ -112,6 +112,8 @@ new_items = '''
   [171, "q", "Password changed elsewhere: visible warning + prompt for the new password (no silent failure)", "Push watcher stops on a refused login; sidebar warning, red dot; new password verified, then resync.", D, B],
   [172, "read", "A message deleted on the server leaves the reader too", "After each reload; only judged within the loaded page.", D, B],
   [173, "write", "Preview lies over the editors (window no longer shifts after \u21e7\u2318P)", "Preview reads draft.html and follows the zoom.", D, B],
+  [174, "cal", "Calendar keys D / W / M / Y; new year view (no button)", "Twelve small months, dots on busy days; click opens day or month.", D, B],
+  [175, "cal", "Contacts newest first (vCard REV)", "Cards added from Mailr carry REV; cards without REV after, by name.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
