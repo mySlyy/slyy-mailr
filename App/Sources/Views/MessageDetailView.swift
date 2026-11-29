@@ -111,15 +111,7 @@ struct MessageDetailView: View {
             // Selected text in the mail: only that is quoted / forwarded. ⌘R, ⇧⌘R, ⌘F.
             ReplyButtons(shortcuts: true) { model.compose(.answer($0, model.quoted(m, id: s.id))) }
             Spacer()
-            // U (no modifier, not while typing): read ↔ unread for the current message, or the selected ones.
-            hiddenShortcut(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read", model.typingInField ? nil : KeyboardShortcut("u", modifiers: [])) { Task { await model.toggleFlag("\\Seen", for: list) } }
-            if list.contains(where: model.isInJunk) {
-                Button("Not Junk") { Task { await model.notJunk(list) } }
-            }
-            Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }
-            Button("Archive") { Task { await model.archive(list) } }
-            Button("Move to Trash") { Task { await model.deleteSelection(fallback: s, undo: undoManager) } }
-                .keyboardShortcut(trashShortcut)
+            MessageListActions(list: list, trashShortcut: trashShortcut) { await model.deleteSelection(fallback: s, undo: undoManager) }
         }
         .buttonStyle(.slyyOutline)
         .headerBar(iOSTop: 10, bottom: 10)
@@ -849,5 +841,43 @@ struct MailHeaderDetails: View {
         .padding(.vertical, 8)
         .padding(.trailing, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Read/unread (U), Not Junk, Flag, Archive and Move to Trash for a set of messages: the reader's action bar and the
+/// conversation window (Contacts → Correspondence, search, double-click) use these same buttons.
+struct MessageListActions: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.undoManager) private var undoManager
+    let list: [MessageSummary]
+    var trashShortcut: KeyboardShortcut? = nil
+    /// Move to Trash, when the caller deletes differently (the reader: the list's selection); else `list` is deleted.
+    var trash: (() async -> Void)? = nil
+    /// A flag changed (flag, on): for views that keep their own copy of the messages (the conversation window).
+    var flagged: (String, Bool) -> Void = { _, _ in }
+    /// Archived or moved to the Trash: the conversation window closes.
+    var gone: () -> Void = {}
+
+    var body: some View {
+        // U (no modifier, not while typing): read ↔ unread.
+        hiddenShortcut(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read", model.typingInField ? nil : KeyboardShortcut("u", modifiers: [])) { toggle("\\Seen") }
+        if list.contains(where: model.isInJunk) {
+            Button("Not Junk") { Task { await model.notJunk(list); gone() } }
+        }
+        Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { toggle("\\Flagged") }
+        Button("Archive") { Task { await model.archive(list); gone() } }
+        Button("Move to Trash") {
+            Task {
+                if let trash { await trash() } else { await model.delete(list, undo: undoManager) }
+                gone()
+            }
+        }
+        .keyboardShortcut(trashShortcut)
+    }
+
+    func toggle(_ flag: String) {
+        let on = !list.allSatisfy { $0.flags.contains(flag) }
+        flagged(flag, on)
+        Task { await model.toggleFlag(flag, for: list) }
     }
 }

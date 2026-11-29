@@ -1,5 +1,6 @@
-Slyy Mailr 0.11.10
+Slyy Mailr 0.12.0 — multiple accounts
 
-- Password changed elsewhere: Mailr no longer fails silently. The sidebar shows "Password rejected · Enter new password" (the status dot turns red) and a prompt asks for the new password; it is checked against the server, then mail syncs again. Push stops retrying the old password (which could lock the account).
-- A message deleted on the server (e.g. by a server rule) now also leaves the reader, not just the list.
-- Writer: switching between Preview and Write (⇧⌘P) no longer shifts the window under its title bar; the preview follows ⌘+ / ⌘−.
+- Several mail accounts: add them under the account row at the bottom of the sidebar ("Add account…"). The mail window shows one account at a time; switch in that menu or with ⌃⌘1…9. Other accounts' unread mail shows as "3 unread in …".
+- Settings → Mail → Accounts: name, colour and removal per account; the other sections apply to the account shown.
+- A mail being written stays tied to the account it was started in.
+- Conversation windows (from Contacts → Correspondence, search or a double-click) have the reader's actions: Flag, Archive, Move to Trash (⌘⌫), read/unread (U).

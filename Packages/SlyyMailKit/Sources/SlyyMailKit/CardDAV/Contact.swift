@@ -81,6 +81,8 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     public var note = ""
     /// BDAY as written (e.g. "1980-04-12", "19800412", "--0412"); see `birthdayComponents`.
     public var birthday = ""
+    /// When the card was last saved (vCard REV); newest first in the list. nil when the server keeps none.
+    public var revision: Date?
     /// Inline photo (base64 or data: URI); linked photos are not fetched.
     public var photo: Data?
 
@@ -146,6 +148,21 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
             let digits = w.filter(\.isNumber)
             return digits.count >= 3 && digits.count == w.filter({ !"+-/() .".contains($0) }).count
                 && phoneDigits.contains { $0.contains(digits) }
+        }
+    }
+
+    /// Newest first (by REV, the last save of the card, which for a contact never edited is when it was added);
+    /// cards without REV after them, by name.
+    public static func sortedByNewest(_ list: [Contact]) -> [Contact] {
+        let byName = sortedByName(list)
+        let rank = Dictionary(uniqueKeysWithValues: byName.enumerated().map { ($1.id, $0) })
+        return list.sorted { a, b in
+            switch (a.revision, b.revision) {
+            case let (x?, y?) where x != y: return x > y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return rank[a.id]! < rank[b.id]!
+            }
         }
     }
 

@@ -36,7 +36,8 @@ public enum VCard {
         var words = full == email ? [] : full.split(separator: " ").map(String.init)
         let family = words.popLast() ?? ""
         return ["BEGIN:VCARD", "VERSION:3.0", "UID:\(uid)", "FN:\(esc(full))",
-                "N:\(esc(family));\(esc(words.joined(separator: " ")));;;", "EMAIL;TYPE=INTERNET:\(esc(email))", "END:VCARD", ""]
+                "N:\(esc(family));\(esc(words.joined(separator: " ")));;;", "EMAIL;TYPE=INTERNET:\(esc(email))",
+                "REV:\(revisionFormats[0].string(from: Date()).replacingOccurrences(of: "+0000", with: "Z"))", "END:VCARD", ""]
             .joined(separator: "\r\n")
     }
 
@@ -174,11 +175,29 @@ public enum VCard {
             c.note = c.note.isEmpty ? v : c.note + "\n" + v
         case "BDAY":
             c.birthday = text(l)
+        case "REV":
+            c.revision = revisionDate(text(l))
         case "PHOTO":
             c.photo = photoData(l) ?? c.photo
         default:
             break
         }
+    }
+
+    /// REV as written by servers and clients: 20261129T183000Z, 2026-11-29T18:30:00Z (with or without seconds,
+    /// fractions or an offset) or a plain date.
+    static func revisionDate(_ raw: String) -> Date? {
+        let v = raw.trimmingCharacters(in: .whitespaces)
+        for f in revisionFormats { if let d = f.date(from: v) { return d } }
+        return nil
+    }
+    private static let revisionFormats: [DateFormatter] = ["yyyyMMdd'T'HHmmssX", "yyyyMMdd'T'HHmmss", "yyyy-MM-dd'T'HH:mm:ssXXXXX",
+                                                          "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyyMMdd", "yyyy-MM-dd"].map {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = $0
+        return f
     }
 
     /// Inline photo bytes: ENCODING=b/BASE64 (3.0/2.1) or a data: URI (4.0). Linked photos give nil.

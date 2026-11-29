@@ -20,6 +20,13 @@ struct MessageListView: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(model.currentFolderInfo?.name ?? String(localized: "Mail"))
                         .font(Slyy.font(20, .semibold))
+                    if model.accounts.count > 1, let a = model.account {
+                        // Several accounts: which one this list belongs to ("Inbox · Privat").
+                        Text("· \(model.label(of: a))")
+                            .font(Slyy.font(14))
+                            .foregroundStyle(Slyy.muted)
+                            .lineLimit(1)
+                    }
                     Spacer()
                     Button { Task { await model.refresh() } } label: {
                         HStack(spacing: 5) {
@@ -432,9 +439,27 @@ struct PhoneInboxView: View {
                     ForEach(model.folders.filter(\.isSelectable)) { f in
                         Button(f.pickerLabel) { model.select(.folder(f.serverPath)) }
                     }
+                    if model.accounts.count > 1 {
+                        // iPhone account switcher: the other accounts, with their unread mail.
+                        Section("Accounts") {
+                            ForEach(model.accounts) { a in
+                                Button {
+                                    Task { await model.switchAccount(a.id) }
+                                } label: {
+                                    let n = model.otherUnread[a.id] ?? 0
+                                    if a.id == model.account?.id {
+                                        Label(model.label(of: a), systemImage: "checkmark")
+                                    } else {
+                                        Text(n > 0 ? "\(model.label(of: a)) (\(n))" : model.label(of: a))
+                                    }
+                                }
+                                .disabled(a.id == model.account?.id)
+                            }
+                        }
+                    }
                 } label: {
                     HStack(spacing: 8) {
-                        Circle().fill(Slyy.accent).frame(width: 14, height: 14)
+                        Circle().fill(model.account.map { model.color(of: $0) } ?? Slyy.accent).frame(width: 14, height: 14)
                         Text(model.currentFolderInfo?.name ?? String(localized: "Inbox")).font(Slyy.font(20, .bold))
                         Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Slyy.muted)
                     }

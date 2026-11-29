@@ -17,6 +17,8 @@ struct CalendarView: View {
                 AgendaListView()
             case .month:
                 MonthGridView()
+            case .year:
+                YearView()
             case .week, .day:
                 TimeGridView(days: days, hourHeight: phone ? 64 : 48)
             }
@@ -71,8 +73,8 @@ struct CalendarView: View {
                 .buttonStyle(.slyyOutline)
                 .keyboardShortcut(.rightArrow, modifiers: [.command])
                 .accessibilityLabel("Next")
-            (Text(model.calendarDate.formatted(.dateTime.month(.wide).year())).font(Slyy.font(20, .semibold))
-             + Text(model.calendarMode == .month ? "" : "  · " + String(localized: "week \(weekNumber)")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
+            (Text(model.calendarMode == .year ? model.calendarDate.formatted(.dateTime.year()) : model.calendarDate.formatted(.dateTime.month(.wide).year())).font(Slyy.font(20, .semibold))
+             + Text(model.calendarMode == .month || model.calendarMode == .year ? "" : "  · " + String(localized: "week \(weekNumber)")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
@@ -94,6 +96,13 @@ struct CalendarView: View {
                 }
             }
             .hairlineBorder(Slyy.lineStrong)
+            .help("Keys: D day · W week · M month · Y year")
+            .background {
+                // d / w / m / y switch the view (no modifier; not while a text field has the keyboard). Year has no button.
+                ForEach([("d", CalendarMode.day), ("w", .week), ("m", .month), ("y", .year)], id: \.0) { key, mode in
+                    hiddenShortcut(mode.title, model.typingInField ? nil : KeyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])) { model.showCalendar(mode) }
+                }
+            }
             Button { model.meetNow() } label: { Label("Meet now", systemImage: SlyyIcon.video) }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true))
         }
@@ -605,5 +614,66 @@ struct AgendaRow: View {
         .opacity(declined ? 0.55 : 1)
         .bottomHairline()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Year view (key Y): twelve small months; days with events carry a dot, today is marked. A click on a day opens it.
+struct YearView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let cal = Calendar.current
+        let year = cal.dateInterval(of: .year, for: model.calendarDate)!.start
+        let busy = Set(model.visibleEvents.flatMap { e -> [Date] in
+            var out: [Date] = []
+            var d = cal.startOfDay(for: e.start)
+            let end = max(e.end, e.start)
+            while d < end || out.isEmpty { out.append(d); d = cal.date(byAdding: .day, value: 1, to: d)!; if out.count > 366 { break } }
+            return out
+        })
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 24)], spacing: 24) {
+                ForEach(0..<12, id: \.self) { i in
+                    month(cal.date(byAdding: .month, value: i, to: year)!, busy: busy)
+                }
+            }
+            .padding(24)
+        }
+    }
+
+    func month(_ first: Date, busy: Set<Date>) -> some View {
+        var cal = Calendar.current
+        cal.firstWeekday = 2
+        let lead = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        let count = cal.range(of: .day, in: .month, for: first)!.count
+        let cells: [Date?] = Array(repeating: nil, count: lead) + (0..<count).map { cal.date(byAdding: .day, value: $0, to: first) }
+        return VStack(alignment: .leading, spacing: 6) {
+            Button { model.calendarDate = first; model.showCalendar(.month) } label: {
+                Text(first.formatted(.dateTime.month(.wide))).font(Slyy.font(15, .semibold))
+            }
+            .buttonStyle(.plain)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
+                    if let day {
+                        let today = cal.isDateInToday(day)
+                        Button { model.calendarDate = day; model.showCalendar(.day) } label: {
+                            VStack(spacing: 1) {
+                                Text("\(cal.component(.day, from: day))")
+                                    .font(Slyy.font(12, today ? .semibold : .regular))
+                                    .foregroundStyle(today ? Color.white : Slyy.ink)
+                                    .frame(width: 22, height: 22)
+                                    .background(today ? Slyy.accent : Color.clear)
+                                Circle().fill(busy.contains(day) ? Slyy.accent : Color.clear).frame(width: 4, height: 4)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Color.clear.frame(height: 27)
+                    }
+                }
+            }
+        }
     }
 }

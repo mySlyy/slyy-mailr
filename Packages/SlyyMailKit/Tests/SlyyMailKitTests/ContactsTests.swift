@@ -318,3 +318,29 @@ final class AddContactTests: XCTestCase {
                       "a fresh read from the server has it")
     }
 }
+
+/// Contacts list: newest first by REV; cards without REV after them, by name.
+final class ContactOrderTests: XCTestCase {
+    func testRevisionFormats() throws {
+        let want = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-11-29T18:30:00Z"))
+        for raw in ["20261129T183000Z", "2026-11-29T18:30:00Z", "2026-11-29T19:30:00+01:00", "2026-11-29T18:30:00.000Z"] {
+            XCTAssertEqual(VCard.revisionDate(raw), want, raw)
+        }
+        XCTAssertNotNil(VCard.revisionDate("2026-11-29"))
+        XCTAssertNil(VCard.revisionDate("yesterday"))
+    }
+
+    func testNewestFirstThenByName() {
+        func card(_ name: String, _ rev: String?) -> Contact {
+            VCard.parseOne("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\(name)\r\n" + (rev.map { "REV:\($0)\r\n" } ?? "") + "END:VCARD\r\n")!
+        }
+        let list = [card("Bert", nil), card("Anna", "20250101T000000Z"), card("Zoe", "20261129T120000Z"), card("Adam", nil)]
+        XCTAssertEqual(Contact.sortedByNewest(list).map(\.displayName), ["Zoe", "Anna", "Adam", "Bert"])
+    }
+
+    func testAddedCardCarriesNow() throws {
+        let c = try XCTUnwrap(VCard.parseOne(VCard.make(name: "Neu", email: "n@x.de", uid: "u")))
+        let rev = try XCTUnwrap(c.revision, "a card added from Mailr carries REV")
+        XCTAssertLessThan(abs(rev.timeIntervalSinceNow), 5)
+    }
+}

@@ -120,11 +120,97 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.account?.jitsiURL, "https://meet.slyy.ai")
         XCTAssertEqual(m.account?.imap, before.imap, "other sections are untouched")
         XCTAssertEqual(m.account?.aliases, before.aliases)
-        XCTAssertEqual(SettingsTab.mail.sections.first, .account)
+        XCTAssertEqual(SettingsTab.mail.sections.first, .accounts, "the account list comes first")
+        XCTAssertEqual(SettingsTab.mail.sections.dropFirst().first, .account)
         XCTAssertTrue(SettingsTab.mail.sections.contains(.senders))
         XCTAssertEqual(SettingsTab.calendar.sections, [.calendarServer, .calendars, .booking])
         XCTAssertEqual(SettingsTab.video.sections, [.videoServer], "one page: the meeting link")
         UserDefaults.standard.removeObject(forKey: "accounts.v1")
+    }
+
+    // MARK: Several accounts
+
+    func secondAccount(_ email: String = "anna.weber@posteo.de", label: String? = "Privat") -> AccountSettings {
+        var a = AccountSettings(email: email, displayName: "Anna Weber",
+                                imap: ServerEndpoint(host: "posteo.de", port: 993, security: .tls),
+                                smtp: ServerEndpoint(host: "posteo.de", port: 465, security: .tls))
+        a.label = label
+        return a
+    }
+
+    func testAccountNamesColoursAndOtherUnread() throws {
+        let m = AppModel.sample()
+        defer { UserDefaults.standard.removeObject(forKey: "accounts.v1"); UserDefaults.standard.removeObject(forKey: "activeAccount") }
+        let work = try XCTUnwrap(m.account)
+        let privat = secondAccount()
+        m.setSampleAccounts([work, privat], otherUnread: [privat.id: 3])
+        XCTAssertEqual(m.label(of: work), "slyy.ai", "no label: the domain")
+        XCTAssertEqual(m.label(of: privat), "Privat")
+        XCTAssertEqual(m.color(of: work), Color(sixDigitHex: "#2B3BFF"))
+        XCTAssertEqual(m.color(of: privat), Color(sixDigitHex: "#1F9D55"))
+        XCTAssertEqual(m.otherUnreadSummary, "3 unread in Privat")
+        let third = secondAccount("r3@example.com", label: nil)
+        m.setSampleAccounts([work, privat, third], otherUnread: [privat.id: 3, third.id: 2])
+        XCTAssertEqual(m.otherUnreadSummary, "5 unread in 2 other accounts")
+        m.setSampleAccounts([work, privat, third], shown: privat.id, otherUnread: [third.id: 0])
+        XCTAssertNil(m.otherUnreadSummary, "the shown account and accounts without unread mail are not mentioned")
+
+        // Naming or colouring another account changes only that one; the shown account stays.
+        var renamed = third
+        renamed.label = "Test"
+        renamed.colorHex = "#8E44AD"
+        m.saveSettings(renamed)
+        XCTAssertEqual(m.account?.id, privat.id)
+        XCTAssertEqual(m.accounts.map(\.id), [work.id, privat.id, third.id], "stored order kept")
+        XCTAssertEqual(m.label(of: m.accounts[2]), "Test")
+        XCTAssertEqual(m.color(of: m.accounts[2]), Color(sixDigitHex: "#8E44AD"))
+        let stored = try JSONDecoder().decode([AccountSettings].self, from: XCTUnwrap(UserDefaults.standard.data(forKey: "accounts.v1")))
+        XCTAssertEqual(stored.map(\.id), [work.id, privat.id, third.id])
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "activeAccount"), privat.id.uuidString)
+    }
+
+    func testRemovingAnotherAccountKeepsTheShownOne() async throws {
+        let m = AppModel.sample()
+        defer { UserDefaults.standard.removeObject(forKey: "accounts.v1"); UserDefaults.standard.removeObject(forKey: "activeAccount") }
+        let work = try XCTUnwrap(m.account)
+        let privat = secondAccount()
+        m.setSampleAccounts([work, privat], otherUnread: [privat.id: 3])
+        let shownMessages = m.messages.count
+        await m.removeAccount(privat.id)
+        XCTAssertEqual(m.account?.id, work.id)
+        XCTAssertEqual(m.accounts.map(\.id), [work.id])
+        XCTAssertNil(m.otherUnread[privat.id])
+        XCTAssertEqual(m.messages.count, shownMessages, "the shown account's state is untouched")
+    }
+
+    /// A mail written in one account is not sent through another after switching (until the From picker
+    /// chooses accounts): the writer says so and keeps the mail.
+    func testMailWrittenInAnotherAccountIsNotSentFromTheShownOne() throws {
+        let m = AppModel.sample()
+        let work = try XCTUnwrap(m.account)
+        let privat = secondAccount()
+        m.setSampleAccounts([work, privat])
+        m.compose(.new)
+        var d = try XCTUnwrap(m.composeDraft)
+        XCTAssertEqual(d.accountID, work.id)
+        d.to = "k@x.de"
+        XCTAssertNil(m.sendProblem(d))
+        m.setSampleAccounts([work, privat], shown: privat.id)
+        XCTAssertEqual(m.sendProblem(d), "This mail was written in slyy.ai. Switch to that account to send it.")
+        XCTAssertFalse(m.belongsToShownAccount(d))
+        d.accountID = nil
+        XCTAssertNil(m.sendProblem(d), "a mail of no particular account goes out from the shown one")
+    }
+
+    func testSettingsSectionsAreGroupedByAccount() {
+        let groups = SettingsSection.groups(SettingsTab.mail.sections, accountLabel: "Privat")
+        XCTAssertNil(groups[0].title)
+        XCTAssertEqual(groups[0].sections, [.accounts])
+        XCTAssertEqual(groups[1].title, "For Privat")
+        XCTAssertEqual(groups[1].sections, [.account, .senders, .servers])
+        XCTAssertEqual(groups[2].title, "All accounts")
+        XCTAssertTrue(groups[2].sections.starts(with: [.reading, .assistant]))
+        XCTAssertEqual(SettingsSection.groups(SettingsTab.calendar.sections, accountLabel: "Slyy").map(\.title), ["For Slyy"])
     }
 
     func testNewMailStartsFromTheDefaultSender() throws {

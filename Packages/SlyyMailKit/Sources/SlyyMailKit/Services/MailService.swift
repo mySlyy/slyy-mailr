@@ -111,6 +111,12 @@ public actor MailService {
         return r
     }
 
+    /// The Inbox's unread count from one STATUS command (no folder list): cheap enough to poll for accounts
+    /// that are not shown (the account switcher's "3 unread in Privat").
+    public func inboxUnread() async throws -> Int {
+        try await withIMAP { try await $0.status("INBOX").1 }
+    }
+
     /// Unread messages of a folder (the "n unread" filter), newest first, each once.
     public func unread(in folder: String) async throws -> [MessageSummary] {
         try await withIMAP { try await $0.unread(folder: folder) }
