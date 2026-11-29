@@ -886,13 +886,15 @@ struct MessageListActions: View {
         }
         Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { toggle("\\Flagged") }
         Button("Archive") { Task { await model.archive(list); gone() } }
-        Button("Move to Trash") {
+        Button {
             Task {
                 if let trash { await trash() } else { await model.delete(list, undo: undoManager) }
                 gone()
             }
-        }
+        } label: { Image(systemName: "trash") }
         .keyboardShortcut(trashShortcut)
+        .help("Move to Trash (⌘⌫)")
+        .accessibilityLabel("Move to Trash")
     }
 
     func toggle(_ flag: String) {
