@@ -2,32 +2,32 @@ import Foundation
 #if canImport(Darwin)
 import Darwin
 private let sysRead = Darwin.read
-private let sysWrite = Darwin.write
+/// SO_NOSIGPIPE (set in init) keeps a broken pipe from raising SIGPIPE.
+private let sysSend: (Int32, UnsafeRawPointer, Int) -> Int = { Darwin.write($0, $1, $2) }
 private let sysClose = Darwin.close
 private let sysConnect = Darwin.connect
 private let streamType = SOCK_STREAM
 #elseif canImport(Glibc)
 import Glibc
 private let sysRead = Glibc.read
-private let sysWrite = Glibc.write
+private let sysSend: (Int32, UnsafeRawPointer, Int) -> Int = { Glibc.send($0, $1, $2, Int32(MSG_NOSIGNAL)) }
 private let sysClose = Glibc.close
 private let sysConnect = Glibc.connect
 private let streamType = Int32(SOCK_STREAM.rawValue)
 #endif
 
 /// A connected socket file descriptor as a ByteStream (plain, no TLS): the Unix socket to Slyy Haven
-/// and, on Linux, plaintext TCP (POSIXByteStream). A failed poll or a broken pipe ends the stream
+/// and, on Linux, plaintext TCP (`connectTCP`). A failed poll or a broken pipe ends the stream
 /// with `TransportError.closed` instead of a signal.
 final class FDByteStream: ByteStream, @unchecked Sendable {
     private let fd: Int32
     private let writeQueue = DispatchQueue(label: "slyy.fd.write")
     private let lock = NSLock()
     private var closed = false
-    var readTimeout: TimeInterval
+    var readTimeout: TimeInterval = 300
 
-    init(fd: Int32, readTimeout: TimeInterval) {
+    init(fd: Int32) {
         self.fd = fd
-        self.readTimeout = readTimeout
         #if canImport(Darwin)
         var one: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
@@ -42,13 +42,14 @@ final class FDByteStream: ByteStream, @unchecked Sendable {
                 let ready = poll(&pfd, 1, timeoutMs)
                 if ready == 0 { return cont.resume(throwing: TransportError.timeout) }
                 if ready < 0 { return cont.resume(throwing: TransportError.closed) }
-                var buf = [UInt8](repeating: 0, count: maxLength)
-                let n = sysRead(fd, &buf, maxLength)
-                if n > 0 {
-                    cont.resume(returning: Data(buf[0..<n]))
-                } else {
-                    cont.resume(throwing: TransportError.closed)
+                // Read straight into the Data's storage: no zero-fill, no copy.
+                let buf = UnsafeMutableRawPointer.allocate(byteCount: maxLength, alignment: 1)
+                let n = sysRead(fd, buf, maxLength)
+                guard n > 0 else {
+                    buf.deallocate()
+                    return cont.resume(throwing: TransportError.closed)
                 }
+                cont.resume(returning: Data(bytesNoCopy: buf, count: n, deallocator: .custom { p, _ in p.deallocate() }))
             }
         }
     }
@@ -56,18 +57,16 @@ final class FDByteStream: ByteStream, @unchecked Sendable {
     func write(_ data: Data) async throws {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             writeQueue.async { [fd] in
-                let bytes = [UInt8](data)
-                var offset = 0
-                while offset < bytes.count {
-                    #if canImport(Darwin)
-                    let n = bytes[offset...].withUnsafeBufferPointer { sysWrite(fd, $0.baseAddress, $0.count) }
-                    #else
-                    let n = bytes[offset...].withUnsafeBufferPointer { send(fd, $0.baseAddress, $0.count, Int32(MSG_NOSIGNAL)) }
-                    #endif
-                    if n <= 0 { return cont.resume(throwing: TransportError.closed) }
-                    offset += n
+                let sent = data.withUnsafeBytes { raw in
+                    var offset = 0
+                    while offset < raw.count {
+                        let n = sysSend(fd, raw.baseAddress! + offset, raw.count - offset)
+                        if n <= 0 { return false }
+                        offset += n
+                    }
+                    return true
                 }
-                cont.resume()
+                sent ? cont.resume() : cont.resume(throwing: TransportError.closed)
             }
         }
     }
@@ -107,6 +106,34 @@ public enum UnixSocketStream {
             _ = sysClose(fd)
             throw TransportError.connectionFailed("nothing listening at \(path)")
         }
-        return FDByteStream(fd: fd, readTimeout: 300)
+        return FDByteStream(fd: fd)
+    }
+}
+
+extension FDByteStream {
+    /// Plaintext TCP (Linux; Apple platforms use URLSessionStreamTask): the first address of `host` that accepts.
+    static func connectTCP(host: String, port: Int) async throws -> ByteStream {
+        try await withCheckedThrowingContinuation { cont in
+            DispatchQueue.global().async {
+                var hints = addrinfo()
+                hints.ai_family = AF_UNSPEC
+                hints.ai_socktype = streamType
+                var res: UnsafeMutablePointer<addrinfo>?
+                guard getaddrinfo(host, String(port), &hints, &res) == 0, let first = res else {
+                    return cont.resume(throwing: TransportError.connectionFailed("cannot resolve \(host)"))
+                }
+                defer { freeaddrinfo(res) }
+                var ai: UnsafeMutablePointer<addrinfo>? = first
+                while let a = ai {
+                    let fd = socket(a.pointee.ai_family, a.pointee.ai_socktype, a.pointee.ai_protocol)
+                    if fd >= 0 {
+                        if sysConnect(fd, a.pointee.ai_addr, a.pointee.ai_addrlen) == 0 { return cont.resume(returning: FDByteStream(fd: fd)) }
+                        _ = sysClose(fd)
+                    }
+                    ai = a.pointee.ai_next
+                }
+                cont.resume(throwing: TransportError.connectionFailed("cannot connect to \(host):\(port)"))
+            }
+        }
     }
 }

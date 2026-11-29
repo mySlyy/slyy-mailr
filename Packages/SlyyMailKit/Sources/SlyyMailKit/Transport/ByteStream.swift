@@ -87,7 +87,7 @@ public enum Transport {
         if endpoint.security == .tls { try await s.startTLS() }
         #else
         if endpoint.security == .tls { throw TransportError.tlsUnavailable }
-        let s = try await POSIXByteStream.connect(host: endpoint.host, port: endpoint.port)
+        let s = try await FDByteStream.connectTCP(host: endpoint.host, port: endpoint.port)
         #endif
         s.readTimeout = timeout
         return s

@@ -133,6 +133,8 @@ public struct MessageSummary: Codable, Hashable, Sendable, Identifiable {
     public var isDraft: Bool { flags.contains("\\Draft") }
     /// Lowercased normalized Message-ID: the key every comparison of "same message" uses.
     public var threadKey: String? { MessageID.key(messageID) }
+    /// Same message (e.g. found in two folders): its Message-ID, else folder and UID.
+    public var identity: String { threadKey ?? "uid:\(id)" }
     /// Keys of In-Reply-To and References.
     var parentKeys: [String] { ((references ?? []) + [inReplyTo].compactMap { $0 }).compactMap(MessageID.key) }
 }
@@ -524,14 +526,11 @@ public actor IMAPClient {
 
     /// Unread messages of a folder (UID SEARCH UNSEEN), newest `limit`.
     public func unread(folder serverPath: String, limit: Int = 300) async throws -> [MessageSummary] {
-        try await select(serverPath)
-        let uids = try await searchUIDs([.text("UID SEARCH UNSEEN")])
-        return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
+        try await searchSummaries([.text("UID SEARCH UNSEEN")], in: serverPath, limit: limit)
     }
 
     /// Server-side search in subject, from, to and body. Returns newest `limit` matches.
     public func search(folder serverPath: String, text: String, limit: Int = 100) async throws -> [MessageSummary] {
-        try await select(serverPath)
         // "a phrase" in quotes is one term, other words each one term; every term must match (IMAP ANDs the
         // criteria), each in subject, sender, recipient or text. IMAP SEARCH ignores case.
         let terms = SearchQuery(text).terms
@@ -546,18 +545,15 @@ public actor IMAPClient {
             }
             parts.append(.astring(term))
         }
-        let uids = try await searchUIDs(parts)
-        return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
+        return try await searchSummaries(parts, in: serverPath, limit: limit)
     }
 
     /// Messages from, to or copied to any of these addresses (a contact's mail), newest `limit`.
     public func correspondence(folder serverPath: String, addresses: [String], limit: Int = 50) async throws -> [MessageSummary] {
         let list = Array(Set(addresses.map { $0.lowercased() }.filter { !$0.isEmpty })).sorted()
         guard !list.isEmpty else { return [] }
-        try await select(serverPath)
         let keys = list.flatMap { a in ["FROM", "TO", "CC"].map { [Part.text("\($0) "), .astring(a)] } }
-        let uids = try await searchUIDs(IMAPClient.anyOf(keys))
-        return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
+        return try await searchSummaries(IMAPClient.anyOf(keys), in: serverPath, limit: limit)
     }
 
     /// Messages in a folder that belong to a conversation: the given Message-IDs themselves,
@@ -566,10 +562,8 @@ public actor IMAPClient {
     public func conversation(folder serverPath: String, messageIDs: [String]) async throws -> [MessageSummary] {
         let ids = MessageID.unique(messageIDs).prefix(8)
         guard !ids.isEmpty else { return [] }
-        try await select(serverPath)
         let keys = ids.flatMap { id in ["Message-ID", "References", "In-Reply-To"].map { [Part.text("HEADER \($0) "), .astring(id)] } }
-        let uids = try await searchUIDs(IMAPClient.anyOf(keys))
-        return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(200)))
+        return try await searchSummaries(IMAPClient.anyOf(keys), in: serverPath, limit: 200)
     }
 
     /// UIDs of the messages in a folder with any of these Message-IDs (one SEARCH for all of them).
@@ -588,6 +582,13 @@ public actor IMAPClient {
             parts += k
         }
         return parts
+    }
+
+    /// Selects the folder, runs a UID SEARCH and fetches the summaries of the newest `limit` hits.
+    private func searchSummaries(_ parts: [Part], in serverPath: String, limit: Int) async throws -> [MessageSummary] {
+        try await select(serverPath)
+        let uids = try await searchUIDs(parts)
+        return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
     }
 
     /// Runs a UID SEARCH and returns the UIDs of its `* SEARCH` lines.
@@ -800,6 +801,7 @@ public actor IMAPClient {
         let internalDate = map["INTERNALDATE"]?.text.flatMap { imapDate.date(from: $0.trimmingCharacters(in: .whitespaces)) }
         let date = headers["Date"].flatMap(RFC822Date.parse) ?? internalDate ?? Date(timeIntervalSince1970: 0)
         let ct = HeaderValue(headers["Content-Type"] ?? "text/plain")
+        let subject = EncodedWord.decode(headers["Subject"] ?? "")
         return MessageSummary(
             uid: UInt32(uid),
             folder: folder,
@@ -809,10 +811,10 @@ public actor IMAPClient {
             from: EmailAddress.parseList(headers["From"] ?? ""),
             to: EmailAddress.parseList(headers["To"] ?? ""),
             cc: EmailAddress.parseList(headers["Cc"] ?? ""),
-            subject: EncodedWord.decode(headers["Subject"] ?? ""),
+            subject: subject,
             messageID: MessageID.normalize(headers["Message-ID"]),
             hasAttachments: ct.value == "multipart/mixed",
-            isInvite: IMAPClient.looksLikeInvite(contentType: ct, contentClass: headers["Content-Class"], subject: EncodedWord.decode(headers["Subject"] ?? "")),
+            isInvite: IMAPClient.looksLikeInvite(contentType: ct, contentClass: headers["Content-Class"], subject: subject),
             inReplyTo: MessageID.normalize(headers["In-Reply-To"]),
             references: MessageThreads.ids(in: headers["References"] ?? "")
         )

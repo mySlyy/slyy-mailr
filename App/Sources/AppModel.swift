@@ -1400,16 +1400,13 @@ final class AppModel {
             }
             contacts.add(m.from + m.to + m.cc)
             // Apply incoming replies/cancellations to my calendar automatically.
-            for part in m.calendarParts {
-                let method = ICalendarReader.read(part).method
-                if method == "REPLY" || method == "CANCEL" {
-                    // Only the organizer may cancel, only the attendee may answer for themself; say so plainly otherwise.
-                    do {
-                        try await calendarService?.apply(itip: part, from: m.from.first?.address ?? "")
-                    } catch let refused as ITIPError {
-                        report(refused)
-                    } catch {}
-                }
+            for part in rendered(s.id, m).calendarParts where part.method == "REPLY" || part.method == "CANCEL" {
+                // Only the organizer may cancel, only the attendee may answer for themself; say so plainly otherwise.
+                do {
+                    try await calendarService?.apply(itip: part.ics, from: m.from.first?.address ?? "")
+                } catch let refused as ITIPError {
+                    report(refused)
+                } catch {}
             }
         } catch {
             report(error)

@@ -120,6 +120,12 @@ public enum MessageThreads {
         return group(messages + extra).filter { t in t.messages.contains { primary.contains($0.id) } }
     }
 
+    /// Each message once (first occurrence wins), by `identity`.
+    static func unique(_ messages: [MessageSummary]) -> [MessageSummary] {
+        var seen = Set<String>()
+        return messages.filter { seen.insert($0.identity).inserted }
+    }
+
     /// Groups messages into conversations, newest conversation first.
     /// Links come from Message-ID, In-Reply-To and References; a reply without those headers
     /// joins the conversation with the same base subject (as many clients strip them).
@@ -138,10 +144,9 @@ public enum MessageThreads {
             let ra = find(a), rb = find(b)
             if ra != rb { parent[max(ra, rb)] = min(ra, rb) }
         }
-        func key(_ m: MessageSummary) -> String { m.threadKey ?? "uid:\(m.id)" }
 
         for m in messages {
-            let k = key(m)
+            let k = m.identity
             if parent[k] == nil { parent[k] = k }
             for ref in m.parentKeys { union(k, ref) }
         }
@@ -151,7 +156,7 @@ public enum MessageThreads {
             let stripped = baseSubject(m.subject)
             let base = stripped.lowercased()
             guard !base.isEmpty else { continue }
-            let k = key(m)
+            let k = m.identity
             let isReply = m.subject.count != stripped.count
             let hasHeaders = !(m.references ?? []).isEmpty || m.inReplyTo != nil
             if let existing = bySubject[base], isReply && !hasHeaders {
@@ -161,7 +166,7 @@ public enum MessageThreads {
             }
         }
         var groups: [String: [MessageSummary]] = [:]
-        for m in messages { groups[find(key(m)), default: []].append(m) }
+        for m in messages { groups[find(m.identity), default: []].append(m) }
         return groups.map { root, list in
             MessageThread(id: root, messages: list.sorted(by: inConversationOrder))
         }

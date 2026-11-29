@@ -19,15 +19,12 @@ public actor MailService {
 
     /// The password, or for OAuth accounts a current access token.
     func secret() async throws -> String {
-        if let tokenSource { return try await tokenSource() }
-        return password
+        try await tokenSource?() ?? password
     }
 
     /// Verifies IMAP and SMTP credentials (used by account setup). For OAuth accounts `password` is the access token.
     public static func verify(_ account: AccountSettings, password: String) async throws {
-        let imap = IMAPClient(endpoint: account.imap)
-        try await imap.connect(user: account.username, password: password, oauth: account.usesOAuth)
-        await imap.logout()
+        await (try await connectIMAP(account, password: password, tokenSource: nil)).logout()
         let smtp = SMTPClient(endpoint: account.smtp, heloName: heloName(account))
         try await smtp.connect(user: account.username, password: password, oauth: account.usesOAuth)
         await smtp.quit()
@@ -38,10 +35,16 @@ public actor MailService {
         account.domain.isEmpty ? "slyy-mail.local" : account.domain
     }
 
+    /// A logged-in IMAP connection: with the password, or for OAuth accounts a fresh access token.
+    static func connectIMAP(_ account: AccountSettings, password: String, tokenSource: (@Sendable () async throws -> String)?) async throws -> IMAPClient {
+        let c = IMAPClient(endpoint: account.imap)
+        try await c.connect(user: account.username, password: try await tokenSource?() ?? password, oauth: account.usesOAuth)
+        return c
+    }
+
     func imap() async throws -> IMAPClient {
         if let client, await client.isConnected { return client }
-        let c = IMAPClient(endpoint: account.imap)
-        try await c.connect(user: account.username, password: try await secret(), oauth: account.usesOAuth)
+        let c = try await Self.connectIMAP(account, password: password, tokenSource: tokenSource)
         client = c
         return c
     }
@@ -133,8 +136,7 @@ public actor MailService {
         for f in folders {
             if let r = try? await withIMAP({ try await $0.correspondence(folder: f, addresses: addresses, limit: perFolder) }) { all += r }
         }
-        var seen = Set<String>()
-        return all.sorted { $0.date > $1.date }.filter { seen.insert($0.threadKey ?? "\($0.folder)|\($0.uid)").inserted }
+        return MessageThreads.unique(all.sorted { $0.date > $1.date })
     }
 
     /// Full message; served from cache when present. Marks it as read on the server.
@@ -198,9 +200,7 @@ public actor MailService {
                 all += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: more) }) ?? []
             }
         }
-        var seen = Set<String>()
-        let unique = all.filter { m in seen.insert(m.threadKey ?? m.id).inserted }
-        let thread = MessageThreads.group(unique).first { t in t.messages.contains { $0.id == s.id || ($0.threadKey != nil && $0.threadKey == s.threadKey) } }
+        let thread = MessageThreads.group(MessageThreads.unique(all)).first { t in t.messages.contains { $0.id == s.id || ($0.threadKey != nil && $0.threadKey == s.threadKey) } }
         return thread?.messages ?? [s]
     }
 
@@ -377,25 +377,26 @@ public actor MailWatcher {
         task = Task { [account, password, tokenSource, backoffUnit] in
             var backoff: UInt64 = 2
             while !Task.isCancelled {
-                let c = IMAPClient(endpoint: account.imap)
+                // nil until logged in: a failed connect has already closed its connection.
+                var c: IMAPClient?
                 do {
-                    let secret = try await tokenSource?() ?? password
-                    try await c.connect(user: account.username, password: secret, oauth: account.usesOAuth)
-                    self.setClient(c)
+                    let client = try await MailService.connectIMAP(account, password: password, tokenSource: tokenSource)
+                    c = client
+                    self.setClient(client)
                     backoff = 2
                     while !Task.isCancelled {
-                        let r = try await c.idle(folder: folder, timeout: 25 * 60)
+                        let r = try await client.idle(folder: folder, timeout: 25 * 60)
                         if r == .changed { await onChange() }
                     }
-                    await c.logout()
+                    await client.logout()
                 } catch IMAPError.authenticationFailed {
-                    await c.logout()
+                    await c?.logout()
                     await onLoginRejected?()
                     return
                 } catch {
                     // Every failed iteration (transport error, NO/BAD on SELECT or IDLE, cancellation) must
                     // release its connection before retrying, or each retry leaks a logged-in connection.
-                    await c.logout()
+                    await c?.logout()
                     try? await Task.sleep(nanoseconds: backoff * backoffUnit)
                     backoff = min(backoff * 2, 300)
                 }

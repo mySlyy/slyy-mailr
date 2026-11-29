@@ -7,13 +7,19 @@ public struct RenderedMessage: Sendable {
     public let html: String
     /// The invite / reply / cancellation carried in a text/calendar part, with its iTIP method ("PUBLISH" when none).
     public let invite: (event: CalendarEvent, method: String)?
+    /// Every text/calendar part with its iTIP method, so the app can act on REPLY/CANCEL without parsing again.
+    public let calendarParts: [(ics: String, method: String?)]
     public let hasRemoteContent: Bool
     /// Real attachments (`ParsedMessage.files`).
     public let files: [Attachment]
 
     public init(_ m: ParsedMessage) {
         html = m.htmlBody.map { InlineImages.resolve($0, attachments: m.attachments) } ?? HTMLText.fromPlain(m.textBody ?? "")
-        invite = Self.invite(in: m)
+        let reads = m.calendarParts.map { (ics: $0, read: ICalendarReader.read($0)) }
+        calendarParts = reads.map { ($0.ics, $0.read.method) }
+        invite = reads.lazy.compactMap { p in
+            (p.read.events.first { $0.recurrenceID == nil } ?? p.read.events.first).map { ($0, p.read.method ?? "PUBLISH") }
+        }.first
         hasRemoteContent = Self.hasRemoteContent(m)
         files = m.files
     }
@@ -21,15 +27,5 @@ public struct RenderedMessage: Sendable {
     static func hasRemoteContent(_ m: ParsedMessage) -> Bool {
         guard let html = m.htmlBody?.lowercased() else { return false }
         return html.contains("src=\"http") || html.contains("src='http") || html.contains("url(http") || html.contains("background=\"http")
-    }
-
-    static func invite(in m: ParsedMessage) -> (event: CalendarEvent, method: String)? {
-        for part in m.calendarParts {
-            let r = ICalendarReader.read(part)
-            if let e = r.events.first(where: { $0.recurrenceID == nil }) ?? r.events.first {
-                return (e, r.method ?? "PUBLISH")
-            }
-        }
-        return nil
     }
 }
