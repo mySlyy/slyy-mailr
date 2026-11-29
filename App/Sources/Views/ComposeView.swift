@@ -166,6 +166,7 @@ struct ComposeView: View {
         }
         #if os(iOS)
         .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
+        .onChange(of: draft.body) { if previewing { previewHTML = draft.html } } // Haven may rewrite the text while previewing
         .onChange(of: photoItems) { _, items in
             guard !items.isEmpty else { return }
             photoItems = []
