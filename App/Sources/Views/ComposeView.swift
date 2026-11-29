@@ -409,10 +409,11 @@ struct ComposeView: View {
     func switchIdentity(to id: SenderIdentity) {
         let oldSig = currentIdentity.map { model.signature(for: $0) } ?? ""
         let newSig = model.signature(for: id)
-        if !oldSig.isEmpty, draft.body.contains("-- \n" + oldSig) {
-            draft.body = draft.body.replacingOccurrences(of: "-- \n" + oldSig, with: newSig.isEmpty ? "" : "-- \n" + newSig)
-        } else if oldSig.isEmpty, !newSig.isEmpty, !draft.body.contains("-- \n") {
-            draft.body += "\n\n-- \n" + newSig
+        let delimiter = ComposeDraft.signatureDelimiter
+        if !oldSig.isEmpty, draft.body.contains(delimiter + oldSig) {
+            draft.body = draft.body.replacingOccurrences(of: delimiter + oldSig, with: newSig.isEmpty ? "" : delimiter + newSig)
+        } else if oldSig.isEmpty, !newSig.isEmpty, !draft.body.contains(delimiter) {
+            draft.body += ComposeDraft.signatureBlock(newSig)
         }
         draft.from = id
     }

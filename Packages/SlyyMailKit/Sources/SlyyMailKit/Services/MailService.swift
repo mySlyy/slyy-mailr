@@ -172,9 +172,14 @@ public actor MailService {
     }
 
     public func setFlag(_ flag: String, on: Bool, for messages: [MessageSummary]) async throws {
+        try await setFlags(add: on ? [flag] : [], remove: on ? [] : [flag], for: messages)
+    }
+
+    /// Adds and removes flags in one go per folder (e.g. $NotJunk instead of $Junk).
+    public func setFlags(add: [String] = [], remove: [String] = [], for messages: [MessageSummary]) async throws {
         for (folder, group) in Dictionary(grouping: messages, by: \.folder) {
             let uids = group.map(\.uid)
-            try await withIMAP { try await $0.setFlags(folder: folder, uids: uids, add: on ? [flag] : [], remove: on ? [] : [flag]) }
+            try await withIMAP { try await $0.setFlags(folder: folder, uids: uids, add: add, remove: remove) }
         }
     }
 

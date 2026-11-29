@@ -98,10 +98,16 @@ struct ComposeDraft: Identifiable, Codable {
 
     var isEmpty: Bool { to.isEmpty && cc.isEmpty && subject.isEmpty && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachments.isEmpty && videoURL == nil && meeting == nil }
 
+    /// The signature as it goes below my text ("-- " line, then the signature); empty without one.
+    static func signatureBlock(_ signature: String) -> String {
+        signature.isEmpty ? "" : "\n\n" + signatureDelimiter + signature
+    }
+    static let signatureDelimiter = "-- \n"
+
     /// What the user can change, without the signature block: equal keys mean nothing was written.
     func contentKey(signature: String) -> String {
         var text = body
-        if !signature.isEmpty { text = text.replacingOccurrences(of: "-- \n" + signature, with: "") }
+        if !signature.isEmpty { text = text.replacingOccurrences(of: Self.signatureDelimiter + signature, with: "") }
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return [to, cc, bcc, subject, text, attachments.map(\.filename).joined(separator: "/"), videoURL?.absoluteString ?? "", meeting.map(Self.meetingKey) ?? ""].joined(separator: "\u{1F}")
     }
@@ -133,7 +139,7 @@ struct ComposeDraft: Identifiable, Codable {
         to = m.to.map(\.headerValue).joined(separator: ", ")
         cc = m.cc.map(\.headerValue).joined(separator: ", ")
         subject = m.subject
-        let sig = signature.isEmpty ? "" : "\n\n-- \n" + signature
+        let sig = Self.signatureBlock(signature)
         if m.inReplyTo != nil {
             // Reply: my text above (editable, blue if enabled), the quote separately below.
             body = sig.isEmpty ? "\n" : sig
@@ -250,24 +256,35 @@ final class AppModel {
         guard let mail, let inbox = inboxFolder else { return }
         let junk = list.filter(isInJunk)
         guard !junk.isEmpty else { return }
-        for m in junk { for a in m.from { notJunkSenders.insert(a.address.lowercased()) } }
-        try? await mail.setFlag("$Junk", on: false, for: junk)
-        try? await mail.setFlag("$NotJunk", on: true, for: junk)
+        notJunkSenders.formUnion(junk.flatMap { Self.senderKeys($0) })
+        await markNotJunk(junk, mail: mail)
         await move(junk, to: inbox)
     }
 
+    /// A message's sender addresses as `notJunkSenders` keeps them (lower-cased).
+    private static func senderKeys(_ m: MessageSummary) -> [String] { m.from.map { $0.address.lowercased() } }
+
+    /// Tells the server the mail is not junk: $NotJunk instead of $Junk, in one go per folder.
+    private func markNotJunk(_ list: [MessageSummary], mail: MailService) async {
+        try? await mail.setFlags(add: ["$NotJunk"], remove: ["$Junk"], for: list)
+    }
+
+    /// The Junk folder as last checked by rescueFromJunk: Junk is fetched again only when its counts changed.
+    @ObservationIgnored private var junkChecked: IMAPFolder?
+
     /// Mail from "Not Junk" senders that landed in Junk again goes to the Inbox (checked with new mail and on refresh).
     func rescueFromJunk() async {
-        guard let mail, !notJunkSenders.isEmpty, let junk = junkFolder, let inbox = inboxFolder,
+        guard let mail, !notJunkSenders.isEmpty, let junk = junkFolder, let inbox = inboxFolder, junk != junkChecked,
               let r = try? await mail.messages(in: junk.serverPath, page: 0) else { return }
-        let back = r.messages.filter { $0.from.contains { notJunkSenders.contains($0.address.lowercased()) } }
+        junkChecked = junk
+        let back = r.messages.filter { m in Self.senderKeys(m).contains { notJunkSenders.contains($0) } }
         guard !back.isEmpty else { return }
-        try? await mail.setFlag("$Junk", on: false, for: back)
-        try? await mail.setFlag("$NotJunk", on: true, for: back)
+        await markNotJunk(back, mail: mail)
         guard (try? await mail.move(back, to: inbox.serverPath)) != nil else { return }
         if currentFolder == junk.serverPath { removeLocally(back) }
         if currentFolder == inbox.serverPath, !isSearchActive { await loadMessages(reset: true) }
         try? await reloadFolders()
+        junkChecked = junkFolder // what is left in Junk was just checked
     }
 
     func loadsImages(from m: ParsedMessage) -> Bool {
@@ -549,6 +566,8 @@ final class AppModel {
         hiddenLoaded = 0
         countAdjust = [:]
         companions = []
+        companionsSentTotal = nil
+        junkChecked = nil
         selectedMessageIDs = []
         openSummary = nil
         openMessage = nil
@@ -619,7 +638,7 @@ final class AppModel {
             } else if sidebarSelection == .contacts {
                 await loadContacts(force: true)
             } else {
-                await loadMessages(reset: true)
+                await loadMessages(reset: true, releaseSnoozes: false) // released above
             }
         } catch {
             report(error)
@@ -628,11 +647,13 @@ final class AppModel {
 
     func mailChanged() async {
         guard let mail else { return }
-        try? await reloadFolders()
+        let inboxBefore = inboxFolder
+        let reloaded = (try? await reloadFolders()) != nil
         await rescueFromJunk()
         if currentFolder == "INBOX" && !isSearchActive {
             await loadMessages(reset: true)
-        } else if let a = account, let r = try? await mail.messages(in: "INBOX", page: 0) {
+        } else if !reloaded || inboxFolder != inboxBefore, // only when the Inbox's counts changed (new mail)
+                  let a = account, let r = try? await mail.messages(in: "INBOX", page: 0) {
             await MailNotifier.process(inbox: r.messages, account: a.id)
         }
     }
@@ -753,7 +774,8 @@ final class AppModel {
         }
     }
 
-    func loadMessages(reset: Bool) async {
+    /// `releaseSnoozes: false` when the caller released due snoozes just before.
+    func loadMessages(reset: Bool, releaseSnoozes: Bool = true) async {
         guard let mail, let folder = currentFolder else { return }
         // While search results are shown, a refresh (push, Fetch mail, a due snooze) searches again.
         if activeSearch != nil {
@@ -772,7 +794,7 @@ final class AppModel {
         }
         if reset {
             page = 0
-            _ = await releaseDueSnoozes()
+            if releaseSnoozes { _ = await releaseDueSnoozes() }
         }
         do {
             let r = try await mail.messages(in: folder, page: page)
@@ -798,13 +820,21 @@ final class AppModel {
     }
 
     private func loadCompanions(for folder: String) async {
-        guard let mail, threaded else { companions = []; return }
         let use = folders.first { $0.serverPath == folder }?.specialUse
-        guard use != .sent, use != .drafts, let sent = folders.first(where: { $0.specialUse == .sent }) else { companions = []; return }
+        guard let mail, threaded, use != .sent, use != .drafts, let sent = folders.first(where: { $0.specialUse == .sent }) else {
+            companions = []
+            companionsSentTotal = nil
+            return
+        }
+        guard sent.total != companionsSentTotal else { return } // Sent unchanged: the companions are current
         if let r = try? await mail.messages(in: sent.serverPath, page: 0), folder == currentFolder {
             companions = listable(r.messages)
+            companionsSentTotal = sent.total
         }
     }
+
+    /// Sent's message count when `companions` was loaded; nil = load them again (also after sending).
+    @ObservationIgnored private var companionsSentTotal: Int?
 
     var canLoadMore: Bool { !isSearchActive && !unreadOnly && messages.count < totalMessages }
 
@@ -974,9 +1004,7 @@ final class AppModel {
     /// The best date suggestion for a message, loading its text (without marking it read) when not shown yet.
     func dateSuggestion(for s: MessageSummary) async -> DateMention? {
         if let known = mentionCache[s.id] { return known.first }
-        var loaded = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil)
-        if loaded == nil { loaded = await parsedMessage(s) }
-        guard let p = loaded else { return nil }
+        guard let p = try? await loadBody(s, markSeen: false) else { return nil }
         return dateMentions(for: s, parsed: p).first
     }
 
@@ -1055,12 +1083,9 @@ final class AppModel {
         isLoadingMessage = true
         defer { isLoadingMessage = false }
         do {
-            let m = try await mail.message(s)
-            guard openSummary?.id == s.id else { return }
+            guard let m = try await loadBody(s), openSummary?.id == s.id else { return }
             openMessage = m
-            conversationBodies[s.id] = m
             expandedMessages.insert(s.id)
-            if !s.isSeen { setLocalFlag("\\Seen", on: true, ids: [s.id]) }
             if threaded && !sameConversation {
                 Task {
                     let convo = (try? await mail.conversation(of: s)) ?? [s]
@@ -1100,12 +1125,8 @@ final class AppModel {
     func unfold(_ m: MessageSummary, focusing: Bool = true) async {
         expandedMessages.insert(m.id)
         if focusing { focus(m) }
-        guard conversationBodies[m.id] == nil, let mail else { return }
         do {
-            let parsed = try await mail.message(m)
-            conversationBodies[m.id] = parsed
-            if openSummary?.id == m.id { openMessage = parsed }
-            if !m.isSeen { setLocalFlag("\\Seen", on: true, ids: [m.id]) }
+            if let parsed = try await loadBody(m), openSummary?.id == m.id { openMessage = parsed }
         } catch { report(error) }
     }
 
@@ -1140,18 +1161,23 @@ final class AppModel {
 
     /// The body of one message, loaded (and kept) if it is not shown yet, e.g. a folded section.
     func body(of s: MessageSummary) async -> ParsedMessage? {
-        if let p = conversationBodies[s.id] { return p }
-        if openSummary?.id == s.id, let p = openMessage { return p }
-        guard let mail else { return nil }
-        do {
-            let p = try await mail.message(s)
-            conversationBodies[s.id] = p
-            if !s.isSeen { setLocalFlag("\\Seen", on: true, ids: [s.id]) }
-            return p
-        } catch {
+        do { return try await loadBody(s) } catch {
             report(error)
             return nil
         }
+    }
+
+    /// A message's body: the one already shown or kept for the conversation, else loaded from the server.
+    /// `markSeen`: loaded as read (on the server and in the list) and kept for the conversation; without it
+    /// nothing is marked or kept, so opening it later still marks it read.
+    private func loadBody(_ s: MessageSummary, markSeen: Bool = true) async throws -> ParsedMessage? {
+        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
+        guard let mail else { return nil }
+        let p = try await mail.message(s, markSeen: markSeen)
+        guard markSeen else { return p }
+        conversationBodies[s.id] = p
+        if !s.isSeen { setLocalFlag("\\Seen", on: true, ids: [s.id]) }
+        return p
     }
 
     func toggleThread(_ id: String) {
@@ -1415,8 +1441,7 @@ final class AppModel {
         var d = ComposeDraft()
         let id = a.defaultIdentity
         d.from = id
-        let sig = signature(for: id)
-        if !sig.isEmpty { d.body = "\n\n-- \n" + sig }
+        d.body = ComposeDraft.signatureBlock(signature(for: id))
         return d
     }
 
@@ -1475,6 +1500,7 @@ final class AppModel {
         }
         do {
             try await mail.send(msg, replacingDraft: draft.draftUID)
+            companionsSentTotal = nil // the copy in Sent joins its conversation at the next list load
             if let meeting = draft.meeting { savedMeetings[meeting.uid] = nil }
             contacts.add(msg.to + msg.cc + msg.bcc)
             if let original = openSummary, draft.inReplyTo != nil, draft.inReplyTo == openMessage?.messageID {
@@ -1681,7 +1707,8 @@ final class AppModel {
     /// New room + mail with the link to the given people (e.g. "Call" on a message).
     func call(_ people: [EmailAddress]) {
         let url = newMeetingURL()
-        var d = ComposeDraft()
+        // From the default sender with its signature, like any new mail.
+        var d = account.map { newDraft($0) } ?? ComposeDraft()
         d.to = people.map(\.headerValue).joined(separator: ", ")
         d.subject = String(localized: "Video call now")
         d.videoURL = url

@@ -142,6 +142,31 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(m.composeDraft?.body.hasPrefix("Hallo") == true)
     }
 
+    func testVideoCallMailStartsLikeANewMail() throws {
+        let m = AppModel.sample()
+        var a = try XCTUnwrap(m.account)
+        a.defaultSender = "info@slyy.ai"
+        m.setSampleAccount(a)
+        m.call([EmailAddress(name: "Bob", address: "bob@x.de")])
+        XCTAssertEqual(m.composeDraft?.from?.email, "info@slyy.ai", "the default sender, as for a new mail")
+        XCTAssertEqual(m.composeDraft?.body, "\n\n-- \nSlyy · info@slyy.ai", "with its signature")
+        XCTAssertEqual(m.composeDraft?.to, "Bob <bob@x.de>")
+        XCTAssertNotNil(m.composeDraft?.videoURL)
+        XCTAssertEqual(ComposeDraft.signatureBlock(""), "")
+        XCTAssertEqual(ComposeDraft.signatureBlock("Anna"), "\n\n-- \nAnna")
+    }
+
+    func testBodiesComeFromTheShownConversationWithoutServer() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first)
+        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nBitte bis 3.12.2030 antworten.\r\n".utf8))
+        m.showForTesting(s, message: p, conversation: [s])
+        let shown = await m.body(of: s)
+        XCTAssertEqual(shown?.subject, "Termin", "the open message's body, no server needed")
+        let suggestion = await m.dateSuggestion(for: s)
+        XCTAssertEqual(suggestion, DateMentions.find(in: p.textBody ?? "", sentAt: s.date).first, "found in the shown body")
+    }
+
     func testRepliesAreBlueAndQuoteIsNot() throws {
         let m = AppModel.sample()
         m.blueReplies = true
