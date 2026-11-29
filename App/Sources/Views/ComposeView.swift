@@ -20,17 +20,6 @@ struct ComposeView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @State private var confirmClose = false
-    @State private var linkSheet = false
-    @State private var linkText = ""
-    @State private var linkURL = ""
-    #if os(macOS)
-    @State private var linkTarget: NSTextView?
-    @State private var linkRange = NSRange(location: NSNotFound, length: 0)
-    /// The last selection in my text (kept while a button or the popover takes the keyboard).
-    @State private var bodySelection: (view: NSTextView, range: NSRange)?
-    #endif
-    /// Text was selected: the popover asks only for the address (the selection is the link's text).
-    @State private var linkOnSelection = false
     @State private var editingMeeting = false
     /// Why Send failed, shown on this sheet / window (not on the main window behind it).
     @State private var sendError: String?
@@ -93,13 +82,6 @@ struct ComposeView: View {
                     // With a quote: only as tall as my text (it grows while I write), the quote gets the rest.
                     .frame(minHeight: draft.quoted.isEmpty ? 120 : bodyHeight, maxHeight: draft.quoted.isEmpty ? .infinity : bodyHeight)
                     .layoutPriority(draft.quoted.isEmpty ? 1 : 0)
-                    #if os(macOS)
-                    // Remember the selection in my text, so ⌘K (or the link button) links it even if the keyboard moved.
-                    .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { n in
-                        guard focus == .body, let tv = n.object as? NSTextView, tv.isEditable, !tv.isFieldEditor else { return }
-                        bodySelection = (tv, tv.selectedRange())
-                    }
-                    #endif
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
                         .font(Slyy.font(14))
@@ -242,54 +224,18 @@ struct ComposeView: View {
         }
     }
 
-    /// ⌘K: insert a link at the cursor (replacing the selected text, which becomes the link's text).
-    var linkButton: some View {
-        IconOutlineButton(icon: "link", label: "Insert link", tooltip: "Insert link (⌘K)", shortcut: KeyboardShortcut("k", modifiers: .command)) { startLink() }
-            .popover(isPresented: $linkSheet, arrowEdge: .bottom) {
-                LinkPrompt(text: $linkText, url: $linkURL, onSelection: linkOnSelection, onInsert: insertLink, onCancel: { linkSheet = false })
-            }
-    }
-
-    /// ⌘K. Words selected in my text become the link: with a web address on the clipboard at once,
-    /// else a small popover asks only for the address. Nothing selected: text and address are asked.
-    func startLink() {
-        linkText = ""
-        linkURL = ""
-        linkOnSelection = false
+    /// ⌘K (Mac): the selected words become a Markdown link, [words](address). The address comes from the
+    /// clipboard when it holds one; otherwise the cursor lands in the brackets to type it.
+    func markLink() {
         #if os(macOS)
-        if let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor {
-            linkTarget = tv
-            linkRange = tv.selectedRange()
-        } else if let sel = bodySelection, sel.view.window != nil {
-            linkTarget = sel.view
-            linkRange = sel.range
-        } else {
-            linkTarget = nil
-        }
-        if let tv = linkTarget, linkRange.location != NSNotFound, linkRange.length > 0, NSMaxRange(linkRange) <= (tv.string as NSString).length {
-            linkText = (tv.string as NSString).substring(with: linkRange)
-            linkOnSelection = !linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        if let clip = NSPasteboard.general.string(forType: .string), let u = LinkMarkup.normalizedURL(clip), clip.contains(".") {
-            linkURL = u
-            if linkOnSelection { insertLink(); return }
-        }
+        guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor else { return }
+        let r = tv.selectedRange(), words = (tv.string as NSString).substring(with: r)
+        let clip = NSPasteboard.general.string(forType: .string).flatMap { $0.contains(".") ? LinkMarkup.normalizedURL($0) : nil }
+        let markup = "[\(words)](\(clip ?? ""))"
+        tv.insertText(markup, replacementRange: r)
+        let at = clip == nil ? markup.utf16.count - 1 : (words.isEmpty ? 1 : markup.utf16.count)
+        tv.setSelectedRange(NSRange(location: r.location + at, length: 0))
         #endif
-        linkSheet = true
-    }
-
-    func insertLink() {
-        guard let url = LinkMarkup.normalizedURL(linkURL) else { return }
-        let markup = LinkMarkup.make(text: linkText, url: url)
-        linkSheet = false
-        #if os(macOS)
-        if let tv = linkTarget, linkRange.location != NSNotFound, NSMaxRange(linkRange) <= (tv.string as NSString).length {
-            tv.window?.makeFirstResponder(tv)
-            tv.insertText(markup, replacementRange: linkRange)
-            return
-        }
-        #endif
-        draft.body = draft.body.hasSuffix("\n") || draft.body.isEmpty ? draft.body + markup : draft.body + " " + markup
     }
 
     @ViewBuilder var attachButton: some View {
@@ -319,7 +265,9 @@ struct ComposeView: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity)
             attachButton
-            linkButton
+                #if os(macOS)
+                .background(hiddenShortcut("Insert link", KeyboardShortcut("k", modifiers: .command)) { markLink() })
+                #endif
             if let booking = model.account?.bookingURL, !booking.isEmpty { bookingButton(booking) }
             IconOutlineButton(icon: SlyyIcon.video, label: "Add video link") { addVideo() }
                 .disabled(draft.videoURL != nil || draft.meeting?.videoURL != nil)
@@ -1089,43 +1037,3 @@ struct CameraPicker: UIViewControllerRepresentable {
 }
 #endif
 
-/// The ⌘K prompt: the link's text and address. Return inserts, Esc cancels.
-struct LinkPrompt: View {
-    @Binding var text: String
-    @Binding var url: String
-    /// The selected words are the text: only the address is asked.
-    var onSelection = false
-    var onInsert: () -> Void
-    var onCancel: () -> Void
-    @FocusState private var focus: Int?
-
-    var valid: Bool { LinkMarkup.normalizedURL(url) != nil }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if onSelection {
-                Text("Link “\(text.count > 40 ? String(text.prefix(40)) + "…" : text)” to").font(Slyy.font(14, .semibold)).lineLimit(2)
-            } else {
-                Text("Insert link").font(Slyy.font(14, .semibold))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Text").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                    TextField("", text: $text).textFieldStyle(SlyyFieldStyle(padding: 6)).focused($focus, equals: 0)
-                }
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                if !onSelection { Text("Link").font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
-                TextField("https://…", text: $url).textFieldStyle(SlyyFieldStyle(padding: 6)).font(Slyy.mono(12)).focused($focus, equals: 1)
-                    .onSubmit { if valid { onInsert() } }
-            }
-            HStack {
-                Spacer()
-                Button("Cancel", action: onCancel).buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
-                Button("Insert", action: onInsert).buttonStyle(.slyyPrimary(height: 32)).keyboardShortcut(.defaultAction).disabled(!valid)
-            }
-        }
-        .padding(14)
-        .frame(width: 340)
-        .background(Color.white)
-        .onAppear { focus = onSelection || url.isEmpty ? 1 : 0 }
-    }
-}
