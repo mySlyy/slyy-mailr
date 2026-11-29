@@ -123,6 +123,7 @@ new_items = '''
   [182, "read", "Trash icon in reader and conversation window", "", D, B],
   [183, "cal", "Merged calendars and contacts across accounts, tagged and filterable by account", "Per-account switch in the Calendar sidebar, All \u00b7 account filter in Contacts, account stripe on events; writes go to the record\u2019s account.", D, B],
   [184, "q", "Account switch: folders and Drafts/unread counts stay with their account; safer delayed send (CRIE check 2 highs)", "Results that arrive after a switch are dropped; waiting mails journalled, one Stop send each; replies flagged by Message-ID.", D, B],
+  [185, "q", "CRIE check 2 medium findings fixed (CR53\u2013CR64)", "One read rule per window, one attachment rule, cleaned \u2318K labels, shared vCard/iCal line writer, address-book load race, draft alias, one mail text size.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js

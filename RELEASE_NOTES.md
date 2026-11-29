@@ -1,6 +1,10 @@
-Slyy Mailr 0.12.4 — fixes after switching accounts, safer delayed send
+Slyy Mailr 0.12.5 — fixes from code check 2
 
-- Switching accounts no longer loses the mail folders (seen after using the Calendar) and no longer mixes up the Drafts and unread numbers of the two accounts.
-- Delayed send: a mail waiting to go out survives quitting the app; if sending fails it is kept in Drafts or reopened, never lost. Every waiting mail has its own "Stop send", also on iPhone.
-- A reply is marked as answered even when the reader has moved on to another mail.
-- Fixes from code check 2: writer, folder counts and the next message after a delete.
+- Read status: the reader keeps its 10-second rule; the conversation and single-message windows mark their mails read in one step when opened.
+- Forward includes inline files that were left out before; reader and forward agree on what is an attachment.
+- ⌘K: selected text with "]" or line breaks gives a working link.
+- Add to address book no longer creates duplicates or loses the new contact.
+- A draft reopened from Drafts keeps the sender address it was written from.
+- Contact correspondence is remembered per contact; on iPhone a tap opens the mail.
+- Writer: Esc handled in one place; one 14 pt text size in writer and preview; preview follows Ask Haven edits.
+- Contacts saved to the server are written to the vCard standard (long lines folded).
