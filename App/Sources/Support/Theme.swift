@@ -120,17 +120,19 @@ struct SlyyOutlineButtonStyle: ButtonStyle {
     var fullWidth = false
     var height: CGFloat = 34
     var selected = false
+    /// Red text and border: Delete, Discard.
+    var danger = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .font(Slyy.font(14, selected ? .semibold : .regular))
-            .foregroundStyle(selected ? Color.white : Slyy.ink)
+            .foregroundStyle(selected ? Color.white : (danger ? Slyy.danger : Slyy.ink))
             .padding(.horizontal, 12)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(selected ? Slyy.ink : (configuration.isPressed ? Slyy.panel : Color.white))
-            .overlay(Rectangle().stroke(selected ? Slyy.ink : (strong ? Slyy.lineStrong : Slyy.line), lineWidth: 1))
+            .overlay(Rectangle().stroke(selected ? Slyy.ink : danger ? Slyy.danger : (strong ? Slyy.lineStrong : Slyy.line), lineWidth: 1))
             .contentShape(Rectangle())
     }
 }
@@ -339,7 +341,6 @@ struct IconOutlineButton: View {
     let label: LocalizedStringKey
     var tooltip: LocalizedStringKey? = nil
     var size: CGFloat = 34
-    var shortcut: KeyboardShortcut? = nil
     let action: () -> Void
 
     /// The outlined icon alone (a Menu's label).
@@ -351,7 +352,6 @@ struct IconOutlineButton: View {
     var body: some View {
         Button(action: action) { Self.outline(icon, size: size) }
             .buttonStyle(.plain)
-            .keyboardShortcut(shortcut)
             .help(tooltip ?? label)
             .accessibilityLabel(label)
     }
