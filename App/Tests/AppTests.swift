@@ -353,6 +353,21 @@ final class AppLogicTests: XCTestCase {
         IMAPFolder(path: path, serverPath: path, name: path, delimiter: "/", flags: [], specialUse: use, unseen: unseen, total: unseen)
     }
 
+    /// After a delete the reader shows the next row of the list (the one below), else the one above.
+    func testDeleteMovesToTheNextRow() {
+        func msg(_ uid: UInt32, _ minutesAgo: Double) -> MessageSummary {
+            MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
+                           from: [], to: [], cc: [], subject: "Subject \(uid)", messageID: "<m\(uid)@x>", hasAttachments: false, isInvite: false)
+        }
+        let list = [msg(1, 1), msg(2, 2), msg(3, 3)] // newest first, as the list shows them
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: list)
+        m.sidebarSelection = .folder("INBOX")
+        XCTAssertEqual(m.nextAfterRemoving([list[1]])?.id, list[2].id, "the one below")
+        XCTAssertEqual(m.nextAfterRemoving([list[2]])?.id, list[1].id, "last row: the one above")
+        XCTAssertEqual(m.nextAfterRemoving([list[0], list[1]])?.id, list[2].id, "several: after the first removed")
+        XCTAssertNil(m.nextAfterRemoving(list), "nothing left")
+    }
+
     private func countsMessage(_ uid: UInt32, _ folder: String, seen: Bool = false) -> MessageSummary {
         MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [], to: [], cc: [],
                        subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)

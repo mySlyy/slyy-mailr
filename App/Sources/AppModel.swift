@@ -1068,7 +1068,8 @@ final class AppModel {
         searchMentionIDs = []
     }
 
-    func open(_ s: MessageSummary?) async {
+    /// `markSeen: false`: shown without marking it read (the message moved to after a delete stays unread).
+    func open(_ s: MessageSummary?, markSeen: Bool = true) async {
         guard let s, let mail else {
             openSummary = nil
             openMessage = nil
@@ -1090,7 +1091,7 @@ final class AppModel {
         isLoadingMessage = true
         defer { isLoadingMessage = false }
         do {
-            guard let m = try await loadBody(s), openSummary?.id == s.id else { return }
+            guard let m = try await loadBody(s, markSeen: markSeen), openSummary?.id == s.id else { return }
             openMessage = m
             expandedMessages.insert(s.id)
             if threaded && !sameConversation {
@@ -1099,7 +1100,7 @@ final class AppModel {
                     guard openSummary?.id == s.id else { return }
                     openConversation = convo
                     // Unread messages start unfolded, like the one just opened.
-                    for u in convo where !u.isSeen { await unfold(u, focusing: false) }
+                    if markSeen { for u in convo where !u.isSeen { await unfold(u, focusing: false) } }
                 }
             }
             contacts.add(m.from + m.to + m.cc)
@@ -1129,11 +1130,11 @@ final class AppModel {
         }
     }
 
-    func unfold(_ m: MessageSummary, focusing: Bool = true) async {
+    func unfold(_ m: MessageSummary, focusing: Bool = true, markSeen: Bool = true) async {
         expandedMessages.insert(m.id)
         if focusing { focus(m) }
         do {
-            if let parsed = try await loadBody(m), openSummary?.id == m.id { openMessage = parsed }
+            if let parsed = try await loadBody(m, markSeen: markSeen), openSummary?.id == m.id { openMessage = parsed }
         } catch { report(error) }
     }
 
@@ -1178,7 +1179,16 @@ final class AppModel {
     /// `markSeen`: loaded as read (on the server and in the list) and kept for the conversation; without it
     /// nothing is marked or kept, so opening it later still marks it read.
     private func loadBody(_ s: MessageSummary, markSeen: Bool = true) async throws -> ParsedMessage? {
-        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
+        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) {
+            // Shown earlier without being marked (after a delete): opening it now marks it read.
+            let cur = messages.first(where: { $0.id == s.id }) ?? s
+            if markSeen, !cur.isSeen {
+                conversationBodies[s.id] = p
+                setLocalFlag("\\Seen", on: true, ids: [s.id])
+                try? await mail?.setFlag("\\Seen", on: true, for: [cur])
+            }
+            return p
+        }
         guard let mail else { return nil }
         let p = try await mail.message(s, markSeen: markSeen)
         guard markSeen else { return p }
@@ -1242,6 +1252,20 @@ final class AppModel {
         do { try await mail.setFlag(flag, on: on, for: list) } catch { report(error) }
     }
 
+    /// The list row after the open (or first removed) one, else the one before it: what the reader shows next.
+    /// Conversations count as one row (their newest message in this folder).
+    func nextAfterRemoving(_ list: [MessageSummary]) -> MessageSummary? {
+        let gone = Set(list.map(\.id))
+        let anchor = openSummary.flatMap { s in gone.contains(s.id) ? s.id : nil } ?? list.first?.id
+        guard let anchor else { return nil }
+        let rows: [[MessageSummary]] = threaded ? threads.map(\.messages) : messages.map { [$0] }
+        guard let i = rows.firstIndex(where: { row in row.contains { $0.id == anchor } }) else { return nil }
+        func pick(_ row: [MessageSummary]) -> MessageSummary? {
+            row.filter { !gone.contains($0.id) && $0.folder == currentFolder }.max { $0.date < $1.date }
+        }
+        return rows[(i + 1)...].lazy.compactMap(pick).first ?? rows[..<i].reversed().lazy.compactMap(pick).first
+    }
+
     private func removeLocally(_ list: [MessageSummary]) {
         let ids = Set(list.map(\.id))
         messages.removeAll { ids.contains($0.id) }
@@ -1260,7 +1284,7 @@ final class AppModel {
                 openSummary = next
                 openMessage = conversationBodies[next.id]
                 if next.folder == currentFolder, selectedMessageIDs.isEmpty { selectedMessageIDs = [next.id] }
-                if openMessage == nil { Task { await unfold(next) } } else { expandedMessages.insert(next.id) }
+                if openMessage == nil { Task { await unfold(next, markSeen: false) } } else { expandedMessages.insert(next.id) }
             }
         } else if let s = openSummary, ids.contains(s.id) {
             openSummary = nil
@@ -1274,7 +1298,13 @@ final class AppModel {
         guard let mail, !list.isEmpty else { return }
         let trash = folders.first { $0.specialUse == .trash }?.serverPath
         let undoable = list.filter { $0.folder != trash && $0.messageID != nil }
+        let next = nextAfterRemoving(list)
         removeLocally(list)
+        // The reader moves on to the next message of the list, shown but left unread.
+        if openSummary == nil, let next {
+            selectedMessageIDs = [next.id]
+            Task { await open(next, markSeen: false) }
+        }
         do {
             try await mail.delete(list)
         } catch {
