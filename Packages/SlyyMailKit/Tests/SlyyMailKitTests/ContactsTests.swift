@@ -289,3 +289,32 @@ final class CardDAVIntegrationTests: XCTestCase {
         if let failure { throw failure }
     }
 }
+
+/// "Add to address book" from a mail's sender: the vCard written, and stored on the server.
+final class AddContactTests: XCTestCase {
+    func testVCardForAnAddress() throws {
+        let card = VCard.make(name: "Erni Silvan", email: "s.erni@siegrist-elektro.ch", uid: "u1")
+        let c = try XCTUnwrap(VCard.parseOne(card))
+        XCTAssertEqual(c.displayName, "Erni Silvan")
+        XCTAssertEqual(c.emails.map(\.value), ["s.erni@siegrist-elektro.ch"])
+        XCTAssertEqual(c.uid, "u1")
+        XCTAssertTrue(card.contains("N:Silvan;Erni;;;\r\n"))
+        let odd = try XCTUnwrap(VCard.parseOne(VCard.make(name: "Müller, Söhne; GmbH", email: "x@y.de", uid: "u2")))
+        XCTAssertEqual(odd.displayName, "Müller, Söhne; GmbH", "commas and semicolons escaped")
+        XCTAssertEqual(VCard.parseOne(VCard.make(name: "", email: "x@y.de", uid: "u3"))?.displayName, "x@y.de")
+    }
+
+    func testAddStoresTheContactOnTheServer() async throws {
+        let me = try TestAccount.local("r8@example.com")
+        let client = CardDAVClient(baseURL: try XCTUnwrap(URL(string: me.settings.caldavURL)), username: me.settings.username, password: me.password)
+        let book = try await client.makeAddressBook(name: me.tagged("add"))
+        defer { Task { try? await client.deleteAddressBook(book) } }
+        let service = ContactsService(account: me.settings, client: client)
+        let address = EmailAddress(name: "Erni Silvan", address: "s.erni.\(me.token.lowercased())@example.ch")
+        let added = try await service.add(address)
+        XCTAssertNotNil(added.href)
+        let onServer = try await service.contacts()
+        XCTAssertTrue(onServer.contains { c in c.emails.contains { $0.value == address.address } && c.displayName == "Erni Silvan" },
+                      "a fresh read from the server has it")
+    }
+}

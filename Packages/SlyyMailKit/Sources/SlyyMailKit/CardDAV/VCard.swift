@@ -26,6 +26,20 @@ public enum VCard {
     }
 
     /// All vCards in the text (a server answer has one, a .vcf export may have many).
+    /// A new vCard 3.0 for a mail address ("Add to address book"): FN, N (last word as family name), EMAIL.
+    public static func make(name: String, email: String, uid: String) -> String {
+        func esc(_ v: String) -> String {
+            v.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ",", with: "\\,")
+             .replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: "\n", with: "\\n")
+        }
+        let full = name.trimmingCharacters(in: .whitespaces).isEmpty ? email : name.trimmingCharacters(in: .whitespaces)
+        var words = full == email ? [] : full.split(separator: " ").map(String.init)
+        let family = words.popLast() ?? ""
+        return ["BEGIN:VCARD", "VERSION:3.0", "UID:\(uid)", "FN:\(esc(full))",
+                "N:\(esc(family));\(esc(words.joined(separator: " ")));;;", "EMAIL;TYPE=INTERNET:\(esc(email))", "END:VCARD", ""]
+            .joined(separator: "\r\n")
+    }
+
     public static func parse(_ text: String) -> [Contact] {
         var out: [Contact] = []
         var current: Contact?

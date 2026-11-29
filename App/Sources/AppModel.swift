@@ -1734,6 +1734,27 @@ final class AppModel {
         }
     }
 
+    /// Whether the address is already in an address book on the server (case ignored).
+    func isInAddressBook(_ address: String) -> Bool {
+        let a = address.lowercased()
+        return addressBookContacts.contains { c in c.emails.contains { $0.value.lowercased() == a } }
+    }
+
+    /// Adds a mail address as a new contact on the server (CardDAV); it shows in Contacts at once.
+    func addToAddressBook(_ address: EmailAddress) async {
+        guard let service = contactsService else { return }
+        await loadContacts(force: false)
+        guard !isInAddressBook(address.address) else { return }
+        do {
+            let c = try await service.add(address)
+            guard service === contactsService else { return }
+            addressBookContacts = Contact.sortedByName(addressBookContacts + [c])
+            contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
+        } catch {
+            report(error)
+        }
+    }
+
     /// Contacts matching the search field (name, organisation, emails, phones; case and accents ignored).
     var filteredContacts: [Contact] {
         let q = contactSearch.trimmingCharacters(in: .whitespaces)

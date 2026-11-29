@@ -176,6 +176,13 @@ struct MessageDetailView: View {
                         Button("Write to \(from.address)") { model.compose(.to(from)) }
                         Button("Video call") { model.call([from]) }
                         Button("Copy address") { model.copyToClipboard(from.address) }
+                        if model.hasCalendar {
+                            if model.isInAddressBook(from.address) {
+                                Button("In address book") {}.disabled(true)
+                            } else {
+                                Button("Add to address book") { Task { await model.addToAddressBook(from) } }
+                            }
+                        }
                     } label: {
                         (Text(from.name.isEmpty ? from.address : from.name).font(Slyy.font(14, .semibold)).foregroundStyle(Slyy.ink)
                          + Text(from.name.isEmpty ? "" : "  <\(from.address)>").font(Slyy.font(14)).foregroundStyle(Slyy.muted))
