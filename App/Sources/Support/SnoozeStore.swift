@@ -74,12 +74,12 @@ enum SnoozeStore {
         return list
     }
 
-    /// Takes the snoozes that are due out of the store and returns them.
-    static func takeDue(account: UUID, now: Date = Date(), store: UserDefaults = .standard) -> [SnoozeEntry] {
+    /// Takes the snoozes that are due out of the store; returns them and the ones left.
+    static func takeDue(account: UUID, now: Date = Date(), store: UserDefaults = .standard) -> (due: [SnoozeEntry], rest: [SnoozeEntry]) {
         let all = entries(account: account, store: store)
-        let due = all.filter { $0.until <= now }
-        if !due.isEmpty { save(all.filter { $0.until > now }, account: account, store: store) }
-        return due
+        let due = all.filter { $0.until <= now }, rest = all.filter { $0.until > now }
+        if !due.isEmpty { save(rest, account: account, store: store) }
+        return (due, rest)
     }
 
     // MARK: Reminders

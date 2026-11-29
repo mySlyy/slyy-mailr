@@ -136,8 +136,8 @@ struct ComposeDraft: Identifiable, Codable {
     init() {}
 
     init(_ m: OutgoingMessage, signature: String) {
-        to = m.to.map(\.headerValue).joined(separator: ", ")
-        cc = m.cc.map(\.headerValue).joined(separator: ", ")
+        to = Self.headerList(m.to)
+        cc = Self.headerList(m.cc)
         subject = m.subject
         let sig = Self.signatureBlock(signature)
         if m.inReplyTo != nil {
@@ -152,6 +152,9 @@ struct ComposeDraft: Identifiable, Codable {
         references = m.references
         showCcBcc = !m.cc.isEmpty
     }
+
+    /// Addresses as they go into the To or Cc field.
+    static func headerList(_ list: [EmailAddress]) -> String { list.map(\.headerValue).joined(separator: ", ") }
 }
 
 @MainActor
@@ -247,7 +250,7 @@ final class AppModel {
     }
 
     var junkFolder: IMAPFolder? { folders.first { $0.specialUse == .junk } }
-    var inboxFolder: IMAPFolder? { folders.first { $0.specialUse == .inbox } ?? folders.first { $0.serverPath.uppercased() == "INBOX" } }
+    var inboxFolder: IMAPFolder? { folders.first { $0.specialUse == .inbox } }
     func isInJunk(_ m: MessageSummary) -> Bool { junkFolder.map { m.folder == $0.serverPath } ?? false }
 
     /// "Not Junk": back to the Inbox, the sender trusted from now on, and the server told ($NotJunk instead of $Junk;
@@ -427,7 +430,7 @@ final class AppModel {
             Task { await folderVanished() }
             return
         }
-        errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        errorMessage = error.userText
     }
 
     /// A folder was renamed or deleted on the server (e.g. in webmail): reload the folder list; if the open folder
@@ -472,10 +475,7 @@ final class AppModel {
 
     func updateAccount(_ settings: AccountSettings, password: String?) async throws {
         let pw = password?.isEmpty == false ? password! : (Keychain.password(for: settings.id) ?? "")
-        try await MailService.verify(settings, password: pw)
-        try Keychain.setPassword(pw, for: settings.id)
-        persist([settings])
-        await activate(settings, password: pw)
+        try await addAccount(settings, password: pw)
     }
 
     /// Reopens mails that were being written when Mailr quit unexpectedly.
@@ -533,9 +533,12 @@ final class AppModel {
         persist([settings])
         account = settings
         // Invitations are answered as the invited alias: the calendar service needs the new addresses.
-        if let mail, let pw = Keychain.password(for: settings.id) {
-            calendarService = CalendarService(account: settings, password: pw, mail: mail)
-        }
+        if let pw = Keychain.password(for: settings.id) { startCalendarService(password: pw) }
+    }
+
+    /// The calendar service for the current account and its mail connection.
+    private func startCalendarService(password: String) {
+        if let account, let mail { calendarService = CalendarService(account: account, password: password, mail: mail) }
     }
 
     func removeAccount() async {
@@ -601,7 +604,7 @@ final class AppModel {
         account = a
         let m = MailService(account: a, password: password, cache: cache)
         mail = m
-        calendarService = CalendarService(account: a, password: password, mail: m)
+        startCalendarService(password: password)
         contactsService = ContactsService(account: a, password: password)
         resetSession()
         snoozes = SnoozeStore.entries(account: a.id)
@@ -840,7 +843,6 @@ final class AppModel {
 
     // MARK: Snooze
 
-    /// The list without snoozed messages.
     /// The list as shown: without snoozed messages, messages flagged \Deleted (left by clients that
     /// don't expunge) and second copies of one message (same Message-ID in the folder, e.g. old
     /// autosaved drafts); of the copies, the newest (highest UID) stays.
@@ -870,13 +872,18 @@ final class AppModel {
         return (max(0, f.total - a.total), max(0, f.unseen - a.unseen))
     }
 
+    /// A folder's number in the sidebar: Drafts counts its drafts; Sent, Trash and Archive show none; the rest their unread.
+    func sidebarCount(_ f: IMAPFolder) -> Int {
+        if f.specialUse == .drafts { return shownCounts(f).total }
+        return [.sent, .trash, .archive].contains(f.specialUse) ? 0 : shownCounts(f).unseen
+    }
+
     /// Folders with a number in the sidebar that were not opened yet: load their newest page once,
     /// quietly, so their number matches their list too (once per folder per launch).
     private func learnOtherFolderCounts() async {
         guard let mail else { return }
         for f in folders where f.isSelectable && countAdjust[f.serverPath] == nil && f.serverPath != currentFolder {
-            let relevant = f.specialUse == .drafts ? f.total > 0 : (f.unseen > 0 && ![.sent, .trash, .archive].contains(f.specialUse))
-            guard relevant, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
+            guard sidebarCount(f) > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
             learnCounts(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
         }
         updateBadge()
@@ -953,8 +960,8 @@ final class AppModel {
     @discardableResult
     func releaseDueSnoozes(refetchFolders: Bool = true) async -> Bool {
         guard let a = account, snoozes.contains(where: { $0.until <= Date() }) else { return false }
-        let due = SnoozeStore.takeDue(account: a.id)
-        snoozes = SnoozeStore.entries(account: a.id)
+        let (due, rest) = SnoozeStore.takeDue(account: a.id)
+        snoozes = rest
         guard !due.isEmpty else { return false }
         if let mail {
             try? await mail.setFlag("\\Seen", on: false, for: due.map(\.summary))
@@ -1363,7 +1370,7 @@ final class AppModel {
     }
 
     /// The Inbox's unread number as its list and the sidebar show it: the Dock, app and tab badge.
-    var inboxUnread: Int { folders.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0 }
+    var inboxUnread: Int { inboxFolder.map { shownCounts($0).unseen } ?? 0 }
 
     private func updateBadge() {
         setBadge(inboxUnread)
@@ -1419,8 +1426,8 @@ final class AppModel {
                 do {
                     let m = try await mail.message(s, markSeen: false)
                     var d = ComposeDraft()
-                    d.to = m.to.map(\.headerValue).joined(separator: ", ")
-                    d.cc = m.cc.map(\.headerValue).joined(separator: ", ")
+                    d.to = ComposeDraft.headerList(m.to)
+                    d.cc = ComposeDraft.headerList(m.cc)
                     d.subject = m.subject
                     d.body = m.textBody ?? m.htmlBody.map(HTMLText.toPlain) ?? ""
                     d.meeting = DraftExtras.meeting(in: m.headers)
@@ -1430,17 +1437,14 @@ final class AppModel {
                     }
                     d.attachments = m.attachments.map { OutgoingAttachment(filename: $0.filename, mimeType: $0.mimeType, data: $0.data) }
                     d.showCcBcc = !m.cc.isEmpty
+                    d.inReplyTo = m.inReplyTo
+                    d.references = m.references
                     if asDraft {
-                        d.inReplyTo = m.inReplyTo
-                        d.references = m.references
                         d.draftUID = s.uid
                         d.messageID = m.messageID
                     } else {
                         // A new message: new Message-ID, no draft to replace; from my address it was sent from, if any.
-                        let ids = a.identities
-                        d.from = m.from.first.flatMap { f in ids.first { $0.email.caseInsensitiveCompare(f.address) == .orderedSame } } ?? a.defaultIdentity
-                        d.inReplyTo = m.inReplyTo
-                        d.references = m.references
+                        d.from = m.from.first.flatMap { f in a.identities.first { $0.email.caseInsensitiveCompare(f.address) == .orderedSame } } ?? a.defaultIdentity
                     }
                     present(d)
                 } catch { report(error) }
@@ -1448,7 +1452,6 @@ final class AppModel {
         }
     }
 
-    /// The signature for an identity (its own, else the account's).
     /// A new mail from the default sender, with that address's signature.
     private func newDraft(_ a: AccountSettings) -> ComposeDraft {
         var d = ComposeDraft()
@@ -1458,6 +1461,7 @@ final class AppModel {
         return d
     }
 
+    /// The signature for an identity (its own, else the account's).
     func signature(for id: SenderIdentity) -> String {
         id.signature.isEmpty ? (account?.signature ?? "") : id.signature
     }
@@ -1478,7 +1482,6 @@ final class AppModel {
             if let onError { onError(text) } else { errorMessage = text }
             return false
         }
-        func describe(_ error: Error) -> String { (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
         var msg = draft.message(from: a.address)
         if draft.meeting != nil, (msg.to + msg.cc).isEmpty {
             return fail(String(localized: "Add the people you are inviting under To or Cc."))
@@ -1508,7 +1511,7 @@ final class AppModel {
                 msg = msg.invitation(for: saved)
                 loadedRange = nil
             } catch {
-                return fail(String(localized: "The meeting could not be saved in your calendar, so the mail was not sent.") + "\n\n" + describe(error))
+                return fail(String(localized: "The meeting could not be saved in your calendar, so the mail was not sent.") + "\n\n" + error.userText)
             }
         }
         do {
@@ -1522,14 +1525,13 @@ final class AppModel {
             }
             return true
         } catch {
-            return fail(describe(error))
+            return fail(error.userText)
         }
     }
 
     /// The account has a calendar server (CalDAV), so meetings can be added to mails.
     var hasCalendar: Bool { !(account?.caldavURL.isEmpty ?? true) }
 
-    /// Saves to Drafts; returns the draft with its new UID.
     /// Discard in the writer: the draft's copies in Drafts go too (autosave may have stored some).
     func discardDraft(_ d: ComposeDraft) async {
         guard let mail, let a = account else { return }
@@ -1540,6 +1542,7 @@ final class AppModel {
         }
     }
 
+    /// Saves to Drafts; returns the draft with its new UID.
     func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft {
         guard let mail, let a = account, !draft.isEmpty else { return draft }
         var d = draft
@@ -1597,7 +1600,7 @@ final class AppModel {
             if calendars.isEmpty || force { calendars = try await cal.calendars() }
             events = try await cal.events(from: from, to: to)
             loadedRange = (from, to)
-            await ReminderScheduler.schedule(events.filter { !hiddenCalendars.contains($0.calendarURL ?? "") })
+            await ReminderScheduler.schedule(visibleEvents)
         } catch {
             report(error)
         }
@@ -1672,7 +1675,7 @@ final class AppModel {
             if let id = selectedContactID, !list.contains(where: { $0.id == id }) { selectedContactID = nil }
         } catch {
             guard service === contactsService else { return }
-            contactsError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            contactsError = error.userText
         }
     }
 
@@ -1722,7 +1725,7 @@ final class AppModel {
         let url = newMeetingURL()
         // From the default sender with its signature, like any new mail.
         var d = account.map { newDraft($0) } ?? ComposeDraft()
-        d.to = people.map(\.headerValue).joined(separator: ", ")
+        d.to = ComposeDraft.headerList(people)
         d.subject = String(localized: "Video call now")
         d.videoURL = url
         present(d)

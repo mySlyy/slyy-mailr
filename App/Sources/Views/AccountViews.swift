@@ -297,8 +297,7 @@ enum SignInError {
         case TransportError.connectionFailed, TransportError.closed:
             return String(localized: "Cannot reach \(s.imap.host):\(s.imap.port). Check the server name, port and your network.")
         default:
-            let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            return text
+            return error.userText
         }
     }
 }
