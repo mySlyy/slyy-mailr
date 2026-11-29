@@ -520,18 +520,47 @@ final class AppModel {
         mail = nil
         calendarService = nil
         contactsService = nil
-        resetContacts()
-        folders = []
-        messages = []
-        events = []
-        calendars = []
-        openMessage = nil
-        openSummary = nil
         ReminderScheduler.clear()
         SnoozeStore.cancelReminders(keys: snoozes.map(\.key))
         SnoozeStore.save([], account: a.id)
+        resetSession()
+    }
+
+    /// Forgets everything that belongs to the signed-in account (folders, lists, open message, search, selection,
+    /// calendar, contacts, undo, caches), so a removed or newly activated account starts clean. App-wide settings stay.
+    private func resetSession() {
+        sidebarSelection = .folder("INBOX")
+        folders = []
+        messages = []
+        totalMessages = 0
+        page = 0
+        hiddenLoaded = 0
+        countAdjust = [:]
+        companions = []
+        selectedMessageIDs = []
+        openSummary = nil
+        openMessage = nil
+        openConversation = []
+        conversationBodies = [:]
+        expandedMessages = []
+        expandedThreads = []
+        quoteSelection = [:]
+        mentionCache = [:]
+        searchText = ""
+        endSearch()
+        unreadOnly = false
+        trashUndo = []
         snoozes = []
+        snoozeRequest = nil
         snoozeWake?.cancel()
+        phonePath = []
+        calendars = []
+        events = []
+        loadedRange = nil
+        editingEvent = nil
+        selectedEvent = nil
+        savedMeetings = [:]
+        resetContacts()
     }
 
     private func activate(_ a: AccountSettings, password: String) async {
@@ -542,9 +571,8 @@ final class AppModel {
         mail = m
         calendarService = CalendarService(account: a, password: password, mail: m)
         contactsService = ContactsService(account: a, password: password)
-        resetContacts()
+        resetSession()
         snoozes = SnoozeStore.entries(account: a.id)
-        mentionCache = [:]
         // Show cached list immediately, then sync.
         messages = listable(cache.summaries(folder: "INBOX", account: a.id))
         await refresh()
