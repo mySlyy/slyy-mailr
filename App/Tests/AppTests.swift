@@ -669,6 +669,75 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(m.nextAfterRemoving(list), "nothing left")
     }
 
+    private func nextRowMessage(_ uid: UInt32, _ minutesAgo: Double, subject: String? = nil, refs: [String]? = nil) -> MessageSummary {
+        MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
+                       from: [], to: [], cc: [], subject: subject ?? "Subject \(uid)", messageID: "<n\(uid)@x>", hasAttachments: false,
+                       isInvite: false, inReplyTo: refs?.last, references: refs)
+    }
+
+    /// CR49: whatever takes the open message out of the list (Archive, Move, Snooze, Not Junk, Delete, gone from the
+    /// server) moves the reader to the next row, as Delete always did; it is opened, not marked read.
+    func testRemovingTheOpenMessageMovesToTheNextRow() async {
+        let list = [nextRowMessage(1, 1), nextRowMessage(2, 2), nextRowMessage(3, 3), nextRowMessage(4, 4)]
+        let account = AccountSettings(email: "cr49@example.com", imap: ServerEndpoint(host: "mail.example.com", port: 993, security: .tls),
+                                      smtp: ServerEndpoint(host: "mail.example.com", port: 465, security: .tls))
+        defer { SnoozeStore.save([], account: account.id) }
+        let m = AppModel.offline(account: account, folders: [countsFolder("INBOX", .inbox, unseen: 4)], messages: list)
+        m.sidebarSelection = .folder("INBOX")
+        let later = Date().addingTimeInterval(86400)
+
+        // A message that is not the open one goes: the reader stays as it is.
+        m.showForTesting(list[0], message: nil, conversation: [])
+        m.selectedMessageIDs = [list[0].id]
+        await m.snooze([list[3]], until: later)
+        XCTAssertEqual(m.openSummary?.id, list[0].id)
+        XCTAssertEqual(m.selectedMessageIDs, [list[0].id])
+
+        // Snooze of the open message (the same removeLocally as Archive, Move and Not Junk): on to the next row.
+        m.showForTesting(list[1], message: nil, conversation: [])
+        m.selectedMessageIDs = [list[1].id]
+        await m.snooze([list[1]], until: later)
+        XCTAssertNotEqual(m.openSummary?.id, list[1].id, "the snoozed message left the reader")
+        XCTAssertEqual(m.selectedMessageIDs, [list[2].id], "the next row is selected and opened")
+        XCTAssertEqual(m.messages.first { $0.id == list[2].id }?.isSeen, false, "opened, still unread")
+
+        // Gone from the server: the same; at the last row, the one above.
+        m.showForTesting(list[2], message: nil, conversation: [])
+        m.dropVanished(loaded: [list[0]], folder: "INBOX")
+        XCTAssertEqual(m.selectedMessageIDs, [list[0].id], "last row: the one above")
+    }
+
+    /// CR49: on the iPhone the reader is pushed per message: it does not switch to another one by itself.
+    func testPhoneReaderDoesNotMoveToTheNextRow() {
+        let list = [nextRowMessage(1, 1), nextRowMessage(2, 2), nextRowMessage(3, 3)]
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: list)
+        m.sidebarSelection = .folder("INBOX")
+        m.compactLayout = true
+        m.showForTesting(list[1], message: nil, conversation: [])
+        m.selectedMessageIDs = [list[1].id]
+        m.dropVanished(loaded: [list[0], list[2]], folder: "INBOX")
+        XCTAssertNil(m.openSummary)
+        XCTAssertTrue(m.selectedMessageIDs.isEmpty, "nothing else opened")
+    }
+
+    /// CR49: search results are single rows (showsThreads is false), so "next" and a row's thread are single messages too.
+    func testSearchResultsUseFlatRowsForNextAndThread() {
+        // Newest first: a reply to 3, an unrelated mail, then 3. As conversations: [1, 3], [2]; flat: 1, 2, 3.
+        let reply = nextRowMessage(1, 1, subject: "Re: Topic", refs: ["<n3@x>"]), other = nextRowMessage(2, 2), original = nextRowMessage(3, 3, subject: "Topic")
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: [reply, other, original])
+        m.sidebarSelection = .folder("INBOX")
+        let wasThreaded = m.threaded
+        defer { m.threaded = wasThreaded }
+        m.threaded = true
+        XCTAssertEqual(m.threads.count, 2, "the reply and its original are one conversation")
+        XCTAssertEqual(m.thread(containing: reply).count, 2)
+        XCTAssertEqual(m.nextAfterRemoving([other])?.id, reply.id, "conversations: the row above")
+        m.setSearchForTesting("Topic")
+        XCTAssertFalse(m.showsThreads)
+        XCTAssertEqual(m.thread(containing: reply).map(\.id), [reply.id], "a search row is one message")
+        XCTAssertEqual(m.nextAfterRemoving([other])?.id, original.id, "search: the row below, as shown")
+    }
+
     private func countsMessage(_ uid: UInt32, _ folder: String, seen: Bool = false) -> MessageSummary {
         MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [], to: [], cc: [],
                        subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)

@@ -396,7 +396,7 @@ final class AppModel {
 
     /// Messages of the thread a list row stands for (only those in the current folder).
     func thread(containing m: MessageSummary) -> [MessageSummary] {
-        guard threaded else { return [m] }
+        guard showsThreads else { return [m] }
         return threadIndex[m.id].map { threads[$0].messages } ?? [m]
     }
 
@@ -418,6 +418,8 @@ final class AppModel {
     var calendarMode: CalendarMode = .week
     /// iPhone navigation stack (lets notifications open a message).
     var phonePath: [MessageSummary] = []
+    /// The iPhone layout (compact width, set by RootView): the reader is pushed per message, so it does not move on by itself.
+    @ObservationIgnored var compactLayout = false
 
     // Assistant (Slyy Haven)
     enum HavenState: Equatable {
@@ -1551,7 +1553,7 @@ final class AppModel {
         let gone = Set(list.map(\.id))
         let anchor = openSummary.flatMap { s in gone.contains(s.id) ? s.id : nil } ?? list.first?.id
         guard let anchor else { return nil }
-        let rows: [[MessageSummary]] = threaded ? threads.map(\.messages) : messages.map { [$0] }
+        let rows: [[MessageSummary]] = showsThreads ? threads.map(\.messages) : messages.map { [$0] }
         guard let i = rows.firstIndex(where: { row in row.contains { $0.id == anchor } }) else { return nil }
         func pick(_ row: [MessageSummary]) -> MessageSummary? {
             row.filter { !gone.contains($0.id) && $0.folder == currentFolder }.max { $0.date < $1.date }
@@ -1559,8 +1561,11 @@ final class AppModel {
         return rows[(i + 1)...].lazy.compactMap(pick).first ?? rows[..<i].reversed().lazy.compactMap(pick).first
     }
 
+    /// Removes messages from the list (archived, moved, deleted, snoozed, gone). When the open message goes, the
+    /// reader moves on to the next row of the list, shown but left unread (not on the iPhone: see `compactLayout`).
     private func removeLocally(_ list: [MessageSummary]) {
         let ids = Set(list.map(\.id))
+        let next = compactLayout ? nil : nextAfterRemoving(list)
         messages.removeAll { ids.contains($0.id) }
         selectedMessageIDs.subtract(ids)
         companions.removeAll { ids.contains($0.id) }
@@ -1582,6 +1587,10 @@ final class AppModel {
         } else if let s = openSummary, ids.contains(s.id) {
             openSummary = nil
             openMessage = nil
+            if let next, !next.isDraft {
+                selectedMessageIDs = [next.id]
+                Task { await open(next) }
+            }
         }
         totalMessages = max(0, totalMessages - list.filter { $0.folder == currentFolder }.count)
     }
@@ -1591,13 +1600,7 @@ final class AppModel {
         guard let mail, !list.isEmpty else { return }
         let trash = folders.first { $0.specialUse == .trash }?.serverPath
         let undoable = list.filter { $0.folder != trash && $0.messageID != nil }
-        let next = nextAfterRemoving(list)
         removeLocally(list)
-        // The reader moves on to the next message of the list, shown but left unread.
-        if openSummary == nil, let next {
-            selectedMessageIDs = [next.id]
-            Task { await open(next) }
-        }
         do {
             try await mail.delete(list)
         } catch {
@@ -2567,4 +2570,7 @@ extension AppModel {
         openConversation = conversation
         conversationBodies = bodies
     }
+
+    /// Tests: the list shows search results for `query` (nil: the folder again).
+    func setSearchForTesting(_ query: String?) { activeSearch = query }
 }
