@@ -21,6 +21,17 @@ final class AppLogicTests: XCTestCase {
         }
     }
 
+    func testPreviewUsesTheMailTextSizeOfTheWriter() {
+        let preview = MailHTMLView.document("<p>Hi</p>", allowRemote: false, textSize: Slyy.mailTextSize)
+        XCTAssertTrue(preview.contains("font-size: 14px;"))
+        XCTAssertFalse(MailHTMLView.document("<p>Hi</p>", allowRemote: false).contains("font-size:"), "nil: the system size")
+        #if os(macOS)
+        XCTAssertEqual(MailHTMLView.defaultTextSize, Slyy.mailTextSize)
+        #else
+        XCTAssertNil(MailHTMLView.defaultTextSize)
+        #endif
+    }
+
     func testUntouchedNewMessageIgnoresSignature() {
         let sig = "https://slyy.ai | Business Agents"
         var d = ComposeDraft()

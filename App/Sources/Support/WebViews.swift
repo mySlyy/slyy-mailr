@@ -23,6 +23,8 @@ struct MailHTMLView: PlatformViewRepresentable {
     let allowRemoteContent: Bool
     /// Text size of the mail body (⌘+ / ⌘−), 1 = 100 %.
     var zoom: CGFloat = 1
+    /// Text size of mails that set none, in pt before the zoom; nil: the system size.
+    var textSize: CGFloat? = MailHTMLView.defaultTextSize
     /// Reports the document height (accordion sections size themselves to their mail).
     var onHeight: ((CGFloat) -> Void)? = nil
     var onMailto: (URL) -> Void = { _ in }
@@ -39,7 +41,8 @@ struct MailHTMLView: PlatformViewRepresentable {
     });
     """
 
-    static func document(_ body: String, allowRemote: Bool) -> String {
+    static func document(_ body: String, allowRemote: Bool, textSize: CGFloat? = nil) -> String {
+        let size = textSize.map { " font-size: \(Int($0))px;" } ?? ""
         let img = allowRemote ? "data: cid: https: http:" : "data: cid:"
         let csp = "default-src 'none'; img-src \(img); style-src 'unsafe-inline'\(allowRemote ? " https:" : ""); font-src data:\(allowRemote ? " https:" : ""); media-src 'none'; script-src 'none'; frame-src 'none'; form-action 'none'"
         return """
@@ -48,7 +51,7 @@ struct MailHTMLView: PlatformViewRepresentable {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
         html { -webkit-text-size-adjust: 100%; }
-        body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif;\(Self.baseFontSize) margin: 16px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }
+        body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif;\(size) margin: 16px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }
         img { max-width: 100%; height: auto; }
         pre, code { white-space: pre-wrap; }
         blockquote { border-left: 3px solid #c8c8c8; margin-left: 0; padding-left: 12px; color: #555; }
@@ -57,11 +60,11 @@ struct MailHTMLView: PlatformViewRepresentable {
         """
     }
 
-    /// Default text size of mails that set none: 14 pt on the Mac (⌘+ / ⌘− still scale it); the system size on iPhone/iPad.
+    /// The reader: Slyy.mailTextSize on the Mac; the system size on iPhone/iPad.
     #if os(macOS)
-    static let baseFontSize = " font-size: 14px;"
+    static let defaultTextSize: CGFloat? = Slyy.mailTextSize
     #else
-    static let baseFontSize = ""
+    static let defaultTextSize: CGFloat? = nil
     #endif
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -111,7 +114,7 @@ struct MailHTMLView: PlatformViewRepresentable {
             web.pageZoom = zoom
             context.coordinator.measure(web) // the same mail at another size needs another height
         }
-        let doc = Self.document(html, allowRemote: allowRemoteContent)
+        let doc = Self.document(html, allowRemote: allowRemoteContent, textSize: textSize)
         guard context.coordinator.loaded != doc else { return }
         context.coordinator.loaded = doc
         web.loadHTMLString(doc, baseURL: nil)

@@ -23,8 +23,9 @@ struct ComposeView: View {
     /// Opened from the Drafts folder: the top-left button deletes it, Esc saves and closes (no question).
     @State private var editingSavedDraft: Bool
     @State private var editingMeeting = false
-    /// Preview (⇧⌘P in the footer): the mail as the recipient sees it, read-only.
-    @State private var previewing = false
+    /// Preview (⇧⌘P in the footer): the mail's HTML, taken when it opens (the editors are disabled meanwhile); nil while writing.
+    @State private var previewHTML: String?
+    var previewing: Bool { previewHTML != nil }
     @State private var previewHeight: CGFloat = 200
     /// Why Send failed, shown on this sheet / window (not on the main window behind it).
     @State private var sendError: String?
@@ -84,7 +85,7 @@ struct ComposeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                 let textHeight = bodyHeight
                 TextEditor(text: $draft.body)
-                    .font(Slyy.font(Self.textSize))
+                    .font(Slyy.font(Slyy.mailTextSize))
                     .lineSpacing(4)
                     .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
                     .focused($focus, equals: .body)
@@ -94,7 +95,7 @@ struct ComposeView: View {
                     .layoutPriority(draft.quoted.isEmpty ? 1 : 0)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
-                        .font(Slyy.font(Self.textSize))
+                        .font(Slyy.font(Slyy.mailTextSize))
                         .lineSpacing(4)
                         .foregroundStyle(Slyy.ink2)
                         .scrollContentBackground(.hidden)
@@ -139,6 +140,8 @@ struct ComposeView: View {
             let d = draft
             Task { await keepInDrafts(d) }
         }
+        #else
+        .background(hiddenShortcut("Close", .cancelAction) { cancelTapped() }) // Esc on an iPad keyboard
         #endif
         .interactiveDismissDisabled(!untouched)
         .onAppear {
@@ -278,11 +281,9 @@ struct ComposeView: View {
                 Button { Task { await deleteDraft() } } label: { Text("Delete").foregroundStyle(Slyy.danger) }
                     .buttonStyle(.slyyOutline)
                     .help("Delete this draft")
-                    .background(hiddenShortcut("Close", .cancelAction) { cancelTapped() }) // Esc (iPad keyboard)
             } else {
                 Button("Cancel") { cancelTapped() }
                     .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
             }
             Text(draft.subject.isEmpty ? String(localized: "New message") : draft.subject)
                 .font(Slyy.font(15, .semibold))
@@ -560,7 +561,7 @@ struct ComposeView: View {
     /// The mail as it will be sent (the same HTML), scrolling inside the writer.
     var preview: some View {
         ScrollView {
-            MailHTMLView(html: draft.html, allowRemoteContent: false, zoom: model.bodyZoom,
+            MailHTMLView(html: previewHTML ?? "", allowRemoteContent: false, zoom: model.bodyZoom, textSize: Slyy.mailTextSize,
                          onHeight: { previewHeight = min(max($0, 60), 20000) })
                 .frame(height: previewHeight)
         }
@@ -584,7 +585,7 @@ struct ComposeView: View {
                         .foregroundStyle(Slyy.danger)
                         .lineLimit(1)
                 }
-                Button { previewing.toggle() } label: {
+                Button { previewHTML = previewing ? nil : draft.html } label: {
                     Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: "  ⇧⌘P").foregroundColor(Slyy.muted)
                 }
                 .buttonStyle(.plain)
@@ -640,13 +641,10 @@ struct ComposeView: View {
         return h.finalize()
     }
 
-    /// Text size in the writer (my text and the quote).
-    static let textSize: CGFloat = 14
-
     /// Height for my text above a quote: its lines (long ones wrap at ~90 characters), 4 to 14 lines.
     var bodyHeight: CGFloat {
         let lines = draft.body.components(separatedBy: "\n").reduce(0) { $0 + max(1, ($1.count + 89) / 90) }
-        return CGFloat(min(max(lines, 4), 14)) * (Self.textSize + 8) + 16
+        return CGFloat(min(max(lines, 4), 14)) * (Slyy.mailTextSize + 8) + 16
     }
 
     var currentKey: String { draft.contentKey(signature: currentSignature) }
