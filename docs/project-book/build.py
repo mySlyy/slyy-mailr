@@ -116,6 +116,8 @@ new_items = '''
   [175, "cal", "Contacts newest first (vCard REV)", "Cards added from Mailr carry REV; cards without REV after, by name.", D, B],
   [176, "q", "Multiple mail accounts (phase 1): switcher, Settings \u2192 Accounts, other accounts\u2019 unread", "One account shown at a time; \u2303\u23181\u20269; label, colour, remove. Next: From across accounts, merged calendars/contacts.", D, B],
   [177, "read", "Conversation window has the reader\u2019s actions (shared component)", "Flag, Archive, Move to Trash \u2318\u232b, U; from Correspondence, search, double-click.", D, B],
+  [178, "cal", "Follow-up tasks from mail (SOGo VTODO), shown subtly in the calendar", "Follow up\u2026 in the message menu; dashed outline + circle; open mail, done, delete; overdue on today.", D, B],
+  [179, "read", "Search: \u201cMentioned in the text\u201d folds / unfolds", "", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
