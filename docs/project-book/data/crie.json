@@ -844,7 +844,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR65",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -857,7 +857,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR66",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -870,7 +870,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR67",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -883,7 +883,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR68",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -896,7 +896,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR69",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -909,7 +909,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR70",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -922,7 +922,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR71",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -935,7 +935,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR72",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -948,7 +948,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR73",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -961,7 +961,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR74",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -974,7 +974,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR75",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -987,7 +987,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR76",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -1000,7 +1000,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR77",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -1013,7 +1013,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR78",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -1026,7 +1026,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR79",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     },
     {
@@ -1039,7 +1039,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR80",
-      "status": "open",
+      "status": "fixed",
       "check": "2 · 29 Nov"
     }
   ]
