@@ -407,7 +407,8 @@ final class AppModel {
         // (no flash of the account setup while the account loads); bootstrap then connects and syncs.
         if let a = storedAccounts().first, Keychain.password(for: a.id) != nil {
             account = a
-            messages = cache.summaries(folder: "INBOX", account: a.id)
+            snoozes = SnoozeStore.entries(account: a.id)
+            messages = listable(cache.summaries(folder: "INBOX", account: a.id))
         }
         Task { await bootstrap() }
     }
