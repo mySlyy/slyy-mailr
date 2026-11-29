@@ -267,6 +267,8 @@ public struct ParsedMessage: Sendable {
     public var attachments: [Attachment]
     /// text/calendar parts (invites, replies, cancellations).
     public var calendarParts: [String]
+    /// The text body, else the HTML body as text, else "".
+    public var plainText: String { textBody ?? htmlBody.map(HTMLText.toPlain) ?? "" }
 
     public init(data: Data) {
         let root = MIMEParser.parse(data)

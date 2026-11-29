@@ -130,7 +130,7 @@ public actor HavenClient {
 
     /// Connects and performs `haven/initialize`. Throws `.notInstalled` when nothing listens on the socket.
     public static func connect(path: String, app: String, version: String) async throws -> HavenClient {
-        let s: UnixSocketStream
+        let s: ByteStream
         do { s = try UnixSocketStream.connect(path: path) } catch { throw Failure.notInstalled }
         let client = HavenClient(stream: s)
         try await client.initialize(app: app, version: version)

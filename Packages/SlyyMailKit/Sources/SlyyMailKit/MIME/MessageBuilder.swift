@@ -56,8 +56,9 @@ public struct OutgoingMessage: Sendable {
         self.date = date
     }
 
-    public static func newMessageID(domain: String) -> String {
-        "<\(UUID().uuidString.lowercased())@\(domain.isEmpty ? "slyy.mail" : domain)>"
+    /// "<uuid@domain>"; pass a fixed `id` (e.g. a draft's) for a Message-ID that stays the same.
+    public static func newMessageID(domain: String, id: UUID = UUID()) -> String {
+        "<\(id.uuidString.lowercased())@\(domain.isEmpty ? "slyy.mail" : domain)>"
     }
 
     /// Everyone the SMTP server must deliver to (To + Cc + Bcc), de-duplicated.
@@ -166,12 +167,8 @@ public extension ParsedMessage {
         return HTMLText.fromPlain("\n" + quoteIntro(kind)) + HTMLText.quoteBlock(htmlBody)
     }
 
-    /// Prepares a reply/forward draft: recipients, subject prefix, threading headers and quoted text.
-    func draft(_ kind: ReplyKind, me: EmailAddress) -> OutgoingMessage {
-        draft(kind, me: me, myAddresses: [me.address.lowercased()])
-    }
-
-    /// Same, with all of my addresses (aliases) left out of Reply All.
+    /// Prepares a reply/forward draft: recipients, subject prefix, threading headers and quoted text;
+    /// all of my addresses (aliases) are left out of Reply All.
     func draft(_ kind: ReplyKind, me: EmailAddress, myAddresses: Set<String>) -> OutgoingMessage {
         let sender = replyTo.isEmpty ? from : replyTo
         var to: [EmailAddress] = []
@@ -189,12 +186,10 @@ public extension ParsedMessage {
         case .forward:
             break
         }
-        let prefix = kind == .forward ? "Fwd: " : "Re: "
-        let lower = subject.lowercased()
-        let hasPrefix = kind == .forward ? (lower.hasPrefix("fwd:") || lower.hasPrefix("wg:") || lower.hasPrefix("fw:")) : (lower.hasPrefix("re:") || lower.hasPrefix("aw:"))
-        let newSubject = hasPrefix ? subject : prefix + subject
-
-        let original = textBody ?? htmlBody.map(HTMLText.toPlain) ?? ""
+        // "SV: x" / "Antw: x" → "Re: x", "WG: x" → "Fwd: x"
+        let newSubject = kind == .forward ? "Fwd: " + MessageThreads.stripPrefixes(subject, MessageThreads.forwardPrefixes)
+                                          : "Re: " + MessageThreads.stripPrefixes(subject, MessageThreads.replyPrefixes)
+        let original = plainText
         let quoted: String
         if kind == .forward {
             quoted = "\n\n" + quoteIntro(kind) + "\n\n\(original)"

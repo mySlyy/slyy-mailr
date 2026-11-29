@@ -14,11 +14,6 @@ public struct MessageThread: Identifiable, Hashable, Sendable {
     public var isInvite: Bool { messages.contains(where: \.isInvite) }
     public var date: Date { latest.date }
 
-    /// Senders in order of first appearance, de-duplicated.
-    public func participants(me: String?) -> [String] {
-        participants(mine: me.map { [$0.lowercased()] } ?? [])
-    }
-
     /// Senders in order of first appearance; any of my addresses shows as "Me".
     public func participants(mine: Set<String>) -> [String] {
         var seen = Set<String>()
@@ -63,6 +58,10 @@ public enum MessageThreads {
         return out
     }
 
+    /// Reply and forward prefixes as mailers write them (English, German, Scandinavian, Finnish);
+    /// the one list replying, forwarding and threading go by.
+    static let replyPrefixes = ["re:", "aw:", "antw:", "sv:", "vs:"]
+    static let forwardPrefixes = ["fwd:", "fw:", "wg:"]
     /// "Re[2]:" / "Re(2):", compiled once.
     private static let numberedReply = try! NSRegularExpression(pattern: #"^(re|aw)\s*[\[\(]\d+[\]\)]\s*:\s*"#, options: .caseInsensitive)
     /// Subject as shown in titles and list rows: the base subject, or `placeholder` when that is empty
@@ -74,8 +73,12 @@ public enum MessageThreads {
 
     /// "Re: AW: Fwd: Angebot" → "Angebot"
     public static func baseSubject(_ subject: String) -> String {
+        stripPrefixes(subject, replyPrefixes + forwardPrefixes)
+    }
+
+    /// The subject without the leading `prefixes` (and "Re[2]:" when replies are among them), repeatedly.
+    static func stripPrefixes(_ subject: String, _ prefixes: [String]) -> String {
         var s = subject.trimmingCharacters(in: .whitespaces)
-        let prefixes = ["re:", "aw:", "fwd:", "fw:", "wg:", "antw:", "sv:", "vs:"]
         var changed = true
         while changed {
             changed = false
@@ -83,8 +86,7 @@ public enum MessageThreads {
                 s = String(s.dropFirst(p.count)).trimmingCharacters(in: .whitespaces)
                 changed = true
             }
-            // "Re[2]:" / "Re(2):"
-            if let m = numberedReply.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)).flatMap({ Range($0.range, in: s) }) {
+            if prefixes.contains("re:"), let m = numberedReply.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)).flatMap({ Range($0.range, in: s) }) {
                 s.removeSubrange(m)
                 changed = true
             }

@@ -138,8 +138,7 @@ public final class CardDAVClient: @unchecked Sendable {
     @discardableResult
     public func put(vcard: String, uid: String, in book: AddressBook) async throws -> String {
         guard let base = URL(string: book.url) else { throw CardDAVError.http(0, book.url) }
-        let safe = uid.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.@"))) ?? UUID().uuidString
-        let target = base.appendingPathComponent("\(safe).vcf")
+        let target = base.appendingPathComponent("\(uid.davResourceName).vcf")
         let r = try await mapped { try await dav.send("PUT", target, body: vcard, headers: ["Content-Type": "text/vcard; charset=utf-8", "If-None-Match": "*"]) }
         guard (200...299).contains(r.status) else { throw CardDAVError.http(r.status, target.absoluteString) }
         return target.absoluteString

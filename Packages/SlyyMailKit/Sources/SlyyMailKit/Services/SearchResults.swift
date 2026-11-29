@@ -27,7 +27,8 @@ public struct SearchResults: Equatable, Sendable {
         mentions = unique.filter { !inHeaders($0) }
     }
 
-    /// Case and accents ignored; runs of spaces count as one, so a phrase matches across line wraps in headers.
+    /// Case and accents ignored; runs of spaces count as one, so a phrase matches across line wraps in headers
+    /// (also how contacts are matched, Contact.matches).
     static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")

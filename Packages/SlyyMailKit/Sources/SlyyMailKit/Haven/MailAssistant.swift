@@ -115,8 +115,7 @@ extension MailService: MailboxAccess {
     }
 
     public func plainText(of m: MessageSummary) async throws -> String {
-        let p = try await message(m, markSeen: false)
-        return p.textBody ?? p.htmlBody.map(HTMLText.toPlain) ?? ""
+        try await message(m, markSeen: false).plainText
     }
 }
 

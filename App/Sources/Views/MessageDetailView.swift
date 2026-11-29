@@ -436,7 +436,7 @@ enum MessageBody {
 
     /// First words of the text, for folded messages ("Hallo Frau Weber, morgen 10 Uhr passt …").
     static func preview(_ m: ParsedMessage) -> String {
-        let text = m.textBody ?? m.htmlBody.map(HTMLText.toPlain) ?? ""
+        let text = m.plainText
         let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix(">") && !$0.hasPrefix("On ") && $0 != "--" }
         return String(lines.joined(separator: " ").prefix(160))

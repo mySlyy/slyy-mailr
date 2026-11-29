@@ -174,13 +174,28 @@ final class MIMETests: XCTestCase {
         let raw = "From: Bob <bob@example.com>\r\nTo: alice@example.com, carol@example.com\r\nCc: dave@example.com\r\nSubject: Plan\r\nMessage-ID: <m1@x>\r\n\r\nHi\r\n"
         let m = ParsedMessage(data: Data(raw.utf8))
         let me = EmailAddress(address: "alice@example.com")
-        let r = m.draft(.replyAll, me: me)
+        let r = m.draft(.replyAll, me: me, myAddresses: [])
         XCTAssertEqual(r.subject, "Re: Plan")
         XCTAssertEqual(r.to.map(\.address), ["bob@example.com", "carol@example.com"])
         XCTAssertEqual(r.cc.map(\.address), ["dave@example.com"])
         XCTAssertEqual(r.inReplyTo, "<m1@x>")
         XCTAssertTrue(r.text.contains("> Hi"))
-        XCTAssertEqual(m.draft(.forward, me: me).subject, "Fwd: Plan")
+        XCTAssertEqual(m.draft(.forward, me: me, myAddresses: []).subject, "Fwd: Plan")
+    }
+
+    /// CR30: replying and threading strip the same prefixes, so "SV: x" is answered with "Re: x".
+    func testReplySubjectUsesThreadingPrefixes() {
+        func draft(_ subject: String, _ kind: ReplyKind) -> String {
+            let m = ParsedMessage(data: Data("From: bob@example.com\r\nSubject: \(subject)\r\n\r\nHi\r\n".utf8))
+            return m.draft(kind, me: EmailAddress(address: "me@example.com"), myAddresses: []).subject
+        }
+        for s in ["SV: x", "Antw: x", "VS: x", "AW: x", "Re: x", "Re[2]: x", "re: AW: x"] {
+            XCTAssertEqual(draft(s, .reply), "Re: x", s)
+            XCTAssertEqual(MessageThreads.baseSubject(s), "x", s)
+        }
+        XCTAssertEqual(draft("Fwd: x", .reply), "Re: Fwd: x")
+        for s in ["WG: x", "Fw: x", "Fwd: x"] { XCTAssertEqual(draft(s, .forward), "Fwd: x", s) }
+        XCTAssertEqual(draft("Re: x", .forward), "Fwd: Re: x")
     }
 
     func testQuotingSelection() {
@@ -198,14 +213,14 @@ final class MIMETests: XCTestCase {
         let whole = m.quoting("  \n ")
         XCTAssertEqual(whole.textBody, m.textBody)
         XCTAssertEqual(whole.htmlBody, m.htmlBody)
-        XCTAssertTrue(whole.draft(.forward, me: me).attachments.contains { $0.filename == "plan.pdf" })
+        XCTAssertTrue(whole.draft(.forward, me: me, myAddresses: []).attachments.contains { $0.filename == "plan.pdf" })
 
         // A selection: only that text is quoted, threading kept.
         let part = m.quoting("  Second line\n")
         XCTAssertNil(part.htmlBody)
         XCTAssertTrue(part.attachments.isEmpty)
         XCTAssertTrue(part.calendarParts.isEmpty)
-        let reply = part.draft(.reply, me: me)
+        let reply = part.draft(.reply, me: me, myAddresses: [])
         XCTAssertTrue(reply.text.contains("> Second line"))
         XCTAssertFalse(reply.text.contains("First line"))
         XCTAssertFalse(reply.text.contains("Third line"))
@@ -213,7 +228,7 @@ final class MIMETests: XCTestCase {
         XCTAssertEqual(reply.subject, "Re: Plan")
 
         // Forward of a selection: just the text, no attachments.
-        let fwd = part.draft(.forward, me: me)
+        let fwd = part.draft(.forward, me: me, myAddresses: [])
         XCTAssertTrue(fwd.text.contains("Second line"))
         XCTAssertFalse(fwd.text.contains("First line"))
         XCTAssertTrue(fwd.attachments.isEmpty)
@@ -362,7 +377,7 @@ final class HTMLTextTests: XCTestCase {
         XCTAssertNotNil(html)
         XCTAssertTrue(html!.contains("wrote:"))
         XCTAssertTrue(html!.contains("<blockquote"))
-        let d = p.draft(.reply, me: EmailAddress(name: "", address: "me@example.com"))
+        let d = p.draft(.reply, me: EmailAddress(name: "", address: "me@example.com"), myAddresses: [])
         XCTAssertTrue(d.text.contains("> Hallo Frau Scheible,"))
         XCTAssertFalse(d.text.contains("color:red"))
         XCTAssertNil(p.quoting("Punkt 1").htmlQuote(.reply), "a quoted selection stays plain")

@@ -543,13 +543,13 @@ extension AssistantContext {
     static func forMessage(_ m: ParsedMessage, me: String, thread: [ParsedMessage] = []) -> AssistantContext {
         let earlier = thread.filter { $0.messageID != m.messageID }.map { t in
             "From: \(t.from.map(\.headerValue).joined(separator: ", ")) · \(t.date.map { ISO8601DateFormatter().string(from: $0) } ?? "")\n"
-                + String((t.textBody ?? t.htmlBody.map(HTMLText.toPlain) ?? "").prefix(4000))
+                + String(t.plainText.prefix(4000))
         }.joined(separator: "\n---\n")
         return .reading(from: m.from.map(\.headerValue).joined(separator: ", "),
                         to: m.to.map(\.headerValue).joined(separator: ", "),
                         cc: m.cc.map(\.headerValue).joined(separator: ", "),
                         date: m.date, subject: m.subject,
-                        text: m.textBody ?? m.htmlBody.map(HTMLText.toPlain) ?? "",
+                        text: m.plainText,
                         me: me, thread: earlier)
     }
 }

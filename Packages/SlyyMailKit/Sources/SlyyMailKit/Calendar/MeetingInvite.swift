@@ -26,7 +26,7 @@ public struct MeetingInvite: Codable, Hashable, Sendable {
     /// then every other address once, waiting for an answer.
     public func event(organizer: EmailAddress, attendees: [EmailAddress], fallbackTitle: String = "Meeting") -> CalendarEvent {
         var seen: Set<String> = [organizer.address.lowercased()]
-        var list = [Attendee(email: organizer.address, name: organizer.name, status: .accepted, role: "CHAIR", rsvp: false)]
+        var list = [Attendee.chair(organizer)]
         for a in attendees where !a.address.isEmpty && seen.insert(a.address.lowercased()).inserted {
             list.append(Attendee(email: a.address, name: a.name))
         }

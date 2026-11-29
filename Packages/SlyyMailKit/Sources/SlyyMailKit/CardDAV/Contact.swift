@@ -137,9 +137,9 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     /// Search over name, organisation, title, emails and phones; every word of `query` must match somewhere.
     /// Case and accents are ignored ("muller" finds "Müller"); phone numbers also match by digits only.
     public func matches(_ query: String) -> Bool {
-        let words = query.split(whereSeparator: \.isWhitespace).map { Contact.fold(String($0)) }
+        let words = query.split(whereSeparator: \.isWhitespace).map { SearchResults.fold(String($0)) }
         guard !words.isEmpty else { return true }
-        let texts = ([displayName, structuredName, nickname, organization, department, title] + emails.map(\.value) + phones.map(\.value)).map(Contact.fold)
+        let texts = ([displayName, structuredName, nickname, organization, department, title] + emails.map(\.value) + phones.map(\.value)).map(SearchResults.fold)
         let phoneDigits = phones.map { $0.value.filter(\.isNumber) }
         return words.allSatisfy { w in
             if texts.contains(where: { $0.contains(w) }) { return true }
@@ -147,10 +147,6 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
             return digits.count >= 3 && digits.count == w.filter({ !"+-/() .".contains($0) }).count
                 && phoneDigits.contains { $0.contains(digits) }
         }
-    }
-
-    static func fold(_ s: String) -> String {
-        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
     /// Sorts by display name, ignoring case and accents; contacts without any name last.

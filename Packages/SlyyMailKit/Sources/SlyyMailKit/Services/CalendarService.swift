@@ -57,16 +57,8 @@ public actor CalendarService {
         try await withThrowingTaskGroup(of: [CalendarEvent].self) { group in
             for cal in cals {
                 group.addTask {
-                    let objects = try await caldav.objects(in: cal, from: from, to: to)
-                    return objects.flatMap { obj in
-                        ICalendarReader.expand(obj.events, from: from, to: to).map { e in
-                            var e = e
-                            e.calendarURL = cal.url
-                            e.objectURL = obj.url
-                            e.etag = obj.etag
-                            return e
-                        }
-                    }
+                    // objects(in:) already sets calendarURL, objectURL and etag on each event.
+                    try await caldav.objects(in: cal, from: from, to: to).flatMap { ICalendarReader.expand($0.events, from: from, to: to) }
                 }
             }
             for try await chunk in group { all += chunk }
@@ -82,7 +74,7 @@ public actor CalendarService {
         if !e.attendees.isEmpty && e.organizer == nil { e.organizer = account.address }
         // The organizer is listed as an accepted attendee (as Outlook and Apple do).
         if let org = e.organizer, !e.attendees.isEmpty, !e.attendees.contains(where: { $0.email.caseInsensitiveCompare(org.address) == .orderedSame }) {
-            e.attendees.insert(Attendee(email: org.address, name: org.name, status: .accepted, role: "CHAIR", rsvp: false), at: 0)
+            e.attendees.insert(.chair(org), at: 0)
         }
         var previous: CalendarEvent?
         var original: ICalComponent?
@@ -120,11 +112,11 @@ public actor CalendarService {
             let removed = (previous?.attendees ?? []).filter { old in !e.attendees.contains { $0.email.caseInsensitiveCompare(old.email) == .orderedSame } }
             if !others.isEmpty {
                 let subject = (previous == nil ? "Invitation: " : "Updated invitation: ") + e.summary
-                try await mail.sendCalendarMail(to: others.map { EmailAddress(name: $0.name, address: $0.email) }, subject: subject, text: CalendarService.inviteText(e), method: "REQUEST", ics: ICalendarWriter.request(e))
+                try await mail.sendCalendarMail(to: others.map(\.mailAddress), subject: subject, text: CalendarService.inviteText(e), method: "REQUEST", ics: ICalendarWriter.request(e))
             }
             if !removed.isEmpty, var cancelled = previous {
                 cancelled.attendees = removed
-                try await mail.sendCalendarMail(to: removed.map { EmailAddress(name: $0.name, address: $0.email) }, subject: "Cancelled: " + e.summary, text: CalendarService.inviteText(e), method: "CANCEL", ics: ICalendarWriter.cancel(cancelled))
+                try await mail.sendCalendarMail(to: removed.map(\.mailAddress), subject: "Cancelled: " + e.summary, text: CalendarService.inviteText(e), method: "CANCEL", ics: ICalendarWriter.cancel(cancelled))
             }
         }
         return e
@@ -139,7 +131,7 @@ public actor CalendarService {
         let others = master.attendees.filter { !account.isMine($0.email) }
         let organizedByMe = master.isOrganized(byAnyOf: account.myAddresses)
         if notify, organizedByMe, !others.isEmpty {
-            try await mail.sendCalendarMail(to: others.map { EmailAddress(name: $0.name, address: $0.email) }, subject: "Cancelled: " + master.summary, text: CalendarService.inviteText(master), method: "CANCEL", ics: ICalendarWriter.cancel(master))
+            try await mail.sendCalendarMail(to: others.map(\.mailAddress), subject: "Cancelled: " + master.summary, text: CalendarService.inviteText(master), method: "CANCEL", ics: ICalendarWriter.cancel(master))
         } else if notify, let org = master.organizer, !organizedByMe {
             // Deleting someone else's meeting = declining it.
             try? await mail.sendCalendarMail(to: [org], subject: "Declined: " + master.summary, text: "", method: "REPLY", ics: ICalendarWriter.reply(to: master, attendee: account.address, status: .declined))

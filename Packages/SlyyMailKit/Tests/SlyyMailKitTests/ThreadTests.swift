@@ -61,7 +61,7 @@ final class ThreadTests: XCTestCase {
         XCTAssertEqual(angebot.messages.map(\.uid), [1, 2, 3])
         XCTAssertEqual(angebot.subject, "Angebot")
         XCTAssertEqual(angebot.unreadCount, 1)
-        XCTAssertEqual(angebot.participants(me: "anna@slyy.ai"), ["j@schott.de", "Me"])
+        XCTAssertEqual(angebot.participants(mine: ["anna@slyy.ai"]), ["j@schott.de", "Me"])
         XCTAssertEqual(threads[1].messages.map(\.uid), [4])
         XCTAssertEqual(threads[2].messages.map(\.uid), [5, 6])
     }
@@ -100,13 +100,13 @@ final class ThreadIntegrationTests: XCTestCase {
         let first = try await TestAccount.waitForMail(alice, where: from(topic, "bob@example.com"))[0]
 
         // Alice replies (filed in her Sent folder).
-        var reply = try await alice.message(first).draft(.reply, me: aliceAcc.address)
+        var reply = try await alice.message(first).draft(.reply, me: aliceAcc.address, myAddresses: [])
         reply.text = "second"
         try await alice.send(reply)
 
         // Bob answers Alice's reply.
         let replyAtBob = try await TestAccount.waitForMail(bob, where: from("Re: \(topic)", "alice@example.com"))[0]
-        var again = try await bob.message(replyAtBob).draft(.reply, me: bobAcc.address)
+        var again = try await bob.message(replyAtBob).draft(.reply, me: bobAcc.address, myAddresses: [])
         again.text = "third"
         try await bob.send(again)
         let third = try await TestAccount.waitForMail(alice, where: from("Re: \(topic)", "bob@example.com"))[0]

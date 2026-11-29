@@ -128,7 +128,7 @@ struct ComposeDraft: Identifiable, Codable {
             attachments: attachments,
             inReplyTo: inReplyTo,
             references: references,
-            messageID: messageID ?? "<\(id.uuidString.lowercased())@\(fallback.domain.isEmpty ? "slyy.mail" : fallback.domain)>"
+            messageID: messageID ?? OutgoingMessage.newMessageID(domain: fallback.domain, id: id)
         )
         return m
     }
@@ -987,7 +987,7 @@ final class AppModel {
     /// Dates mentioned in a message's own text (quotes skipped), best first; memoized per message.
     func dateMentions(for s: MessageSummary, parsed p: ParsedMessage) -> [DateMention] {
         if let known = mentionCache[s.id] { return known }
-        let text = p.textBody ?? p.htmlBody.map(HTMLText.toPlain) ?? ""
+        let text = p.plainText
         let found = DateMentions.find(in: text, sentAt: p.date ?? s.date)
         mentionCache[s.id] = found
         return found
@@ -1422,7 +1422,7 @@ final class AppModel {
                     d.to = m.to.map(\.headerValue).joined(separator: ", ")
                     d.cc = m.cc.map(\.headerValue).joined(separator: ", ")
                     d.subject = m.subject
-                    d.body = m.textBody ?? m.htmlBody.map(HTMLText.toPlain) ?? ""
+                    d.body = m.plainText
                     d.meeting = DraftExtras.meeting(in: m.headers)
                     if let video = DraftExtras.video(in: m.headers) {
                         d.videoURL = video

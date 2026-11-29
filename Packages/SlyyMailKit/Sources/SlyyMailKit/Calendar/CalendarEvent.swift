@@ -24,6 +24,14 @@ public struct Attendee: Codable, Hashable, Sendable, Identifiable {
         self.role = role
         self.rsvp = rsvp
     }
+
+    /// The organizer as attendee: accepted chair, no answer expected (as Outlook and Apple list it).
+    public static func chair(_ organizer: EmailAddress) -> Attendee {
+        Attendee(email: organizer.address, name: organizer.name, status: .accepted, role: "CHAIR", rsvp: false)
+    }
+
+    /// The attendee as a mail recipient.
+    public var mailAddress: EmailAddress { EmailAddress(name: name, address: email) }
 }
 
 /// One event (or one occurrence of a recurring event).
@@ -134,6 +142,15 @@ public enum ICalendarReader {
         return Result(method: method, events: events, root: root)
     }
 
+    /// Every date of the event's EXDATE properties (comma lists included).
+    static func exceptionDates(of v: ICalComponent, calendar: ICalComponent?, defaultZone: TimeZone = .current) -> [Date] {
+        v.all("EXDATE").flatMap { ex in
+            ex.value.split(separator: ",").compactMap {
+                ICalTime.parse(String($0), tzid: ex.param("TZID"), isDate: ex.param("VALUE")?.uppercased() == "DATE", calendar: calendar, defaultZone: defaultZone)?.date
+            }
+        }
+    }
+
     public static func event(from v: ICalComponent, calendar: ICalComponent?, defaultZone: TimeZone = .current) -> CalendarEvent? {
         guard let dtstart = v.first("DTSTART"), let start = ICalTime.parse(dtstart, calendar: calendar, defaultZone: defaultZone) else { return nil }
         var end: Date
@@ -146,14 +163,7 @@ public enum ICalendarReader {
         }
         if end < start.date { end = start.date }
         let zone = start.timeZone ?? defaultZone
-        var exdates: [Date] = []
-        for ex in v.all("EXDATE") {
-            for part in ex.value.split(separator: ",") {
-                if let d = ICalTime.parse(String(part), tzid: ex.param("TZID"), isDate: ex.param("VALUE")?.uppercased() == "DATE", calendar: calendar, defaultZone: defaultZone) {
-                    exdates.append(d.date)
-                }
-            }
-        }
+        let exdates = exceptionDates(of: v, calendar: calendar, defaultZone: defaultZone)
         let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: mailto(p.value)) }
         let attendees: [Attendee] = v.all("ATTENDEE").map { p in
             Attendee(
@@ -372,12 +382,7 @@ public enum ICalendarWriter {
            let start = ICalTime.parse(dtstart, calendar: cal) {
             // A single (non-recurring) event cancelled at its own start is gone entirely.
             if master.first("RRULE") == nil && master.first("RDATE") == nil && start.date == rid { return nil }
-            let excluded = master.all("EXDATE").flatMap { ex in
-                ex.value.split(separator: ",").compactMap {
-                    ICalTime.parse(String($0), tzid: ex.param("TZID"), isDate: ex.param("VALUE")?.uppercased() == "DATE", calendar: cal)?.date
-                }
-            }
-            if !excluded.contains(rid) {
+            if !ICalendarReader.exceptionDates(of: master, calendar: cal).contains(rid) {
                 let exdate: ICalProperty
                 if start.isAllDay {
                     exdate = ICalTime.property("EXDATE", date: rid, allDay: true, zone: nil)

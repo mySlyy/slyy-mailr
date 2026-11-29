@@ -273,8 +273,7 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
         if let objectURL, let u = URL(string: objectURL) {
             target = u
         } else if let base = URL(string: calendarURL) {
-            let safe = uid.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.@"))) ?? UUID().uuidString
-            target = base.appendingPathComponent("\(safe).ics")
+            target = base.appendingPathComponent("\(uid.davResourceName).ics")
         } else {
             throw CalDAVError.http(0, calendarURL)
         }
@@ -303,4 +302,6 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+    /// A UID as a DAV resource name (CalDAV .ics, CardDAV .vcf): "-_.@" and alphanumerics kept, the rest percent-encoded.
+    var davResourceName: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.@"))) ?? UUID().uuidString }
 }
