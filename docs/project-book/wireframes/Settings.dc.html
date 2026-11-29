@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: settings, accounts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; box-sizing: border-box; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px; display: flex; flex-direction: column;">
+  <div style="display: flex; align-items: center; padding: 24px 32px 14px;">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 600; flex: 1;">Settings</h1>
+    <a href="Main.dc.html" style="padding: 8px 14px; border: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;">Done</a>
+  </div>
+  <div role="tablist" style="display: flex; gap: 22px; padding: 0 32px; border-bottom: 1px solid #e2e2e2;">
+    <span role="tab" aria-selected="true" style="padding: 8px 0; font-weight: 600; border-bottom: 2px solid #2b3bff;">Mail</span>
+    <a href="Calendar.dc.html" role="tab" style="padding: 8px 0; color: #5c5c5c; text-decoration: none;">Calendar</a>
+    <span role="tab" style="padding: 8px 0; color: #5c5c5c;">Video Calls</span>
+  </div>
+  <div style="flex: 1; display: flex; min-height: 0;">
+    <nav aria-label="Sections" style="width: 220px; border-right: 1px solid #e2e2e2; padding: 16px 0; display: flex; flex-direction: column;">
+      <span aria-current="page" style="padding: 10px 28px; background: #f4f4f2; border-left: 3px solid #2b3bff; font-weight: 600;">Accounts</span>
+      <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 14px 28px 4px;">For {{ name }}</div>
+      <span style="padding: 10px 28px;">Account</span>
+      <span style="padding: 10px 28px;">Sender Addresses</span>
+      <span style="padding: 10px 28px;">Servers</span>
+      <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 14px 28px 4px;">All accounts</div>
+      <span style="padding: 10px 28px;">Reading and Writing</span>
+      <span style="padding: 10px 28px;">Assistant</span>
+      <span style="padding: 10px 28px;">Updates</span>
+    </nav>
+    <main style="flex: 1; padding: 28px 40px; display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start;">
+      <section aria-label="Accounts" style="flex: 1 1 320px; max-width: 420px;">
+        <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 600;">Accounts</h2>
+        <div style="border: 1px solid #e2e2e2; display: flex; flex-direction: column;">
+          <button type="button" onClick="{{ pickWork }}" style="display: flex; align-items: center; gap: 10px; padding: 12px; border: none; border-bottom: 1px solid #e2e2e2; background: {{ workBg }}; cursor: pointer; text-align: left; font: inherit;">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #2b3bff;"></span>
+            <span style="flex: 1; min-width: 0;"><strong>Slyy</strong><br><span style="color: #5c5c5c; font-size: 13px;">anna@slyy.ai · mail, calendar, contacts</span></span>
+            <span style="font-size: 12px; color: #5c5c5c;">default</span>
+          </button>
+          <button type="button" onClick="{{ pickPrivate }}" style="display: flex; align-items: center; gap: 10px; padding: 12px; border: none; background: {{ privateBg }}; cursor: pointer; text-align: left; font: inherit;">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #1f9d55;"></span>
+            <span style="flex: 1; min-width: 0;"><strong>Privat</strong><br><span style="color: #5c5c5c; font-size: 13px;">anna.weber@posteo.de · mail, calendar</span></span>
+            <span style="font-size: 12px; color: #c0392b;">password rejected</span>
+          </button>
+        </div>
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <a href="Setup.dc.html" style="white-space: nowrap; padding: 8px 14px; background: #0a0a0a; color: #ffffff; text-decoration: none; font-weight: 600;">Add account…</a>
+          <span style="padding: 8px 0; font-size: 12px; color: #5c5c5c; align-self: center;">Drag to reorder (⌃⌘1, ⌃⌘2 follow this order)</span>
+        </div>
+        <p style="margin: 16px 0 0; font-size: 13px; color: #3d3d3d; line-height: 1.5;">The mail window shows one account at a time; switch at the bottom of the sidebar. Calendars and address books of all accounts are shown together, each calendar with its account's colour and its own on/off switch.</p>
+      </section>
+      <section aria-label="Selected account" style="flex: 1 1 320px; max-width: 460px; border: 1px solid #e2e2e2; padding: 16px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="width: 12px; height: 12px; border-radius: 50%; background: {{ dot }};"></span>
+          <strong style="font-size: 16px;">{{ name }}</strong>
+          <span style="color: #5c5c5c;">{{ email }}</span>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 13px; color: #5c5c5c;">Name in the sidebar</span><input value="{{ name }}" style="padding: 8px; border: 1px solid #a3a3a3; font-size: 14px;"></label>
+        <div style="display: flex; flex-direction: column; gap: 6px;"><span style="font-size: 13px; color: #5c5c5c;">Colour (dot, calendar)</span>
+          <span style="display: flex; gap: 8px;"><span style="width: 22px; height: 22px; background: #2b3bff; outline: {{ blueRing }}; outline-offset: 2px;"></span><span style="width: 22px; height: 22px; background: #1f9d55; outline: {{ greenRing }}; outline-offset: 2px;"></span><span style="width: 22px; height: 22px; background: #e67e22;"></span><span style="width: 22px; height: 22px; background: #8e44ad;"></span></span>
+        </div>
+        <span style="display: flex; gap: 8px; align-items: center;"><span aria-hidden="true" style="width: 14px; height: 14px; border: 1px solid #5c5c5c; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; background: {{ defaultBg }}; color: #ffffff;">{{ defaultMark }}</span> Use for new mail when no account is chosen</span>
+        <label style="display: flex; gap: 8px; align-items: center;"><input type="checkbox" checked> Notify me about new mail in this account</label>
+        <sc-if value="{{ rejected }}" hint-placeholder-val="{{ false }}">
+          <div style="border: 1px solid #c0392b; background: #fdecea; padding: 10px; font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><span style="flex: 1;">The server refused the password. It was probably changed elsewhere.</span><a href="#" style="font-weight: 600; color: #c0392b;">Enter new password</a></div>
+        </sc-if>
+        <div style="display: flex; justify-content: space-between; margin-top: 6px;">
+          <span style="font-size: 13px; color: #5c5c5c;">Sender addresses, servers: sections on the left</span>
+          <button type="button" style="padding: 7px 12px; border: 1px solid #c0392b; background: #ffffff; color: #c0392b; cursor: pointer;">Remove account…</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { account: 'work' }; }
+  renderVals() {
+    const work = this.state.account === 'work';
+    return {
+      pickWork: () => this.setState({ account: 'work' }),
+      pickPrivate: () => this.setState({ account: 'private' }),
+      workBg: work ? '#e6e8ff' : '#ffffff',
+      privateBg: work ? '#ffffff' : '#e6e8ff',
+      name: work ? 'Slyy' : 'Privat',
+      email: work ? 'anna@slyy.ai' : 'anna.weber@posteo.de',
+      dot: work ? '#2b3bff' : '#1f9d55',
+      blueRing: work ? '2px solid #0a0a0a' : 'none',
+      greenRing: work ? 'none' : '2px solid #0a0a0a',
+      defaultMark: work ? '✓' : '',
+      defaultBg: work ? '#2b3bff' : '#ffffff',
+      rejected: !work
+    };
+  }
+}
+</script>
+</body>
+</html>

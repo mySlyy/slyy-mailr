@@ -25,7 +25,7 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "1 · Mail: inbox, reader, invite card",
+   "title": "1 · Mail: inbox, reader, invite card; account switcher (bottom of the sidebar)",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -35,7 +35,7 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "2 · Compose: Markdown, Preview in the footer (⇧⌘P), video link, attachments",
+   "title": "2 · Compose: From picks account and address; Markdown, Preview (⇧⌘P), video link",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -152,6 +152,16 @@
    "title": "M5 · Proposal: Ask Haven on iPhone",
    "page": "mobile",
    "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 4080,
+   "y": 0,
+   "w": 1280,
+   "h": 800,
+   "title": "3b · Settings: Accounts (several accounts, colours, default)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
   }
  },
  "order": [

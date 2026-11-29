@@ -24,7 +24,7 @@ button{font-family:inherit}
 
     <div style="display: flex; flex-direction: column; gap: 1px;">
       <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 4px 8px;">Mail</div>
-      <a href="Main.dc.html" aria-current="page" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none; background: #e2e2e2; font-weight: 600;">Inbox<span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">12</span></a>
+      <a href="Main.dc.html" aria-current="page" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none; background: #e2e2e2; font-weight: 600;">Inbox<span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">{{ inboxUnread }}</span></a>
       <a href="#" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none;">Drafts<span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #5c5c5c;">2</span></a>
       <a href="#" style="padding: 7px 8px; color: #0a0a0a; text-decoration: none;">Sent</a>
       <a href="#" style="padding: 7px 8px; color: #0a0a0a; text-decoration: none;">Archive</a>
@@ -41,15 +41,33 @@ button{font-family:inherit}
       <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 4px 8px;">Calendar</div>
       <a href="Calendar.dc.html" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none;">Calendar<span style="font-size: 12px; color: #5c5c5c;">Next 10:00</span></a>
     </div>
-    <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 10px 6px 0; border-top: 1px solid #e2e2e2;">
-      <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 50%; background: #0a0a0a; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;">AW</span>
-      <span style="display: flex; flex-direction: column; min-width: 0;"><strong style="font-size: 13px;">Anna Weber</strong><span style="font-size: 12px; color: #5c5c5c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">anna@slyy.ai · synced</span></span>
+    <div style="margin-top: auto; position: relative;">
+      <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+        <div role="menu" aria-label="Accounts" style="position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 6px; background: #ffffff; border: 1px solid #a3a3a3; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; flex-direction: column; font-size: 13px; z-index: 2;">
+          <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 8px 10px 4px;">Accounts</div>
+          <button type="button" role="menuitemradio" aria-checked="{{ isWork }}" onClick="{{ pickWork }}" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: none; background: {{ workBg }}; cursor: pointer; text-align: left; font: inherit;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff;"></span><span style="flex: 1; min-width: 0;"><strong>Slyy</strong><br><span style="color: #5c5c5c;">anna@slyy.ai</span></span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">12</span></button>
+          <button type="button" role="menuitemradio" aria-checked="{{ isPrivate }}" onClick="{{ pickPrivate }}" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: none; background: {{ privateBg }}; cursor: pointer; text-align: left; font: inherit;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #1f9d55;"></span><span style="flex: 1; min-width: 0;"><strong>Privat</strong><br><span style="color: #5c5c5c;">anna.weber@posteo.de</span></span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">3</span></button>
+          <div style="border-top: 1px solid #e2e2e2; display: flex; flex-direction: column;">
+            <a href="Setup.dc.html" style="padding: 8px 10px; color: #0a0a0a; text-decoration: none;">Add account…</a>
+            <a href="Settings.dc.html" style="padding: 8px 10px; color: #0a0a0a; text-decoration: none;">Manage accounts…</a>
+          </div>
+          <div style="border-top: 1px solid #e2e2e2; padding: 6px 10px; color: #5c5c5c; font-size: 12px;">⌃⌘1 / ⌃⌘2 switch accounts</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ othersUnread }}" hint-placeholder-val="{{ true }}">
+        <button type="button" onClick="{{ toggleMenu }}" style="width: 100%; margin-bottom: 6px; padding: 5px 8px; border: none; background: #e6e8ff; color: #2b3bff; font: inherit; font-size: 12px; text-align: left; cursor: pointer;">{{ othersText }}</button>
+      </sc-if>
+      <button type="button" aria-haspopup="menu" aria-expanded="{{ menuOpen }}" onClick="{{ toggleMenu }}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 6px 0; border: none; border-top: 1px solid #e2e2e2; background: none; cursor: pointer; text-align: left; font: inherit; color: #0a0a0a;">
+        <span aria-hidden="true" style="position: relative; width: 32px; height: 32px; border-radius: 50%; background: #0a0a0a; color: #ffffff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;">AW<span style="position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #f9f9f7; background: {{ dot }};"></span></span>
+        <span style="flex: 1; display: flex; flex-direction: column; min-width: 0;"><strong style="font-size: 13px;">{{ accountName }}</strong><span style="font-size: 12px; color: #5c5c5c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ accountEmail }} · synced</span></span>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2"><path d="M7 15l5-5 5 5"/></svg>
+      </button>
     </div>
   </nav>
 
   <section aria-label="Messages" style="flex: 1 1 340px; max-width: 380px; min-width: 0; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column;">
     <div style="padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #e2e2e2;">
-      <div style="display: flex; justify-content: space-between; align-items: baseline;"><h1 style="margin: 0; font-size: 20px; font-weight: 600;">Inbox</h1><span style="font-size: 12px; color: #5c5c5c;">12 unread · push on</span></div>
+      <div style="display: flex; justify-content: space-between; align-items: baseline;"><h1 style="margin: 0; font-size: 20px; font-weight: 600;">Inbox <span style="font-size: 13px; font-weight: 500; color: #5c5c5c;">· {{ accountName }}</span></h1><span style="font-size: 12px; color: #5c5c5c;">{{ inboxUnread }} unread · push on</span></div>
       <label for="search" style="position: absolute; left: -9999px;">Search mail</label>
       <input id="search" placeholder="Search subject, sender, text" style="border: 1px solid #a3a3a3; padding: 8px 10px; font-size: 14px; font-family: inherit;">
     </div>
@@ -124,7 +142,7 @@ button{font-family:inherit}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { answer: null }; }
+  constructor(props) { super(props); this.state = { answer: null, account: 'work', menu: false }; }
   renderVals() {
     const base = 'height: 36px; padding: 0 14px; cursor: pointer; font-size: 14px; ';
     const on = base + 'background: #0a0a0a; color: #ffffff; border: 1px solid #0a0a0a;';
@@ -138,7 +156,22 @@ class Component extends DCLogic {
       acceptStyle: a === 'accepted' ? on : off,
       maybeStyle: a === 'tentative' ? on : off,
       declineStyle: a === 'declined' ? on : off,
-      statusText: a ? labels[a] : 'No answer yet'
+      statusText: a ? labels[a] : 'No answer yet',
+      // Account switcher (bottom of the sidebar): one account shown at a time; the others' unread mail is mentioned.
+      menuOpen: this.state.menu,
+      toggleMenu: () => this.setState({ menu: !this.state.menu }),
+      pickWork: () => this.setState({ account: 'work', menu: false }),
+      pickPrivate: () => this.setState({ account: 'private', menu: false }),
+      isWork: this.state.account === 'work',
+      isPrivate: this.state.account === 'private',
+      workBg: this.state.account === 'work' ? '#e6e8ff' : '#ffffff',
+      privateBg: this.state.account === 'private' ? '#e6e8ff' : '#ffffff',
+      accountName: this.state.account === 'work' ? 'Slyy' : 'Privat',
+      accountEmail: this.state.account === 'work' ? 'anna@slyy.ai' : 'anna.weber@posteo.de',
+      dot: this.state.account === 'work' ? '#2b3bff' : '#1f9d55',
+      inboxUnread: this.state.account === 'work' ? 12 : 3,
+      othersUnread: !this.state.menu,
+      othersText: this.state.account === 'work' ? '3 unread in Privat' : '12 unread in Slyy'
     };
   }
 }
