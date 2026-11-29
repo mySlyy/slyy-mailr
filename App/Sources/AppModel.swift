@@ -1162,6 +1162,19 @@ final class AppModel {
         messages.filter { selectedMessageIDs.contains($0.id) }
     }
 
+    /// What an action on this message (the open one, the reader's buttons, ⌫/⌘⌫) acts on: the selection when it is
+    /// several messages or includes this one, else just this message; without a message, the selection.
+    func actionTargets(for m: MessageSummary?) -> [MessageSummary] {
+        let selection = selectedMessages
+        guard let m else { return selection }
+        return selection.count > 1 || selection.contains(where: { $0.id == m.id }) ? selection : [m]
+    }
+
+    /// Move to Trash for ⌫, ⌘⌫ and the reader: the selection, or `fallback` (the open message) as actionTargets says.
+    func deleteSelection(fallback: MessageSummary? = nil, undo: UndoManager? = nil) async {
+        await delete(actionTargets(for: fallback), undo: undo)
+    }
+
     /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too).
     /// The folder's unread count changes only by its own listed messages whose Seen state changed.
     /// Each list is assigned once and only when it changed, so conversations regroup once.

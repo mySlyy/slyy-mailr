@@ -91,7 +91,7 @@ struct MessageListView: View {
                                 .onTapGesture { select(t.latest) }
                                 .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(t.latest) })
                                 .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
-                                .contextMenu { MessageMenu(list: list) }
+                                .contextMenu { MessageActions(list: list) }
                             if t.count > 1 && model.expandedThreads.contains(t.id) {
                                 ForEach(t.messages.reversed()) { m in
                                     ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id))
@@ -99,7 +99,7 @@ struct MessageListView: View {
                                         .onTapGesture { select(m) }
                                         .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
                                         .draggable(MailDrag.payload([m])) { MailDragTag(count: 1) }
-                                        .contextMenu { MessageMenu(list: [m]) }
+                                        .contextMenu { MessageActions(list: [m]) }
                                 }
                             }
                         }
@@ -113,7 +113,7 @@ struct MessageListView: View {
                                 .onTapGesture { select(m) }
                                 .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
                                 .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
-                                .contextMenu { MessageMenu(list: list) }
+                                .contextMenu { MessageActions(list: list) }
                         }
                     }
                     if model.canLoadMore {
@@ -134,7 +134,7 @@ struct MessageListView: View {
         }
         .background(Color.white)
         #if os(macOS)
-        .onDeleteCommand { Task { await model.delete(model.selectedMessages, undo: undoManager) } }
+        .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
         // ⌘Z: back from the Trash (not while typing in a field, where it stays the text's undo).
         .background {
             Button("Undo Move to Trash") { Task { await model.undoLastTrash() } }
@@ -144,13 +144,10 @@ struct MessageListView: View {
             Button("Select All") { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
                 .keyboardShortcut(model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command))
                 .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
-            // ⌘⌫ for the selection while no message is open (with one open, the reader's Delete takes it).
-            Button("Delete") {
-                let list = model.selectedMessages
-                model.selectedMessageIDs = []
-                Task { await model.delete(list, undo: undoManager) }
-            }
-            .keyboardShortcut(model.typingInField || model.openSummary != nil || model.selectedMessageIDs.isEmpty ? nil : KeyboardShortcut(.delete, modifiers: .command))
+            // ⌘⌫ (the only owner on the Mac, also with a message open): the selection or the open message, as ⌫ and
+            // the reader's Move to Trash. Not while typing: there it deletes to the start of the line.
+            Button("Move to Trash") { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
+            .keyboardShortcut(model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut(.delete, modifiers: .command))
             .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
         }
         #endif
@@ -248,11 +245,14 @@ struct MentionsDivider: View {
     }
 }
 
-/// Right-click / long-press actions on one or more messages.
-struct MessageMenu: View {
+/// The actions on one or more messages, in one place for the right-click / long-press menu and the reader's ⋮ menu
+/// (and the same labels and targets as the reader's action bar).
+struct MessageActions: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
     let list: [MessageSummary]
+    /// The one message's text when shown (the reader): Snooze… suggests the date it mentions at once.
+    var parsed: ParsedMessage? = nil
 
     var body: some View {
         if list.contains(where: model.isInJunk) {
@@ -263,7 +263,16 @@ struct MessageMenu: View {
         Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }
         Divider()
         Button("Archive") { Task { await model.archive(list) } }
-        Button("Snooze…") { model.requestSnooze(list) }
+        if list.contains(where: model.isSnoozed) {
+            Button("Unsnooze") { Task { for s in list where model.isSnoozed(s) { await model.unsnooze(s) } } }
+        } else {
+            // One message: its whole conversation when the list shows conversations (else its row would stay).
+            Button("Snooze…") {
+                let only = list.count == 1 ? list.first : nil
+                model.requestSnooze(only.map { model.snoozeTargets(for: $0) } ?? list,
+                                    suggestion: only.flatMap { s in parsed.flatMap { model.dateMentions(for: s, parsed: $0).first } })
+            }
+        }
         Menu("Move to") {
             ForEach(model.folders.filter { $0.isSelectable && $0.serverPath != model.currentFolder }) { f in
                 Button(f.path) { Task { await model.move(list, to: f) } }
@@ -276,7 +285,7 @@ struct MessageMenu: View {
             }
         }
         Divider()
-        Button("Delete", role: .destructive) { Task { await model.delete(list, undo: undoManager) } }
+        Button("Move to Trash", role: .destructive) { Task { await model.delete(list, undo: undoManager) } }
     }
 }
 
@@ -660,6 +669,6 @@ struct PhoneRow: ViewModifier {
                 }
                 .tint(.orange)
             }
-            .contextMenu { MessageMenu(list: list) }
+            .contextMenu { MessageActions(list: list) }
     }
 }

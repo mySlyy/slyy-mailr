@@ -69,8 +69,8 @@ struct MessageDetailView: View {
                     ToolbarItemGroup(placement: .primaryAction) {
                         Button { Task { await model.archive([s]) } } label: { Image(systemName: "archivebox") }
                             .accessibilityLabel("Archive")
-                        Button { Task { await model.delete([s], undo: undoManager) } } label: { Image(systemName: "trash") }
-                            .accessibilityLabel("Delete")
+                        Button { Task { await model.deleteSelection(fallback: s, undo: undoManager) } } label: { Image(systemName: "trash") }
+                            .accessibilityLabel("Move to Trash")
                     }
                 }
                 #endif
@@ -105,7 +105,9 @@ struct MessageDetailView: View {
     }
 
     func actionBar(_ m: ParsedMessage, _ s: MessageSummary) -> some View {
-        HStack(spacing: 4) {
+        // Several messages selected in the list (⌘A, ⌘/⇧-click): these act on all of them, as the list's menu does.
+        let list = model.actionTargets(for: s)
+        return HStack(spacing: 4) {
             // Selected text in the mail: only that is quoted / forwarded.
             Button("Reply") { model.compose(.reply(model.quoted(m, id: s.id))) }
                 .keyboardShortcut("r", modifiers: [.command])
@@ -116,24 +118,29 @@ struct MessageDetailView: View {
                 .keyboardShortcut("f", modifiers: .command)
             Spacer()
             // U (no modifier, not while typing): read ↔ unread for the current message, or the selected ones.
-            Button(s.isSeen ? "Mark as Unread" : "Mark as Read") {
-                let list = model.selectedMessages.count > 1 ? model.selectedMessages : [s]
-                Task { await model.toggleFlag("\\Seen", for: list) }
-            }
+            Button(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read") { Task { await model.toggleFlag("\\Seen", for: list) } }
             .keyboardShortcut(model.typingInField ? nil : KeyboardShortcut("u", modifiers: []))
             .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
-            if model.isInJunk(s) {
-                Button("Not Junk") { Task { await model.notJunk([s]) } }
+            if list.contains(where: model.isInJunk) {
+                Button("Not Junk") { Task { await model.notJunk(list) } }
             }
-            Button(s.isFlagged ? "Unflag" : "Flag") { Task { await model.toggleFlag("\\Flagged", for: [s]) } }
-            Button("Archive") { Task { await model.archive([s]) } }
-            // Several messages selected in the list (⌘A, ⌘/⇧-click): all of them go.
-            Button("Delete") { Task { await model.delete(model.selectedMessages.count > 1 ? model.selectedMessages : [s], undo: undoManager) } }
-                // ⌘⌫ (not while typing: there it deletes to the start of the line); ⌘Z undoes.
-                .keyboardShortcut(model.typingInField ? nil : KeyboardShortcut(.delete, modifiers: .command))
+            Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }
+            Button("Archive") { Task { await model.archive(list) } }
+            Button("Move to Trash") { Task { await model.deleteSelection(fallback: s, undo: undoManager) } }
+                .keyboardShortcut(trashShortcut)
         }
         .buttonStyle(.slyyOutline)
         .headerBar(iOSTop: 10, bottom: 10)
+    }
+
+    /// ⌘⌫ on the iPad (not while typing: there it deletes to the start of the line); ⌘Z undoes. On the Mac the
+    /// list's hidden Move to Trash owns ⌘⌫, with or without an open message, so no second button claims it.
+    var trashShortcut: KeyboardShortcut? {
+        #if os(macOS)
+        return nil
+        #else
+        return model.typingInField ? nil : KeyboardShortcut(.delete, modifiers: .command)
+        #endif
     }
 
     func phoneReplyBar(_ m: ParsedMessage) -> some View {
@@ -658,11 +665,11 @@ struct MessageBodyBlock: View {
     }
 }
 
-/// "…" on one message: Reply / Reply all / Forward of just that message (only the selected text, if any), Move to Trash,
-/// and on the Mac "Open in New Window". A folded message's body is loaded first.
+/// "…" on one message: Reply / Reply all / Forward of just that message (only the selected text, if any), then in the
+/// main window the shared MessageActions on just this message (the rest of the conversation stays). A folded
+/// message's body is loaded first.
 struct MessageMoreMenu: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.undoManager) private var undoManager
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -676,23 +683,12 @@ struct MessageMoreMenu: View {
             Button("Reply") { answer(.reply) }
             Button("Reply all") { answer(.replyAll) }
             Button("Forward") { answer(.forward) }
-            Button("Edit as New Message") { model.compose(.again(summary)) }
-            // Snooze in the main window only (its picker is shown there).
+            // The other actions in the main window only (the snooze picker is shown there).
             if onCompose == nil {
                 Divider()
-                if model.isInJunk(summary) {
-                    Button("Not Junk") { Task { await model.notJunk([summary]) } }
-                }
-                // Just this message; the rest of the conversation stays.
-                Button("Move to Trash", role: .destructive) { Task { await model.delete([summary], undo: undoManager) } }
-                if model.isSnoozed(summary) {
-                    Button("Unsnooze") { Task { await model.unsnooze(summary) } }
-                } else {
-                    Button("Snooze…") {
-                        model.requestSnooze(model.snoozeTargets(for: summary),
-                                            suggestion: parsed.flatMap { model.dateMentions(for: summary, parsed: $0).first })
-                    }
-                }
+                MessageActions(list: [summary], parsed: parsed)
+            } else {
+                Button("Edit as New Message") { model.compose(.again(summary)) }
             }
         } label: {
             Image(systemName: "ellipsis")
