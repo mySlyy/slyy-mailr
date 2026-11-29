@@ -121,6 +121,7 @@ new_items = '''
   [180, "write", "From picker across accounts: mail goes out through the chosen account", "Grouped by account with colour dots; Sent/Drafts/signature of that account; meetings only from the shown account.", D, B],
   [181, "read", "Right-click any header address: write, call, copy, add to address book; readable names", "One AddressActions for sender menu and headers; displayValue instead of encoded header form.", D, B],
   [182, "read", "Trash icon in reader and conversation window", "", D, B],
+  [183, "cal", "Merged calendars and contacts across accounts, tagged and filterable by account", "Per-account switch in the Calendar sidebar, All \u00b7 account filter in Contacts, account stripe on events; writes go to the record\u2019s account.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
