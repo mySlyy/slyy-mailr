@@ -102,6 +102,7 @@ new_items = '''
   [161, "cal", "Contact page: all correspondence with the contact; double-click opens the conversation", "From/To/Cc search over all folders but Trash, Junk, Drafts; Mac double-click opens the conversation window.", D, B],
   [162, "write", "Forwards: the forwarded mail is the quote (normal colour), only my text in my colour", "", D, B],
   [163, "read", "Unread mail becomes read after 10 s in focus; U toggles at once", "Moving on earlier leaves it unread; U stops the timer. The conversation window still marks read on open.", D, B],
+  [164, "cal", "Sender menu: Add to address book (stored on the CardDAV server)", "vCard 3.0 in the default book (SOGo personal); shows in Contacts at once; already there: In address book.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js
