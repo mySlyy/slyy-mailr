@@ -368,6 +368,29 @@ final class CleanupTests: XCTestCase {
         XCTAssertEqual(c.runningFromVolume?.lastPathComponent, "Slyy Mailr 0.2.2")
     }
 
+    /// CR4: removing the account forgets all of its state (before, the conversation, selection, search and
+    /// calendar range survived; the next account's calendar then stayed empty).
+    func testRemovingTheAccountForgetsAllOfItsState() async {
+        let m = AppModel.sample(calendar: true, conversation: true)
+        defer { UserDefaults.standard.removeObject(forKey: "accounts.v1") }
+        m.searchText = "Angebot"
+        m.quoteSelection = [m.messages[0].id: "Hallo"]
+        m.phonePath = [m.messages[0]]
+        XCTAssertFalse(m.openConversation.isEmpty)
+        await m.removeAccount()
+        XCTAssertNil(m.account)
+        XCTAssertEqual(m.sidebarSelection, .folder("INBOX"))
+        XCTAssertTrue(m.folders.isEmpty && m.messages.isEmpty && m.totalMessages == 0)
+        XCTAssertTrue(m.selectedMessageIDs.isEmpty && m.expandedThreads.isEmpty && m.expandedMessages.isEmpty)
+        XCTAssertNil(m.openSummary)
+        XCTAssertNil(m.openMessage)
+        XCTAssertTrue(m.openConversation.isEmpty && m.conversationBodies.isEmpty && m.companions.isEmpty)
+        XCTAssertTrue(m.searchText.isEmpty && !m.isSearchActive && m.quoteSelection.isEmpty && m.phonePath.isEmpty)
+        XCTAssertTrue(m.events.isEmpty && m.calendars.isEmpty)
+        XCTAssertNil(m.selectedEvent)
+        XCTAssertTrue(m.countAdjust.isEmpty && !m.canUndoTrash && m.snoozes.isEmpty)
+    }
+
     func testVersionParsing() {
         XCTAssertEqual(InstallerCleanup.version(inInstallerName: "slyy-mailr-0.3.5-mac-apple-silicon.dmg"), "0.3.5")
         XCTAssertNil(InstallerCleanup.version(inInstallerName: "SlyyMailr.dmg"))
