@@ -20,10 +20,6 @@ button,input,textarea{font-family:inherit}
     <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2; flex-wrap: wrap;">
       <a href="Main.dc.html" style="padding: 7px 10px; color: #0a0a0a; text-decoration: none; border: 1px solid #e2e2e2;">Cancel</a>
       <strong style="flex: 1; text-align: center; font-size: 15px;">Re: Angebot Wärmepumpe</strong>
-      <span role="tablist" aria-label="Writer mode" style="display: inline-flex; border: 1px solid #e2e2e2;">
-        <button type="button" role="tab" aria-selected="{{ writing }}" onClick="{{ showWrite }}" style="height: 34px; padding: 0 12px; border: none; cursor: pointer; background: {{ writeBg }}; color: {{ writeFg }}; font-weight: 600;">Write</button>
-        <button type="button" role="tab" aria-selected="{{ previewing }}" onClick="{{ showPreview }}" title="Preview: how the recipient sees it (⇧⌘P)" style="height: 34px; padding: 0 12px; border: none; border-left: 1px solid #e2e2e2; cursor: pointer; background: {{ previewBg }}; color: {{ previewFg }}; font-weight: 600;">Preview</button>
-      </span>
       <button type="button" aria-label="Attach file" title="Attach file" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg></button>
       <button type="button" aria-label="Insert link" title="Insert link (⌘K)" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg></button>
       <button type="button" aria-label="Insert booking link" title="Insert booking link: the recipient picks a time with you" style="width: 36px; height: 36px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></button>
@@ -83,12 +79,12 @@ Anna Weber · Slyy</span></div>
           <p style="margin: 0; color: #5c5c5c; white-space: pre-line;">--
 Anna Weber · Slyy</p>
         </div>
-        <span style="font-size: 12px; color: #5c5c5c;">Preview, read-only. Click Write (or ⇧⌘P) to edit.</span>
       </sc-if>
       <blockquote style="margin: 8px 0 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 25 Nov 2026, Jürgen Schott wrote:<br>Können Sie das Angebot um die Montage ergänzen?</blockquote>
     </div>
     <div style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
       <span>Draft saved to Drafts · 09:52</span>
+      <button type="button" onClick="{{ toggleMode }}" title="⇧⌘P" style="border: none; background: none; padding: 0; font: inherit; font-size: 12px; color: #3d3d3d; text-decoration: underline; cursor: pointer;">{{ modeLabel }}</button>
     </div>
   </div>
 </div>
@@ -103,12 +99,8 @@ class Component extends DCLogic {
       removeVideo: () => this.setState({ video: false }),
       writing: !this.state.preview,
       previewing: this.state.preview,
-      showWrite: () => this.setState({ preview: false }),
-      showPreview: () => this.setState({ preview: true }),
-      writeBg: this.state.preview ? '#ffffff' : '#0a0a0a',
-      writeFg: this.state.preview ? '#0a0a0a' : '#ffffff',
-      previewBg: this.state.preview ? '#0a0a0a' : '#ffffff',
-      previewFg: this.state.preview ? '#ffffff' : '#0a0a0a'
+      toggleMode: () => this.setState({ preview: !this.state.preview }),
+      modeLabel: this.state.preview ? 'Write  ⇧⌘P' : 'Preview  ⇧⌘P'
     };
   }
 }
