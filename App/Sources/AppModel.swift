@@ -320,6 +320,8 @@ final class AppModel {
     @ObservationIgnored private var snoozeWake: Task<Void, Never>?
     /// Dates found in a message's text, by MessageSummary.id (cheap, but the reader asks on every redraw).
     @ObservationIgnored private var mentionCache: [String: [DateMention]] = [:]
+    /// A shown message's HTML, invite, remote-content flag and chips, by MessageSummary.id; emptied with the conversation.
+    @ObservationIgnored private var renderedCache: [String: RenderedMessage] = [:]
     var threads: [MessageThread] { MessageThreads.group(messages, companions: companions) }
 
     /// The messages of a conversation that live in the current folder: list actions (archive, delete, move)
@@ -923,6 +925,14 @@ final class AppModel {
         return found
     }
 
+    /// What the reader shows of a message (inlined images, invite, …), computed once per message, not on every redraw.
+    func rendered(_ id: String, _ p: ParsedMessage) -> RenderedMessage {
+        if let known = renderedCache[id] { return known }
+        let r = RenderedMessage(p)
+        renderedCache[id] = r
+        return r
+    }
+
     /// The best date suggestion for a message, loading its text (without marking it read) when not shown yet.
     func dateSuggestion(for s: MessageSummary) async -> DateMention? {
         if let known = mentionCache[s.id] { return known.first }
@@ -1001,6 +1011,7 @@ final class AppModel {
         if !sameConversation {
             openConversation = []
             conversationBodies = [:]
+            renderedCache = [:]
             expandedMessages = [s.id]
         }
         isLoadingMessage = true

@@ -48,6 +48,13 @@ public enum MessageThreads {
         return out
     }
 
+    /// Subject as shown in titles and list rows: the base subject, or `placeholder` when that is empty
+    /// (the app passes its localized "(no subject)", see MessageBody.displaySubject).
+    public static func displaySubject(_ subject: String, placeholder: String) -> String {
+        let base = baseSubject(subject)
+        return base.isEmpty ? placeholder : base
+    }
+
     /// "Re: AW: Fwd: Angebot" → "Angebot"
     public static func baseSubject(_ subject: String) -> String {
         var s = subject.trimmingCharacters(in: .whitespaces)

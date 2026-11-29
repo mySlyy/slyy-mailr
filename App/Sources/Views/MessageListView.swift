@@ -301,7 +301,7 @@ struct MessageRow: View {
                 }
                 HStack(spacing: 6) {
                     if message.isInvite { MonoTag(text: "INVITE") }
-                    Text(message.subject.isEmpty ? String(localized: "(no subject)") : message.subject)
+                    Text(MessageBody.displaySubject(message.subject))
                         .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
                         .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink)
                         .lineLimit(1)
@@ -580,7 +580,7 @@ struct ThreadRow: View {
                     }
                     HStack(spacing: 6) {
                         if thread.isInvite { MonoTag(text: "INVITE") }
-                        Text(thread.subject.isEmpty ? String(localized: "(no subject)") : thread.subject)
+                        Text(MessageBody.displaySubject(thread.subject))
                             .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
                             .foregroundStyle(thread.unreadCount > 0 ? Slyy.ink : Slyy.ink2)
                             .lineLimit(1)
