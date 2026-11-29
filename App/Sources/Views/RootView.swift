@@ -119,7 +119,7 @@ struct PhoneShell: View {
                 PhoneInboxView()
             }
             .tabItem { Label("Mail", systemImage: "envelope") }
-            .badge(model.folders.first { $0.specialUse == .inbox }?.unseen ?? 0)
+            .badge(model.inboxUnread)
             .tag(0)
 
             NavigationStack {
