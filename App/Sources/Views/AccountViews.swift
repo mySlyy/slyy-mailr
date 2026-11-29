@@ -745,6 +745,16 @@ struct ReadingForm: View {
             }
             Toggle("Auto-save mails while writing (also survives a crash)", isOn: Binding(get: { model.autoSave }, set: { model.autoSave = $0 }))
                 .toggleStyle(SlyyCheckboxStyle())
+            HStack(spacing: 8) {
+                Text("Send after")
+                Picker("Send after", selection: Binding(get: { model.sendDelay }, set: { model.sendDelay = $0 })) {
+                    Text("at once").tag(0)
+                    ForEach([5, 10, 20, 30, 60], id: \.self) { Text("\($0) seconds").tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Text("(Stop send in the sidebar keeps the mail in Drafts)").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            }
             Text("These apply right away.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
         }
     }

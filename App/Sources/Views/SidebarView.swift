@@ -101,6 +101,7 @@ struct SidebarView: View {
             }
 
             Spacer(minLength: 0)
+            if let p = model.pendingSends.last { pendingSend(p) }
             accountFooter
         }
         .font(Slyy.body)
@@ -178,6 +179,28 @@ struct SidebarView: View {
             return true
         } isTargeted: { over in
             if over { dropTarget = f.serverPath } else if dropTarget == f.serverPath { dropTarget = nil }
+        }
+    }
+
+    /// A mail waiting for its send delay: the seconds left and Stop send (keeps it in Drafts).
+    func pendingSend(_ p: AppModel.PendingSend) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let left = max(0, Int(p.due.timeIntervalSince(ctx.date).rounded(.up)))
+            let n = model.pendingSends.count
+            HStack(spacing: 8) {
+                Text(n > 1 ? LocalizedStringKey("Sending \(n) mails in \(left) s") : LocalizedStringKey("Sending in \(left) s"))
+                    .font(Slyy.font(13))
+                    .foregroundStyle(Slyy.muted)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Button("Stop send") { Task { await model.stopSend(p.id) } }
+                    .buttonStyle(.plain)
+                    .font(Slyy.font(13, .semibold))
+                    .foregroundStyle(Slyy.accent)
+                    .help("Keep this mail in Drafts instead of sending it")
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 6)
         }
     }
 

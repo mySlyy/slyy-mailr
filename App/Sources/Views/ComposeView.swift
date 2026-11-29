@@ -549,7 +549,10 @@ struct ComposeView: View {
         sending = true
         defer { sending = false }
         await quietAutosave()
-        if await model.send(draft, onError: { sendError = $0 }) { close() } else { stopAutosave = false }
+        // Wrong recipients are said here, in the writer; then the mail waits its send delay (Stop send in the sidebar).
+        if let problem = model.sendProblem(draft) { sendError = problem; stopAutosave = false; return }
+        model.queueSend(draft)
+        close()
     }
 
     /// Stops autosave and waits for a save that is already running.

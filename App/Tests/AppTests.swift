@@ -359,6 +359,26 @@ final class AppLogicTests: XCTestCase {
         IMAPFolder(path: path, serverPath: path, name: path, delimiter: "/", flags: [], specialUse: use, unseen: unseen, total: unseen)
     }
 
+    /// Send waits its delay (Stop send keeps the mail); bad recipients are caught before.
+    func testSendDelayAndStopSend() async {
+        let m = AppModel.sample()
+        let old = m.sendDelay
+        defer { m.sendDelay = old }
+        var d = ComposeDraft()
+        XCTAssertNotNil(m.sendProblem(d), "no recipient")
+        d.to = "not an address"
+        XCTAssertNotNil(m.sendProblem(d))
+        d.to = "jan@example.com"
+        d.subject = "Hallo"
+        XCTAssertNil(m.sendProblem(d))
+        m.sendDelay = 10
+        m.queueSend(d)
+        XCTAssertEqual(m.pendingSends.count, 1, "waits instead of going out")
+        let id = m.pendingSends[0].id
+        await m.stopSend(id)
+        XCTAssertTrue(m.pendingSends.isEmpty, "stopped")
+    }
+
     /// After a delete the reader shows the next row of the list (the one below), else the one above.
     func testDeleteMovesToTheNextRow() {
         func msg(_ uid: UInt32, _ minutesAgo: Double) -> MessageSummary {

@@ -1531,6 +1531,56 @@ final class AppModel {
     }
 
     /// Sends a message. Problems go to `onError` (the editor shows them on its own sheet or window), else to `errorMessage`.
+    /// Why the draft can't be sent (no or bad recipients), checked before it goes into the send delay.
+    func sendProblem(_ draft: ComposeDraft) -> String? {
+        guard let a = account else { return nil }
+        let msg = draft.message(from: a.address)
+        if draft.meeting != nil, (msg.to + msg.cc).isEmpty { return String(localized: "Add the people you are inviting under To or Cc.") }
+        if msg.envelopeRecipients.isEmpty { return String(localized: "Add at least one recipient.") }
+        if let bad = (msg.to + msg.cc + msg.bcc).first(where: { !$0.isValid }) { return String(localized: "Invalid address: \(bad.address)") }
+        return nil
+    }
+
+    // MARK: Send delay
+
+    /// Seconds a sent mail waits before it goes out (Settings → Reading and Writing; 0 = at once).
+    var sendDelay: Int = UserDefaults.standard.object(forKey: "sendDelay") as? Int ?? 10 {
+        didSet { UserDefaults.standard.set(sendDelay, forKey: "sendDelay") }
+    }
+    struct PendingSend: Identifiable { let id = UUID(); let draft: ComposeDraft; let due: Date }
+    /// Mails waiting for their send delay (the sidebar shows "Stop send").
+    private(set) var pendingSends: [PendingSend] = []
+    @ObservationIgnored private var sendTasks: [UUID: Task<Void, Never>] = [:]
+
+    /// Send: goes out after `sendDelay` seconds unless stopped. If sending fails, the mail is kept in Drafts.
+    func queueSend(_ draft: ComposeDraft) {
+        guard sendDelay > 0 else {
+            Task { if await !send(draft) { _ = await saveDraft(draft) } }
+            return
+        }
+        let p = PendingSend(draft: draft, due: Date().addingTimeInterval(Double(sendDelay)))
+        pendingSends.append(p)
+        let delay = sendDelay
+        sendTasks[p.id] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, let self else { return }
+            self.pendingSends.removeAll { $0.id == p.id }
+            self.sendTasks[p.id] = nil
+            if await !self.send(draft) { _ = await self.saveDraft(draft) }
+        }
+    }
+
+    /// Stop send: the mail does not go out and is kept in Drafts to edit later.
+    func stopSend(_ id: UUID) async {
+        sendTasks[id]?.cancel()
+        sendTasks[id] = nil
+        guard let i = pendingSends.firstIndex(where: { $0.id == id }) else { return }
+        let p = pendingSends.remove(at: i)
+        _ = await saveDraft(p.draft)
+        if currentFolderInfo?.specialUse == .drafts { await loadMessages(reset: true) }
+        try? await reloadFolders()
+    }
+
     func send(_ draft: ComposeDraft, onError: ((String) -> Void)? = nil) async -> Bool {
         guard let mail, let a = account else { return false }
         func fail(_ text: String) -> Bool {
@@ -1538,15 +1588,7 @@ final class AppModel {
             return false
         }
         var msg = draft.message(from: a.address)
-        if draft.meeting != nil, (msg.to + msg.cc).isEmpty {
-            return fail(String(localized: "Add the people you are inviting under To or Cc."))
-        }
-        guard !msg.envelopeRecipients.isEmpty else {
-            return fail(String(localized: "Add at least one recipient."))
-        }
-        if let bad = (msg.to + msg.cc + msg.bcc).first(where: { !$0.isValid }) {
-            return fail(String(localized: "Invalid address: \(bad.address)"))
-        }
+        if let problem = sendProblem(draft) { return fail(problem) }
         if let meeting = draft.meeting {
             // The event goes into my calendar first (no separate invitation mails); this mail is the invitation.
             guard let cal = calendarService, hasCalendar else {

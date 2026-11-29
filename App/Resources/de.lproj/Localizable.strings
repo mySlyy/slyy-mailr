@@ -419,3 +419,11 @@
 "Double-click to open" = "Doppelklick zum Öffnen";
 "Add to address book" = "Zum Adressbuch hinzufügen";
 "In address book" = "Im Adressbuch";
+"Sending %lld mails in %lld s" = "%lld Mails werden in %lld s gesendet";
+"Sending in %lld s" = "Wird in %lld s gesendet";
+"Stop send" = "Senden stoppen";
+"Keep this mail in Drafts instead of sending it" = "Diese Mail in den Entwürfen behalten statt senden";
+"Send after" = "Senden nach";
+"at once" = "sofort";
+"%lld seconds" = "%lld Sekunden";
+"(Stop send in the sidebar keeps the mail in Drafts)" = "(„Senden stoppen“ in der Seitenleiste behält die Mail in den Entwürfen)";
