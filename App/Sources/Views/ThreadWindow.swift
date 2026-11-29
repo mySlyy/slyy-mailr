@@ -107,14 +107,9 @@ struct ThreadWindow: View {
         .task(id: summary.id) {
             if accountID == nil { accountID = model.account?.id }
             loading = true
-            if single {
-                messages = [summary]
-                if let p = await model.body(of: summary) { bodies = [summary.id: p] }
-            } else {
-                let r = await model.conversationForWindow(summary)
-                messages = r.messages
-                bodies = r.bodies
-            }
+            let r = await model.conversationForWindow(summary, single: single)
+            messages = r.messages
+            bodies = r.bodies
             loading = false
         }
     }

@@ -456,6 +456,12 @@ final class AppModel {
     // Contacts
     /// The contacts of every account with a DAV server (merged, newest first; each tagged with its account).
     private(set) var addressBookContacts: [Contact] = []
+    /// Their email addresses, lowercased (`isInAddressBook`); set with them by `setAddressBook`.
+    private var addressBookEmails: Set<String> = []
+    /// The contacts load running now: another caller waits for it instead of returning before it is done.
+    @ObservationIgnored private var contactsLoad: Task<Void, Never>?
+    /// A contact's conversations by its addresses (`correspondence`), until the account changes.
+    @ObservationIgnored private var correspondenceCache: [[String]: [MessageThread]] = [:]
     private(set) var isLoadingContacts = false
     private(set) var contactsLoaded = false
     /// Why the last load of an account's contacts failed, by account; emptied for an account once it loads.
@@ -800,6 +806,7 @@ final class AppModel {
         expandedThreads = []
         quoteSelection = [:]
         mentionCache = [:]
+        correspondenceCache = [:]
         searchText = ""
         endSearch()
         unreadOnly = false
@@ -942,17 +949,22 @@ final class AppModel {
     }()
     #endif
 
-    /// A whole conversation for its own window (double-click in the list); the main reader is not touched.
-    func conversationForWindow(_ s: MessageSummary) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage]) {
+    /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main
+    /// reader is not touched. Opening the window reads it: its unread mail is marked read in one command per folder.
+    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage]) {
         guard let mail else { return ([s], [:]) }
-        let list = (try? await mail.conversation(of: s)) ?? [s]
+        var list = [s]
+        if !single, let c = try? await mail.conversation(of: s) { list = c }
         var bodies: [String: ParsedMessage] = [:]
         for m in list {
-            if let p = try? await mail.message(m, markSeen: true) { bodies[m.id] = p }
+            if let p = try? await mail.message(m, markSeen: false) { bodies[m.id] = p }
         }
-        // Read now: the list shows them as read too (and the unread count goes down).
-        let unread = Set(list.filter { !$0.isSeen }.map(\.id))
-        if !unread.isEmpty { setLocalFlag("\\Seen", on: true, ids: unread) }
+        let unread = list.filter { !$0.isSeen }
+        if !unread.isEmpty {
+            setLocalFlag("\\Seen", on: true, ids: Set(unread.map(\.id))) // the list shows them read too
+            do { try await mail.setFlag("\\Seen", on: true, for: unread) } catch { report(error) }
+            for i in list.indices { list[i].flags.insert("\\Seen") } // and so does the window
+        }
         return (list, bodies)
     }
 
@@ -1293,7 +1305,7 @@ final class AppModel {
     /// The best date suggestion for a message, loading its text (without marking it read) when not shown yet.
     func dateSuggestion(for s: MessageSummary) async -> DateMention? {
         if let known = mentionCache[s.id] { return known.first }
-        guard let p = try? await loadBody(s, markSeen: false) else { return nil }
+        guard let p = try? await loadBody(s) else { return nil }
         return dateMentions(for: s, parsed: p).first
     }
 
@@ -1373,7 +1385,7 @@ final class AppModel {
         isLoadingMessage = true
         defer { isLoadingMessage = false }
         do {
-            guard let m = try await loadBody(s, markSeen: false), openSummary?.id == s.id else { return }
+            guard let m = try await loadBody(s), openSummary?.id == s.id else { return }
             openMessage = m
             markReadLater(s)
             expandedMessages.insert(s.id)
@@ -1413,11 +1425,11 @@ final class AppModel {
         }
     }
 
-    func unfold(_ m: MessageSummary, focusing: Bool = true, markSeen: Bool = false) async {
+    func unfold(_ m: MessageSummary, focusing: Bool = true) async {
         expandedMessages.insert(m.id)
         if focusing { focus(m) }
         do {
-            if let parsed = try await loadBody(m, markSeen: markSeen), openSummary?.id == m.id { openMessage = parsed }
+            if let parsed = try await loadBody(m), openSummary?.id == m.id { openMessage = parsed }
         } catch { report(error) }
     }
 
@@ -1466,7 +1478,8 @@ final class AppModel {
         return p.quoting(selection)
     }
 
-    /// The body of one message, loaded (and kept) if it is not shown yet, e.g. a folded section.
+    /// The body of one message, loaded (and kept) if it is not shown yet, e.g. a folded section. Not marked read:
+    /// the reader marks what stays in focus (`markReadLater`), a window what it shows (`conversationForWindow`).
     func body(of s: MessageSummary) async -> ParsedMessage? {
         do { return try await loadBody(s) } catch {
             report(error)
@@ -1474,25 +1487,13 @@ final class AppModel {
         }
     }
 
-    /// A message's body: the one already shown or kept for the conversation, else loaded from the server.
-    /// `markSeen`: loaded as read (on the server and in the list) and kept for the conversation; without it
-    /// nothing is marked or kept, so opening it later still marks it read.
-    private func loadBody(_ s: MessageSummary, markSeen: Bool = true) async throws -> ParsedMessage? {
-        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) {
-            // Shown earlier without being marked (after a delete): opening it now marks it read.
-            let cur = messages.first(where: { $0.id == s.id }) ?? s
-            if markSeen, !cur.isSeen {
-                conversationBodies[s.id] = p
-                setLocalFlag("\\Seen", on: true, ids: [s.id])
-                try? await mail?.setFlag("\\Seen", on: true, for: [cur])
-            }
-            return p
-        }
+    /// A message's body: the one already shown or kept for the conversation, else loaded from the server (without
+    /// marking it read) and kept for the conversation.
+    private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage? {
+        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
         guard let mail else { return nil }
-        let p = try await mail.message(s, markSeen: markSeen)
+        let p = try await mail.message(s, markSeen: false)
         conversationBodies[s.id] = p
-        guard markSeen else { return p }
-        if !s.isSeen { setLocalFlag("\\Seen", on: true, ids: [s.id]) }
         return p
     }
 
@@ -1554,12 +1555,17 @@ final class AppModel {
     }
 
     /// A contact's correspondence: conversations with any of these addresses, from every folder except
-    /// Trash, Junk and Drafts, newest first.
+    /// Trash, Junk and Drafts, newest first. Searched once per contact (the addresses, each once) and kept until
+    /// the account changes; the service has already left out a message found in two folders.
     func correspondence(with addresses: [String]) async -> [MessageThread] {
-        guard let mail, !addresses.isEmpty else { return [] }
+        let key = Set(addresses.map { $0.lowercased() }.filter { !$0.isEmpty }).sorted()
+        if let known = correspondenceCache[key] { return known }
+        guard let mail, !key.isEmpty else { return [] }
         let skip: [SpecialUse?] = [.trash, .junk, .drafts, .all, .flagged]
         let paths = folders.filter { $0.isSelectable && !skip.contains($0.specialUse) }.map(\.serverPath)
-        return MessageThreads.group(await mail.correspondence(with: addresses, in: paths))
+        let threads = MessageThreads.group(await mail.correspondence(with: key, in: paths))
+        if mail === self.mail, !paths.isEmpty { correspondenceCache[key] = threads } // not for another account's mail
+        return threads
     }
 
     /// After a reload: messages of this folder still open in the reader that are no longer on the server (deleted
@@ -1784,34 +1790,39 @@ final class AppModel {
                 guard let mail else { return }
                 do {
                     let m = try await mail.message(s, markSeen: false)
-                    var d = ComposeDraft()
-                    d.to = ComposeDraft.headerList(m.to)
-                    d.cc = ComposeDraft.headerList(m.cc)
-                    d.subject = m.subject
-                    // My text and the quoted original apart again (the quote stays in the normal colour).
-                    let parts = QuoteSplit.split(m.plainText)
-                    d.body = parts.mine
-                    d.quoted = parts.quote
-                    d.meeting = DraftExtras.meeting(in: m.headers)
-                    if let video = DraftExtras.video(in: m.headers) {
-                        d.videoURL = video
-                        d.body = JitsiRoom.stripDescriptionBlock(d.body) // the card shows the link again
-                    }
-                    d.attachments = m.attachments.map(\.outgoing)
-                    d.showCcBcc = !m.cc.isEmpty
-                    d.inReplyTo = m.inReplyTo
-                    d.references = m.references
-                    if asDraft {
-                        d.draftUID = s.uid
-                        d.messageID = m.messageID
-                    } else {
-                        // A new message: new Message-ID, no draft to replace; from my address it was sent from, if any.
-                        d.from = m.from.first.flatMap { f in a.identities.first { $0.email.caseInsensitiveCompare(f.address) == .orderedSame } } ?? a.defaultIdentity
-                    }
-                    present(d)
+                    present(Self.reopened(m, uid: s.uid, asDraft: asDraft, account: a))
                 } catch { report(error) }
             }
         }
+    }
+
+    /// A saved draft (`asDraft`: it replaces that draft when saved or sent) or a sent mail to edit as a new one,
+    /// back in the writer: recipients, my text apart from the quote, meeting, attachments, and its sender.
+    static func reopened(_ m: ParsedMessage, uid: UInt32, asDraft: Bool, account a: AccountSettings) -> ComposeDraft {
+        var d = ComposeDraft()
+        d.to = ComposeDraft.headerList(m.to)
+        d.cc = ComposeDraft.headerList(m.cc)
+        d.subject = m.subject
+        // My text and the quoted original apart again (the quote stays in the normal colour).
+        let parts = QuoteSplit.split(m.plainText)
+        d.body = parts.mine
+        d.quoted = parts.quote
+        d.meeting = DraftExtras.meeting(in: m.headers)
+        if let video = DraftExtras.video(in: m.headers) {
+            d.videoURL = video
+            d.body = JitsiRoom.stripDescriptionBlock(d.body) // the card shows the link again
+        }
+        d.attachments = m.attachments.map(\.outgoing)
+        d.showCcBcc = !m.cc.isEmpty
+        d.inReplyTo = m.inReplyTo
+        d.references = m.references
+        // From my address it was written or sent from (an alias too), if any.
+        d.from = m.from.first.flatMap { f in a.identities.first { $0.email.caseInsensitiveCompare(f.address) == .orderedSame } } ?? a.defaultIdentity
+        if asDraft {
+            d.draftUID = uid
+            d.messageID = m.messageID
+        } // else a new message: new Message-ID, no draft to replace
+        return d
     }
 
     /// The loaded message `m` is (by its Message-ID): in `among`, the open message, the open conversation or the list.
@@ -2159,9 +2170,7 @@ final class AppModel {
         if selectedEvent?.accountID == id { selectedEvent = nil }
         if selectedTask?.accountID == id { selectedTask = nil }
         if addressBookContacts.contains(where: { $0.accountID == id }) {
-            addressBookContacts.removeAll { $0.accountID == id }
-            contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
-            if let key = selectedContactID, !addressBookContacts.contains(where: { $0.key == key }) { selectedContactID = nil }
+            setAddressBook(addressBookContacts.filter { $0.accountID != id })
         }
         if hadEvents { Task { await ReminderScheduler.schedule(visibleEvents) } }
     }
@@ -2446,11 +2455,21 @@ final class AppModel {
     /// merged newest first and tagged with their account. An account that fails keeps what it had; its error shows.
     /// Their email addresses also feed the address suggestions in the writer.
     func loadContacts(force: Bool) async {
+        if let running = contactsLoad { // one load at a time; this caller waits for it to finish
+            await running.value
+            return
+        }
+        let load = Task { await fetchContacts(force: force) }
+        contactsLoad = load
+        await load.value
+        if contactsLoad == load { contactsLoad = nil }
+    }
+
+    private func fetchContacts(force: Bool) async {
         var sources: [(id: UUID, service: ContactsService)] = []
         for s in davSources() where await s.contacts.isAvailable { sources.append((id: s.id, service: s.contacts)) }
         guard !sources.isEmpty else { return }
         if contactsLoaded && !force { return }
-        if isLoadingContacts { return }
         isLoadingContacts = true
         defer { isLoadingContacts = false }
         let generation = calendarGeneration
@@ -2478,10 +2497,16 @@ final class AppModel {
         let order = calendarAccounts.map(\.id)
         contactsErrors = contactsErrors.filter { order.contains($0.key) }
         guard !fresh.isEmpty else { return } // nothing loaded: the list stays, the error shows
-        addressBookContacts = AccountScope.mergeContacts(addressBookContacts, fresh: fresh, accounts: order)
+        setAddressBook(AccountScope.mergeContacts(addressBookContacts, fresh: fresh, accounts: order))
         contactsLoaded = true
-        contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
-        if let key = selectedContactID, !addressBookContacts.contains(where: { $0.key == key }) { selectedContactID = nil }
+    }
+
+    /// The one way the address book changes: its email set, the writer's suggestions and the selection follow.
+    private func setAddressBook(_ list: [Contact]) {
+        addressBookContacts = list
+        addressBookEmails = Set(list.flatMap { $0.emails.map { $0.value.lowercased() } })
+        contacts.setDirectory(list.flatMap(\.emailAddresses))
+        if let key = selectedContactID, !list.contains(where: { $0.key == key }) { selectedContactID = nil }
     }
 
     /// Why contacts could not be loaded (shown in the contacts pane); with several accounts, one line per account.
@@ -2494,21 +2519,20 @@ final class AppModel {
 
     /// Whether the address is already in an address book on the server, of any account (case ignored).
     func isInAddressBook(_ address: String) -> Bool {
-        let a = address.lowercased()
-        return addressBookContacts.contains { c in c.emails.contains { $0.value.lowercased() == a } }
+        addressBookEmails.contains(address.lowercased())
     }
 
     /// Adds a mail address as a new contact on the server (CardDAV), in the shown account's address book;
     /// it shows in Contacts at once.
     func addToAddressBook(_ address: EmailAddress) async {
         guard let service = contactsService else { return }
-        await loadContacts(force: false)
+        await loadContacts(force: false) // also waits for a running load, so the check below sees its result
         guard !isInAddressBook(address.address) else { return }
         do {
             let c = try await service.add(address)
-            guard service === contactsService else { return }
-            addressBookContacts = Contact.sortedByNewest(addressBookContacts + [c])
-            contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
+            await contactsLoad?.value // a load started meanwhile may not have the new card: merged after it
+            guard service === contactsService, !addressBookContacts.contains(where: { $0.key == c.key }) else { return }
+            setAddressBook(Contact.sortedByNewest(addressBookContacts + [c]))
         } catch {
             report(error)
         }
@@ -2536,13 +2560,12 @@ final class AppModel {
     }
 
     private func resetContacts() {
-        addressBookContacts = []
+        setAddressBook([])
+        contactsLoad = nil // a load for the account left must not hold up the next one
         isLoadingContacts = false
         contactsLoaded = false
         contactsErrors = [:]
-        selectedContactID = nil
         contactSearch = ""
-        contacts.setDirectory([])
     }
 
     // MARK: Video
@@ -2644,7 +2667,7 @@ extension AppModel {
 
     /// Tests: address-book contacts as if loaded.
     func setSampleContacts(_ list: [Contact]) {
-        addressBookContacts = list
+        setAddressBook(list)
         contactsLoaded = true
     }
 
