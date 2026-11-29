@@ -160,6 +160,8 @@ struct EventEditorView: View {
     @State var event: CalendarEvent
     @State private var people: [EmailAddress]
     @State private var typing = ""
+    /// The attendee suggestion ↑/↓ move to; Return or Tab takes it.
+    @State private var highlighted = 0
     @State private var saving = false
     @State private var repeatOption: RepeatOption = .never
     @State private var notify = true
@@ -358,7 +360,8 @@ struct EventEditorView: View {
             FlowChips(people: $people) {
                 TextField(people.isEmpty ? "Add email" : "", text: $typing)
                     .textFieldStyle(.plain)
-                    .onSubmit(commitTyping)
+                    .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, addPerson) { commitTyping() } }
+                    .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: typing, pick: addPerson)
                     .onChange(of: typing) { _, t in if t.hasSuffix(",") || t.hasSuffix(" ") && t.contains("@") { commitTyping() } }
                     #if os(iOS)
                     .keyboardType(.emailAddress)
@@ -369,23 +372,9 @@ struct EventEditorView: View {
             }
             .padding(6)
             .hairlineBorder(Slyy.lineStrong)
-            let suggestions = typing.count >= 1 ? model.contacts.suggestions(for: typing).filter { s in !people.contains(where: { $0.id == s.id }) } : []
-            if !suggestions.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(suggestions) { s in
-                        Button { people.append(s); typing = ""; if isNew && event.videoURL == nil { setVideo(true) } } label: {
-                            HStack(spacing: 6) {
-                                Text(s.name.isEmpty ? s.address : s.name).font(Slyy.font(14, .semibold))
-                                if !s.name.isEmpty { Text(s.address).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
-                                Spacer()
-                            }
-                            .padding(8)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .hairlineBorder(Slyy.lineStrong)
+            let shown = suggestions
+            if !shown.isEmpty {
+                ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: addPerson)
             }
             if !allPeople.isEmpty && isMine {
                 Toggle("Send invitations (work in Outlook, Google and Apple Calendar)", isOn: $notify)
@@ -393,6 +382,17 @@ struct EventEditorView: View {
                     .font(Slyy.font(13))
             }
         }
+    }
+
+    /// Contacts matching what is being typed, without people already added (none once it is exactly one of them).
+    var suggestions: [EmailAddress] {
+        AddressEntry.offered(model.contacts.suggestions(for: typing), current: typing, taken: Set(people.map(\.id)))
+    }
+
+    func addPerson(_ a: EmailAddress) {
+        people.append(a)
+        typing = ""
+        if isNew && event.videoURL == nil { setVideo(true) }
     }
 
     func commitTyping() {
@@ -459,7 +459,7 @@ struct FlowChips<Input: View>: View {
     @ViewBuilder var input: () -> Input
 
     var body: some View {
-        WrapLayout(spacing: 6) {
+        AddressFlow(spacing: 6) {
             ForEach(people) { p in
                 HStack(spacing: 6) {
                     Text(p.name.isEmpty ? p.address : p.name)
@@ -472,35 +472,6 @@ struct FlowChips<Input: View>: View {
                 .background(Slyy.panel)
             }
             input()
-        }
-    }
-}
-
-/// Simple flow layout (left to right, wrapping).
-struct WrapLayout: Layout {
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 600
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, maxX: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x > 0 && x + s.width > width { x = 0; y += row + spacing; row = 0 }
-            x += s.width + spacing
-            row = max(row, s.height)
-            maxX = max(maxX, x)
-        }
-        return CGSize(width: min(width, maxX), height: y + row)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for v in subviews {
-            let s = v.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + s.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
-            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
-            x += s.width + spacing
-            row = max(row, s.height)
         }
     }
 }

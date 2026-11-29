@@ -86,6 +86,27 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
         start < to && (end > from || (end == start && start >= from))
     }
 
+    /// The events on each of `days` (start-of-day dates, ascending), in one pass: `result[d]` is exactly
+    /// `events.filter { $0.overlaps(d, d + 1 day) }`, input order kept. Lets a calendar grid split once per redraw.
+    public static func byDay(_ events: [CalendarEvent], days: [Date], calendar: Calendar = .current) -> [Date: [CalendarEvent]] {
+        let ends = days.map { calendar.date(byAdding: .day, value: 1, to: $0)! }
+        var result = Dictionary(days.map { ($0, [CalendarEvent]()) }, uniquingKeysWith: { a, _ in a })
+        for e in events {
+            // First day ending after the start; from there the matching days are one run.
+            var lo = 0, hi = ends.count
+            while lo < hi {
+                let mid = (lo + hi) / 2
+                if ends[mid] > e.start { hi = mid } else { lo = mid + 1 }
+            }
+            var i = lo
+            while i < days.count, e.overlaps(days[i], ends[i]) {
+                result[days[i]]?.append(e)
+                i += 1
+            }
+        }
+        return result
+    }
+
     /// My participation status if I'm an attendee.
     public func status(of email: String) -> ParticipationStatus? {
         attendees.first { $0.email.caseInsensitiveCompare(email) == .orderedSame }?.status

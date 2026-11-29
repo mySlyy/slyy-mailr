@@ -173,17 +173,18 @@ struct TimeGridView: View {
     var body: some View {
         GeometryReader { geo in
             let colWidth = max(40, (geo.size.width - gutter) / CGFloat(max(days.count, 1)))
+            let byDay = CalendarEvent.byDay(model.visibleEvents, days: days)
             VStack(spacing: 0) {
                 if days.count > 1 {
                     dayHeaders(colWidth)
                 }
-                allDayStrip(colWidth)
+                allDayStrip(colWidth, byDay: byDay)
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         HStack(alignment: .top, spacing: 0) {
                             hourLabels
                             ForEach(days, id: \.self) { day in
-                                dayColumn(day, width: colWidth)
+                                dayColumn(day, width: colWidth, events: byDay[day] ?? [])
                             }
                         }
                         .frame(height: hourHeight * 24)
@@ -214,17 +215,15 @@ struct TimeGridView: View {
         }
     }
 
-    func allDayStrip(_ w: CGFloat) -> some View {
-        let allDay = model.visibleEvents.filter(\.isAllDay)
-        return HStack(alignment: .top, spacing: 0) {
+    func allDayStrip(_ w: CGFloat, byDay: [Date: [CalendarEvent]]) -> some View {
+        HStack(alignment: .top, spacing: 0) {
             Text("all-day").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
                 .frame(width: gutter - 6, alignment: .trailing)
                 .padding(.trailing, 6)
                 .padding(.top, 4)
             ForEach(days, id: \.self) { d in
-                let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: d)!
                 VStack(spacing: 2) {
-                    ForEach(allDay.filter { $0.overlaps(d, dayEnd) }) { e in
+                    ForEach((byDay[d] ?? []).filter(\.isAllDay)) { e in
                         Button { model.selectedEvent = e } label: { EventChip(event: e) }
                             .buttonStyle(.plain)
                     }
@@ -260,9 +259,10 @@ struct TimeGridView: View {
         return Color.white
     }
 
-    func dayColumn(_ day: Date, width: CGFloat) -> some View {
+    /// `events`: the day's slice from CalendarEvent.byDay.
+    func dayColumn(_ day: Date, width: CGFloat, events: [CalendarEvent]) -> some View {
         let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-        let timed = model.visibleEvents.filter { !$0.isAllDay && $0.overlaps(day, dayEnd) }
+        let timed = events.filter { !$0.isAllDay }
         let layout = Self.layout(timed)
         return ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
@@ -398,6 +398,7 @@ struct MonthGridView: View {
         let start = model.range(for: model.calendarDate, mode: .month).0
         let month = Calendar.current.component(.month, from: model.calendarDate)
         let days = (0..<42).map { Calendar.current.date(byAdding: .day, value: $0, to: start)! }
+        let byDay = CalendarEvent.byDay(model.visibleEvents, days: days)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { i in
@@ -414,7 +415,8 @@ struct MonthGridView: View {
                 ForEach(0..<6, id: \.self) { row in
                     GridRow {
                         ForEach(0..<7, id: \.self) { col in
-                            cell(days[row * 7 + col], inMonth: Calendar.current.component(.month, from: days[row * 7 + col]) == month)
+                            let day = days[row * 7 + col]
+                            cell(day, inMonth: Calendar.current.component(.month, from: day) == month, events: byDay[day] ?? [])
                         }
                     }
                 }
@@ -422,9 +424,8 @@ struct MonthGridView: View {
         }
     }
 
-    func cell(_ day: Date, inMonth: Bool) -> some View {
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-        let list = model.visibleEvents.filter { $0.overlaps(day, end) }
+    /// `list`: the day's slice from CalendarEvent.byDay.
+    func cell(_ day: Date, inMonth: Bool, events list: [CalendarEvent]) -> some View {
         let today = Calendar.current.isDateInToday(day)
         return VStack(alignment: .leading, spacing: 3) {
             Text(day.formatted(.dateTime.day()))
@@ -481,7 +482,7 @@ struct AgendaListView: View {
         return (0..<count).compactMap { i in
             let d = cal.date(byAdding: .day, value: i, to: first)!
             let end = cal.date(byAdding: .day, value: 1, to: d)!
-            let list = events.filter { $0.start < end && $0.end > d && !($0.isAllDay && $0.end == d) }
+            let list = events.filter { $0.overlaps(d, end) }
                 .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
             return list.isEmpty && !cal.isDate(d, inSameDayAs: today) ? nil : Day(date: d, events: list)
         }

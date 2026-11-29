@@ -193,6 +193,13 @@ public enum AddressEntry {
         let all = entries(text)
         return all.isEmpty ? "" : all.joined(separator: ", ") + ", "
     }
+
+    /// Which contact `suggestions` to offer for `current` (what is being typed): none once it is exactly one of them
+    /// (any case), and none whose id is in `taken` (already added).
+    public static func offered(_ suggestions: [EmailAddress], current: String, taken: Set<String> = []) -> [EmailAddress] {
+        if suggestions.contains(where: { $0.address.caseInsensitiveCompare(current) == .orderedSame }) { return [] }
+        return suggestions.filter { !taken.contains($0.id) }
+    }
 }
 
 /// Line breaking for the address chips: which items go on which line. Items keep their width (at most a full line);
