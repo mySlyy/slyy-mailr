@@ -71,17 +71,29 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         return parts.joined(separator: ";")
     }
 
-    /// Occurrence start times from `start` (inclusive) that begin before `rangeEnd`.
+    /// Occurrence start times in [`rangeStart`, `rangeEnd`) (from `start` without `rangeStart`); at most `limit` of them.
     /// Times keep the wall-clock time of `start` in `zone` across DST changes.
-    public func occurrences(start: Date, zone: TimeZone, rangeEnd: Date, exdates: Set<Date> = [], limit: Int = 5000) -> [Date] {
+    public func occurrences(start: Date, zone: TimeZone, rangeStart: Date? = nil, rangeEnd: Date, exdates: Set<Date> = [], limit: Int = 5000) -> [Date] {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = zone
         cal.firstWeekday = 2 // WKST=MO
         let base = cal.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: start)
         var result: [Date] = []
         var produced = 0
-        var period = 0
         let maxPeriods = 50_000
+        // Without COUNT, skip whole periods up to (one before) the range; with COUNT every occurrence must be counted.
+        var firstPeriod = 0
+        if count == nil, let rangeStart, rangeStart > start {
+            let unit: Calendar.Component = switch frequency {
+            case .daily: .day
+            case .weekly: .weekOfYear
+            case .monthly: .month
+            case .yearly: .year
+            }
+            let passed = cal.dateComponents([unit], from: cal.dateInterval(of: unit, for: start)?.start ?? start, to: rangeStart)
+            firstPeriod = max(0, (passed.value(for: unit) ?? 0) / interval - 1)
+        }
+        var period = firstPeriod
 
         func at(_ y: Int, _ m: Int, _ d: Int) -> Date? {
             var c = DateComponents(year: y, month: m, day: d, hour: base.hour, minute: base.minute, second: base.second)
@@ -90,7 +102,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
             return date
         }
 
-        while period < maxPeriods {
+        while period - firstPeriod < maxPeriods {
             var candidates: [Date] = []
             switch frequency {
             case .daily:
@@ -136,7 +148,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
                 produced += 1
                 if let count, produced > count { return result }
                 if c >= rangeEnd { return result }
-                if !exdates.contains(c) { result.append(c) }
+                if !exdates.contains(c), rangeStart.map({ c >= $0 }) ?? true { result.append(c) }
                 if result.count >= limit { return result }
             }
             period += 1

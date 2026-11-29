@@ -7,7 +7,7 @@ struct EventDetailView: View {
     let event: CalendarEvent
     @State private var confirmDelete = false
 
-    var isMine: Bool { model.account.map { event.isOrganized(by: $0.email) } ?? true }
+    var isMine: Bool { model.account.map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
     var myStatus: ParticipationStatus? { model.myStatus(in: event) }
 
     var body: some View {
@@ -173,7 +173,7 @@ struct EventEditorView: View {
     }
 
     var isNew: Bool { event.objectURL == nil }
-    var isMine: Bool { model.account.map { event.isOrganized(by: $0.email) } ?? true }
+    var isMine: Bool { model.account.map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
     var sendsInvites: Bool { !allPeople.isEmpty && isMine && notify }
 
     var allPeople: [EmailAddress] {

@@ -101,7 +101,7 @@ public actor CalendarService {
             }
             // Time changed → attendees must answer again.
             if let prev = previous, prev.start != e.start || prev.end != e.end {
-                for i in e.attendees.indices where e.attendees[i].email.caseInsensitiveCompare(account.email) != .orderedSame {
+                for i in e.attendees.indices where !account.isMine(e.attendees[i].email) {
                     e.attendees[i].status = .needsAction
                 }
             }
@@ -115,8 +115,8 @@ public actor CalendarService {
         e.objectURL = stored.url
         e.etag = stored.etag
 
-        if notify, e.isOrganized(by: account.email) {
-            let others = e.attendees.filter { $0.email.caseInsensitiveCompare(account.email) != .orderedSame }
+        if notify, e.isOrganized(byAnyOf: account.myAddresses) {
+            let others = e.attendees.filter { !account.isMine($0.email) }
             let removed = (previous?.attendees ?? []).filter { old in !e.attendees.contains { $0.email.caseInsensitiveCompare(old.email) == .orderedSame } }
             if !others.isEmpty {
                 let subject = (previous == nil ? "Invitation: " : "Updated invitation: ") + e.summary
@@ -136,10 +136,11 @@ public actor CalendarService {
         let obj = try? await caldav.object(at: url)
         let master = obj?.events.first { $0.recurrenceID == nil } ?? e
         try await caldav.delete(objectURL: url, etag: obj?.etag ?? e.etag)
-        let others = master.attendees.filter { $0.email.caseInsensitiveCompare(account.email) != .orderedSame }
-        if notify, master.isOrganized(by: account.email), !others.isEmpty {
+        let others = master.attendees.filter { !account.isMine($0.email) }
+        let organizedByMe = master.isOrganized(byAnyOf: account.myAddresses)
+        if notify, organizedByMe, !others.isEmpty {
             try await mail.sendCalendarMail(to: others.map { EmailAddress(name: $0.name, address: $0.email) }, subject: "Cancelled: " + master.summary, text: CalendarService.inviteText(master), method: "CANCEL", ics: ICalendarWriter.cancel(master))
-        } else if notify, let org = master.organizer, !master.isOrganized(by: account.email) {
+        } else if notify, let org = master.organizer, !organizedByMe {
             // Deleting someone else's meeting = declining it.
             try? await mail.sendCalendarMail(to: [org], subject: "Declined: " + master.summary, text: "", method: "REPLY", ics: ICalendarWriter.reply(to: master, attendee: account.address, status: .declined))
         }
@@ -250,13 +251,11 @@ public actor CalendarService {
         }
     }
 
-    /// Finds the stored object for a UID by searching all calendars (±2 years).
+    /// Finds the stored object for a UID by asking each calendar's server for that UID.
     public func findObject(uid: String) async throws -> CalendarObject? {
         guard let caldav else { return nil }
-        let now = Date()
         for cal in (calendarsCache.isEmpty ? try await calendars() : calendarsCache) {
-            let objs = try await caldav.objects(in: cal, from: now.addingTimeInterval(-730 * 86400), to: now.addingTimeInterval(730 * 86400))
-            if let hit = objs.first(where: { $0.events.contains { $0.uid == uid } }) { return hit }
+            if let hit = try await caldav.object(uid: uid, in: cal) { return hit }
         }
         return nil
     }

@@ -91,8 +91,9 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
         attendees.first { $0.email.caseInsensitiveCompare(email) == .orderedSame }?.status
     }
 
-    public func isOrganized(by email: String) -> Bool {
-        organizer == nil || organizer?.address.caseInsensitiveCompare(email) == .orderedSame
+    /// True without an organizer or when it is one of `addresses` (lower-cased, e.g. `AccountSettings.myAddresses`).
+    public func isOrganized(byAnyOf addresses: Set<String>) -> Bool {
+        organizer.map { addresses.contains($0.address.lowercased()) } ?? true
     }
 }
 
@@ -219,8 +220,9 @@ public enum ICalendarReader {
             }
             let zone = master.timeZoneID.flatMap(TimeZone.init(identifier:)) ?? defaultZone
             let overridden = Dictionary(exceptions.compactMap { e in e.recurrenceID.map { ($0, e) } }, uniquingKeysWith: { a, _ in a })
-            // Start a bit before `from` so long events that began earlier are included.
-            let starts = rule.occurrences(start: master.start, zone: zone, rangeEnd: to, exdates: Set(master.exceptionDates))
+            // Start one event length before `from` so events that began earlier but still run are included.
+            let starts = rule.occurrences(start: master.start, zone: zone, rangeStart: from.addingTimeInterval(-master.duration), rangeEnd: to, exdates: Set(master.exceptionDates))
+            let startSet = Set(starts)
             for s in starts {
                 if let ex = overridden[s] {
                     if !ex.isCancelled, ex.overlaps(from, to) { out.append(ex) }
@@ -233,7 +235,7 @@ public enum ICalendarReader {
                 if occ.overlaps(from, to) { out.append(occ) }
             }
             // Exceptions moved into the range from outside their original slot.
-            for ex in exceptions where !ex.isCancelled && ex.overlaps(from, to) && !starts.contains(ex.recurrenceID!) {
+            for ex in exceptions where !ex.isCancelled && ex.overlaps(from, to) && !startSet.contains(ex.recurrenceID!) {
                 out.append(ex)
             }
         }

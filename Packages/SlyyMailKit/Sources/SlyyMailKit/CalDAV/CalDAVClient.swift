@@ -221,13 +221,25 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
 
     /// Objects with events overlapping [from, to) (recurring masters included; expand locally).
     public func objects(in calendar: CalDAVCalendar, from: Date, to: Date) async throws -> [CalendarObject] {
+        try await query(calendar, eventFilter: #"<c:time-range start="\#(ICalTime.formatUTC(from))" end="\#(ICalTime.formatUTC(to))"/>"#)
+    }
+
+    /// The object holding the event with this UID, found by the server (RFC 4791 §9.7.5), whatever its date.
+    public func object(uid: String, in calendar: CalDAVCalendar) async throws -> CalendarObject? {
+        let match = #"<c:prop-filter name="UID"><c:text-match collation="i;octet">\#(HTMLText.escape(uid))</c:text-match></c:prop-filter>"#
+        // text-match is a substring match: keep only the exact UID.
+        return try await query(calendar, eventFilter: match).first { $0.events.contains { $0.uid == uid } }
+    }
+
+    /// calendar-query REPORT for VEVENTs matching `eventFilter` (XML inside the VEVENT comp-filter).
+    func query(_ calendar: CalDAVCalendar, eventFilter: String) async throws -> [CalendarObject] {
         guard let url = URL(string: calendar.url) else { return [] }
         let body = """
         <?xml version="1.0" encoding="utf-8"?>
         <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
         <d:prop><d:getetag/><c:calendar-data/></d:prop>
         <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">
-        <c:time-range start="\(ICalTime.formatUTC(from))" end="\(ICalTime.formatUTC(to))"/>
+        \(eventFilter)
         </c:comp-filter></c:comp-filter></c:filter></c:calendar-query>
         """
         let r = try await send("REPORT", url, body: body, depth: "1")
