@@ -48,7 +48,7 @@ struct ComposeView: View {
     var body: some View {
         VStack(spacing: 0) {
             topBar
-            if model.identities.count > 1 { fromRow }
+            if model.senderAccounts.flatMap(\.identities).count > 1 { fromRow }
             AddressField(label: "To", text: $draft.to, focus: $focus, field: .to) {
                 if !draft.showCcBcc {
                     Button("Cc / Bcc") { draft.showCcBcc = true }
@@ -291,7 +291,7 @@ struct ComposeView: View {
                 #if os(macOS)
                 .background(hiddenShortcut("Insert link", KeyboardShortcut("k", modifiers: .command)) { markLink() })
                 #endif
-            if let booking = model.account?.bookingURL, !booking.isEmpty { bookingButton(booking) }
+            if let booking = model.sendingAccount(draft)?.bookingURL, !booking.isEmpty { bookingButton(booking) }
             IconOutlineButton(icon: SlyyIcon.video, label: "Add video link") { addVideo() }
                 .disabled(draft.videoURL != nil || draft.meeting?.videoURL != nil)
             if model.hasCalendar {
@@ -326,23 +326,36 @@ struct ComposeView: View {
     }
 
     var currentIdentity: SenderIdentity? {
-        draft.from ?? model.account?.defaultIdentity ?? model.identities.first
+        draft.from ?? model.sendingAccount(draft)?.defaultIdentity ?? model.identities.first
     }
 
-    /// "From" with the account address and its aliases.
+    /// The signature of the current sender (in the account the mail goes out through).
+    var currentSignature: String {
+        currentIdentity.map { model.signature(for: $0, in: model.sendingAccount(draft)) } ?? ""
+    }
+
+    /// "From" with every sender address: with several accounts grouped by account (its name and colour), and a note
+    /// which account the mail goes out through; with one account its address and aliases, as before.
     var fromRow: some View {
-        HStack(spacing: 10) {
+        let accounts = model.senderAccounts
+        let sending = model.sendingAccount(draft)
+        return HStack(spacing: 10) {
             Text("From").foregroundStyle(Slyy.muted).frame(width: 56, alignment: .leading)
             Menu {
-                ForEach(model.identities) { id in
-                    Button {
-                        switchIdentity(to: id)
-                    } label: {
-                        Text(id.name.isEmpty ? id.email : "\(id.name) <\(id.email)>")
+                if accounts.count > 1 {
+                    ForEach(accounts) { a in
+                        Section(model.label(of: a)) {
+                            ForEach(a.identities) { id in senderButton(id, of: a, dot: model.color(of: a)) }
+                        }
                     }
+                } else if let a = accounts.first {
+                    ForEach(a.identities) { id in senderButton(id, of: a, dot: nil) }
                 }
             } label: {
                 HStack(spacing: 6) {
+                    if accounts.count > 1, let sending {
+                        Circle().fill(model.color(of: sending)).frame(width: 8, height: 8)
+                    }
                     if let c = currentIdentity {
                         Text(c.name.isEmpty ? c.email : c.name).font(Slyy.font(14, .semibold))
                         if !c.name.isEmpty { Text(c.email).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
@@ -354,6 +367,12 @@ struct ComposeView: View {
             .menuStyle(.button)
             .buttonStyle(.plain)
             .fixedSize()
+            if accounts.count > 1, let sending {
+                Text("sent via \(model.label(of: sending))")
+                    .font(Slyy.font(12))
+                    .foregroundStyle(Slyy.muted)
+                    .lineLimit(1)
+            }
             Spacer()
         }
         .padding(.horizontal, 16)
@@ -361,17 +380,41 @@ struct ComposeView: View {
         .bottomHairline()
     }
 
-    /// Changes the sender and swaps the signature block if the old one is still in the text.
-    func switchIdentity(to id: SenderIdentity) {
-        let oldSig = currentIdentity.map { model.signature(for: $0) } ?? ""
-        let newSig = model.signature(for: id)
-        let delimiter = ComposeDraft.signatureDelimiter
-        if !oldSig.isEmpty, draft.body.contains(delimiter + oldSig) {
-            draft.body = draft.body.replacingOccurrences(of: delimiter + oldSig, with: newSig.isEmpty ? "" : delimiter + newSig)
-        } else if oldSig.isEmpty, !newSig.isEmpty, !draft.body.contains(delimiter) {
-            draft.body += ComposeDraft.signatureBlock(newSig)
+    /// One address in the From menu (with its account's colour dot when there are several accounts).
+    func senderButton(_ id: SenderIdentity, of a: AccountSettings, dot: Color?) -> some View {
+        Button {
+            switchIdentity(to: id, of: a)
+        } label: {
+            let text = id.name.isEmpty ? id.email : "\(id.name) <\(id.email)>"
+            if let dot {
+                Label { Text(text) } icon: { Image(systemName: "circle.fill").foregroundStyle(dot) }
+            } else {
+                Text(text)
+            }
         }
-        draft.from = id
+    }
+
+    /// Changes the sender and swaps the signature block if the old one is still in the text. An address of another
+    /// account moves the mail to that account (sent and saved through it); a copy autosave already stored moves to
+    /// that account's Drafts: saved there first, then (once saved) removed from the old account's Drafts.
+    func switchIdentity(to id: SenderIdentity, of a: AccountSettings) {
+        Task {
+            while savingNow { try? await Task.sleep(nanoseconds: 50_000_000) } // not while a save to the old account runs
+            if draft.accountID == nil { draft.accountID = model.account?.id } // nil = the shown account: say which
+            let old = draft
+            let oldSignature = currentSignature
+            draft.switchSender(to: id, account: a.id, oldSignature: oldSignature, newSignature: model.signature(for: id, in: a))
+            guard old.accountID != draft.accountID, old.draftUID != nil || old.lastSaved != nil else { return }
+            savingNow = true
+            let saved = await model.saveDraft(draft)
+            savingNow = false
+            guard saved.draftUID != nil else { return } // not saved there (e.g. no password): the old copy stays
+            if saved.accountID == draft.accountID {
+                draft.draftUID = saved.draftUID
+                draft.lastSaved = Date()
+            }
+            await model.discardDraft(old)
+        }
     }
 
     func videoCard(_ v: URL) -> some View {
@@ -527,7 +570,7 @@ struct ComposeView: View {
 
     /// The draft status, Preview / Write (⇧⌘P), and a warning if the mail would go out unencrypted.
     var footer: some View {
-        let unencrypted = model.account?.smtp.security == .plain
+        let unencrypted = model.sendingAccount(draft)?.smtp.security == .plain // the server it goes out through
         return HStack(spacing: 12) {
                 if draft.recovered {
                     Text("Recovered after Mailr quit unexpectedly").foregroundStyle(Slyy.accent)
@@ -602,7 +645,7 @@ struct ComposeView: View {
         return CGFloat(min(max(lines, 4), 14)) * (Self.textSize + 8) + 16
     }
 
-    var currentKey: String { draft.contentKey(signature: currentIdentity.map { model.signature(for: $0) } ?? "") }
+    var currentKey: String { draft.contentKey(signature: currentSignature) }
 
     /// Empty, or exactly as opened (a new mail with only the signature, an unanswered reply): closes without asking.
     /// A draft recovered after a crash always asks, so its text isn't dropped by accident.
@@ -641,11 +684,12 @@ struct ComposeView: View {
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             guard model.autoSave else { continue }
             let fingerprint = "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")"
-            guard !untouched, fingerprint != lastSaved, !sending, !stopAutosave else { continue }
+            guard !untouched, fingerprint != lastSaved, !sending, !stopAutosave, !savingNow else { continue }
             savingNow = true
             let saved = await model.saveDraft(draft)
             savingNow = false
-            if saved.draftUID != nil || draft.draftUID == nil {
+            // Not when From moved the mail to another account meanwhile (that UID is in the old account's Drafts).
+            if saved.accountID == draft.accountID, saved.draftUID != nil || draft.draftUID == nil {
                 draft.draftUID = saved.draftUID
                 draft.lastSaved = Date()
             }
