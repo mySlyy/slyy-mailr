@@ -31,8 +31,6 @@ struct ComposeView: View {
     #endif
     /// Text was selected: the popover asks only for the address (the selection is the link's text).
     @State private var linkOnSelection = false
-    /// My text has the keyboard (an AppKit / UIKit view, so not part of `focus`).
-    @State private var bodyFocus = false
     @State private var editingMeeting = false
     /// Why Send failed, shown on this sheet / window (not on the main window behind it).
     @State private var sendError: String?
@@ -86,16 +84,19 @@ struct ComposeView: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let m = draft.meeting { meetingCard(m) }
                 if let v = draft.videoURL { videoCard(v) }
-                // Links show as linked words (the draft keeps them as [words](address)).
-                LinkTextEditor(markup: $draft.body, color: draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink,
-                               focused: bodyFocus, onFocus: { bodyFocus = true })
+                TextEditor(text: $draft.body)
+                    .font(Slyy.font(14))
+                    .lineSpacing(4)
+                    .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
+                    .focused($focus, equals: .body)
+                    .scrollContentBackground(.hidden)
                     // With a quote: only as tall as my text (it grows while I write), the quote gets the rest.
                     .frame(minHeight: draft.quoted.isEmpty ? 120 : bodyHeight, maxHeight: draft.quoted.isEmpty ? .infinity : bodyHeight)
                     .layoutPriority(draft.quoted.isEmpty ? 1 : 0)
                     #if os(macOS)
                     // Remember the selection in my text, so ⌘K (or the link button) links it even if the keyboard moved.
                     .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { n in
-                        guard let tv = n.object as? SlyyLinkTextView else { return }
+                        guard focus == .body, let tv = n.object as? NSTextView, tv.isEditable, !tv.isFieldEditor else { return }
                         bodySelection = (tv, tv.selectedRange())
                     }
                     #endif
@@ -148,7 +149,6 @@ struct ComposeView: View {
         #endif
         .interactiveDismissDisabled(!untouched)
         .onAppear { if openedKey == nil { openedKey = currentKey } }
-        .onChange(of: focus) { _, f in if f != nil { bodyFocus = false } } // another field took the keyboard
         .alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK", role: .cancel) { sendError = nil }
         } message: {
@@ -189,7 +189,7 @@ struct ComposeView: View {
             DraftJournal.standard.save(draft)
         }
         .onAppear {
-            if draft.to.isEmpty { focus = .to } else { bodyFocus = true }
+            focus = draft.to.isEmpty ? .to : .body
             #if os(macOS)
             // Replies and forwards start on the first line (above the signature and quote), not at the end.
             if draft.inReplyTo != nil || !draft.quoted.isEmpty {
@@ -230,7 +230,7 @@ struct ComposeView: View {
 
     func paste(_ text: String) {
         #if os(macOS)
-        if let tv = NSApp.keyWindow?.firstResponder as? SlyyLinkTextView {
+        if focus == .body, let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable {
             tv.insertText(text, replacementRange: tv.selectedRange())
             return
         }
@@ -264,7 +264,7 @@ struct ComposeView: View {
         linkURL = ""
         linkOnSelection = false
         #if os(macOS)
-        if let tv = NSApp.keyWindow?.firstResponder as? SlyyLinkTextView {
+        if let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor {
             linkTarget = tv
             linkRange = tv.selectedRange()
         } else if let sel = bodySelection, sel.view.window != nil {
@@ -272,15 +272,6 @@ struct ComposeView: View {
             linkRange = sel.range
         } else {
             linkTarget = nil
-        }
-        // On a link (or inside one): change its address.
-        if let tv = linkTarget as? SlyyLinkTextView, let l = tv.textStorage.flatMap({ LinkTextEditor.link(in: $0, at: linkRange) }) {
-            linkRange = l.range
-            linkText = (tv.string as NSString).substring(with: l.range)
-            linkURL = l.url
-            linkOnSelection = true
-            linkSheet = true
-            return
         }
         if let tv = linkTarget, linkRange.location != NSNotFound, linkRange.length > 0, NSMaxRange(linkRange) <= (tv.string as NSString).length {
             linkText = (tv.string as NSString).substring(with: linkRange)
@@ -299,9 +290,9 @@ struct ComposeView: View {
         let markup = LinkMarkup.make(text: linkText, url: url)
         linkSheet = false
         #if os(macOS)
-        if let tv = linkTarget as? SlyyLinkTextView, linkRange.location != NSNotFound, NSMaxRange(linkRange) <= (tv.string as NSString).length {
-            let words = linkText.trimmingCharacters(in: .whitespacesAndNewlines)
-            tv.link(linkRange, text: words.isEmpty ? url : linkText, url: url)
+        if let tv = linkTarget, linkRange.location != NSNotFound, NSMaxRange(linkRange) <= (tv.string as NSString).length {
+            tv.window?.makeFirstResponder(tv)
+            tv.insertText(markup, replacementRange: linkRange)
             return
         }
         #endif
