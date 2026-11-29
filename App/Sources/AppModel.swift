@@ -481,14 +481,12 @@ final class AppModel {
 
     private init() {
         // The stored account and its cached Inbox from the first frame: the window opens on the mail view
-        // (no flash of the account setup while the account loads); bootstrap then connects and syncs.
+        // (no flash of the account setup while the account loads); `activate` then connects and syncs.
         accounts = storedAccounts()
-        if let a = launchAccount() {
-            account = a
-            snoozes = SnoozeStore.entries(account: a.id)
-            messages = listable(cache.summaries(folder: "INBOX", account: a.id))
-        }
-        Task { await bootstrap() }
+        guard let launch = launchAccount() else { return }
+        account = launch.account
+        showCached(launch.account)
+        Task { await activate(launch.account, password: launch.password) }
     }
 
     /// Model that never touches the Keychain or servers (tests, previews).
@@ -571,15 +569,13 @@ final class AppModel {
         if let id { UserDefaults.standard.set(id.uuidString, forKey: Self.activeKey) } else { UserDefaults.standard.removeObject(forKey: Self.activeKey) }
     }
 
-    /// The account to show at launch: the one shown last, else the first, among those with a stored password.
-    private func launchAccount() -> AccountSettings? {
+    /// The account to show at launch and its password: the one shown last, else the first, among those with a stored password.
+    private func launchAccount() -> (account: AccountSettings, password: String)? {
         let preferred = UserDefaults.standard.string(forKey: Self.activeKey).flatMap(UUID.init(uuidString:))
-        return AccountList.launchOrder(accounts, preferred: preferred).first { Keychain.password(for: $0.id) != nil }
-    }
-
-    func bootstrap() async {
-        guard let a = launchAccount(), let pw = Keychain.password(for: a.id) else { return }
-        await activate(a, password: pw)
+        for a in AccountList.launchOrder(accounts, preferred: preferred) {
+            if let pw = Keychain.password(for: a.id) { return (a, pw) } // one Keychain read per account
+        }
+        return nil
     }
 
     /// Verifies the servers, stores the account (a new one at the end of the list, a known one in its place) and shows it.
@@ -828,6 +824,7 @@ final class AppModel {
     }
 
     private func activate(_ a: AccountSettings, password: String) async {
+        let launching = mail == nil && account?.id == a.id // `init` already shows its cached Inbox; nothing else is loaded
         await watcher?.stop()
         await mail?.disconnect()
         // The account left keeps its Inbox number in the switcher until the next check.
@@ -840,10 +837,7 @@ final class AppModel {
         startCalendarService(password: password)
         contactsService = ContactsService(account: a, password: password)
         otherDAV[a.id] = nil // the shown account uses the two above
-        resetSession()
-        snoozes = SnoozeStore.entries(account: a.id)
-        // Show cached list immediately, then sync.
-        messages = listable(cache.summaries(folder: "INBOX", account: a.id))
+        if !launching { resetSession(); showCached(a) }
         await refresh()
         // Address-book contacts in the background: the writer suggests them before Contacts is opened.
         Task { await loadContacts(force: false) }
@@ -860,6 +854,12 @@ final class AppModel {
         await connectHaven()
         recoverUnsentDrafts()
         cache.prune()
+    }
+
+    /// The account's snoozes and its cached Inbox, shown at once while the sync runs.
+    private func showCached(_ a: AccountSettings) {
+        snoozes = SnoozeStore.entries(account: a.id)
+        messages = listable(cache.summaries(folder: "INBOX", account: a.id))
     }
 
     // MARK: Mail
@@ -978,9 +978,9 @@ final class AppModel {
             a = account
         } else {
             if accounts.isEmpty { accounts = storedAccounts() }
-            guard let stored = launchAccount(), let pw = Keychain.password(for: stored.id) else { return }
-            service = MailService(account: stored, password: pw, cache: cache)
-            a = stored
+            guard let launch = launchAccount() else { return }
+            service = MailService(account: launch.account, password: launch.password, cache: cache)
+            a = launch.account
             temporary = true
         }
         if let r = try? await service.messages(in: "INBOX", page: 0) {
@@ -1131,10 +1131,11 @@ final class AppModel {
     /// The open folder's unread number (list header, "n unread").
     var currentUnread: Int { currentFolderInfo.map { shownCounts($0).unseen } ?? 0 }
 
-    /// A folder's number in the sidebar: Drafts counts its drafts; Sent, Trash and Archive show none; the rest their unread.
+    static let numberless: Set<SpecialUse?> = [.sent, .trash, .archive] // folders without a number in the sidebar
+    /// A folder's number in the sidebar: Drafts counts its drafts; `numberless` ones show none; the rest their unread.
     func sidebarCount(_ f: IMAPFolder) -> Int {
         if f.specialUse == .drafts { return shownCounts(f).total }
-        return [.sent, .trash, .archive].contains(f.specialUse) ? 0 : shownCounts(f).unseen
+        return Self.numberless.contains(f.specialUse) ? 0 : shownCounts(f).unseen
     }
 
     /// The unread mail of a folder as "Unread only" lists it: newest first, without what the list hides.
@@ -1173,7 +1174,7 @@ final class AppModel {
                 guard countAdjust[f.serverPath] == nil, f.total > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
                 guard mail === self.mail else { return } // the Drafts of the account left: same path, other folder
                 learnTotal(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
-            } else if ![.sent, .trash, .archive].contains(f.specialUse) {
+            } else if !Self.numberless.contains(f.specialUse) {
                 await learnUnread(f.serverPath)
             }
         }
@@ -1203,10 +1204,6 @@ final class AppModel {
         guard threaded else { return [s] }
         let list = actionable(thread(containing: s)).filter { $0.folder == s.folder }
         return list.contains { $0.id == s.id } ? list : [s]
-    }
-
-    func snooze(_ s: MessageSummary, until: Date) async {
-        await snooze([s], until: until)
     }
 
     /// Hides the messages until `until`, then a local notification reminds and they come back unread.
@@ -1870,7 +1867,6 @@ final class AppModel {
         return event.attendees.first { me?.isMine($0.email) ?? false }?.status
     }
 
-    /// Sends a message. Problems go to `onError` (the editor shows them on its own sheet or window), else to `errorMessage`.
     /// Why the draft can't be sent (no or bad recipients), checked before it goes into the send delay.
     func sendProblem(_ draft: ComposeDraft) -> String? {
         if let problem = otherAccountProblem(draft) { return problem }
@@ -1904,15 +1900,11 @@ final class AppModel {
     /// waiting when Mailr quits reopens at the next launch.
     func queueSend(_ draft: ComposeDraft) {
         if autoSave { journal.save(draft) }
-        guard sendDelay > 0 else {
-            Task { await deliver(draft) }
-            return
-        }
-        let p = PendingSend(draft: draft, due: Date().addingTimeInterval(Double(sendDelay)))
-        pendingSends.append(p)
         let delay = sendDelay
+        let p = PendingSend(draft: draft, due: Date().addingTimeInterval(Double(delay)))
+        if delay > 0 { pendingSends.append(p) } // 0: goes out at once, no Stop send row
         sendTasks[p.id] = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(delay))
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled, let self else { return }
             self.pendingSends.removeAll { $0.id == p.id }
             self.sendTasks[p.id] = nil
@@ -1948,11 +1940,9 @@ final class AppModel {
         }
     }
 
-    func send(_ draft: ComposeDraft, onError: ((String) -> Void)? = nil) async -> Bool {
-        func fail(_ text: String) -> Bool {
-            if let onError { onError(text) } else { errorMessage = text }
-            return false
-        }
+    /// Sends a mail now; a problem goes to `errorMessage`.
+    func send(_ draft: ComposeDraft) async -> Bool {
+        func fail(_ text: String) -> Bool { errorMessage = text; return false }
         let notConnected = String(localized: "The mail could not be sent because its account is not connected.")
         if let problem = sendProblem(draft) { return fail(problem) }
         guard let a = sendingAccount(draft) else { return fail(notConnected) }
@@ -2449,7 +2439,7 @@ final class AppModel {
         }
     }
 
-    // MARK: Contacts (CardDAV, read-only)
+    // MARK: Contacts (CardDAV: read all, add from a mail)
 
     /// Loads all contacts of all address books of every account with a DAV server, at once (once; `force` reloads),
     /// merged newest first and tagged with their account. An account that fails keeps what it had; its error shows.
