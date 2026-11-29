@@ -66,6 +66,16 @@ struct SlyyMailApp: App {
                 Button("Actual Text Size") { model.zoomReset() }
                     .keyboardShortcut("0", modifiers: .command)
             }
+            #if os(macOS)
+            // ⌃⌘1…9: show account 1…9 in the stored order (Settings → Accounts); the only owner of these shortcuts.
+            CommandMenu("Account") {
+                ForEach(Array(model.accounts.prefix(9).enumerated()), id: \.element.id) { i, a in
+                    Button(model.label(of: a)) { Task { await model.switchAccount(a.id) } }
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: [.command, .control])
+                        .disabled(a.id == model.account?.id)
+                }
+            }
+            #endif
         }
 
         #if os(macOS)

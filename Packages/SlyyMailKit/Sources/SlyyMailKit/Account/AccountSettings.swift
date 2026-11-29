@@ -28,6 +28,11 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
     /// Booking page where people pick a free time with me (e.g. https://meetly.rocket.re-cloud.io/ashant).
     /// The writer pastes it at the cursor. Optional: settings saved before 0.8.4 load without it.
     public var bookingURL: String?
+    /// Name of the account in the sidebar and the account switcher (e.g. "Privat"). nil/empty = `shownLabel`'s fallback.
+    /// Optional, like every field added later: accounts stored by older versions still load.
+    public var label: String?
+    /// Colour of the account's dot (#RRGGBB). nil = a palette colour by its place in the list (`AccountList.colorHex`).
+    public var colorHex: String?
 
     public enum AuthMethod: String, Codable, Sendable {
         case password
@@ -97,6 +102,75 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
         return defaultIdentity
     }
     public var domain: String { address.domain }
+
+    /// The name shown for the account: its label, else the email's domain, else the display name, else the address.
+    /// (`AccountList.label` also tells apart two accounts of one domain.)
+    public var shownLabel: String {
+        if let l = label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty { return l }
+        if !domain.isEmpty { return domain }
+        let name = displayName.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? email : name
+    }
+}
+
+/// The accounts on this device, in their stored order (the order of the switcher and of ⌃⌘1…9).
+/// Pure list logic, so the app's account handling can be tested without servers.
+public enum AccountList {
+    /// Account colours, in the order new accounts get them.
+    public static let palette = ["#2B3BFF", "#1F9D55", "#E67E22", "#8E44AD", "#E0245E", "#16A085", "#B8860B", "#34495E"]
+
+    static func isHex(_ s: String?) -> Bool {
+        guard let s, s.count == 7, s.hasPrefix("#") else { return false }
+        return s.dropFirst().allSatisfy(\.isHexDigit)
+    }
+
+    /// The account's colour: its own if valid, else the palette colour of its place in the list.
+    public static func colorHex(of a: AccountSettings, in list: [AccountSettings]) -> String {
+        if isHex(a.colorHex) { return a.colorHex!.uppercased() }
+        let i = list.firstIndex { $0.id == a.id } ?? list.count
+        return palette[i % palette.count]
+    }
+
+    /// A colour for an account added to `list`: the first palette colour no account shows yet.
+    public static func freeColor(in list: [AccountSettings]) -> String {
+        let used = Set(list.map { colorHex(of: $0, in: list) })
+        return palette.first { !used.contains($0) } ?? palette[list.count % palette.count]
+    }
+
+    /// The account's name in a list: its label; without one the domain, unless another account has the same domain
+    /// (then the display name if that is unique, else the address).
+    public static func label(of a: AccountSettings, among list: [AccountSettings]) -> String {
+        if let l = a.label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty { return l }
+        let others = list.filter { $0.id != a.id }
+        let domain = a.domain.lowercased()
+        if !domain.isEmpty, !others.contains(where: { $0.domain.lowercased() == domain }) { return a.domain }
+        let name = a.displayName.trimmingCharacters(in: .whitespaces)
+        if !name.isEmpty, !others.contains(where: { $0.displayName.trimmingCharacters(in: .whitespaces) == name }) { return name }
+        return a.email
+    }
+
+    /// Adds the account at the end, or replaces the stored one with the same id in its place.
+    public static func upsert(_ a: AccountSettings, into list: [AccountSettings]) -> [AccountSettings] {
+        var out = list
+        if let i = out.firstIndex(where: { $0.id == a.id }) { out[i] = a } else { out.append(a) }
+        return out
+    }
+
+    /// Which account is active after removing `removed`: the active one stays if it was another; else the account
+    /// that took the removed one's place (the next), else the one before; nil when none is left.
+    public static func nextActive(afterRemoving removed: UUID, from list: [AccountSettings], active: UUID?) -> UUID? {
+        let rest = list.filter { $0.id != removed }
+        if let active, active != removed, rest.contains(where: { $0.id == active }) { return active }
+        guard !rest.isEmpty else { return nil }
+        let i = list.firstIndex { $0.id == removed } ?? 0
+        return rest[min(i, rest.count - 1)].id
+    }
+
+    /// The order to try accounts in at launch: the stored active one first, then the rest in list order.
+    public static func launchOrder(_ list: [AccountSettings], preferred: UUID?) -> [AccountSettings] {
+        guard let preferred, let a = list.first(where: { $0.id == preferred }) else { return list }
+        return [a] + list.filter { $0.id != preferred }
+    }
 }
 
 /// Finds server settings for an email address, like Thunderbird does:

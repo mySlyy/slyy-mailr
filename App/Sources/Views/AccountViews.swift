@@ -74,11 +74,15 @@ extension View {
     }
 }
 
-/// "Add your account" (wireframe 3).
+/// "Add your account" (wireframe 3): the first-run screen, and with `adding` the "Add account…" sheet (with Cancel;
+/// closes once the new account is signed in and shown).
 struct AccountSetupView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     /// Pre-filled address (screenshots, mailto with an unknown account).
     var initialEmail = ""
+    /// Another account is added to those already set up (a sheet over the mail window or Settings).
+    var adding = false
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
@@ -126,16 +130,26 @@ struct AccountSetupView: View {
         .background(Slyy.sidebar)
         .onAppear { if email.isEmpty { email = initialEmail } }
         #if os(macOS)
-        .frame(minWidth: 520, minHeight: 640)
+        .frame(minWidth: 520, minHeight: adding ? 560 : 640)
         #endif
     }
 
     var signInCard: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SlyyLogo(size: 22)
+            HStack {
+                SlyyLogo(size: 22)
+                Spacer()
+                if adding {
+                    Button("Cancel") { dismiss() }
+                        .buttonStyle(.slyyOutline)
+                        .keyboardShortcut(.cancelAction)
+                        .disabled(working)
+                }
+            }
             VStack(alignment: .leading, spacing: 4) {
-                Text("Add your account").font(Slyy.font(24, .semibold))
-                Text("Mail, calendar and video calls on our own servers.").foregroundStyle(Slyy.muted)
+                Text(adding ? LocalizedStringKey("Add another account") : LocalizedStringKey("Add your account")).font(Slyy.font(24, .semibold))
+                Text(adding ? LocalizedStringKey("The mail window shows one account at a time; switch at the bottom of the sidebar.") : LocalizedStringKey("Mail, calendar and video calls on our own servers."))
+                    .foregroundStyle(Slyy.muted)
             }
             labeled("Your name") {
                 TextField("", text: $name).textFieldStyle(SlyyFieldStyle())
@@ -243,6 +257,11 @@ struct AccountSetupView: View {
     func signIn() async {
         guard emailValid, !password.isEmpty else { return }
         error = nil
+        let address = email.trimmingCharacters(in: .whitespaces)
+        if model.accounts.contains(where: { $0.email.caseInsensitiveCompare(address) == .orderedSame }) {
+            error = String(localized: "\(address) is already set up on this device.")
+            return
+        }
         // Google shows app passwords in groups of four ("abcd efgh ijkl mnop"): the spaces are not part of it.
         if provider != nil { password = password.replacingOccurrences(of: " ", with: "") }
         await detect()
@@ -255,6 +274,7 @@ struct AccountSetupView: View {
         defer { working = false }
         do {
             try await model.addAccount(s, password: password)
+            if adding { dismiss() }
         } catch {
             self.error = SignInError.explain(error, settings: s)
             showAdvanced = true
@@ -334,10 +354,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var sections: [SettingsSection] {
         switch self {
         case .mail:
+            // All accounts, then the shown account's forms ("For <label>"), then what applies to every account.
             #if os(macOS)
-            return [.account, .senders, .reading, .assistant, .servers, .updates]
+            return [.accounts, .account, .senders, .servers, .reading, .assistant, .updates]
             #else
-            return [.account, .senders, .reading, .assistant, .servers]
+            return [.accounts, .account, .senders, .servers, .reading, .assistant]
             #endif
         case .calendar: return [.calendarServer, .calendars, .booking]
         case .video: return [.videoServer]
@@ -347,12 +368,14 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 /// One form in Settings. Each saves on its own.
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
+    case accounts
     case account, senders, reading, assistant, servers, updates
     case calendarServer, calendars, booking
     case videoServer
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
+        case .accounts: "Accounts"
         case .account: "Account"
         case .senders: "Sender Addresses"
         case .reading: "Reading and Writing"
@@ -366,6 +389,28 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
     var tab: SettingsTab { SettingsTab.allCases.first { $0.sections.contains(self) } ?? .mail }
+    /// The form edits the shown account (listed under "For <label>"); the others apply to all accounts.
+    var perAccount: Bool { ![.accounts, .reading, .assistant, .updates].contains(self) }
+
+    /// A tab's sections in groups with their heading: "For <label>" over the shown account's forms, "All accounts"
+    /// over the app-wide ones that follow them; the Accounts list on top has none.
+    static func groups(_ sections: [SettingsSection], accountLabel: String) -> [SettingsGroup] {
+        var out: [SettingsGroup] = []
+        var sawPerAccount = false
+        for s in sections {
+            let title: String?
+            if s == .accounts { title = nil } else if s.perAccount { title = String(localized: "For \(accountLabel)"); sawPerAccount = true } else { title = sawPerAccount ? String(localized: "All accounts") : nil }
+            if let last = out.last, last.title == title { out[out.count - 1].sections.append(s) } else { out.append(SettingsGroup(title: title, sections: [s])) }
+        }
+        return out
+    }
+}
+
+/// Sections of a Settings tab under one heading (nil = none).
+struct SettingsGroup: Identifiable, Equatable {
+    var title: String?
+    var sections: [SettingsSection]
+    var id: String { sections.map(\.rawValue).joined(separator: ",") }
 }
 
 /// Settings: tabs (Mail · Calendar · Video Calls) on top, the tab's sections on the left, one form on the right.
@@ -375,7 +420,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State var tab: SettingsTab = .mail
-    @State var section: SettingsSection = .account
+    @State var section: SettingsSection = .accounts
     #if os(macOS)
     /// Heights of the header (title + tabs) and of the shown form; the window is sized to fit both.
     @State private var headerHeight: CGFloat = 0
@@ -384,6 +429,19 @@ struct SettingsView: View {
     #endif
 
     var compact: Bool { sizeClass == .compact }
+
+    /// Identity of the shown form: a new section or another shown account starts it afresh.
+    var formID: String { section.rawValue + (model.account?.id.uuidString ?? "") }
+
+    var accountLabel: String { model.account.map { model.label(of: $0) } ?? "" }
+
+    /// "Manage accounts…" in the switcher: open on the section asked for.
+    func takeRequest() {
+        guard let r = model.settingsRequest else { return }
+        model.settingsRequest = nil
+        tab = r.tab
+        section = r
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -425,7 +483,7 @@ struct SettingsView: View {
                             .background(GeometryReader { g in Color.clear.preference(key: SettingsFormHeight.self, value: g.size.height) })
                             #endif
                     }
-                    .id(section) // each form starts from the saved settings
+                    .id(formID) // each form starts from the saved settings (also after switching accounts)
                 }
             }
         }
@@ -433,7 +491,11 @@ struct SettingsView: View {
         .foregroundStyle(Slyy.ink)
         .background(Color.white)
         .onChange(of: tab) { _, t in if section.tab != t { section = t.sections[0] } }
-        .onAppear { if section.tab != tab { section = tab.sections[0] } }
+        .onAppear {
+            takeRequest()
+            if section.tab != tab { section = tab.sections[0] }
+        }
+        .onChange(of: model.settingsRequest) { _, _ in takeRequest() }
         #if os(macOS)
         .coordinateSpace(name: "settings")
         .background(WindowFinder { w in if window !== w { window = w; fitWindow() } })
@@ -491,24 +553,35 @@ struct SettingsView: View {
     /// Left pane: the sections of the current tab.
     var sidebar: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(tab.sections) { s in
-                Button { section = s } label: {
-                    HStack(spacing: 0) {
-                        Rectangle().fill(section == s ? Slyy.accent : Color.clear).frame(width: 2)
-                        Text(s.title)
-                            .font(Slyy.font(14, section == s ? .semibold : .regular))
-                            .foregroundStyle(section == s ? Slyy.ink : Slyy.ink2)
-                            .lineLimit(1)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                        Spacer(minLength: 0)
-                    }
-                    .fixedSize(horizontal: false, vertical: true) // rows keep their height; the list sits at the top
-                    .background(section == s ? Slyy.panel : Color.clear)
-                    .contentShape(Rectangle())
+            ForEach(SettingsSection.groups(tab.sections, accountLabel: accountLabel)) { group in
+                if let title = group.title {
+                    Text(title)
+                        .font(Slyy.font(11, .semibold))
+                        .foregroundStyle(Slyy.muted)
+                        .lineLimit(1)
+                        .padding(.horizontal, 14)
+                        .padding(.top, 12)
+                        .padding(.bottom, 2)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(section == s ? .isSelected : [])
+                ForEach(group.sections) { s in
+                    Button { section = s } label: {
+                        HStack(spacing: 0) {
+                            Rectangle().fill(section == s ? Slyy.accent : Color.clear).frame(width: 2)
+                            Text(s.title)
+                                .font(Slyy.font(14, section == s ? .semibold : .regular))
+                                .foregroundStyle(section == s ? Slyy.ink : Slyy.ink2)
+                                .lineLimit(1)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                            Spacer(minLength: 0)
+                        }
+                        .fixedSize(horizontal: false, vertical: true) // rows keep their height; the list sits at the top
+                        .background(section == s ? Slyy.panel : Color.clear)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(section == s ? .isSelected : [])
+                }
             }
             Spacer()
         }
@@ -522,13 +595,19 @@ struct SettingsView: View {
     /// iPhone: sections as a list; each opens its form.
     var sectionList: some View {
         List {
-            ForEach(tab.sections) { s in
-                NavigationLink {
-                    ScrollView { SettingsSectionView(section: s).padding(18) }
-                        .background(Color.white)
-                        .navigationTitle(Text(s.title))
-                } label: {
-                    Text(s.title).font(Slyy.font(15))
+            ForEach(SettingsSection.groups(tab.sections, accountLabel: accountLabel)) { group in
+                Section {
+                    ForEach(group.sections) { s in
+                        NavigationLink {
+                            ScrollView { SettingsSectionView(section: s).padding(18) }
+                                .background(Color.white)
+                                .navigationTitle(Text(s.title))
+                        } label: {
+                            Text(s.title).font(Slyy.font(15))
+                        }
+                    }
+                } header: {
+                    if let title = group.title { Text(title) }
                 }
             }
         }
@@ -545,6 +624,7 @@ struct SettingsSectionView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text(section.title).font(Slyy.font(18, .semibold))
             switch section {
+            case .accounts: AccountsForm()
             case .account: AccountForm()
             case .senders: SendersForm()
             case .reading: ReadingForm()
@@ -624,6 +704,167 @@ func settingsField<Content: View>(_ title: LocalizedStringKey, @ViewBuilder cont
     }
 }
 
+/// Mail → Accounts: every account on this device (colour, name, address, state). Select one to name or colour it,
+/// show it, or remove it. The forms under "For <label>" edit the shown account.
+struct AccountsForm: View {
+    @Environment(AppModel.self) private var model
+    @State private var selectedID: UUID?
+    @State private var adding = false
+
+    /// The account selected in the list (the shown one until another is picked).
+    var selected: AccountSettings? { model.accounts.first { $0.id == selectedID } ?? model.account }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(spacing: 0) {
+                ForEach(model.accounts) { a in
+                    row(a)
+                    if a.id != model.accounts.last?.id { Divider() }
+                }
+            }
+            .hairlineBorder()
+            Button { adding = true } label: { Label("Add account…", systemImage: "plus") }
+                .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+            #if os(macOS)
+            Text("The mail window shows one account at a time: switch at the bottom of the sidebar or with \u{2303}\u{2318}1, \u{2303}\u{2318}2 … in this order. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.")
+                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            #else
+            Text("Mail shows one account at a time: pick it here. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.")
+                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            #endif
+            if let a = selected {
+                Divider().padding(.vertical, 4)
+                AccountDetailForm(account: a, onRemoved: { selectedID = nil })
+                    .id(a.id)
+            }
+        }
+        .sheet(isPresented: $adding) {
+            AccountSetupView(adding: true).environment(model)
+        }
+    }
+
+    func row(_ a: AccountSettings) -> some View {
+        let shown = a.id == model.account?.id
+        return Button { selectedID = a.id } label: {
+            HStack(spacing: 10) {
+                Circle().fill(model.color(of: a)).frame(width: 10, height: 10)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(model.label(of: a)).font(Slyy.font(14, .semibold)).lineLimit(1)
+                    Text(a.email).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                if shown && model.passwordRejected {
+                    MonoTag(text: String(localized: "PASSWORD REJECTED"), background: Slyy.danger)
+                }
+                if shown {
+                    MonoTag(text: String(localized: "SHOWN · DEFAULT"), background: Slyy.ink2)
+                        .help("Shown in the mail window; new mail is written from it")
+                } else if let n = model.otherUnread[a.id], n > 0 {
+                    Text("\(n) unread").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background(a.id == selected?.id ? Slyy.panel : Color.clear)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(a.id == selected?.id ? .isSelected : [])
+    }
+}
+
+/// One account in Settings → Accounts: its name in the sidebar, its colour, show it, remove it.
+struct AccountDetailForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let account: AccountSettings
+    var onRemoved: () -> Void = {}
+    @State private var label = ""
+    @State private var colorHex = ""
+    @State private var state = SaveState()
+    @State private var confirmRemove = false
+
+    var shown: Bool { account.id == model.account?.id }
+    var savedColor: String { AccountList.colorHex(of: account, in: model.accounts) }
+    /// What the sidebar shows without a name of its own.
+    var fallbackLabel: String {
+        var a = account
+        a.label = nil
+        return AccountList.label(of: a, among: model.accounts)
+    }
+    var changed: Bool { label.trimmingCharacters(in: .whitespaces) != (account.label ?? "") || colorHex != savedColor }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                Circle().fill(Color(sixDigitHex: colorHex) ?? model.color(of: account)).frame(width: 14, height: 14)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.label(of: account)).font(Slyy.font(15, .semibold))
+                    Text(account.email).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
+                }
+                Spacer()
+                if !shown {
+                    Button("Show this account") { Task { await model.switchAccount(account.id) } }
+                        .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                }
+            }
+            settingsField("Name in the sidebar") {
+                TextField(fallbackLabel, text: $label).textFieldStyle(SlyyFieldStyle(padding: 8))
+            }
+            settingsField("Colour") {
+                HStack(spacing: 10) {
+                    ForEach(AccountList.palette, id: \.self) { hex in
+                        Button { colorHex = hex } label: {
+                            Circle().fill(Color(sixDigitHex: hex) ?? Slyy.accent)
+                                .frame(width: 22, height: 22)
+                                .padding(3)
+                                .overlay(Circle().stroke(colorHex == hex ? Slyy.ink : Color.clear, lineWidth: 2))
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(hex)
+                        .accessibilityAddTraits(colorHex == hex ? .isSelected : [])
+                    }
+                }
+            }
+            SectionSaveBar(title: "Save", changed: changed, state: state) {
+                var s = model.accounts.first { $0.id == account.id } ?? account
+                let l = label.trimmingCharacters(in: .whitespaces)
+                s.label = l.isEmpty ? nil : l
+                s.colorHex = colorHex
+                model.saveSettings(s)
+                label = l
+                state = SaveState(saved: true)
+            }
+            if shown && model.passwordRejected {
+                Button("The server refused the password. Enter new password") { model.askPassword = true }
+                    .buttonStyle(.plain)
+                    .font(Slyy.font(13, .semibold))
+                    .foregroundStyle(Slyy.danger)
+            }
+            Divider().padding(.vertical, 6)
+            Button("Remove account…") { confirmRemove = true }
+                .buttonStyle(.plain)
+                .foregroundStyle(Slyy.danger)
+            Text("Removing an account deletes its password, cached mail and snoozes from this device. Mail on the server is not touched.")
+                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+        }
+        .onAppear {
+            label = account.label ?? ""
+            colorHex = savedColor
+        }
+        .confirmationDialog("Remove \(account.email)?", isPresented: $confirmRemove) {
+            Button("Remove", role: .destructive) {
+                Task {
+                    await model.removeAccount(account.id)
+                    onRemoved()
+                    if model.account == nil { dismiss() } // the last one: the setup screen takes over
+                }
+            }
+        }
+    }
+}
+
 struct AccountForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -679,7 +920,12 @@ struct AccountForm: View {
             }
             .onAppear { name = a.displayName; signature = a.signature }
             .confirmationDialog("Remove this account?", isPresented: $confirmRemove) {
-                Button("Remove", role: .destructive) { Task { await model.removeAccount(); dismiss() } }
+                Button("Remove", role: .destructive) {
+                    Task {
+                        await model.removeAccount(a.id)
+                        if model.account == nil { dismiss() } // the last one: the setup screen takes over
+                    }
+                }
             }
         }
     }

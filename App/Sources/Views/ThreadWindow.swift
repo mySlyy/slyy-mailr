@@ -18,6 +18,9 @@ struct ThreadWindow: View {
     @State private var loading = true
     /// The reply is written in a sheet on this window, not on the main window behind it.
     @State private var draft: ComposeDraft?
+    /// The account shown when the window opened. After switching accounts its messages are not shown: their UIDs
+    /// mean nothing in the other account, and replies would go out from it.
+    @State private var accountID: UUID?
 
     func compose(_ kind: ComposeKind) {
         model.compose(kind)
@@ -30,6 +33,22 @@ struct ThreadWindow: View {
     var latestQuoted: ParsedMessage? { latest.map { model.quoted($0, id: messages.last?.id) } }
 
     var body: some View {
+        if let accountID, accountID != model.account?.id {
+            VStack(spacing: 6) {
+                Text("This conversation belongs to another account.").font(Slyy.font(15, .semibold))
+                Text("Switch back to that account to read and answer it.").foregroundStyle(Slyy.muted)
+            }
+            .font(Slyy.body)
+            .foregroundStyle(Slyy.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.white)
+            .navigationTitle(summary.subject)
+        } else {
+            conversation
+        }
+    }
+
+    var conversation: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -66,6 +85,7 @@ struct ThreadWindow: View {
             ComposeView(draft: d).environment(model)
         }
         .task(id: summary.id) {
+            if accountID == nil { accountID = model.account?.id }
             loading = true
             if single {
                 messages = [summary]

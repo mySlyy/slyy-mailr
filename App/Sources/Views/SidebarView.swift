@@ -10,6 +10,9 @@ struct SidebarView: View {
     @State private var dropTarget: String?
     @State private var renameText = ""
     @State private var showSettings = false
+    /// The account switcher (popover over the account row).
+    @State private var showAccounts = false
+    @State private var addingAccount = false
     #if os(macOS)
     @Environment(\.openSettings) private var openSettings
     #endif
@@ -117,6 +120,21 @@ struct SidebarView: View {
                 .help("The mail server refused your password. It was probably changed elsewhere.")
             }
             if let p = model.pendingSends.last { pendingSend(p) }
+            if let others = model.otherUnreadSummary {
+                // Unread mail in the accounts not shown: a click opens the switcher.
+                Button { showAccounts = true } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(Slyy.accent).frame(width: 6, height: 6)
+                        Text(others).lineLimit(1)
+                    }
+                    .font(Slyy.font(12))
+                    .foregroundStyle(Slyy.muted)
+                    .padding(.horizontal, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Switch accounts")
+            }
             accountFooter
         }
         .font(Slyy.body)
@@ -140,6 +158,19 @@ struct SidebarView: View {
             NavigationStack { SettingsView() }
                 .environment(model)
         }
+        #endif
+        .sheet(isPresented: $addingAccount) {
+            AccountSetupView(adding: true).environment(model)
+        }
+    }
+
+    /// Mac: the Settings window (same as ⌘,), resizable; iPad: a sheet. `section` opens it on that section.
+    func openSettingsWindow(_ section: SettingsSection? = nil) {
+        model.settingsRequest = section
+        #if os(macOS)
+        openSettings()
+        #else
+        showSettings = true
         #endif
     }
 
@@ -219,40 +250,116 @@ struct SidebarView: View {
         }
     }
 
+    var accountName: String {
+        guard let a = model.account else { return "" }
+        return a.displayName.isEmpty ? a.email : a.displayName
+    }
+
+    /// The shown account (avatar with its colour dot, name, address, sync state): a click opens the account switcher;
+    /// the gear opens Settings.
     var accountFooter: some View {
-        Button {
-            // Mac: the Settings window (same as ⌘,), resizable; iPad: a sheet.
-            #if os(macOS)
-            openSettings()
-            #else
-            showSettings = true
-            #endif
-        } label: {
-            HStack(spacing: 10) {
-                InitialsAvatar(name: model.account?.displayName.isEmpty == false ? model.account!.displayName : (model.account?.email ?? ""))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(model.account?.displayName.isEmpty == false ? model.account!.displayName : (model.account?.email ?? ""))
-                        .font(Slyy.font(13, .semibold))
-                        .lineLimit(1)
-                    HStack(spacing: 5) {
-                        Circle().fill(model.passwordRejected ? Slyy.danger : model.isRefreshing ? Slyy.orange : Color(rgb: 0x1F9D55)).frame(width: 6, height: 6)
-                        Text(model.account?.email ?? "")
-                            .font(Slyy.font(12))
-                            .foregroundStyle(Slyy.muted)
-                            .lineLimit(1)
+        HStack(spacing: 6) {
+            Button { showAccounts.toggle() } label: {
+                HStack(spacing: 10) {
+                    InitialsAvatar(name: accountName)
+                        .overlay(alignment: .bottomTrailing) {
+                            if let a = model.account {
+                                Circle().fill(model.color(of: a)).frame(width: 10, height: 10)
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                                    .offset(x: 2, y: 2)
+                            }
+                        }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 4) {
+                            Text(model.accounts.count > 1 ? (model.account.map { model.label(of: $0) } ?? accountName) : accountName)
+                                .font(Slyy.font(13, .semibold))
+                                .lineLimit(1)
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
+                        }
+                        HStack(spacing: 5) {
+                            Circle().fill(model.passwordRejected ? Slyy.danger : model.isRefreshing ? Slyy.orange : Color(rgb: 0x1F9D55)).frame(width: 6, height: 6)
+                            Text(model.account?.email ?? "")
+                                .font(Slyy.font(12))
+                                .foregroundStyle(Slyy.muted)
+                                .lineLimit(1)
+                        }
+                        .help(model.isRefreshing ? String(localized: "Syncing") : String(localized: "Synced"))
                     }
-                    .help(model.isRefreshing ? String(localized: "Syncing") : String(localized: "Synced"))
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "gearshape").foregroundStyle(Slyy.muted)
+                .contentShape(Rectangle())
             }
-            .padding(.top, 10)
-            .padding(.horizontal, 6)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .help("Switch accounts")
+            .popover(isPresented: $showAccounts, arrowEdge: .top) {
+                AccountSwitcher(
+                    add: { showAccounts = false; addingAccount = true },
+                    manage: { showAccounts = false; openSettingsWindow(.accounts) },
+                    close: { showAccounts = false }
+                )
+                .environment(model)
+            }
+            Button { openSettingsWindow() } label: {
+                Image(systemName: "gearshape").foregroundStyle(Slyy.muted).padding(4).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Account settings")
         }
-        .buttonStyle(.plain)
+        .padding(.top, 10)
+        .padding(.horizontal, 6)
         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
-        .help("Account settings")
+    }
+}
+
+/// The account switcher: every account with its colour, name, address and unread mail; Add account…, Manage accounts….
+struct AccountSwitcher: View {
+    @Environment(AppModel.self) private var model
+    let add: () -> Void
+    let manage: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SectionLabel("Accounts").padding(.horizontal, 8).padding(.bottom, 4)
+            ForEach(Array(model.accounts.enumerated()), id: \.element.id) { i, a in
+                let shown = a.id == model.account?.id
+                let unread = shown ? model.inboxUnread : (model.otherUnread[a.id] ?? 0)
+                Button {
+                    close()
+                    Task { await model.switchAccount(a.id) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(model.color(of: a)).frame(width: 10, height: 10)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(model.label(of: a)).font(Slyy.font(13, shown ? .semibold : .regular)).lineLimit(1)
+                            Text(a.email).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        if unread > 0 {
+                            Text("\(unread)").font(Slyy.mono(11)).foregroundStyle(shown ? Slyy.accent : Slyy.muted)
+                        }
+                        #if os(macOS)
+                        if i < 9 {
+                            Text("\u{2303}\u{2318}\(i + 1)").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
+                        }
+                        #endif
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SlyyRowButtonStyle(selected: shown))
+                .accessibilityAddTraits(shown ? .isSelected : [])
+            }
+            Divider().padding(.vertical, 4)
+            Button(action: add) { Label("Add account…", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(SlyyRowButtonStyle())
+            Button(action: manage) { Label("Manage accounts…", systemImage: "gearshape").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(SlyyRowButtonStyle())
+        }
+        .font(Slyy.body)
+        .foregroundStyle(Slyy.ink)
+        .padding(10)
+        .frame(width: 300)
+        .background(Color.white)
     }
 }
 

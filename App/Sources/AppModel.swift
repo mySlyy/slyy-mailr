@@ -77,6 +77,9 @@ struct ComposeDraft: Identifiable, Codable {
     var blueReply = false
     /// Colour of my reply text (#RRGGBB), taken from Settings when the reply is started.
     var replyColor = Slyy.replyDefaultHex
+    /// The account the mail is written in (set when it opens). It is sent and saved only through that account,
+    /// so a window left open while switching accounts never goes out from the other one. nil = the active account.
+    var accountID: UUID?
 
     var fullBody: String {
         guard let videoURL else { return body }
@@ -160,7 +163,17 @@ final class AppModel {
     static let shared = AppModel()
 
     // Account
+    /// The account shown in the mail window (one at a time; switch with `switchAccount`).
     private(set) var account: AccountSettings?
+    /// All accounts on this device, in stored order (the switcher's order and ⌃⌘1…9).
+    private(set) var accounts: [AccountSettings] = []
+    var activeAccountID: UUID? { account?.id }
+    /// Unread mail in the Inbox of each account that is not shown (STATUS INBOX, checked on refresh and every 5 minutes).
+    private(set) var otherUnread: [UUID: Int] = [:]
+    @ObservationIgnored private var otherUnreadLoop: Task<Void, Never>?
+    @ObservationIgnored private var checkingOthers = false
+    /// Settings should open on this section (the switcher's "Manage accounts…"); SettingsView takes it and clears it.
+    var settingsRequest: SettingsSection?
     private(set) var mail: MailService?
     private(set) var calendarService: CalendarService?
     private(set) var contactsService: ContactsService?
@@ -310,6 +323,7 @@ final class AppModel {
     }
     /// Drafts found on disk after a crash, opened one after the other.
     private(set) var recovered: [ComposeDraft] = []
+    @ObservationIgnored private var recoveryDone = false
 
     /// Write replies in blue, rgba(0, 0, 255, 1) (Settings → Mail).
     var blueReplies: Bool = UserDefaults.standard.object(forKey: "blueReplies") as? Bool ?? true {
@@ -405,7 +419,8 @@ final class AppModel {
     private init() {
         // The stored account and its cached Inbox from the first frame: the window opens on the mail view
         // (no flash of the account setup while the account loads); bootstrap then connects and syncs.
-        if let a = storedAccounts().first, Keychain.password(for: a.id) != nil {
+        accounts = storedAccounts()
+        if let a = launchAccount() {
             account = a
             snoozes = SnoozeStore.entries(account: a.id)
             messages = listable(cache.summaries(folder: "INBOX", account: a.id))
@@ -482,21 +497,111 @@ final class AppModel {
         return (try? JSONDecoder().decode([AccountSettings].self, from: data)) ?? []
     }
 
-    private func persist(_ accounts: [AccountSettings]) {
+    /// Id of the account shown last (restored at launch).
+    private static let activeKey = "activeAccount"
+
+    /// Stores the account list and which one is shown (`active`; default the shown one).
+    private func persistAccounts(active: UUID?? = nil) {
         if let data = try? JSONEncoder().encode(accounts) { UserDefaults.standard.set(data, forKey: Self.accountsKey) }
+        let id = active ?? account?.id
+        if let id { UserDefaults.standard.set(id.uuidString, forKey: Self.activeKey) } else { UserDefaults.standard.removeObject(forKey: Self.activeKey) }
+    }
+
+    /// The account to show at launch: the one shown last, else the first, among those with a stored password.
+    private func launchAccount() -> AccountSettings? {
+        let preferred = UserDefaults.standard.string(forKey: Self.activeKey).flatMap(UUID.init(uuidString:))
+        return AccountList.launchOrder(accounts, preferred: preferred).first { Keychain.password(for: $0.id) != nil }
     }
 
     func bootstrap() async {
-        guard let a = storedAccounts().first, let pw = Keychain.password(for: a.id) else { return }
+        guard let a = launchAccount(), let pw = Keychain.password(for: a.id) else { return }
         await activate(a, password: pw)
     }
 
-    /// Verifies the servers, stores the account and starts syncing.
+    /// Verifies the servers, stores the account (a new one at the end of the list, a known one in its place) and shows it.
     func addAccount(_ settings: AccountSettings, password: String) async throws {
         try await MailService.verify(settings, password: password)
         try Keychain.setPassword(password, for: settings.id)
-        persist([settings])
-        await activate(settings, password: password)
+        var s = settings
+        let isNew = !accounts.contains { $0.id == s.id }
+        if isNew, s.colorHex == nil { s.colorHex = AccountList.freeColor(in: accounts) } // keeps its colour when others go
+        if s.id != account?.id { await flushPendingSends() }
+        accounts = AccountList.upsert(s, into: accounts)
+        persistAccounts(active: s.id) // stored before the (slow) first sync
+        await activate(s, password: password)
+    }
+
+    /// Shows another stored account. Mails of the old one still waiting for their send delay go out first (see
+    /// `flushPendingSends`); per-account state (lists, calendar, contacts, snoozes) is reset by `activate`.
+    func switchAccount(_ id: UUID) async {
+        guard id != account?.id, let a = accounts.first(where: { $0.id == id }) else { return }
+        guard let pw = Keychain.password(for: id) else {
+            errorMessage = String(localized: "The password for \(a.email) is missing on this device. Remove the account and add it again.")
+            return
+        }
+        await flushPendingSends()
+        persistAccounts(active: id)
+        await activate(a, password: pw)
+    }
+
+    /// Before the shown account changes: mails waiting for their send delay go out now, through the account they
+    /// were written in (still the shown one here), instead of being lost or sent through the next account.
+    /// A mail that can't be sent is kept in that account's Drafts, as after any failed send.
+    private func flushPendingSends() async {
+        let waiting = pendingSends
+        guard !waiting.isEmpty else { return }
+        for p in waiting { sendTasks[p.id]?.cancel(); sendTasks[p.id] = nil }
+        pendingSends = []
+        for p in waiting {
+            if await !send(p.draft) { _ = await saveDraft(p.draft) }
+        }
+    }
+
+    /// The name of an account in the switcher and Settings (its label, else the domain; see `AccountList.label`).
+    func label(of a: AccountSettings) -> String { AccountList.label(of: a, among: accounts) }
+
+    /// The account's colour (its dot in the sidebar and switcher).
+    func color(of a: AccountSettings) -> Color {
+        Color(sixDigitHex: AccountList.colorHex(of: a, in: accounts.contains { $0.id == a.id } ? accounts : accounts + [a])) ?? Slyy.accent
+    }
+
+    /// Unread mail in the other accounts, for the line above the account row ("3 unread in Privat"); nil when none.
+    var otherUnreadSummary: String? {
+        let hits = accounts.filter { $0.id != account?.id && (otherUnread[$0.id] ?? 0) > 0 }
+        guard let first = hits.first else { return nil }
+        if hits.count == 1 { return String(localized: "\(otherUnread[first.id] ?? 0) unread in \(label(of: first))") }
+        let total = hits.reduce(0) { $0 + (otherUnread[$1.id] ?? 0) }
+        return String(localized: "\(total) unread in \(hits.count) other accounts")
+    }
+
+    /// Checks the Inbox of every account that is not shown (one STATUS each, on its own short connection).
+    /// The badge stays the shown account's number.
+    func checkOtherAccounts() async {
+        guard !checkingOthers else { return }
+        checkingOthers = true
+        defer { checkingOthers = false }
+        let others = accounts.filter { $0.id != account?.id }
+        otherUnread = otherUnread.filter { entry in others.contains { $0.id == entry.key } }
+        for a in others {
+            guard let pw = Keychain.password(for: a.id) else { continue }
+            let service = MailService(account: a, password: pw)
+            let n = try? await service.inboxUnread()
+            await service.disconnect()
+            // Still another account (not removed or switched to meanwhile).
+            if let n, a.id != account?.id, accounts.contains(where: { $0.id == a.id }) { otherUnread[a.id] = n }
+        }
+    }
+
+    /// Checks the other accounts every 5 minutes while the app runs (only with more than one account).
+    private func startOtherUnreadLoop() {
+        otherUnreadLoop?.cancel()
+        otherUnreadLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(300))
+                guard !Task.isCancelled, let self else { return }
+                if self.accounts.count > 1 { await self.checkOtherAccounts() }
+            }
+        }
     }
 
     func updateAccount(_ settings: AccountSettings, password: String?) async throws {
@@ -505,8 +610,11 @@ final class AppModel {
     }
 
     /// Reopens mails that were being written when Mailr quit unexpectedly.
+    /// Once per launch: activating again (switching accounts, reconnecting) must not reopen mails whose windows are
+    /// still open (they keep their crash copy while open).
     func recoverUnsentDrafts() {
-        guard autoSave, recovered.isEmpty else { return }
+        guard autoSave, recovered.isEmpty, !recoveryDone else { return }
+        recoveryDone = true
         recovered = DraftJournal.standard.leftovers()
         openNextRecovered()
     }
@@ -532,6 +640,7 @@ final class AppModel {
             d.blueReply = blueReplies
             d.replyColor = replyColorHex
         }
+        if d.accountID == nil { d.accountID = account?.id }
         #if os(macOS)
         if let open = openComposeWindow {
             composeWindows[d.id] = d
@@ -554,10 +663,13 @@ final class AppModel {
         #endif
     }
 
-    /// Saves settings that need no reconnect (name, signature, sender addresses, video server).
+    /// Saves settings that need no reconnect (name, signature, sender addresses, video server; label and colour
+    /// of any account).
     func saveSettings(_ settings: AccountSettings) {
-        persist([settings])
+        accounts = AccountList.upsert(settings, into: accounts)
+        guard settings.id == account?.id else { persistAccounts(); return } // another account: label or colour only
         account = settings
+        persistAccounts()
         // Invitations are answered as the invited alias: the calendar service needs the new addresses.
         if let pw = Keychain.password(for: settings.id) { startCalendarService(password: pw) }
     }
@@ -567,21 +679,42 @@ final class AppModel {
         if let account, let mail { calendarService = CalendarService(account: account, password: password, mail: mail) }
     }
 
+    /// Removes the shown account.
     func removeAccount() async {
-        guard let a = account else { return }
-        await watcher?.stop()
-        await mail?.disconnect()
-        Keychain.delete(for: a.id)
-        cache.clear(account: a.id)
-        persist([])
+        if let id = account?.id { await removeAccount(id) }
+    }
+
+    /// Removes one account from this device (password, cached mail, snoozes; mail on the server stays). When it was
+    /// the shown one, the next account is shown (`AccountList.nextActive`), or the setup when none is left.
+    func removeAccount(_ id: UUID) async {
+        guard id == account?.id || accounts.contains(where: { $0.id == id }) else { return }
+        let wasActive = id == account?.id
+        let next = AccountList.nextActive(afterRemoving: id, from: accounts, active: account?.id)
+        if wasActive {
+            await flushPendingSends() // Send was pressed: they go out before the account goes
+            otherUnreadLoop?.cancel()
+            await watcher?.stop()
+            watcher = nil
+            await mail?.disconnect()
+        }
+        Keychain.delete(for: id)
+        cache.clear(account: id)
+        SnoozeStore.cancelReminders(keys: SnoozeStore.entries(account: id).map(\.key))
+        SnoozeStore.save([], account: id)
+        UserDefaults.standard.removeObject(forKey: MailNotifier.key(id))
+        accounts.removeAll { $0.id == id }
+        otherUnread[id] = nil
+        guard wasActive else { persistAccounts(); return }
         account = nil
         mail = nil
         calendarService = nil
         contactsService = nil
         ReminderScheduler.clear()
-        SnoozeStore.cancelReminders(keys: snoozes.map(\.key))
-        SnoozeStore.save([], account: a.id)
         resetSession()
+        let order = next.map { n in AccountList.launchOrder(accounts, preferred: n) } ?? []
+        let shown = order.first { Keychain.password(for: $0.id) != nil }
+        persistAccounts(active: .some(shown?.id))
+        if let a = shown, let pw = Keychain.password(for: a.id) { await activate(a, password: pw) }
     }
 
     /// Forgets everything that belongs to the signed-in account (folders, lists, open message, search, selection,
@@ -628,7 +761,10 @@ final class AppModel {
     private func activate(_ a: AccountSettings, password: String) async {
         await watcher?.stop()
         await mail?.disconnect()
+        // The account left keeps its Inbox number in the switcher until the next check.
+        if let old = account, old.id != a.id { otherUnread[old.id] = inboxUnread }
         account = a
+        otherUnread[a.id] = nil
         passwordRejected = false
         let m = MailService(account: a, password: password, cache: cache)
         mail = m
@@ -642,6 +778,7 @@ final class AppModel {
         // Address-book contacts in the background: the writer suggests them before Contacts is opened.
         Task { await loadContacts(force: false) }
         scheduleSnoozeWake()
+        startOtherUnreadLoop()
         let w = MailWatcher(account: a, password: password)
         watcher = w
         await w.start(folder: "INBOX", onChange: {
@@ -676,6 +813,7 @@ final class AppModel {
         } catch {
             report(error)
         }
+        if accounts.count > 1 { Task { await checkOtherAccounts() } }
     }
 
     func mailChanged() async {
@@ -764,7 +902,8 @@ final class AppModel {
             service = mail
             a = account
         } else {
-            guard let stored = storedAccounts().first, let pw = Keychain.password(for: stored.id) else { return }
+            if accounts.isEmpty { accounts = storedAccounts() }
+            guard let stored = launchAccount(), let pw = Keychain.password(for: stored.id) else { return }
             service = MailService(account: stored, password: pw, cache: cache)
             a = stored
             temporary = true
@@ -823,7 +962,7 @@ final class AppModel {
             guard reset else { return }
             do {
                 let list = unreadShown(try await mail.unread(in: folder))
-                guard folder == currentFolder, unreadOnly else { return }
+                guard folder == currentFolder, unreadOnly, mail === self.mail else { return }
                 messages = list
                 totalMessages = list.count
                 noteUnread(folder, shown: list.count)
@@ -836,7 +975,7 @@ final class AppModel {
         }
         do {
             let r = try await mail.messages(in: folder, page: page)
-            guard folder == currentFolder else { return }
+            guard folder == currentFolder, mail === self.mail else { return } // not if the account was switched meanwhile
             // Snoozed messages stay hidden; the total leaves them out too.
             let shown = listable(r.messages)
             hiddenLoaded = (reset ? 0 : hiddenLoaded) + (r.messages.count - shown.count)
@@ -1623,6 +1762,7 @@ final class AppModel {
     /// Why the draft can't be sent (no or bad recipients), checked before it goes into the send delay.
     func sendProblem(_ draft: ComposeDraft) -> String? {
         guard let a = account else { return nil }
+        if let problem = otherAccountProblem(draft) { return problem }
         let msg = draft.message(from: a.address)
         if draft.meeting != nil, (msg.to + msg.cc).isEmpty { return String(localized: "Add the people you are inviting under To or Cc.") }
         if msg.envelopeRecipients.isEmpty { return String(localized: "Add at least one recipient.") }
@@ -1716,22 +1856,46 @@ final class AppModel {
         }
     }
 
+    /// The mail was written in the shown account (or in none in particular).
+    func belongsToShownAccount(_ d: ComposeDraft) -> Bool { d.accountID == nil || d.accountID == account?.id }
+
+    /// Why a mail written in another account can't be sent now (until the From picker can choose the account).
+    func otherAccountProblem(_ d: ComposeDraft) -> String? {
+        guard !belongsToShownAccount(d), let id = d.accountID else { return nil }
+        let name = accounts.first { $0.id == id }.map { label(of: $0) } ?? String(localized: "another account")
+        return String(localized: "This mail was written in \(name). Switch to that account to send it.")
+    }
+
     /// The account has a calendar server (CalDAV), so meetings can be added to mails.
     var hasCalendar: Bool { !(account?.caldavURL.isEmpty ?? true) }
 
     /// Discard in the writer: the draft's copies in Drafts go too (autosave may have stored some).
     func discardDraft(_ d: ComposeDraft) async {
-        guard let mail, let a = account else { return }
+        guard let service = draftService(d) else { return }
+        let (mail, a, temporary) = service
         do {
             try await mail.deleteDraft(messageID: d.message(from: a.address).messageID, uid: d.draftUID)
         } catch {
-            report(error)
+            if !temporary { report(error) }
         }
+        if temporary { await mail.disconnect() }
+    }
+
+    /// The connection a draft is saved or discarded through: the shown account's, or for a mail written in another
+    /// account (a window left open while switching) a short-lived one to that account, so it lands in its own Drafts.
+    private func draftService(_ d: ComposeDraft) -> (MailService, AccountSettings, temporary: Bool)? {
+        if belongsToShownAccount(d) {
+            guard let mail, let account else { return nil }
+            return (mail, account, false)
+        }
+        guard let id = d.accountID, let a = accounts.first(where: { $0.id == id }), let pw = Keychain.password(for: id) else { return nil }
+        return (MailService(account: a, password: pw), a, true)
     }
 
     /// Saves to Drafts; returns the draft with its new UID.
     func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft {
-        guard let mail, let a = account, !draft.isEmpty else { return draft }
+        guard !draft.isEmpty, let service = draftService(draft) else { return draft }
+        let (mail, a, temporary) = service
         var d = draft
         do {
             var m = d.message(from: a.address)
@@ -1741,6 +1905,7 @@ final class AppModel {
         } catch {
             // Autosave failures are not worth an alert; the user can still send.
         }
+        if temporary { await mail.disconnect() }
         return d
     }
 
@@ -1962,6 +2127,7 @@ extension AppModel {
                         calendars: [CalDAVCalendar] = [], events: [CalendarEvent] = []) -> AppModel {
         let m = AppModel(sample: true)
         m.account = account
+        m.accounts = account.map { [$0] } ?? []
         m.folders = folders
         m.messages = messages
         m.calendars = calendars
@@ -1971,6 +2137,13 @@ extension AppModel {
 
     /// Tests: change the sample account (the live account changes only through updateAccount).
     func setSampleAccount(_ a: AccountSettings) { account = a }
+
+    /// Tests: several stored accounts (the first shown unless it is not in the list) and the others' unread numbers.
+    func setSampleAccounts(_ list: [AccountSettings], shown: UUID? = nil, otherUnread: [UUID: Int] = [:]) {
+        accounts = list
+        account = list.first { $0.id == shown } ?? list.first
+        self.otherUnread = otherUnread
+    }
 
     /// Tests: shows a message and its conversation as if it had been opened.
     func showForTesting(_ summary: MessageSummary, message: ParsedMessage?, conversation: [MessageSummary], bodies: [String: ParsedMessage] = [:]) {
