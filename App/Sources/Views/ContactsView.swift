@@ -160,6 +160,11 @@ struct ContactDetailView: View {
     let contact: Contact
     var phone = false
     @State private var copied: String?
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
+    /// Conversations with this contact (nil while loading).
+    @State private var threads: [MessageThread]?
 
     var orgLine: String {
         let org = [contact.organization, contact.department].filter { !$0.isEmpty }.joined(separator: ", ")
@@ -267,6 +272,7 @@ struct ContactDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                if !contact.emails.isEmpty { correspondence }
             }
             .padding(phone ? 18 : 24)
             #if os(macOS)
@@ -281,6 +287,34 @@ struct ContactDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    /// All conversations with this contact; double-click opens one in its own window (reply / forward there).
+    var correspondence: some View {
+        section("Correspondence") {
+            if let threads {
+                if threads.isEmpty {
+                    Text("No mail with this contact yet").foregroundStyle(Slyy.muted)
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(threads) { t in
+                            ThreadRow(thread: t, me: model.account?.email, mine: model.account?.myAddresses ?? [], phone: phone)
+                                .contentShape(Rectangle())
+                                #if os(macOS)
+                                .onTapGesture(count: 2) { openWindow(value: t.latest) }
+                                .help("Double-click to open")
+                                #endif
+                        }
+                    }
+                }
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .task(id: contact.id) {
+            threads = nil
+            threads = await model.correspondence(with: contact.emailAddresses.map(\.address))
+        }
     }
 
     var header: some View {

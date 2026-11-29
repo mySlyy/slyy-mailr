@@ -550,6 +550,16 @@ public actor IMAPClient {
         return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
     }
 
+    /// Messages from, to or copied to any of these addresses (a contact's mail), newest `limit`.
+    public func correspondence(folder serverPath: String, addresses: [String], limit: Int = 50) async throws -> [MessageSummary] {
+        let list = Array(Set(addresses.map { $0.lowercased() }.filter { !$0.isEmpty })).sorted()
+        guard !list.isEmpty else { return [] }
+        try await select(serverPath)
+        let keys = list.flatMap { a in ["FROM", "TO", "CC"].map { [Part.text("\($0) "), .astring(a)] } }
+        let uids = try await searchUIDs(IMAPClient.anyOf(keys))
+        return try await summaries(folder: serverPath, uids: Array(uids.sorted().suffix(limit)))
+    }
+
     /// Messages in a folder that belong to a conversation: the given Message-IDs themselves,
     /// and anything whose References or In-Reply-To mention them.
     public func conversation(folder serverPath: String, messageIDs: [String]) async throws -> [MessageSummary] {

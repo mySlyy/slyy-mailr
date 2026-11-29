@@ -1252,6 +1252,15 @@ final class AppModel {
         do { try await mail.setFlag(flag, on: on, for: list) } catch { report(error) }
     }
 
+    /// A contact's correspondence: conversations with any of these addresses, from every folder except
+    /// Trash, Junk and Drafts, newest first.
+    func correspondence(with addresses: [String]) async -> [MessageThread] {
+        guard let mail, !addresses.isEmpty else { return [] }
+        let skip: [SpecialUse?] = [.trash, .junk, .drafts, .all, .flagged]
+        let paths = folders.filter { $0.isSelectable && !skip.contains($0.specialUse) }.map(\.serverPath)
+        return MessageThreads.group(await mail.correspondence(with: addresses, in: paths))
+    }
+
     /// The list row after the open (or first removed) one, else the one before it: what the reader shows next.
     /// Conversations count as one row (their newest message in this folder).
     func nextAfterRemoving(_ list: [MessageSummary]) -> MessageSummary? {

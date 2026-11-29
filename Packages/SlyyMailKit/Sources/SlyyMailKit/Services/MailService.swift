@@ -120,6 +120,17 @@ public actor MailService {
         try await withIMAP { try await $0.search(folder: folder, text: text) }
     }
 
+    /// Mail exchanged with these addresses across the given folders, newest first; a message found in two
+    /// folders (same Message-ID) once. A folder that fails is skipped.
+    public func correspondence(with addresses: [String], in folders: [String], perFolder: Int = 50) async -> [MessageSummary] {
+        var all: [MessageSummary] = []
+        for f in folders {
+            if let r = try? await withIMAP({ try await $0.correspondence(folder: f, addresses: addresses, limit: perFolder) }) { all += r }
+        }
+        var seen = Set<String>()
+        return all.sorted { $0.date > $1.date }.filter { seen.insert($0.threadKey ?? "\($0.folder)|\($0.uid)").inserted }
+    }
+
     /// Full message; served from cache when present. Marks it as read on the server.
     public func message(_ s: MessageSummary, markSeen: Bool = true) async throws -> ParsedMessage {
         let data: Data
