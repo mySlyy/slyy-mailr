@@ -403,6 +403,12 @@ final class AppModel {
     var errorMessage: String?
 
     private init() {
+        // The stored account and its cached Inbox from the first frame: the window opens on the mail view
+        // (no flash of the account setup while the account loads); bootstrap then connects and syncs.
+        if let a = storedAccounts().first, Keychain.password(for: a.id) != nil {
+            account = a
+            messages = cache.summaries(folder: "INBOX", account: a.id)
+        }
         Task { await bootstrap() }
     }
 
