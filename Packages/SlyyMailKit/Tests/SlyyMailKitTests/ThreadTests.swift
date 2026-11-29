@@ -41,6 +41,8 @@ final class ThreadTests: XCTestCase {
         XCTAssertEqual(MessageThreads.baseSubject("Re: AW: Fwd: Angebot"), "Angebot")
         XCTAssertEqual(MessageThreads.baseSubject("RE[2]: Planung"), "Planung")
         XCTAssertEqual(MessageThreads.baseSubject("WG: Lieferavis"), "Lieferavis")
+        XCTAssertEqual(MessageThreads.baseSubject("aw (3) :  Re[2]: Tür"), "Tür")
+        XCTAssertEqual(MessageThreads.baseSubject("Angebot Re[2]: x"), "Angebot Re[2]: x")
     }
 
     func testGroupsByHeaders() {

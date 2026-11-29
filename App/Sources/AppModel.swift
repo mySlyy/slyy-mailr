@@ -165,7 +165,7 @@ final class AppModel {
     // Mail
     var sidebarSelection: SidebarItem? = .folder("INBOX")
     private(set) var folders: [IMAPFolder] = []
-    private(set) var messages: [MessageSummary] = []
+    private(set) var messages: [MessageSummary] = [] { didSet { rebuildThreads() } }
     var totalMessages = 0
     private var page = 0
     var selectedMessageIDs: Set<String> = []
@@ -307,7 +307,7 @@ final class AppModel {
     var expandedThreads: Set<String> = []
 
     /// My recent replies (first page of Sent), so a conversation in the Inbox also shows what I answered.
-    private(set) var companions: [MessageSummary] = []
+    private(set) var companions: [MessageSummary] = [] { didSet { rebuildThreads() } }
 
     // Snooze
     /// This account's snoozed messages (per device, not synced: see SnoozeStore). Hidden from the list until due.
@@ -320,7 +320,17 @@ final class AppModel {
     @ObservationIgnored private var snoozeWake: Task<Void, Never>?
     /// Dates found in a message's text, by MessageSummary.id (cheap, but the reader asks on every redraw).
     @ObservationIgnored private var mentionCache: [String: [DateMention]] = [:]
-    var threads: [MessageThread] { MessageThreads.group(messages, companions: companions) }
+    /// Conversations of the list, regrouped only when messages or companions change (the list reads them per row).
+    private(set) var threads: [MessageThread] = []
+    /// Message id → index in `threads`.
+    @ObservationIgnored private var threadIndex: [String: Int] = [:]
+
+    private func rebuildThreads() {
+        threads = MessageThreads.group(messages, companions: companions)
+        var index: [String: Int] = [:]
+        for (i, t) in threads.enumerated() { for m in t.messages where index[m.id] == nil { index[m.id] = i } }
+        threadIndex = index
+    }
 
     /// The messages of a conversation that live in the current folder: list actions (archive, delete, move)
     /// never touch my copies in Sent.
@@ -332,7 +342,7 @@ final class AppModel {
     /// Messages of the thread a list row stands for (only those in the current folder).
     func thread(containing m: MessageSummary) -> [MessageSummary] {
         guard threaded else { return [m] }
-        return threads.first { t in t.messages.contains { $0.id == m.id } }?.messages ?? [m]
+        return threadIndex[m.id].map { threads[$0].messages } ?? [m]
     }
 
     // Calendar
@@ -1142,17 +1152,21 @@ final class AppModel {
 
     /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too).
     /// The folder's unread count changes only by its own listed messages whose Seen state changed.
+    /// Each list is assigned once and only when it changed, so conversations regroup once.
     func setLocalFlag(_ flag: String, on: Bool, ids: Set<String>) {
-        func apply(_ list: inout [MessageSummary]) {
+        func apply(_ list: [MessageSummary]) -> [MessageSummary] {
+            var list = list
             for i in list.indices where ids.contains(list[i].id) {
                 if on { list[i].flags.insert(flag) } else { list[i].flags.remove(flag) }
             }
+            return list
         }
         let folder = currentFolder
         let before = messages.filter { $0.folder == folder && !$0.isSeen }.count
-        apply(&messages)
-        apply(&openConversation)
-        apply(&companions)
+        let m = apply(messages), c = apply(companions), o = apply(openConversation)
+        if m != messages { messages = m }
+        if c != companions { companions = c }
+        if o != openConversation { openConversation = o }
         if let s = openSummary, ids.contains(s.id) {
             if on { openSummary?.flags.insert(flag) } else { openSummary?.flags.remove(flag) }
         }

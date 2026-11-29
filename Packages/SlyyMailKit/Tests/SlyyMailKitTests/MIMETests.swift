@@ -38,6 +38,33 @@ final class MIMETests: XCTestCase {
         XCTAssertNotNil(RFC822Date.parse(RFC822Date.format(Date())))
     }
 
+    /// CR10: the formatters are cached now; results must stay exactly as before, also concurrently.
+    func testCachedDateFormattersKeepResults() {
+        let samples: [(String, TimeInterval?)] = [
+            ("Thu, 26 Nov 2026 16:40:00 +0100", 1_795_707_600),
+            ("26 Nov 2026 16:40:00 +0100 (CET)", 1_795_707_600),
+            ("Thu, 26 Nov 2026 16:40 +0100", 1_795_707_600),
+            ("26 Nov 2026 16:40 -0500", 1_795_729_200),
+            ("Thu, 26 Nov 26 16:40:00 +0000", -61_318_365_600), // year 26 AD: the 4-digit pattern matches first (existing behaviour)
+            ("Thu, 26 Nov 2026 15:40:00 GMT", 1_795_707_600),
+            ("  Thu,  26 Nov 2026 16:40:00 +0100\r\n", 1_795_707_600),
+            ("not a date", nil),
+        ]
+        let d = Date(timeIntervalSince1970: 1_795_707_600)
+        DispatchQueue.concurrentPerform(iterations: 64) { i in
+            for (raw, want) in samples {
+                XCTAssertEqual(RFC822Date.parse(raw)?.timeIntervalSince1970, want, raw)
+            }
+            let tz = i % 2 == 0 ? TimeZone(identifier: "Europe/Berlin")! : TimeZone(secondsFromGMT: -18000)!
+            XCTAssertEqual(RFC822Date.format(d, timeZone: tz), i % 2 == 0 ? "Thu, 26 Nov 2026 16:40:00 +0100" : "Thu, 26 Nov 2026 10:40:00 -0500")
+        }
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        XCTAssertEqual(MailAssistant.date("2026-11-26T15:40:00Z", timeZone: berlin)?.0, d)
+        XCTAssertEqual(MailAssistant.date("2026-11-26T15:40:00.000Z", timeZone: berlin)?.0, d)
+        XCTAssertEqual(MailAssistant.date("2026-11-26T16:40", timeZone: berlin)?.0, d)
+        XCTAssertEqual(MailAssistant.iso.string(from: d), "2026-11-26T15:40:00Z")
+    }
+
     func testInlineImagesResolveWholeCIDsOnly() {
         // image1 must not match inside image10 (regression: substring replacement).
         let raw = """

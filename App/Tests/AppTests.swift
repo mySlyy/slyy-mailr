@@ -226,6 +226,21 @@ final class AppLogicTests: XCTestCase {
         m.threaded = true
     }
 
+    /// CR11: threads are stored and regrouped when the messages change; thread(containing:) uses the index.
+    func testThreadsAreCachedAndFollowTheMessages() throws {
+        let m = AppModel.sample()
+        m.threaded = true
+        let juergen = try XCTUnwrap(m.threads.first { $0.subject == "Angebot Wärmepumpe" })
+        for msg in juergen.messages {
+            XCTAssertEqual(m.thread(containing: msg).map(\.id), juergen.messages.map(\.id))
+        }
+        XCTAssertEqual(Set(m.threads), Set(MessageThreads.group(m.messages)))
+        let fewer = AppModel.offline(account: nil, messages: m.messages.filter { $0.id != juergen.messages[0].id })
+        XCTAssertEqual(Set(fewer.threads), Set(MessageThreads.group(fewer.messages)))
+        XCTAssertEqual(fewer.threads.count, 5, "the reply is now a conversation of its own")
+        XCTAssertEqual(fewer.thread(containing: juergen.messages[1]).count, 1)
+    }
+
     func testNewMailIsAnnouncedOnceAndNotOnFirstSync() async {
         func msg(_ uid: UInt32, seen: Bool = false) -> MessageSummary {
             MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [EmailAddress(name: "K", address: "k@x.de")], to: [], cc: [], subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)
