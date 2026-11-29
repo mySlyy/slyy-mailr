@@ -308,6 +308,45 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(m.messages.first?.isInvite == true)
         XCTAssertEqual(m.openMessage?.calendarParts.isEmpty, false)
     }
+
+    private func countsFolder(_ path: String, _ use: SpecialUse?, unseen: Int) -> IMAPFolder {
+        IMAPFolder(path: path, serverPath: path, name: path, delimiter: "/", flags: [], specialUse: use, unseen: unseen, total: unseen)
+    }
+
+    private func countsMessage(_ uid: UInt32, _ folder: String, seen: Bool = false) -> MessageSummary {
+        MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [], to: [], cc: [],
+                       subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)
+    }
+
+    /// CR3: marking read lowers the open folder's count only by its own messages that were unread; the open
+    /// conversation shows the change too.
+    func testMarkingReadCountsOnlyThisFoldersUnreadMessages() {
+        let inbox1 = countsMessage(1, "INBOX"), inbox2 = countsMessage(2, "INBOX"), sent = countsMessage(9, "Sent")
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 2), countsFolder("Sent", .sent, unseen: 1)],
+                                 messages: [inbox1, inbox2, sent])
+        m.showForTesting(inbox1, message: nil, conversation: [inbox1, sent])
+        m.setLocalFlag("\\Seen", on: true, ids: [inbox1.id, sent.id])
+        XCTAssertEqual(m.folders[0].unseen, 1, "the Sent copy is not in the Inbox's count")
+        XCTAssertEqual(m.inboxUnread, 1)
+        XCTAssertTrue(m.openConversation.allSatisfy(\.isSeen), "the open conversation shows them read")
+        m.setLocalFlag("\\Seen", on: true, ids: [inbox1.id])
+        XCTAssertEqual(m.folders[0].unseen, 1, "already read: no change")
+        m.setLocalFlag("\\Seen", on: false, ids: [inbox1.id, inbox2.id])
+        XCTAssertEqual(m.folders[0].unseen, 2, "inbox2 was unread already")
+    }
+
+    /// CR2 / CR6: the badge number is the Inbox's shown count; a new folder list forgets adjustments of gone folders.
+    func testNewFolderListPrunesCountAdjustmentsAndBadgeUsesShownCount() {
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3), countsFolder("Old", nil, unseen: 2)])
+        let unread = [countsMessage(1, "INBOX"), countsMessage(2, "INBOX"), countsMessage(3, "INBOX")]
+        m.learnCounts(folder: "INBOX", loaded: unread, shown: Array(unread.prefix(2)), total: 3, complete: true)
+        m.learnCounts(folder: "Old", loaded: [countsMessage(4, "Old")], shown: [], total: 1, complete: true)
+        XCTAssertEqual(m.inboxUnread, 2, "one Inbox message is hidden from the list")
+        m.applyFolders([countsFolder("INBOX", .inbox, unseen: 3)])
+        XCTAssertNil(m.countAdjust["Old"], "the deleted folder's adjustment is gone")
+        XCTAssertEqual(m.countAdjust["INBOX"]?.unseen, 1)
+        XCTAssertEqual(m.inboxUnread, 2)
+    }
 }
 
 #if os(macOS)

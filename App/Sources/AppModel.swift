@@ -267,7 +267,7 @@ final class AppModel {
         guard (try? await mail.move(back, to: inbox.serverPath)) != nil else { return }
         if currentFolder == junk.serverPath { removeLocally(back) }
         if currentFolder == inbox.serverPath, !isSearchActive { await loadMessages(reset: true) }
-        if let f = try? await mail.folders() { folders = f; updateBadge() }
+        try? await reloadFolders()
     }
 
     func loadsImages(from m: ParsedMessage) -> Bool {
@@ -404,9 +404,9 @@ final class AppModel {
     /// A folder was renamed or deleted on the server (e.g. in webmail): reload the folder list; if the open folder
     /// is gone, go to the Inbox and say so plainly instead of showing the server's raw answer.
     private func folderVanished() async {
-        guard let mail else { return }
+        guard mail != nil else { return }
         let missing = currentFolder
-        if let f = try? await mail.folders() { folders = f; updateBadge() }
+        try? await reloadFolders()
         if let missing, !folders.contains(where: { $0.serverPath == missing }) {
             select(.folder("INBOX"))
             errorMessage = String(localized: "The folder \u{201C}\(missing)\u{201D} no longer exists on the server. It was probably renamed or deleted in another mail app; the folder list is up to date again.")
@@ -593,13 +593,12 @@ final class AppModel {
     // MARK: Mail
 
     func refresh() async {
-        guard let mail else { return }
+        guard mail != nil else { return }
         isRefreshing = true
         defer { isRefreshing = false }
         _ = await releaseDueSnoozes(refetchFolders: false)
         do {
-            folders = try await mail.folders()
-            updateBadge()
+            try await reloadFolders()
             await rescueFromJunk()
             await learnOtherFolderCounts()
             if sidebarSelection == .calendar {
@@ -616,7 +615,7 @@ final class AppModel {
 
     func mailChanged() async {
         guard let mail else { return }
-        if let f = try? await mail.folders() { folders = f; updateBadge() }
+        try? await reloadFolders()
         await rescueFromJunk()
         if currentFolder == "INBOX" && !isSearchActive {
             await loadMessages(reset: true)
@@ -703,8 +702,8 @@ final class AppModel {
             await MailNotifier.process(inbox: r.messages, account: a.id, force: true)
         }
         if let f = try? await service.folders() {
-            if !temporary { folders = f }
-            setBadge(f.first { $0.specialUse == .inbox }?.unseen ?? 0)
+            // The temporary service has no list, so no adjusted counts: its raw number is the best there is.
+            if temporary { setBadge(f.first { $0.specialUse == .inbox }?.unseen ?? 0) } else { applyFolders(f) }
         }
         if temporary { await service.disconnect() }
     }
@@ -840,7 +839,7 @@ final class AppModel {
         updateBadge()
     }
 
-    private func learnCounts(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
+    func learnCounts(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
         let hiddenUnseen = loaded.filter { !$0.isSeen }.count - shown.filter { !$0.isSeen }.count
         // Rows: Drafts lists conversations of drafts as one row each; the number counts rows.
         let drafts = folders.first { $0.serverPath == folder }?.specialUse == .drafts
@@ -916,7 +915,7 @@ final class AppModel {
         guard !due.isEmpty else { return false }
         if let mail {
             try? await mail.setFlag("\\Seen", on: false, for: due.map(\.summary))
-            if refetchFolders, let f = try? await mail.folders() { folders = f; updateBadge() }
+            if refetchFolders { try? await reloadFolders() }
         }
         return true
     }
@@ -1141,15 +1140,25 @@ final class AppModel {
         messages.filter { selectedMessageIDs.contains($0.id) }
     }
 
-    private func setLocalFlag(_ flag: String, on: Bool, ids: Set<String>) {
-        for i in messages.indices where ids.contains(messages[i].id) {
-            if on { messages[i].flags.insert(flag) } else { messages[i].flags.remove(flag) }
+    /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too).
+    /// The folder's unread count changes only by its own listed messages whose Seen state changed.
+    func setLocalFlag(_ flag: String, on: Bool, ids: Set<String>) {
+        func apply(_ list: inout [MessageSummary]) {
+            for i in list.indices where ids.contains(list[i].id) {
+                if on { list[i].flags.insert(flag) } else { list[i].flags.remove(flag) }
+            }
         }
+        let folder = currentFolder
+        let before = messages.filter { $0.folder == folder && !$0.isSeen }.count
+        apply(&messages)
+        apply(&openConversation)
+        apply(&companions)
         if let s = openSummary, ids.contains(s.id) {
             if on { openSummary?.flags.insert(flag) } else { openSummary?.flags.remove(flag) }
         }
-        if flag == "\\Seen", let f = folders.firstIndex(where: { $0.serverPath == currentFolder }) {
-            folders[f].unseen = max(0, folders[f].unseen + (on ? -ids.count : ids.count))
+        if flag == "\\Seen", let f = folders.firstIndex(where: { $0.serverPath == folder }) {
+            let after = messages.filter { $0.folder == folder && !$0.isSeen }.count
+            folders[f].unseen = max(0, folders[f].unseen + after - before)
             updateBadge()
         }
     }
@@ -1253,7 +1262,7 @@ final class AppModel {
         guard let mail, !name.isEmpty else { return }
         do {
             try await mail.createFolder(name)
-            folders = try await mail.folders()
+            try await reloadFolders()
         } catch { report(error) }
     }
 
@@ -1261,7 +1270,7 @@ final class AppModel {
         guard let mail else { return }
         do {
             try await mail.deleteFolder(f)
-            folders = try await mail.folders()
+            try await reloadFolders()
             if currentFolder == f.serverPath { select(.folder("INBOX")) }
         } catch { report(error) }
     }
@@ -1270,12 +1279,29 @@ final class AppModel {
         guard let mail, !name.isEmpty else { return }
         do {
             try await mail.renameFolder(f, to: name)
-            folders = try await mail.folders()
+            try await reloadFolders()
         } catch { report(error) }
     }
 
+    /// Reloads the folder list from the server (see applyFolders).
+    func reloadFolders() async throws {
+        guard let mail else { return }
+        applyFolders(try await mail.folders())
+    }
+
+    /// New folder list: forgets the count adjustments of folders that are gone and updates the badge.
+    func applyFolders(_ list: [IMAPFolder]) {
+        folders = list
+        let paths = Set(list.map(\.serverPath))
+        countAdjust = countAdjust.filter { paths.contains($0.key) }
+        updateBadge()
+    }
+
+    /// The Inbox's unread number as its list and the sidebar show it: the Dock, app and tab badge.
+    var inboxUnread: Int { folders.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0 }
+
     private func updateBadge() {
-        setBadge(folders.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0)
+        setBadge(inboxUnread)
     }
 
     private func setBadge(_ unread: Int) {
