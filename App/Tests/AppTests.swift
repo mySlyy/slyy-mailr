@@ -437,13 +437,25 @@ final class AppLogicTests: XCTestCase {
     func testNewFolderListPrunesCountAdjustmentsAndBadgeUsesShownCount() {
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3), countsFolder("Old", nil, unseen: 2)])
         let unread = [countsMessage(1, "INBOX"), countsMessage(2, "INBOX"), countsMessage(3, "INBOX")]
-        m.learnCounts(folder: "INBOX", loaded: unread, shown: Array(unread.prefix(2)), total: 3, complete: true)
-        m.learnCounts(folder: "Old", loaded: [countsMessage(4, "Old")], shown: [], total: 1, complete: true)
+        m.noteUnread("INBOX", shown: m.unreadShown(Array(unread.prefix(2))).count)
+        m.noteUnread("Old", shown: 0)
         XCTAssertEqual(m.inboxUnread, 2, "one Inbox message is hidden from the list")
         m.applyFolders([countsFolder("INBOX", .inbox, unseen: 3)])
         XCTAssertNil(m.countAdjust["Old"], "the deleted folder's adjustment is gone")
         XCTAssertEqual(m.countAdjust["INBOX"]?.unseen, 1)
         XCTAssertEqual(m.inboxUnread, 2)
+    }
+
+    /// "1 unread" must not show when "Unread only" lists nothing: the count comes from the same list.
+    func testUnreadCountMatchesTheUnreadList() {
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 1)])
+        m.sidebarSelection = .folder("INBOX")
+        var gone = countsMessage(7, "INBOX")
+        gone.flags.insert("\\Deleted") // marked deleted by another client, not yet removed: the server still counts it
+        XCTAssertEqual(m.currentUnread, 1, "before learning: the server's number")
+        m.noteUnread("INBOX", shown: m.unreadShown([gone]).count)
+        XCTAssertEqual(m.currentUnread, 0, "the list hides it, so the number does too")
+        XCTAssertEqual(m.countAdjust["INBOX"]?.unseenAt, 1, "learnt against the server's count of 1")
     }
 
     /// CR31: one rule for the sidebar's numbers: Drafts counts all, Sent/Trash/Archive none, the rest unread.

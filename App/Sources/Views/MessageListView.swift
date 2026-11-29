@@ -37,8 +37,7 @@ struct MessageListView: View {
                     if model.isSearching {
                         ProgressView().controlSize(.small)
                     } else {
-                        let unread = model.currentFolderInfo.map { model.shownCounts($0).unseen } ?? 0
-                        if unread > 0 || model.unreadOnly {
+                        if model.currentUnread > 0 || model.unreadOnly {
                             // Click: only the unread mail of this folder; again: all.
                             Button { model.toggleUnreadOnly() } label: {
                                 Text(model.unreadOnly ? String(localized: "Unread only · show all") : statusLine)
@@ -150,7 +149,7 @@ struct MessageListView: View {
     }
 
     var statusLine: String {
-        let unread = model.currentFolderInfo.map { model.shownCounts($0).unseen } ?? 0
+        let unread = model.currentUnread
         return unread > 0 ? String(localized: "\(unread) unread · push on") : String(localized: "push on")
     }
 

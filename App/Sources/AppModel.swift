@@ -738,7 +738,7 @@ final class AppModel {
         }
         if let f = try? await service.folders() {
             // The temporary service has no list, so no adjusted counts: its raw number is the best there is.
-            if temporary { setBadge(f.first { $0.specialUse == .inbox }?.unseen ?? 0) } else { applyFolders(f) }
+            if temporary { setBadge(f.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0) } else { applyFolders(f) }
         }
         if temporary { await service.disconnect() }
     }
@@ -786,10 +786,11 @@ final class AppModel {
         if unreadOnly {
             guard reset else { return }
             do {
-                let list = SearchResults(query: "", hits: listable(try await mail.unread(in: folder))).all
+                let list = unreadShown(try await mail.unread(in: folder))
                 guard folder == currentFolder, unreadOnly else { return }
                 messages = list
                 totalMessages = list.count
+                noteUnread(folder, shown: list.count)
             } catch { report(error) }
             return
         }
@@ -803,7 +804,10 @@ final class AppModel {
             // Snoozed messages stay hidden; the total leaves them out too.
             let shown = listable(r.messages)
             hiddenLoaded = (reset ? 0 : hiddenLoaded) + (r.messages.count - shown.count)
-            if reset { learnCounts(folder: folder, loaded: r.messages, shown: shown, total: r.total, complete: r.messages.count >= r.total) }
+            if reset {
+                learnTotal(folder: folder, loaded: r.messages, shown: shown, total: r.total, complete: r.messages.count >= r.total)
+                await learnUnread(folder)
+            }
             totalMessages = max(0, r.total - hiddenLoaded)
             if reset {
                 messages = shown
@@ -858,11 +862,12 @@ final class AppModel {
         }
     }
 
-    /// What the server counts but the list does not show, per folder (hidden copies, snoozed or \Deleted
-    /// messages; in Drafts, drafts grouped into one row). The sidebar subtracts it from the server's counts,
-    /// so a folder's number matches its list. Learnt each time a folder's list loads.
+    /// What the server counts but the list does not show, per folder: hidden copies, snoozed or \Deleted
+    /// messages, and in Drafts the drafts grouped into one row. The numbers shown are the server's counts less
+    /// this, so a folder's number matches its list and its "Unread only" view.
     private(set) var countAdjust: [String: CountAdjust] = [:]
-    struct CountAdjust: Equatable { var total = 0; var unseen = 0 }
+    /// `unseenAt`: the server's unread count the unread part was learnt against (relearnt when it changes).
+    struct CountAdjust: Equatable { var total = 0; var unseen = 0; var unseenAt: Int? }
 
     /// Sidebar / list numbers: the server's counts less what the list leaves out.
     func shownCounts(_ f: IMAPFolder) -> (total: Int, unseen: Int) {
@@ -870,30 +875,60 @@ final class AppModel {
         return (max(0, f.total - a.total), max(0, f.unseen - a.unseen))
     }
 
+    /// The open folder's unread number (list header, "n unread").
+    var currentUnread: Int { currentFolderInfo.map { shownCounts($0).unseen } ?? 0 }
+
     /// A folder's number in the sidebar: Drafts counts its drafts; Sent, Trash and Archive show none; the rest their unread.
     func sidebarCount(_ f: IMAPFolder) -> Int {
         if f.specialUse == .drafts { return shownCounts(f).total }
         return [.sent, .trash, .archive].contains(f.specialUse) ? 0 : shownCounts(f).unseen
     }
 
-    /// Folders with a number in the sidebar that were not opened yet: load their newest page once,
-    /// quietly, so their number matches their list too (once per folder per launch).
+    /// The unread mail of a folder as "Unread only" lists it: newest first, without what the list hides.
+    func unreadShown(_ unread: [MessageSummary]) -> [MessageSummary] {
+        SearchResults(query: "", hits: listable(unread)).all
+    }
+
+    /// Learns a folder's unread number from the same query "Unread only" shows, so the two always agree.
+    private func learnUnread(_ folder: String) async {
+        guard let mail, let f = folders.first(where: { $0.serverPath == folder }) else { return }
+        guard f.unseen > 0 else { noteUnread(folder, shown: 0); return }
+        guard let raw = try? await mail.unread(in: folder) else { return }
+        noteUnread(folder, shown: unreadShown(raw).count)
+    }
+
+    /// Records that `shown` of the folder's unread mails are listed (against the server's current count).
+    func noteUnread(_ folder: String, shown: Int) {
+        guard let f = folders.first(where: { $0.serverPath == folder }) else { return }
+        var a = countAdjust[folder] ?? CountAdjust()
+        a.unseen = max(0, f.unseen - shown)
+        a.unseenAt = f.unseen
+        countAdjust[folder] = a
+        if f.specialUse == .inbox { updateBadge() }
+    }
+
+    /// Folders with a number in the sidebar other than the open one: their unread number is relearnt whenever
+    /// the server's count changed; Drafts' total once per launch from its newest page.
     private func learnOtherFolderCounts() async {
         guard let mail else { return }
-        for f in folders where f.isSelectable && countAdjust[f.serverPath] == nil && f.serverPath != currentFolder {
-            guard sidebarCount(f) > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
-            learnCounts(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
+        for f in folders where f.isSelectable && f.serverPath != currentFolder {
+            if f.specialUse == .drafts {
+                guard countAdjust[f.serverPath] == nil, f.total > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
+                learnTotal(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
+            } else if ![.sent, .trash, .archive].contains(f.specialUse), countAdjust[f.serverPath]?.unseenAt != f.unseen {
+                await learnUnread(f.serverPath)
+            }
         }
         updateBadge()
     }
 
-    func learnCounts(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
-        let hiddenUnseen = loaded.filter { !$0.isSeen }.count - shown.filter { !$0.isSeen }.count
-        // Rows: Drafts lists conversations of drafts as one row each; the number counts rows.
+    /// The total part: hidden messages of the loaded page; in Drafts (whole folder loaded) one per row.
+    func learnTotal(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
         let drafts = folders.first { $0.serverPath == folder }?.specialUse == .drafts
         let rows = drafts && threaded ? MessageThreads.group(shown).count : shown.count
-        let hiddenTotal = complete ? total - rows : loaded.count - shown.count
-        countAdjust[folder] = CountAdjust(total: max(0, hiddenTotal), unseen: max(0, hiddenUnseen))
+        var a = countAdjust[folder] ?? CountAdjust()
+        a.total = max(0, complete ? total - rows : loaded.count - shown.count)
+        countAdjust[folder] = a
     }
 
     func snoozeEntry(for s: MessageSummary) -> SnoozeEntry? {
@@ -1256,6 +1291,7 @@ final class AppModel {
         if flag == "\\Seen", let f = folders.firstIndex(where: { $0.serverPath == folder }) {
             let after = messages.filter { $0.folder == folder && !$0.isSeen }.count
             folders[f].unseen = max(0, folders[f].unseen + after - before)
+            if countAdjust[folder ?? ""]?.unseenAt != nil { countAdjust[folder ?? ""]?.unseenAt = folders[f].unseen }
             updateBadge()
         }
     }
