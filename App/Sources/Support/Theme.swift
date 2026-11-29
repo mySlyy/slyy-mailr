@@ -49,6 +49,8 @@ enum Slyy {
     }
 
     static let body = font(14)
+    /// Text size of a mail in the writer, the reader and the preview (⌘+ / ⌘− scale the reader and the preview).
+    static let mailTextSize: CGFloat = 14
     static let bodyPhone = font(15)
 
     /// Registers the bundled fonts for this process (macOS and iOS).
