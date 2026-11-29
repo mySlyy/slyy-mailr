@@ -1896,7 +1896,7 @@ final class AppModel {
         do {
             let c = try await service.add(address)
             guard service === contactsService else { return }
-            addressBookContacts = Contact.sortedByName(addressBookContacts + [c])
+            addressBookContacts = Contact.sortedByNewest(addressBookContacts + [c])
             contacts.setDirectory(addressBookContacts.flatMap(\.emailAddresses))
         } catch {
             report(error)

@@ -29,7 +29,7 @@ public actor ContactsService {
         return books
     }
 
-    /// All contacts of all address books, sorted by name.
+    /// All contacts of all address books, newest first.
     public func contacts() async throws -> [Contact] {
         guard let carddav else { return [] }
         let list = try await addressBooks()
@@ -40,7 +40,7 @@ public actor ContactsService {
             }
             for try await chunk in group { all += chunk }
         }
-        return Contact.sortedByName(all)
+        return Contact.sortedByNewest(all)
     }
 
     /// Stores a new contact for a mail address on the server, in the default address book (SOGo's
