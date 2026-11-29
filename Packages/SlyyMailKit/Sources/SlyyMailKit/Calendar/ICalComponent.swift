@@ -75,19 +75,9 @@ public final class ICalComponent: @unchecked Sendable {
 
     /// Parses iCalendar text; returns the first top-level component (normally VCALENDAR).
     public static func parse(_ text: String) -> ICalComponent? {
-        // Unfold: CRLF/LF followed by a space or tab continues the previous line.
-        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        var lines: [String] = []
-        for raw in normalized.split(separator: "\n", omittingEmptySubsequences: false) {
-            if let f = raw.first, f == " " || f == "\t", !lines.isEmpty {
-                lines[lines.count - 1] += raw.dropFirst()
-            } else if !raw.isEmpty {
-                lines.append(String(raw))
-            }
-        }
         var stack: [ICalComponent] = []
         var root: ICalComponent?
-        for line in lines {
+        for line in ContentLine.unfold(text) {
             guard let prop = parseLine(line) else { continue }
             if prop.name == "BEGIN" {
                 let c = ICalComponent(prop.value)
@@ -104,33 +94,10 @@ public final class ICalComponent: @unchecked Sendable {
     }
 
     static func parseLine(_ line: String) -> ICalProperty? {
-        // Find the first ':' outside quotes.
-        var inQuotes = false
-        var colon: String.Index?
-        for idx in line.indices {
-            let ch = line[idx]
-            if ch == "\"" { inQuotes.toggle() }
-            if ch == ":" && !inQuotes { colon = idx; break }
-        }
-        guard let colon else { return nil }
-        let head = line[..<colon]
-        let value = String(line[line.index(after: colon)...])
-        var segments: [String] = []
-        var cur = ""
-        inQuotes = false
-        for ch in head {
-            if ch == "\"" { inQuotes.toggle(); continue }
-            if ch == ";" && !inQuotes { segments.append(cur); cur = ""; continue }
-            cur.append(ch)
-        }
-        segments.append(cur)
-        guard let name = segments.first, !name.isEmpty else { return nil }
+        guard let l = ContentLine(line) else { return nil }
         var params: [String: String] = [:]
-        for s in segments.dropFirst() {
-            guard let eq = s.firstIndex(of: "=") else { continue }
-            params[s[..<eq].uppercased()] = String(s[s.index(after: eq)...])
-        }
-        return ICalProperty(name, value, params: params)
+        for case let (key, values?) in l.params { params[key] = values.joined(separator: ",") }
+        return ICalProperty(l.name, l.value, params: params)
     }
 
     public func serialize() -> String {
@@ -180,20 +147,5 @@ public enum ICalText {
             .replacingOccurrences(of: "\n", with: "\\n")
     }
 
-    public static func unescape(_ s: String) -> String {
-        var out = ""
-        var it = s.makeIterator()
-        while let c = it.next() {
-            guard c == "\\" else { out.append(c); continue }
-            switch it.next() {
-            case "n", "N": out.append("\n")
-            case ",": out.append(",")
-            case ";": out.append(";")
-            case "\\": out.append("\\")
-            case let other?: out.append(other)
-            case nil: break
-            }
-        }
-        return out
-    }
+    public static func unescape(_ s: String) -> String { ContentLine.unescape(s) }
 }

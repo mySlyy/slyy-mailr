@@ -355,13 +355,13 @@ public actor IMAPClient {
     /// Reads a full response including any literals.
     func readResponse() async throws -> IMAPResponse {
         guard let io else { throw TransportError.closed }
-        var raw = Data()
+        var raw: [UInt8] = []
         while true {
             let line = try await io.readLine()
-            raw.append(line)
+            raw.append(contentsOf: line)
             if let n = IMAPParser.trailingLiteralLength(line) {
-                raw.append(Data("\r\n".utf8))
-                raw.append(try await io.readExactly(n))
+                raw.append(contentsOf: [0x0D, 0x0A])
+                try await io.readExactly(n, appendingTo: &raw)
                 continue
             }
             break
