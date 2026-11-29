@@ -1628,18 +1628,22 @@ final class AppModel {
         let trash = folders.first { $0.specialUse == .trash }?.serverPath
         let undoable = list.filter { $0.folder != trash && $0.messageID != nil }
         removeLocally(list)
+        // Undoable at once, also while the server is still moving them (⌘Z right after ⌘⌫ waits for the move).
+        let move = Task { try await mail.delete(list) }
+        let batch = TrashBatch(messages: undoable, move: move)
+        if !undoable.isEmpty {
+            trashUndo.append(batch)
+            if trashUndo.count > 20 { trashUndo.removeFirst() }
+        }
         do {
-            try await mail.delete(list)
+            try await move.value
         } catch {
+            trashUndo.removeAll { $0.id == batch.id } // nothing went to the Trash
             report(error)
             await loadMessages(reset: true)
             return
         }
         guard !undoable.isEmpty else { return }
-        // ⌘Z in the main window takes them back (Mailr's own list: the system's undo only reaches the view that
-        // has the keyboard, often the mail view, so it missed this).
-        trashUndo.append(undoable)
-        if trashUndo.count > 20 { trashUndo.removeFirst() }
         #if os(iOS)
         // iPhone/iPad: shake to undo (and ⌘Z on a keyboard) through the system's undo.
         undo?.registerUndo(withTarget: self) { model in
@@ -1651,25 +1655,44 @@ final class AppModel {
         #endif
     }
 
+    /// One Move to Trash: its messages and the server move (undo waits for it).
+    struct TrashBatch: Identifiable {
+        let id = UUID()
+        let messages: [MessageSummary]
+        let move: Task<Void, Error>
+    }
+
     /// Batches moved to the Trash, newest last; ⌘Z restores the newest.
-    private(set) var trashUndo: [[MessageSummary]] = []
+    private(set) var trashUndo: [TrashBatch] = []
     var canUndoTrash: Bool { !trashUndo.isEmpty }
 
     func undoLastTrash() async {
         guard let last = trashUndo.popLast() else { return }
-        await restoreFromTrash(last)
+        guard (try? await last.move.value) != nil else { return } // the move failed: nothing is in the Trash
+        await restoreFromTrash(last.messages)
     }
 
-    /// Undo of a delete: the messages come back from the Trash to the folder they were in.
+    /// Undo of a delete: the messages come back from the Trash to the folder they were in; the list and the
+    /// folder numbers follow. Says so when some could not come back (emptied from the Trash meanwhile).
     func restoreFromTrash(_ list: [MessageSummary]) async {
-        guard let mail else { return }
+        guard let service = mail else { return }
         do {
-            try await mail.restoreFromTrash(list)
+            let back = try await service.restoreFromTrash(list)
+            if back < list.count { errorMessage = String(localized: "\(list.count - back) of the messages are no longer in the Trash and could not be restored.") }
         } catch {
             report(error)
         }
-        if list.contains(where: { $0.folder == currentFolder }) { await loadMessages(reset: true) }
+        guard service === mail else { return }
+        if list.contains(where: { $0.folder == currentFolder }) || activeSearch != nil { await loadMessages(reset: true) }
+        try? await reloadFolders()
     }
+
+    #if os(macOS)
+    /// A text (field or editor) has the keyboard in the front window: ⌘Z is its undo, not Mailr's.
+    static var textHasKeyboard: Bool {
+        (NSApp.keyWindow?.firstResponder as? NSTextView).map { $0.isEditable } ?? false
+    }
+    #endif
 
     func archive(_ list: [MessageSummary]) async {
         guard let mail, !list.isEmpty else { return }

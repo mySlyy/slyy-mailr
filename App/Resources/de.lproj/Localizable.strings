@@ -378,7 +378,6 @@
 "A page where people pick a free time with you. In the writer, the person-with-clock button pastes it where the cursor is. Empty removes the button." = "Eine Seite, auf der andere einen freien Termin mit Ihnen wählen. Im Editor fügt die Person-mit-Uhr-Taste ihn an der Cursorposition ein. Leer entfernt die Taste.";
 "Insert booking link" = "Buchungslink einfügen";
 "Insert booking link: the recipient picks a time with you" = "Buchungslink einfügen: der Empfänger wählt einen Termin mit Ihnen";
-"Undo Move to Trash" = "In den Papierkorb legen widerrufen";
 "Show details" = "Details zeigen";
 "Hide details" = "Details ausblenden";
 "Open in new window" = "In neuem Fenster öffnen";
@@ -497,3 +496,6 @@
 "Show the calendars of %@" = "Die Kalender von %@ einblenden";
 "The calendar of %@ could not be loaded: %@" = "Der Kalender von %@ konnte nicht geladen werden: %@";
 "This task belongs to %@. Switch to that account to open its mail." = "Diese Aufgabe gehört zu %@. Wechseln Sie zu diesem Konto, um ihre E-Mail zu öffnen.";
+"Redo" = "Wiederholen";
+"Undo" = "Widerrufen";
+"%lld of the messages are no longer in the Trash and could not be restored." = "%lld der Mails sind nicht mehr im Papierkorb und konnten nicht zurückgeholt werden.";

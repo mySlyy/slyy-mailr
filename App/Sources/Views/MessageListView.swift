@@ -143,9 +143,7 @@ struct MessageListView: View {
         .background(Color.white)
         #if os(macOS)
         .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
-        // ⌘Z: back from the Trash (not while typing in a field, where it stays the text's undo).
         .background {
-            hiddenShortcut("Undo Move to Trash", model.typingInField || !model.canUndoTrash ? nil : KeyboardShortcut("z", modifiers: .command)) { Task { await model.undoLastTrash() } }
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
             // ⌘⌫ (the only owner on the Mac, also with a message open): the selection or the open message, as ⌫ and

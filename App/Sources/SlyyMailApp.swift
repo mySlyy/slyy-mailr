@@ -67,6 +67,17 @@ struct SlyyMailApp: App {
                     .keyboardShortcut("0", modifiers: .command)
             }
             #if os(macOS)
+            // ⌘Z / ⇧⌘Z: one owner in every window. Typing in a text: the text's own undo; else the last Move to
+            // Trash comes back (also after deleting in a conversation window, which has no list of its own).
+            CommandGroup(replacing: .undoRedo) {
+                Button("Undo") {
+                    if AppModel.textHasKeyboard || !model.canUndoTrash { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) }
+                    else { Task { await model.undoLastTrash() } }
+                }
+                .keyboardShortcut("z", modifiers: .command)
+                Button("Redo") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+            }
             // ⌃⌘1…9: show account 1…9 in the stored order (Settings → Accounts); the only owner of these shortcuts.
             CommandMenu("Account") {
                 ForEach(Array(model.accounts.prefix(9).enumerated()), id: \.element.id) { i, a in
