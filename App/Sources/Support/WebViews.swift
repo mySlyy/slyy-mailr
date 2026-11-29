@@ -57,9 +57,9 @@ struct MailHTMLView: PlatformViewRepresentable {
         """
     }
 
-    /// Default text size of mails that set none: 12 pt on the Mac (⌘+ / ⌘− still scale it); the system size on iPhone/iPad.
+    /// Default text size of mails that set none: 14 pt on the Mac (⌘+ / ⌘− still scale it); the system size on iPhone/iPad.
     #if os(macOS)
-    static let baseFontSize = " font-size: 12px;"
+    static let baseFontSize = " font-size: 14px;"
     #else
     static let baseFontSize = ""
     #endif

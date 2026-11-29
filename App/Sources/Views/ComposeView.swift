@@ -589,12 +589,8 @@ struct ComposeView: View {
         "\(draft.to)|\(draft.cc)|\(draft.bcc)|\(draft.subject)|\(draft.body)|\(draft.quoted)|\(draft.attachments.count)|\(draft.videoURL?.absoluteString ?? "")|\(draft.meeting.map(ComposeDraft.meetingKey) ?? "")|\(draft.from?.email ?? "")|\(draft.draftUID ?? 0)"
     }
 
-    /// Text size in the writer (my text and the quote): 12 pt on the Mac, 14 on iPhone/iPad.
-    #if os(macOS)
-    static let textSize: CGFloat = 12
-    #else
+    /// Text size in the writer (my text and the quote).
     static let textSize: CGFloat = 14
-    #endif
 
     /// Height for my text above a quote: its lines (long ones wrap at ~90 characters), 4 to 14 lines.
     var bodyHeight: CGFloat {
