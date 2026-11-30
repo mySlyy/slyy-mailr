@@ -85,15 +85,11 @@ struct DesktopShell: View {
             if model.sidebarSelection == .calendar {
                 CalendarView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if let e = model.selectedEvent {
-                    EventDetailView(event: e)
-                        .frame(width: 310)
-                        .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
-                } else if let t = model.selectedTask {
-                    TaskDetailView(task: t)
-                        .frame(width: 310)
-                        .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+                Group {
+                    if let e = model.selectedEvent { EventDetailView(event: e) } else if let t = model.selectedTask { TaskDetailView(task: t) }
                 }
+                .frame(width: 310)
+                .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
             } else if model.sidebarSelection == .contacts {
                 ContactListView()
                     .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
@@ -169,22 +165,17 @@ struct PhoneShell: View {
                 model.select(.folder("INBOX"))
             }
         }
-        .sheet(item: Binding(get: { model.selectedEvent }, set: { model.selectedEvent = $0 })) { e in
-            NavigationStack {
-                EventDetailView(event: e)
-            }
-            .environment(model)
-            .presentationDetents([.medium, .large])
-        }
-        .sheet(item: Binding(get: { model.selectedTask }, set: { model.selectedTask = $0 })) { t in
-            NavigationStack {
-                TaskDetailView(task: t)
-            }
-            .environment(model)
-            .presentationDetents([.medium, .large])
-        }
+        .sheet(item: $model.selectedEvent) { detailSheet(EventDetailView(event: $0)) }
+        .sheet(item: $model.selectedTask) { detailSheet(TaskDetailView(task: $0)) }
         // "Open mail" on a task: the mail opens in the Mail tab.
         .onChange(of: model.phonePath) { _, path in if !path.isEmpty && tab != 0 { tab = 0 } }
+    }
+
+    /// Event or task details in a sheet, with their own navigation bar.
+    func detailSheet(_ detail: some View) -> some View {
+        NavigationStack { detail }
+            .environment(model)
+            .presentationDetents([.medium, .large])
     }
 }
 
@@ -211,25 +202,11 @@ struct VideoCallView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer()
-                Button {
+                callChip(Label(copied ? "Link copied" : "Copy link", systemImage: "link")) {
                     model.copyToClipboard(url.deletingFragment.absoluteString)
                     copied = true
-                } label: {
-                    Label(copied ? "Link copied" : "Copy link", systemImage: "link")
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 34)
-                        .overlay(Rectangle().stroke(Slyy.ink2, lineWidth: 1))
                 }
-                .buttonStyle(.plain)
-                Button { openExternally(url) } label: {
-                    Text("Open in browser")
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 34)
-                        .overlay(Rectangle().stroke(Slyy.ink2, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
+                callChip(Text("Open in browser")) { openExternally(url) }
             }
             .font(Slyy.body)
             .padding(.horizontal, 16)
@@ -243,6 +220,14 @@ struct VideoCallView: View {
         .background(Slyy.callBackground)
         .preferredColorScheme(.dark)
         .ignoresSafeArea(edges: .bottom)
+    }
+
+    /// "Copy link" / "Open in browser": white on the dark bar, grey outline.
+    func callChip(_ label: some View, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            label.foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 34).overlay(Rectangle().stroke(Slyy.ink2, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 }
 

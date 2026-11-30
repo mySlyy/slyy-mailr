@@ -77,11 +77,7 @@ struct MessageDetailView: View {
             } else if model.isLoadingMessage {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 8) {
-                    Image(systemName: "envelope").font(.system(size: 28)).foregroundStyle(Slyy.lineStrong)
-                    Text("No message selected").foregroundStyle(Slyy.muted)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyPane("envelope", .system(size: 28), Text("No message selected"))
             }
         }
         .background(Color.white)

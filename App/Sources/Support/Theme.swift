@@ -364,3 +364,26 @@ func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, 
         .keyboardShortcut(shortcut)
         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
 }
+
+/// Small outlined button with a symbol, a spinner while busy (Fetch mail, Reload contacts).
+@MainActor
+func pillButton(_ title: LocalizedStringKey, icon: String, busy: Bool, help: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+        HStack(spacing: 5) {
+            if busy { ProgressView().controlSize(.mini) } else { Image(systemName: icon).imageScale(.small) }
+            Text(title)
+        }
+        .font(Slyy.font(12)).padding(.horizontal, 8).frame(height: 24).hairlineBorder(Slyy.lineStrong)
+    }
+    .buttonStyle(.plain).disabled(busy).help(help)
+}
+
+/// A pane with nothing to show: a grey symbol over a muted line ("No message selected", "Select a contact").
+@MainActor
+func emptyPane(_ icon: String, _ font: Font, _ text: Text) -> some View {
+    VStack(spacing: 8) {
+        Image(systemName: icon).font(font).foregroundStyle(Slyy.lineStrong)
+        text.foregroundStyle(Slyy.muted)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+}

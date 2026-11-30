@@ -462,7 +462,7 @@ struct SettingsView: View {
             .padding(.bottom, 14)
             tabBar
                 #if os(macOS)
-                .background(GeometryReader { g in Color.clear.preference(key: SettingsHeaderHeight.self, value: g.frame(in: .named("settings")).maxY) })
+                .background(GeometryReader { g in Color.clear.preference(key: MaxHeight<SettingsHeader>.self, value: g.frame(in: .named("settings")).maxY) })
                 #endif
             if model.account == nil {
                 Text("No account configured.").foregroundStyle(Slyy.muted).padding(24)
@@ -480,7 +480,7 @@ struct SettingsView: View {
                             .padding(.vertical, 28)
                             .frame(maxWidth: .infinity)
                             #if os(macOS)
-                            .background(GeometryReader { g in Color.clear.preference(key: SettingsFormHeight.self, value: g.size.height) })
+                            .background(GeometryReader { g in Color.clear.preference(key: MaxHeight<SettingsForm>.self, value: g.size.height) })
                             #endif
                     }
                     .id(formID) // each form starts from the saved settings (also after switching accounts)
@@ -499,8 +499,8 @@ struct SettingsView: View {
         #if os(macOS)
         .coordinateSpace(name: "settings")
         .background(WindowFinder { w in if window !== w { window = w; fitWindow() } })
-        .onPreferenceChange(SettingsHeaderHeight.self) { h in Task { @MainActor in headerHeight = h; fitWindow() } }
-        .onPreferenceChange(SettingsFormHeight.self) { h in Task { @MainActor in formHeight = h; fitWindow() } }
+        .onPreferenceChange(MaxHeight<SettingsHeader>.self) { h in Task { @MainActor in headerHeight = h; fitWindow() } }
+        .onPreferenceChange(MaxHeight<SettingsForm>.self) { h in Task { @MainActor in formHeight = h; fitWindow() } }
         #endif
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
@@ -1424,15 +1424,13 @@ struct BookingLinkForm: View {
 }
 
 #if os(macOS)
-private struct SettingsHeaderHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
+/// The largest height reported below; one key per tag (the settings header, the form).
+private struct MaxHeight<Tag>: PreferenceKey {
+    static var defaultValue: CGFloat { 0 }
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
-
-private struct SettingsFormHeight: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
+private enum SettingsHeader {}
+private enum SettingsForm {}
 
 /// Hands over the NSWindow a view is in (once it is in one).
 struct WindowFinder: NSViewRepresentable {

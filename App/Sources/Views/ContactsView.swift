@@ -23,19 +23,9 @@ struct ContactListView: View {
                     Text("Contacts")
                         .font(Slyy.font(20, .semibold))
                     Spacer()
-                    Button { Task { await model.loadContacts(force: true) } } label: {
-                        HStack(spacing: 5) {
-                            if model.isLoadingContacts { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise").imageScale(.small) }
-                            Text("Reload")
-                        }
-                        .font(Slyy.font(12))
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .hairlineBorder(Slyy.lineStrong)
+                    pillButton("Reload", icon: "arrow.clockwise", busy: model.isLoadingContacts, help: "Load the contacts from the server again") {
+                        Task { await model.loadContacts(force: true) }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(model.isLoadingContacts)
-                    .help("Load the contacts from the server again")
                     if model.contactsLoaded {
                         Text("\(list.count) contacts")
                             .font(Slyy.font(12))
@@ -167,15 +157,8 @@ struct ContactDetailPane: View {
             ContactDetailView(contact: c)
                 .id(c.key)
         } else {
-            VStack(spacing: 8) {
-                Image(systemName: "person.crop.circle")
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(Slyy.lineStrong)
-                Text(model.addressBookContacts.isEmpty ? "" : String(localized: "Select a contact"))
-                    .foregroundStyle(Slyy.muted)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.white)
+            emptyPane("person.crop.circle", .system(size: 34, weight: .light), Text(model.addressBookContacts.isEmpty ? "" : String(localized: "Select a contact")))
+                .background(Color.white)
         }
     }
 }
@@ -377,18 +360,15 @@ struct ContactDetailView: View {
     @ViewBuilder
     var avatar: some View {
         #if os(macOS)
-        if let data = contact.photo, let image = NSImage(data: data) {
-            Image(nsImage: image).resizable().scaledToFill().frame(width: 52, height: 52).clipShape(Circle())
-        } else {
-            InitialsAvatar(name: contact.displayName, size: 52)
-        }
+        let photo = contact.photo.flatMap(NSImage.init(data:)).map(Image.init(nsImage:))
         #else
-        if let data = contact.photo, let image = UIImage(data: data) {
-            Image(uiImage: image).resizable().scaledToFill().frame(width: 52, height: 52).clipShape(Circle())
+        let photo = contact.photo.flatMap(UIImage.init(data:)).map(Image.init(uiImage:))
+        #endif
+        if let photo {
+            photo.resizable().scaledToFill().frame(width: 52, height: 52).clipShape(Circle())
         } else {
             InitialsAvatar(name: contact.displayName, size: 52)
         }
-        #endif
     }
 
     /// A section: muted label, its rows, a hairline below.

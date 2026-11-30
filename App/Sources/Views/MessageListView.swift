@@ -28,19 +28,7 @@ struct MessageListView: View {
                             .lineLimit(1)
                     }
                     Spacer()
-                    Button { Task { await model.refresh() } } label: {
-                        HStack(spacing: 5) {
-                            if model.isRefreshing { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.down.circle").imageScale(.small) }
-                            Text("Fetch mail")
-                        }
-                        .font(Slyy.font(12))
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .hairlineBorder(Slyy.lineStrong)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(model.isRefreshing)
-                    .help("Fetch mail now (⇧⌘N)")
+                    pillButton("Fetch mail", icon: "arrow.down.circle", busy: model.isRefreshing, help: "Fetch mail now (⇧⌘N)") { Task { await model.refresh() } }
                     if model.isSearching {
                         ProgressView().controlSize(.small)
                     } else {
@@ -90,22 +78,14 @@ struct MessageListView: View {
                     if model.showsThreads {
                         ForEach(model.threads) { t in
                             let list = targets(t)
-                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
-                                      selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
-                                      expanded: model.expandedThreads.contains(t.id), onToggle: { model.toggleThread(t.id) })
-                                .contentShape(Rectangle())
-                                .onTapGesture { select(t.latest) }
-                                .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(t.latest) })
-                                .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
-                                .contextMenu { MessageActions(list: list) }
+                            listRow(ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
+                                              selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
+                                              expanded: model.expandedThreads.contains(t.id), onToggle: { model.toggleThread(t.id) }),
+                                    open: t.latest, list: list)
                             if t.count > 1 && model.expandedThreads.contains(t.id) {
                                 ForEach(t.messages.reversed()) { m in
-                                    ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id))
-                                        .contentShape(Rectangle())
-                                        .onTapGesture { select(m) }
-                                        .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
-                                        .draggable(MailDrag.payload([m])) { MailDragTag(count: 1) }
-                                        .contextMenu { MessageActions(list: [m]) }
+                                    listRow(ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id)),
+                                            open: m, list: [m])
                                 }
                             }
                         }
@@ -115,12 +95,7 @@ struct MessageListView: View {
                             let list = targets(m)
                             if m.id == mentionID { MentionsDivider() }
                             if !model.foldedMention(m) {
-                            MessageRow(message: m, showRecipients: isSentLike, selected: model.selectedMessageIDs.contains(m.id))
-                                .contentShape(Rectangle())
-                                .onTapGesture { select(m) }
-                                .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
-                                .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
-                                .contextMenu { MessageActions(list: list) }
+                            listRow(MessageRow(message: m, showRecipients: isSentLike, selected: model.selectedMessageIDs.contains(m.id)), open: m, list: list)
                             }
                         }
                     }
@@ -132,12 +107,7 @@ struct MessageListView: View {
                     }
                 }
             }
-            .overlay {
-                if model.messages.isEmpty && !model.isRefreshing {
-                    Text(model.isSearchActive ? String(localized: "No results") : String(localized: "No messages"))
-                        .foregroundStyle(Slyy.muted)
-                }
-            }
+            .overlay { EmptyListNote() }
             .refreshable { await model.refresh() }
         }
         .background(Color.white)
@@ -163,6 +133,15 @@ struct MessageListView: View {
     var isSentLike: Bool {
         let u = model.currentFolderInfo?.specialUse
         return u == .sent || u == .drafts
+    }
+
+    /// A row: a click selects `m`, a double-click opens it; drag and right-click act on `list`.
+    func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary]) -> some View {
+        row.contentShape(Rectangle())
+            .onTapGesture { select(m) }
+            .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
+            .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
+            .contextMenu { MessageActions(list: list) }
     }
 
     /// Double-click: the conversation in its own window (Mac).
@@ -204,6 +183,14 @@ struct MessageListView: View {
 
     func targets(_ m: MessageSummary) -> [MessageSummary] {
         model.selectedMessageIDs.contains(m.id) ? model.selectedMessages : [m]
+    }
+}
+
+/// "No results" / "No messages" over an empty list (desktop and phone).
+struct EmptyListNote: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.messages.isEmpty && !model.isRefreshing { Text(model.isSearchActive ? String(localized: "No results") : String(localized: "No messages")).foregroundStyle(Slyy.muted) }
     }
 }
 
@@ -335,40 +322,30 @@ struct MessageRow: View {
     var phone = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Circle()
-                .fill(message.isSeen ? Color.clear : Slyy.accent)
-                .frame(width: 8, height: 8)
-                .padding(.top, 6)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(people)
-                        .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 6)
-                    Text(Self.shortDate(message.date))
-                        .font(Slyy.font(12))
-                        .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
-                }
-                HStack(spacing: 6) {
-                    if message.isInvite { MonoTag(text: "INVITE") }
-                    Text(MessageBody.subjectLine(message.subject))
-                        .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
-                        .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink)
-                        .lineLimit(1)
-                }
-                if message.hasAttachments || message.isAnswered || message.isFlagged {
-                    HStack(spacing: 6) { StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged) }
-                    .font(Slyy.font(13))
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(people)
+                    .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 6)
+                Text(Self.shortDate(message.date))
+                    .font(Slyy.font(12))
                     .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
-                }
+            }
+            HStack(spacing: 6) {
+                if message.isInvite { MonoTag(text: "INVITE") }
+                Text(MessageBody.subjectLine(message.subject))
+                    .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
+                    .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink)
+                    .lineLimit(1)
+            }
+            if message.hasAttachments || message.isAnswered || message.isFlagged {
+                HStack(spacing: 6) { StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged) }
+                .font(Slyy.font(13))
+                .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
             }
         }
-        .padding(.horizontal, phone ? 18 : 16)
-        .padding(.vertical, 12)
-        .background(selected ? Slyy.tint : Color.white)
-        .bottomHairline()
-        .accessibilityElement(children: .combine)
+        .mailRowChrome(unread: !message.isSeen, selected: selected, phone: phone)
     }
 
     var people: String {
@@ -567,12 +544,7 @@ struct PhoneInboxView: View {
             .environment(\.editMode, Binding(get: { selecting ? .active : .inactive }, set: { selecting = $0.isEditing }))
             #endif
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
-            .overlay {
-                if model.messages.isEmpty && !model.isRefreshing {
-                    Text(model.isSearchActive ? String(localized: "No results") : String(localized: "No messages"))
-                        .foregroundStyle(Slyy.muted)
-                }
-            }
+            .overlay { EmptyListNote() }
             .refreshable { await model.refresh() }
             if selecting { bulkBar }
         }
@@ -601,59 +573,64 @@ struct ThreadRow: View {
         if thread.count == 1 {
             MessageRow(message: thread.latest, showRecipients: showRecipients, selected: selected, phone: phone)
         } else {
-            HStack(alignment: .top, spacing: 10) {
-                Circle()
-                    .fill(thread.unreadCount > 0 ? Slyy.accent : Color.clear)
-                    .frame(width: 8, height: 8)
-                    .padding(.top, 6)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if let onToggle {
-                            Button(action: onToggle) {
-                                Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(Slyy.ink2)
-                                    .frame(width: 16, height: 16)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(expanded ? "Fold conversation" : "Unfold conversation")
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if let onToggle {
+                        Button(action: onToggle) {
+                            Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Slyy.ink2)
+                                .frame(width: 16, height: 16)
+                                .contentShape(Rectangle())
                         }
-                        Text(thread.participants(mine: mine).map { $0 == "Me" ? String(localized: "Me") : $0 }.joined(separator: ", "))
-                            .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
-                            .lineLimit(1)
-                        Text("\(thread.count)")
-                            .font(Slyy.mono(10))
-                            .foregroundStyle(Slyy.ink2)
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .hairlineBorder(Slyy.lineStrong)
-                        Spacer(minLength: 6)
-                        Text(MessageRow.shortDate(thread.date))
-                            .font(Slyy.font(12))
-                            .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(expanded ? "Fold conversation" : "Unfold conversation")
                     }
-                    HStack(spacing: 6) {
-                        if thread.isInvite { MonoTag(text: "INVITE") }
-                        Text(MessageBody.displaySubject(thread.subject))
-                            .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
-                            .foregroundStyle(thread.unreadCount > 0 ? Slyy.ink : Slyy.ink2)
-                            .lineLimit(1)
-                    }
-                    HStack(spacing: 6) {
-                        StatusIcons(attachment: thread.hasAttachments, replied: thread.messages.contains(where: \.isAnswered), flagged: thread.isFlagged)
-                        Text(thread.unreadCount > 0 ? String(localized: "\(thread.unreadCount) unread · \(thread.count) messages") : String(localized: "\(thread.count) messages"))
-                    }
-                    .font(Slyy.font(13))
-                    .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+                    Text(thread.participants(mine: mine).map { $0 == "Me" ? String(localized: "Me") : $0 }.joined(separator: ", "))
+                        .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
+                        .lineLimit(1)
+                    Text("\(thread.count)")
+                        .font(Slyy.mono(10))
+                        .foregroundStyle(Slyy.ink2)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .hairlineBorder(Slyy.lineStrong)
+                    Spacer(minLength: 6)
+                    Text(MessageRow.shortDate(thread.date))
+                        .font(Slyy.font(12))
+                        .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
                 }
+                HStack(spacing: 6) {
+                    if thread.isInvite { MonoTag(text: "INVITE") }
+                    Text(MessageBody.displaySubject(thread.subject))
+                        .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
+                        .foregroundStyle(thread.unreadCount > 0 ? Slyy.ink : Slyy.ink2)
+                        .lineLimit(1)
+                }
+                HStack(spacing: 6) {
+                    StatusIcons(attachment: thread.hasAttachments, replied: thread.messages.contains(where: \.isAnswered), flagged: thread.isFlagged)
+                    Text(thread.unreadCount > 0 ? String(localized: "\(thread.unreadCount) unread · \(thread.count) messages") : String(localized: "\(thread.count) messages"))
+                }
+                .font(Slyy.font(13))
+                .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
             }
-            .padding(.horizontal, phone ? 18 : 16)
-            .padding(.vertical, 12)
-            .background(selected ? Slyy.tint : Color.white)
-            .bottomHairline()
-            .accessibilityElement(children: .combine)
+            .mailRowChrome(unread: thread.unreadCount > 0, selected: selected, phone: phone)
         }
+    }
+}
+
+extension View {
+    /// A message or conversation row: unread dot on the left, padding, selection tint, hairline below.
+    func mailRowChrome(unread: Bool, selected: Bool, phone: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Circle().fill(unread ? Slyy.accent : Color.clear).frame(width: 8, height: 8).padding(.top, 6)
+            self
+        }
+        .padding(.horizontal, phone ? 18 : 16)
+        .padding(.vertical, 12)
+        .background(selected ? Slyy.tint : Color.white)
+        .bottomHairline()
+        .accessibilityElement(children: .combine)
     }
 }
 
