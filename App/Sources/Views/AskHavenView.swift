@@ -387,9 +387,7 @@ struct HavenResultBody: View {
     }
 
     static func eventLine(_ e: EventProposal) -> String {
-        var s = e.allDay
-            ? e.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-            : e.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) + " – " + e.end.formatted(date: .omitted, time: .shortened)
+        var s = e.allDay ? SnoozeFormat.day(e.start) : SnoozeFormat.dayTime(e.start) + " – " + e.end.formatted(date: .omitted, time: .shortened)
         if !e.attendees.isEmpty { s += " · " + e.attendees.map(\.display).joined(separator: ", ") }
         return s
     }

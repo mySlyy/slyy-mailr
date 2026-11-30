@@ -437,48 +437,44 @@ struct ComposeView: View {
         }
     }
 
-    func videoCard(_ v: URL) -> some View {
+    /// A card above the text for what the mail carries (video link, meeting): icon, details, its buttons.
+    func inviteCard<Content: View, Buttons: View>(icon: String, @ViewBuilder content: () -> Content, @ViewBuilder buttons: () -> Buttons) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: SlyyIcon.video).foregroundStyle(Slyy.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Join video call / Videokonferenz beitreten").font(Slyy.font(14, .semibold))
-                VideoLinkField(url: v) { draft.videoURL = $0 }
-            }
+            Image(systemName: icon).foregroundStyle(Slyy.accent)
+            VStack(alignment: .leading, spacing: 2) { content() }
             Spacer()
-            Button("Remove") { draft.videoURL = nil }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 32))
+            buttons().buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 32))
         }
         .padding(12)
         .background(Slyy.tint)
         .overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
     }
 
+    func videoCard(_ v: URL) -> some View {
+        inviteCard(icon: SlyyIcon.video) {
+            Text("Join video call / Videokonferenz beitreten").font(Slyy.font(14, .semibold))
+            VideoLinkField(url: v) { draft.videoURL = $0 }
+        } buttons: {
+            Button("Remove") { draft.videoURL = nil }
+        }
+    }
+
     func meetingCard(_ m: MeetingInvite) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "calendar").foregroundStyle(Slyy.accent)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(meetingTitle(m)).font(Slyy.font(14, .semibold))
-                Text(m.start.formatted(date: .complete, time: .shortened) + " – " + m.end.formatted(date: .omitted, time: .shortened))
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.ink2)
-                if let v = m.videoURL {
-                    VideoLinkField(url: v) { draft.meeting?.videoURL = $0 }
-                }
-                Text(MeetingEditor.inviteHint)
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.muted)
+        inviteCard(icon: "calendar") {
+            Text(meetingTitle(m)).font(Slyy.font(14, .semibold))
+            Text(m.start.formatted(date: .complete, time: .shortened) + " – " + m.end.formatted(date: .omitted, time: .shortened))
+                .font(Slyy.font(13))
+                .foregroundStyle(Slyy.ink2)
+            if let v = m.videoURL {
+                VideoLinkField(url: v) { draft.meeting?.videoURL = $0 }
             }
-            Spacer()
+            Text(MeetingEditor.inviteHint).hint()
+        } buttons: {
             if model.hasCalendar {
                 Button("Edit") { editingMeeting = true }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 32))
             }
             Button("Remove") { draft.meeting = nil }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 32))
         }
-        .padding(12)
-        .background(Slyy.tint)
-        .overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
     }
 
     func meetingTitle(_ m: MeetingInvite) -> String {
@@ -567,7 +563,7 @@ struct ComposeView: View {
                     .padding(.vertical, 5)
                     .background(Slyy.panel)
                 }
-                Text("Drop files anywhere to attach").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Drop files anywhere to attach").hint()
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -778,11 +774,7 @@ struct AddressField<Trailing: View>: View {
                             text = AddressEntry.join(Array(chipTexts.dropLast()), current: "")
                             return .handled
                         }
-                        #if os(iOS)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        #endif
+                        .serverField(email: true, onMac: false)
                         .frame(minWidth: 140)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -934,11 +926,7 @@ struct VideoLinkField: View {
                 .padding(.vertical, 4)
                 .background(Color.white)
                 .hairlineBorder(invalid ? Slyy.danger : Slyy.line)
-                #if os(iOS)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                #endif
+                .serverField(onMac: false)
                 .onChange(of: text) { _, t in take(t) }
                 .onSubmit { take(text) }
                 .onChange(of: url) { _, new in
@@ -1007,21 +995,18 @@ struct MeetingEditor: View {
                     .textFieldStyle(SlyyFieldStyle(padding: 8))
             }
             HStack(spacing: 10) {
-                row("Date") { boxed { DatePicker("Date", selection: $meeting.start, displayedComponents: [.date]) } }
-                row("Starts") { boxed { DatePicker("Starts", selection: $meeting.start, displayedComponents: [.hourAndMinute]) } }
+                row("Date") { DatePicker("Date", selection: $meeting.start, displayedComponents: [.date]).boxedControl() }
+                row("Starts") { DatePicker("Starts", selection: $meeting.start, displayedComponents: [.hourAndMinute]).boxedControl() }
             }
             row("Duration") {
-                boxed {
-                    Picker("Duration", selection: $meeting.minutes) {
-                        ForEach(durations, id: \.self) { m in Text(Self.durationText(m)).tag(m) }
-                    }
+                Picker("Duration", selection: $meeting.minutes) {
+                    ForEach(durations, id: \.self) { m in Text(Self.durationText(m)).tag(m) }
                 }
+                .boxedControl()
             }
             Toggle(isOn: $withVideo) { Text("Video link").font(Slyy.font(14)) }
                 .toggleStyle(SlyySwitchStyle())
-            Text(Self.inviteHint)
-                .font(Slyy.font(12))
-                .foregroundStyle(Slyy.muted)
+            Text(Self.inviteHint).hint()
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer()
@@ -1051,18 +1036,7 @@ struct MeetingEditor: View {
     }
 
     func row<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-            content()
-        }
-    }
-
-    func boxed<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .labelsHidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(4)
-            .hairlineBorder(Slyy.lineStrong)
+        settingsField(title, font: Slyy.font(12), color: Slyy.muted, spacing: 4, content: content)
     }
 }
 

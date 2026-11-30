@@ -24,6 +24,7 @@ struct ServerSettingsForm: View {
                 field("Your meeting link", text: $settings.jitsiURL, hint: "The link you share with partners, e.g. https://vid.rocket.re-cloud.io/YourName.")
             }
         }
+        .textFieldStyle(SlyyFieldStyle(padding: 8))
     }
 
     func endpoint(_ title: LocalizedStringKey, _ ep: Binding<ServerEndpoint>) -> some View {
@@ -31,11 +32,9 @@ struct ServerSettingsForm: View {
             SectionLabel(title)
             HStack(spacing: 10) {
                 TextField("Server", text: ep.host)
-                    .textFieldStyle(SlyyFieldStyle(padding: 8))
                     .serverField()
                     .frame(maxWidth: .infinity)
                 TextField("Port", value: ep.port, format: .number.grouping(.never))
-                    .textFieldStyle(SlyyFieldStyle(padding: 8))
                     .frame(width: 70)
                 Picker("Security", selection: ep.security) {
                     Text("TLS").tag(ConnectionSecurity.tls)
@@ -52,24 +51,23 @@ struct ServerSettingsForm: View {
     }
 
     func field(_ title: LocalizedStringKey, text: Binding<String>, hint: LocalizedStringKey?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(Slyy.font(13))
-            TextField("", text: text)
-                .textFieldStyle(SlyyFieldStyle(padding: 8))
-                .serverField()
-            if let hint { Text(hint).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
+        settingsField(title) {
+            TextField("", text: text).serverField()
+            if let hint { Text(hint).hint() }
         }
     }
 }
 
 extension View {
-    func serverField() -> some View {
+    /// Servers, links and addresses: no capitals or autocorrection, the URL or `email` keyboard on iPhone.
+    /// `onMac: false` leaves autocorrection on the Mac as it is (the address inputs of the writer and the event editor).
+    func serverField(email: Bool = false, onMac: Bool = true) -> some View {
         #if os(iOS)
         return self.textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .keyboardType(.URL)
+            .keyboardType(email ? .emailAddress : .URL)
         #else
-        return self.autocorrectionDisabled()
+        return self.autocorrectionDisabled(onMac)
         #endif
     }
 }
@@ -151,21 +149,19 @@ struct AccountSetupView: View {
                 Text(adding ? LocalizedStringKey("The mail window shows one account at a time; switch at the bottom of the sidebar.") : LocalizedStringKey("Mail, calendar and video calls on our own servers."))
                     .foregroundStyle(Slyy.muted)
             }
-            labeled("Your name") {
-                TextField("", text: $name).textFieldStyle(SlyyFieldStyle())
+            settingsField("Your name", font: Slyy.font(14, .semibold)) {
+                TextField("", text: $name)
             }
-            labeled("Email address") {
+            settingsField("Email address", font: Slyy.font(14, .semibold)) {
                 TextField("you@slyy.ai", text: $email)
-                    .textFieldStyle(SlyyFieldStyle())
                     .serverField()
                     .onSubmit { Task { await detect() } }
             }
             if let p = provider { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(email)) }
-            labeled(provider == nil ? "Password" : "App password") {
+            settingsField(provider == nil ? "Password" : "App password", font: Slyy.font(14, .semibold)) {
                 SecureField("", text: $password)
-                    .textFieldStyle(SlyyFieldStyle())
                     .onSubmit { Task { await signIn() } }
-                Text("Stored in the Keychain on this device only.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Stored in the Keychain on this device only.").hint()
             }
             Button {
                 Task { await signIn() }
@@ -201,6 +197,7 @@ struct AccountSetupView: View {
             .disabled(!emailValid)
             if let error, !showAdvanced { errorBox(error) }
         }
+        .textFieldStyle(SlyyFieldStyle())
         .padding(28)
         .frame(maxWidth: 460)
         .background(Color.white)
@@ -220,13 +217,6 @@ struct AccountSetupView: View {
             Text(title)
             Spacer()
             Text(value).font(Slyy.mono(12)).lineLimit(1).truncationMode(.middle)
-        }
-    }
-
-    func labeled<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(Slyy.font(14, .semibold))
-            content()
         }
     }
 
@@ -629,9 +619,11 @@ struct SettingsSectionView: View {
             case .senders: SendersForm()
             case .reading: ReadingForm()
             case .assistant: HavenSection()
-            case .servers: ServersForm()
+            case .servers: ServerPartForm(part: .mail) { $0.imap = $1.imap; $0.smtp = $1.smtp; $0.username = $1.username }
             case .updates: UpdatesSection()
-            case .calendarServer: CalendarServerForm()
+            case .calendarServer:
+                ServerPartForm(part: .calendar, apply: { $0.caldavURL = $1.caldavURL },
+                               footnote: "Invitations go out as standard iCalendar mails, so Outlook, Apple Calendar and Gmail can answer them.")
             case .calendars: ShownCalendarsForm()
             case .booking: BookingLinkForm()
             case .videoServer: VideoServerForm()
@@ -697,9 +689,11 @@ func saveSection(_ model: AppModel, state: Binding<SaveState>, reconnect: Bool, 
     }
 }
 
-func settingsField<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-        Text(title).font(Slyy.font(13))
+/// A label over a control (Settings, setup, the event and meeting editors). `color` nil keeps the surrounding colour.
+func settingsField<Content: View>(_ title: LocalizedStringKey, font: Font = Slyy.font(13), color: Color? = nil, spacing: CGFloat = 6,
+                                  @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: spacing) {
+        Text(title).font(font).foregroundColor(color)
         content()
     }
 }
@@ -726,11 +720,9 @@ struct AccountsForm: View {
             Button { adding = true } label: { Label("Add account…", systemImage: "plus") }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true))
             #if os(macOS)
-            Text("The mail window shows one account at a time: switch at the bottom of the sidebar or with \u{2303}\u{2318}1, \u{2303}\u{2318}2 … in this order. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("The mail window shows one account at a time: switch at the bottom of the sidebar or with \u{2303}\u{2318}1, \u{2303}\u{2318}2 … in this order. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.").hint()
             #else
-            Text("Mail shows one account at a time: pick it here. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("Mail shows one account at a time: pick it here. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.").hint()
             #endif
             if let a = selected {
                 Divider().padding(.vertical, 4)
@@ -760,7 +752,7 @@ struct AccountsForm: View {
                     MonoTag(text: String(localized: "SHOWN · DEFAULT"), background: Slyy.ink2)
                         .help("Shown in the mail window; new mail is written from it")
                 } else if let n = model.otherUnread[a.id], n > 0 {
-                    Text("\(n) unread").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                    Text("\(n) unread").hint()
                 }
             }
             .padding(.horizontal, 12)
@@ -846,8 +838,7 @@ struct AccountDetailForm: View {
             Button("Remove account…") { confirmRemove = true }
                 .buttonStyle(.plain)
                 .foregroundStyle(Slyy.danger)
-            Text("Removing an account deletes its password, cached mail and snoozes from this device. Mail on the server is not touched.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("Removing an account deletes its password, cached mail and snoozes from this device. Mail on the server is not touched.").hint()
         }
         .onAppear {
             label = account.label ?? ""
@@ -915,8 +906,7 @@ struct AccountForm: View {
                 Button("Remove account…") { confirmRemove = true }
                     .buttonStyle(.plain)
                     .foregroundStyle(Slyy.danger)
-                Text("Removing the account deletes its password and cached mail from this device. Mail on the server is not touched.")
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Removing the account deletes its password and cached mail from this device. Mail on the server is not touched.").hint()
             }
             .onAppear { name = a.displayName; signature = a.signature }
             .confirmationDialog("Remove this account?", isPresented: $confirmRemove) {
@@ -972,14 +962,11 @@ struct ReadingForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Toggle("Group messages by conversation", isOn: Binding(get: { model.threaded }, set: { model.threaded = $0 }))
-                .toggleStyle(SlyyCheckboxStyle())
             Toggle("Notify me about new mail", isOn: $notifyNewMail)
-                .toggleStyle(SlyyCheckboxStyle())
             HStack(spacing: 10) {
                 Toggle(isOn: Binding(get: { model.blueReplies }, set: { model.blueReplies = $0 })) {
                     Text("Write my text in colour")
                 }
-                .toggleStyle(SlyyCheckboxStyle())
                 ColorPicker("Reply colour", selection: Binding(get: { model.replyColor }, set: { model.replyColorHex = $0.hexString }), supportsOpacity: false)
                     .labelsHidden()
                     .disabled(!model.blueReplies)
@@ -990,7 +977,6 @@ struct ReadingForm: View {
                 }
             }
             Toggle("Auto-save mails while writing (also survives a crash)", isOn: Binding(get: { model.autoSave }, set: { model.autoSave = $0 }))
-                .toggleStyle(SlyyCheckboxStyle())
             HStack(spacing: 8) {
                 Text("Send after")
                 Picker("Send after", selection: Binding(get: { model.sendDelay }, set: { model.sendDelay = $0 })) {
@@ -999,54 +985,39 @@ struct ReadingForm: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                Text("(Stop send keeps the mail in Drafts)").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("(Stop send keeps the mail in Drafts)").hint()
             }
-            Text("These apply right away.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("These apply right away.").hint()
         }
+        .toggleStyle(SlyyCheckboxStyle())
     }
 }
 
-struct ServersForm: View {
+/// Settings → Servers and Calendar Server: the server fields of one part, saved with "Save and reconnect".
+struct ServerPartForm: View {
     @Environment(AppModel.self) private var model
+    let part: ServerSettingsForm.Part
+    /// Copies this part's fields from the draft (second) into the settings (first).
+    let apply: (inout AccountSettings, AccountSettings) -> Void
+    var footnote: LocalizedStringKey?
     @State private var draft: AccountSettings?
     @State private var state = SaveState()
 
     var changed: Bool {
-        guard let d = draft, let a = model.account else { return false }
-        return d.imap != a.imap || d.smtp != a.smtp || d.username != a.username
+        guard let d = draft, var a = model.account else { return false }
+        apply(&a, d)
+        return a != model.account
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if draft != nil {
-                ServerSettingsForm(settings: Binding(get: { draft! }, set: { draft = $0 }), parts: [.mail])
+                ServerSettingsForm(settings: Binding(get: { draft! }, set: { draft = $0 }), parts: [part])
                 SectionSaveBar(title: "Save and reconnect", changed: changed, state: state) {
                     guard let d = draft else { return }
-                    _ = await saveSection(model, state: $state, reconnect: true, apply: { $0.imap = d.imap; $0.smtp = d.smtp; $0.username = d.username })
+                    _ = await saveSection(model, state: $state, reconnect: true, apply: { apply(&$0, d) })
                 }
-            }
-        }
-        .onAppear { draft = model.account }
-    }
-}
-
-struct CalendarServerForm: View {
-    @Environment(AppModel.self) private var model
-    @State private var draft: AccountSettings?
-    @State private var state = SaveState()
-
-    var changed: Bool { draft?.caldavURL != model.account?.caldavURL }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if draft != nil {
-                ServerSettingsForm(settings: Binding(get: { draft! }, set: { draft = $0 }), parts: [.calendar])
-                SectionSaveBar(title: "Save and reconnect", changed: changed, state: state) {
-                    let url = draft?.caldavURL ?? ""
-                    _ = await saveSection(model, state: $state, reconnect: true, apply: { $0.caldavURL = url })
-                }
-                Text("Invitations go out as standard iCalendar mails, so Outlook, Apple Calendar and Gmail can answer them.")
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                if let footnote { Text(footnote).hint() }
             }
         }
         .onAppear { draft = model.account }
@@ -1072,7 +1043,7 @@ struct ShownCalendarsForm: View {
                     }
                 }
             }
-            Text("These apply right away.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("These apply right away.").hint()
         }
     }
 }
@@ -1118,8 +1089,7 @@ struct VideoServerForm: View {
                 TextField("https://vid.rocket.re-cloud.io/YourName", text: $server).textFieldStyle(SlyyFieldStyle(padding: 8)).serverField()
                     .onSubmit { if changed { Task { _ = await save() } } }
             }
-            Text("The link you share with partners. Video links in mails, meetings and \u{201C}Meet now\u{201D} use it. Only a server address: every meeting gets its own private room.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("The link you share with partners. Video links in mails, meetings and \u{201C}Meet now\u{201D} use it. Only a server address: every meeting gets its own private room.").hint()
             // What new meetings get with the text in the field (saved or not yet).
             HStack(spacing: 6) {
                 Text(JitsiRoom.personalRoom(server) != nil ? LocalizedStringKey("Every meeting uses") : LocalizedStringKey("Each meeting gets a private room like"))
@@ -1165,33 +1135,30 @@ struct UpdatesSection: View {
             }
             if AppUpdater.shared.isAvailable {
                 Toggle("Check for updates automatically", isOn: $checks)
-                    .toggleStyle(SlyyCheckboxStyle())
                     .onChange(of: checks) { _, v in AppUpdater.shared.checksAutomatically = v }
                 Toggle("Download and install updates automatically", isOn: $auto)
-                    .toggleStyle(SlyyCheckboxStyle())
                     .disabled(!checks)
                     .onChange(of: auto) { _, v in AppUpdater.shared.installsAutomatically = v }
                 HStack {
                     Button("Check now") { AppUpdater.shared.checkForUpdates() }
                         .buttonStyle(SlyyOutlineButtonStyle(strong: true))
                     if let last = AppUpdater.shared.lastCheck {
-                        Text("Last checked \(last.formatted(date: .abbreviated, time: .shortened))")
-                            .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                        Text("Last checked \(last.formatted(date: .abbreviated, time: .shortened))").hint()
                     }
                 }
-                Text("Updates are signed by Slyy and notarized by Apple; they install when you quit the app.")
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Updates are signed by Slyy and notarized by Apple; they install when you quit the app.").hint()
                 #if os(macOS)
                 CleanupRow()
                 #endif
             } else {
                 #if os(macOS)
-                Text("Automatic updates are off in this build.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Automatic updates are off in this build.").hint()
                 #else
-                Text("Updates arrive through TestFlight or the App Store.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Updates arrive through TestFlight or the App Store.").hint()
                 #endif
             }
         }
+        .toggleStyle(SlyyCheckboxStyle())
     }
 }
 
@@ -1217,8 +1184,7 @@ struct CleanupRow: View {
             }
             .buttonStyle(SlyyOutlineButtonStyle(strong: true))
             .disabled(running)
-            Text(summary ?? String(localized: "Old installers are removed automatically after each update."))
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text(summary ?? String(localized: "Old installers are removed automatically after each update.")).hint()
         }
     }
 }
@@ -1257,8 +1223,7 @@ struct AliasesEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Send as other addresses of this mailbox (e.g. info@ or rechnung@). New mails start from the default address; replies go out from the address a mail was sent to. The mail server must allow sending as these addresses.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("Send as other addresses of this mailbox (e.g. info@ or rechnung@). New mails start from the default address; replies go out from the address a mail was sent to. The mail server must allow sending as these addresses.").hint()
             HStack(spacing: 8) {
                 Text(primary).font(Slyy.font(14))
                 MonoTag(text: "ACCOUNT", background: Slyy.ink2)
@@ -1271,10 +1236,8 @@ struct AliasesEditor: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         TextField("Address", text: $a.email)
-                            .textFieldStyle(SlyyFieldStyle(padding: 8))
                             .serverField()
                         TextField("Name (optional)", text: $a.name)
-                            .textFieldStyle(SlyyFieldStyle(padding: 8))
                         defaultToggle(a.email)
                         Button {
                             if isDefault(a.email) { defaultSender = nil }
@@ -1285,7 +1248,6 @@ struct AliasesEditor: View {
                             .accessibilityLabel("Remove \(a.email)")
                     }
                     TextField("Signature for this address (optional)", text: $a.signature, axis: .vertical)
-                        .textFieldStyle(SlyyFieldStyle(padding: 8))
                     if let problem = problem(a) {
                         Text(problem).font(Slyy.font(12)).foregroundStyle(Slyy.danger)
                     }
@@ -1298,6 +1260,7 @@ struct AliasesEditor: View {
             } label: { Label("Add address", systemImage: "plus") }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true))
         }
+        .textFieldStyle(SlyyFieldStyle(padding: 8))
     }
 
     func problem(_ a: SenderIdentity) -> String? {
@@ -1327,7 +1290,7 @@ struct HavenSection: View {
                 .buttonStyle(.slyyOutline)
                 .disabled(checking)
             }
-            Text(hint).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text(hint).hint()
         }
     }
 
@@ -1370,11 +1333,9 @@ struct AppPasswordGuide: View {
             .buttonStyle(.plain)
             .foregroundStyle(Slyy.accent)
             if workspace {
-                Text("If the page says app passwords are not available, your Google Workspace admin has to allow 2-Step Verification and IMAP access for your account (Admin console \u{2192} Security and Apps \u{2192} Gmail \u{2192} End user access).")
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("If the page says app passwords are not available, your Google Workspace admin has to allow 2-Step Verification and IMAP access for your account (Admin console \u{2192} Security and Apps \u{2192} Gmail \u{2192} End user access).").hint()
             }
-            Text("Mail works fully. Google calendars can\u{2019}t be used with an app password, so the calendar stays off for this account.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("Mail works fully. Google calendars can\u{2019}t be used with an app password, so the calendar stays off for this account.").hint()
         }
         .font(Slyy.font(13))
         .padding(12)
@@ -1405,8 +1366,7 @@ struct BookingLinkForm: View {
                 TextField("https://meetly.rocket.re-cloud.io/yourname", text: $link).textFieldStyle(SlyyFieldStyle(padding: 8)).serverField()
                     .onSubmit { if changed && valid { Task { _ = await save() } } }
             }
-            Text("A page where people pick a free time with you. In the writer, the person-with-clock button pastes it where the cursor is. Empty removes the button.")
-                .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            Text("A page where people pick a free time with you. In the writer, the person-with-clock button pastes it where the cursor is. Empty removes the button.").hint()
             if !valid {
                 Text("Enter a full link, e.g. https://…").font(Slyy.font(12)).foregroundStyle(Slyy.orange)
             }
