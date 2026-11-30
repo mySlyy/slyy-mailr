@@ -499,3 +499,9 @@
 "Redo" = "Wiederholen";
 "Undo" = "Widerrufen";
 "%lld of the messages are no longer in the Trash and could not be restored." = "%lld der Mails sind nicht mehr im Papierkorb und konnten nicht zurückgeholt werden.";
+"Send Later…" = "Später senden…";
+"Send later" = "Später senden";
+"Schedule" = "Planen";
+"Send at" = "Senden um";
+"Sends %@" = "Versand %@";
+"The mail waits in the sidebar (Stop send keeps it in Drafts) and goes out from this device while Mailr runs." = "Die Mail wartet in der Seitenleiste („Senden stoppen“ legt sie in Entwürfe) und wird von diesem Gerät gesendet, solange Mailr läuft.";

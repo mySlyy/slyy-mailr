@@ -13,6 +13,7 @@ struct ComposeView: View {
     @Environment(\.dismiss) private var dismiss
     @State var draft: ComposeDraft
     @State private var sending = false
+    @State private var sendingLater = false
     @State private var importing = false
     #if os(iOS)
     @State private var pickingPhotos = false
@@ -337,6 +338,10 @@ struct ComposeView: View {
             }
             .buttonStyle(.slyyAccent(height: 34))
             .keyboardShortcut(.return, modifiers: .command)
+            .contextMenu { Button("Send Later…") { sendingLater = true } } // right-click / long-press
+            .popover(isPresented: $sendingLater) {
+                SendLaterPicker(onPick: { at in sendingLater = false; Task { await send(at: at) } }, onCancel: { sendingLater = false })
+            }
             // With a meeting, Send stays on and asks for the people to invite.
             .disabled(sending || (draft.meeting == nil && draft.to.trimmingCharacters(in: .whitespaces).isEmpty && draft.cc.isEmpty && draft.bcc.isEmpty))
         }
@@ -613,13 +618,13 @@ struct ComposeView: View {
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 
-    func send() async {
+    func send(at: Date? = nil) async {
         sending = true
         defer { sending = false }
         await quietAutosave()
         // Wrong recipients are said here, in the writer; then the mail waits its send delay (Stop send).
         if let problem = model.sendProblem(draft) { sendError = problem; stopAutosave = false; return }
-        model.queueSend(draft)
+        model.queueSend(draft, at: at)
         close(keepingCrashCopy: true) // until the mail is out (`queueSend`)
     }
 

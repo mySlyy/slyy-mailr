@@ -185,7 +185,7 @@ struct AgendaTaskRow: View {
                 Image(systemName: task.isDone ? "checkmark.circle" : "circle").foregroundStyle(Slyy.ink2)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(task.isDone ? "Mark not done" : "Mark done"))
+            .accessibilityLabel(Text(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done"))
             VStack(alignment: .leading, spacing: 3) {
                 Text(TaskFormat.title(task))
                     .font(Slyy.font(15))
@@ -257,7 +257,7 @@ struct TaskDetailView: View {
                         }
                     }
                 }
-                Button(task.isDone ? "Mark not done" : "Mark done") { Task { await model.toggleDone(task) } }
+                Button(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done") { Task { await model.toggleDone(task) } }
                     .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true))
                 Button("Delete…", role: .destructive) { confirmDelete = true }
                     .buttonStyle(.plain)

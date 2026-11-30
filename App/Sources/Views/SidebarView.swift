@@ -415,7 +415,7 @@ struct PendingSendBar: View {
     func row(_ p: AppModel.PendingSend, now: Date) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("Sending in \(p.secondsLeft(at: now)) s")
+                Text(p.draft.sendAt == nil ? LocalizedStringKey("Sending in \(p.secondsLeft(at: now)) s") : "Sends \(SnoozeFormat.dayTime(p.due))")
                     .font(Slyy.font(phone ? 14 : 13))
                     .foregroundStyle(Slyy.muted)
                 Text(p.draft.subject.isEmpty ? String(localized: "(no subject)") : p.draft.subject)

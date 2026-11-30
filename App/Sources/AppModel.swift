@@ -47,6 +47,8 @@ enum ComposeKind {
 /// Editable state of a message being written.
 struct ComposeDraft: Identifiable, Codable {
     var id = UUID()
+    /// Send Later: when it goes out (kept in the crash journal, so it waits across quitting Mailr).
+    var sendAt: Date?
     var to = ""
     var cc = ""
     var bcc = ""
@@ -661,10 +663,13 @@ final class AppModel {
     /// Once per launch: activating again (switching accounts, reconnecting) must not reopen mails whose windows are
     /// still open (they keep their crash copy while open).
     func recoverUnsentDrafts() {
-        guard autoSave, recovered.isEmpty, !recoveryDone else { return }
+        guard recovered.isEmpty, !recoveryDone else { return }
         recoveryDone = true
         // Not the mails waiting for their send delay right now (their crash copies stay until they are out).
-        recovered = journal.leftovers().filter { d in !pendingSends.contains { $0.draft.id == d.id } }
+        let left = journal.leftovers().filter { d in !pendingSends.contains { $0.draft.id == d.id } }
+        for d in left where d.sendAt != nil { queueSend(d, at: d.sendAt) } // Send Later: back in the queue (overdue: now)
+        guard autoSave else { return }
+        recovered = left.filter { $0.sendAt == nil }
         openNextRecovered()
     }
 
@@ -1895,13 +1900,16 @@ final class AppModel {
 
     /// Send: goes out after `sendDelay` seconds unless stopped. Its crash copy stays until then, so a mail still
     /// waiting when Mailr quits reopens at the next launch.
-    func queueSend(_ draft: ComposeDraft) {
-        if autoSave { journal.save(draft) }
-        let delay = sendDelay
-        let p = PendingSend(draft: draft, due: Date().addingTimeInterval(Double(delay)))
-        if delay > 0 { pendingSends.append(p) } // 0: goes out at once, no Stop send row
+    /// `at`: Send Later (always journalled); the wait's clock runs on while the Mac sleeps.
+    func queueSend(_ draft: ComposeDraft, at: Date? = nil) {
+        var draft = draft
+        draft.sendAt = at
+        if autoSave || at != nil { journal.save(draft) }
+        let p = PendingSend(draft: draft, due: at ?? Date().addingTimeInterval(Double(sendDelay)))
+        let wait = p.due.timeIntervalSinceNow
+        if wait > 0 { pendingSends.append(p) } // no delay: goes out at once, no Stop send row
         sendTasks[p.id] = Task { [weak self] in
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled, let self else { return }
             self.pendingSends.removeAll { $0.id == p.id }
             self.sendTasks[p.id] = nil

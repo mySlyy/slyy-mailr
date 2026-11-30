@@ -161,12 +161,35 @@ struct SnoozePicker: View {
         choice(String(localized: "Next Monday 9:00"), SnoozeFormat.nextMondayMorning())
     }
 
-    func choice(_ title: String, _ date: Date) -> some View {
-        Button(title) {
-            when = date
-            touched = true
+    func choice(_ title: String, _ date: Date) -> some View { reminderChoice(title, date, $when, $touched) }
+}
+
+/// A quick choice of a reminder picker (Tomorrow 9:00 …): sets the time, marked while chosen.
+@MainActor
+func reminderChoice(_ title: String, _ date: Date, _ when: Binding<Date>, _ touched: Binding<Bool>) -> some View {
+    Button(title) {
+        when.wrappedValue = date
+        touched.wrappedValue = true
+    }
+    .buttonStyle(SlyyOutlineButtonStyle(height: 28, selected: abs(when.wrappedValue.timeIntervalSince(date)) < 30))
+}
+
+/// Send Later: when the mail goes out (right-click or long-press on Send).
+struct SendLaterPicker: View {
+    let onPick: (Date) -> Void
+    let onCancel: () -> Void
+    @State private var when = SnoozeFormat.tomorrowMorning()
+    @State private var touched = false
+
+    var body: some View {
+        ReminderSheet(title: "Send later", subtitle: "The mail waits in the sidebar (Stop send keeps it in Drafts) and goes out from this device while Mailr runs.",
+                      primary: "Schedule", onCancel: onCancel, onPrimary: { onPick(max(when, Date().addingTimeInterval(60))) }) {
+            HStack(spacing: 6) {
+                reminderChoice(String(localized: "Tomorrow 9:00"), SnoozeFormat.tomorrowMorning(), $when, $touched)
+                reminderChoice(String(localized: "Next Monday 9:00"), SnoozeFormat.nextMondayMorning(), $when, $touched)
+            }
+            ReminderDatePicker(when: $when, touched: $touched, from: Date(), iOSLabel: "Send at")
         }
-        .buttonStyle(SlyyOutlineButtonStyle(height: 28, selected: abs(when.timeIntervalSince(date)) < 30))
     }
 }
 

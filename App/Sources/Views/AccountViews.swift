@@ -186,7 +186,7 @@ struct AccountSetupView: View {
                 .padding(12)
                 .background(Slyy.panel)
             }
-            Button(showAdvanced ? "Hide server settings" : "Server settings…") {
+            Button(showAdvanced ? LocalizedStringKey("Hide server settings") : "Server settings…") {
                 Task {
                     if settings == nil { await detect() }
                     showAdvanced.toggle()
@@ -1032,7 +1032,7 @@ struct ShownCalendarsForm: View {
             // The shown account's calendars (the calendar view shows every account's).
             let own = model.calendars.filter { $0.accountID == nil || $0.accountID == model.account?.id }
             if own.isEmpty {
-                Text((model.account?.caldavURL ?? "").isEmpty ? "The calendar is off: no calendar server set." : "No calendars loaded yet.")
+                Text((model.account?.caldavURL ?? "").isEmpty ? LocalizedStringKey("The calendar is off: no calendar server set.") : "No calendars loaded yet.")
                     .font(Slyy.font(13)).foregroundStyle(Slyy.muted)
             }
             ForEach(own) { c in
@@ -1170,7 +1170,7 @@ struct CleanupRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Button(running ? "Cleaning…" : "Clean up now") {
+            Button(running ? LocalizedStringKey("Cleaning…") : "Clean up now") {
                 running = true
                 let cleanup = InstallerCleanup.live()
                 Task.detached(priority: .utility) {
@@ -1283,7 +1283,7 @@ struct HavenSection: View {
                 Circle().fill(model.havenState == .connected ? Slyy.accent : Slyy.lineStrong).frame(width: 8, height: 8)
                 Text(status).font(Slyy.font(13))
                 Spacer()
-                Button(checking ? "Checking…" : "Check again") {
+                Button(checking ? LocalizedStringKey("Checking…") : "Check again") {
                     checking = true
                     Task { await model.connectHaven(); checking = false }
                 }
@@ -1318,7 +1318,7 @@ struct AppPasswordGuide: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(workspace ? "Google Workspace needs an app password" : "Gmail needs an app password")
+            Text(workspace ? LocalizedStringKey("Google Workspace needs an app password") : "Gmail needs an app password")
                 .font(Slyy.font(14, .semibold))
             VStack(alignment: .leading, spacing: 4) {
                 step(1, "Turn on 2-Step Verification in your Google account (app passwords need it).")

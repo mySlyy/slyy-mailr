@@ -71,7 +71,7 @@ struct EventDetailView: View {
                     }
                 }
                 if !event.notes.isEmpty { NotesText(text: event.notes) }
-                Button(event.isRecurring ? "Delete series…" : "Delete…", role: .destructive) { confirmDelete = true }
+                Button(event.isRecurring ? LocalizedStringKey("Delete series…") : "Delete…", role: .destructive) { confirmDelete = true }
                     .buttonStyle(.plain)
                     .foregroundStyle(Slyy.danger)
                     .padding(.top, 8)
@@ -86,7 +86,7 @@ struct EventDetailView: View {
         .foregroundStyle(Slyy.ink)
         .background(Color.white)
         .confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
-            Button(event.isRecurring ? "Delete All Events" : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
+            Button(event.isRecurring ? LocalizedStringKey("Delete All Events") : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
         } message: {
             if !event.attendees.isEmpty && isMine { Text("Attendees will receive a cancellation.") }
         }
@@ -189,7 +189,7 @@ struct EventEditorView: View {
                 Button {
                     Task { await save() }
                 } label: {
-                    if saving { ProgressView().controlSize(.small).tint(.white) } else { Text(sendsInvites ? (isNew ? "Send invitations" : "Send update") : "Save") }
+                    if saving { ProgressView().controlSize(.small).tint(.white) } else { Text(sendsInvites ? (isNew ? LocalizedStringKey("Send invitations") : "Send update") : "Save") }
                 }
                 .buttonStyle(.slyyAccent(height: 36))
                 .disabled(saving || event.summary.trimmingCharacters(in: .whitespaces).isEmpty)

@@ -410,7 +410,7 @@ struct ConversationAccordion: View {
                         .tracking(-0.2)
                         .textSelection(.enabled)
                     Spacer()
-                    Button(allOpen ? "Fold all" : "Unfold all") {
+                    Button(allOpen ? LocalizedStringKey("Fold all") : "Unfold all") {
                         if allOpen {
                             model.expandedMessages = model.openSummary.map { [$0.id] } ?? []
                         } else {
@@ -528,7 +528,7 @@ struct MessageHeaderRow: View {
                     .buttonStyle(.plain)
                     .padding(.leading, 6)
                     .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
-                    .accessibilityLabel(showHeaders ? "Hide details" : "Show details")
+                    .accessibilityLabel(showHeaders ? LocalizedStringKey("Hide details") : "Show details")
                 }
                 Button {
                     if let onFold { onFold() } else { toggleHeaders() }
@@ -858,7 +858,7 @@ struct MessageListActions: View {
         if list.contains(where: model.isInJunk) {
             Button("Not Junk") { Task { await model.notJunk(list); gone() } }
         }
-        Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { toggle("\\Flagged") }
+        Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { toggle("\\Flagged") }
         Button("Archive") { Task { await model.archive(list); gone() } }
         Button {
             Task {

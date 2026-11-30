@@ -823,6 +823,31 @@ final class AppLogicTests: XCTestCase {
         await m.stopSend(m.pendingSends[0].id)
     }
 
+    /// Send Later: the mail waits (also with no send delay), is journalled with its time even with autosave off,
+    /// and comes back into the queue at launch instead of reopening in the writer.
+    func testSendLaterWaitsAndSurvivesARestart() async {
+        let m = AppModel.sample()
+        let (oldDelay, oldSave) = (m.sendDelay, m.autoSave)
+        defer { m.sendDelay = oldDelay; m.autoSave = oldSave }
+        m.sendDelay = 0
+        m.autoSave = false
+        var d = ComposeDraft()
+        d.to = "jan@example.com"; d.subject = "Später"
+        let at = Date().addingTimeInterval(3600)
+        m.queueSend(d, at: at)
+        XCTAssertEqual(m.pendingSends.map(\.draft.subject), ["Später"])
+        XCTAssertEqual(m.pendingSends.first?.due, at)
+        XCTAssertEqual(m.journal.leftovers().first { $0.id == d.id }?.sendAt?.timeIntervalSince1970 ?? 0, at.timeIntervalSince1970, accuracy: 0.01, "journalled with its time")
+        // A new start: the journalled mail is queued again, not opened in the writer.
+        let restarted = AppModel.sample()
+        restarted.journal = m.journal
+        restarted.recoverUnsentDrafts()
+        XCTAssertEqual(restarted.pendingSends.map(\.draft.id), [d.id])
+        XCTAssertTrue(restarted.recovered.isEmpty)
+        await m.stopSend(m.pendingSends[0].id)
+        await restarted.stopSend(restarted.pendingSends[0].id)
+    }
+
     /// A message deleted on the server (not in Mailr) leaves the reader at the next reload, like the list.
     func testMessageDeletedOnTheServerLeavesTheReader() {
         func msg(_ uid: UInt32) -> MessageSummary {

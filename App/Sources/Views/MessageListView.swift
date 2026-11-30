@@ -260,8 +260,8 @@ struct MessageActions: View {
             Button("Not Junk") { Task { await model.notJunk(list) } }
             Divider()
         }
-        Button(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read") { Task { await model.toggleFlag("\\Seen", for: list) } }
-        Button(list.allSatisfy(\.isFlagged) ? "Unflag" : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }
+        Button(list.allSatisfy(\.isSeen) ? LocalizedStringKey("Mark as Unread") : "Mark as Read") { Task { await model.toggleFlag("\\Seen", for: list) } }
+        Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }
         Divider()
         Button("Archive") { Task { await model.archive(list) } }
         if list.contains(where: model.isSnoozed) {

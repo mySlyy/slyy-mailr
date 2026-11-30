@@ -202,7 +202,7 @@ struct VideoCallView: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Spacer()
-                callChip(Label(copied ? "Link copied" : "Copy link", systemImage: "link")) {
+                callChip(Label(copied ? LocalizedStringKey("Link copied") : "Copy link", systemImage: "link")) {
                     model.copyToClipboard(url.deletingFragment.absoluteString)
                     copied = true
                 }
