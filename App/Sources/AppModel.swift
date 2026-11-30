@@ -1057,7 +1057,9 @@ final class AppModel {
             hiddenLoaded = (reset ? 0 : hiddenLoaded) + (r.messages.count - shown.count)
             if reset {
                 learnTotal(folder: folder, loaded: r.messages, shown: shown, total: r.total, complete: r.messages.count >= r.total)
-                await learnUnread(folder)
+                // Always relearnt for the shown folder: the server's number can stay the same while what it counts
+                // changed (a hidden unread mail left, a moved-in unread mail arrived), and then the number showed 0.
+                await learnUnread(folder, force: true)
             }
             totalMessages = max(0, r.total - hiddenLoaded)
             if reset {
@@ -1697,13 +1699,15 @@ final class AppModel {
     func archive(_ list: [MessageSummary]) async {
         guard let mail, !list.isEmpty else { return }
         removeLocally(list)
-        do { try await mail.archive(list) } catch { report(error); await loadMessages(reset: true) }
+        do { try await mail.archive(list) } catch { report(error); await loadMessages(reset: true); return }
+        try? await reloadFolders() // the target folder's numbers
     }
 
     func move(_ list: [MessageSummary], to folder: IMAPFolder) async {
         guard let mail, !list.isEmpty else { return }
         removeLocally(list)
-        do { try await mail.move(list, to: folder.serverPath) } catch { report(error); await loadMessages(reset: true) }
+        do { try await mail.move(list, to: folder.serverPath) } catch { report(error); await loadMessages(reset: true); return }
+        try? await reloadFolders() // the target folder's numbers (an unread mail moved into the Inbox counts there)
     }
 
     func createFolder(_ name: String) async {
