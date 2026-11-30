@@ -126,6 +126,8 @@ new_items = '''
   [185, "q", "CRIE check 2 medium findings fixed (CR53\u2013CR64)", "One read rule per window, one attachment rule, cleaned \u2318K labels, shared vCard/iCal line writer, address-book load race, draft alias, one mail text size.", D, B],
   [186, "q", "CRIE check 2 low findings fixed (CR65\u2013CR80): all 80 CRIE findings closed", "Shared IMAP search/connect helpers, message identity, single-pass launch, writer clean-ups; net \u22128 lines.", D, B],
   [187, "haven", "I-14: assistant loop moves to Pi-Host; Mailr only exposes its mail tools", "On-device loop and non-v1 calls removed (net \u2212111 lines); contract proposal docs/proposals/haven-v1.1-app-tools.md (assist/run, app_tools/call, assist/event, assist/confirm); Ask Haven says not available until Haven and Pi-Host follow.", D, B],
+  [188, "q", "CRIE check 3 clean-up: net \u2212362 production lines, no behaviour change", "Library \u2212148, views \u2212163, app model \u221251; shared ReminderSheet, settingsField, pillButton, concurrentFlatMap, DateFormatter.posix.", D, B],
+  [189, "write", "Send Later: right-click / long-press Send, pick a time; waits in the sidebar with Stop send", "Reuses the send-delay queue, crash journal (survives quitting) and the reminder sheet; net +36 lines. Sent from this device while Mailr runs.", D, B],
 '''
 bl_js = bl_js.replace('  [88, "q", "Privacy-friendly crash reports", "", T, T, 3]', '  [88, "q", "Privacy-friendly crash reports", "", T, T, 3],' + new_items.rstrip().rstrip(','))
 assert '[109,' in bl_js

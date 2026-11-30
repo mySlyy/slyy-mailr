@@ -1052,7 +1052,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR81",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1065,7 +1065,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR82",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1078,7 +1078,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR83",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1091,7 +1091,7 @@
       "risk": "medium",
       "priority": "medium",
       "id": "CR84",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1104,7 +1104,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR85",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1117,7 +1117,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR86",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1130,7 +1130,7 @@
       "risk": "low/medium",
       "priority": "medium",
       "id": "CR87",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1143,7 +1143,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR88",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     },
     {
@@ -1156,7 +1156,7 @@
       "risk": "low/medium",
       "priority": "medium",
       "id": "CR89",
-      "status": "open",
+      "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
     }
   ]
