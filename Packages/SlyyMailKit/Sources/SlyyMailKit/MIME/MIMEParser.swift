@@ -158,12 +158,9 @@ public enum MIMEParser {
             let children = splitMultipart(bodyData, boundary: boundary).map { parse($0, depth: depth + 1) }
             return MIMEPart(headers: headers, contentType: contentType, params: ct.params, body: Data(), children: children)
         }
-        if contentType == "message/rfc822", depth < 20 {
-            let decoded = decodeTransfer(bodyData, encoding: headers["Content-Transfer-Encoding"])
-            return MIMEPart(headers: headers, contentType: contentType, params: ct.params, body: decoded, children: [parse(decoded, depth: depth + 1)])
-        }
         let decoded = decodeTransfer(bodyData, encoding: headers["Content-Transfer-Encoding"])
-        return MIMEPart(headers: headers, contentType: contentType, params: ct.params, body: decoded, children: [])
+        let inner = contentType == "message/rfc822" && depth < 20 ? [parse(decoded, depth: depth + 1)] : []
+        return MIMEPart(headers: headers, contentType: contentType, params: ct.params, body: decoded, children: inner)
     }
 
     static func decodeTransfer(_ data: Data, encoding: String?) -> Data {
@@ -238,16 +235,7 @@ public struct Attachment: Identifiable, Sendable, Hashable {
     public var mimeType: String
     public var data: Data
     public var contentID: String?
-    public var isInline: Bool
-
-    public init(id: Int, filename: String, mimeType: String, data: Data, contentID: String? = nil, isInline: Bool = false) {
-        self.id = id
-        self.filename = filename
-        self.mimeType = mimeType
-        self.data = data
-        self.contentID = contentID
-        self.isInline = isInline
-    }
+    public var isInline: Bool = false
 
     /// The file to attach again (forward, send again, reopened draft).
     public var outgoing: OutgoingAttachment { OutgoingAttachment(filename: filename, mimeType: mimeType, data: data) }

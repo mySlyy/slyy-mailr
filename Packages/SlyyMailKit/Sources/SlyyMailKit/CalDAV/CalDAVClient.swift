@@ -131,7 +131,7 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
             guard let hrefText = resp.first("href")?.text, let href = URL(string: hrefText, relativeTo: base)?.absoluteURL else { return nil }
             var props: [String: XMLTree.Node] = [:]
             var types = Set<String>()
-            for ps in resp.childrenNamed("propstat") {
+            for ps in resp.children where ps.name == "propstat" {
                 guard (ps.first("status")?.text ?? "200").contains(" 200") else { continue }
                 guard let prop = ps.first("prop") else { continue }
                 for p in prop.children {

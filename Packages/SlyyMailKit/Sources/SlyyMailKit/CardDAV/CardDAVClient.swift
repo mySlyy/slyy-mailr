@@ -20,12 +20,6 @@ public struct AddressBook: Codable, Hashable, Sendable, Identifiable {
     public var name: String
     public var ctag: String?
 
-    public init(url: String, name: String, ctag: String? = nil) {
-        self.url = url
-        self.name = name
-        self.ctag = ctag
-    }
-
     public var id: String { url }
 }
 
@@ -146,9 +140,7 @@ public final class CardDAVClient: @unchecked Sendable {
 
     /// Deletes a whole address book (used to clean up test books).
     public func deleteAddressBook(_ book: AddressBook) async throws {
-        guard let url = URL(string: book.url) else { return }
-        let r = try await mapped { try await dav.send("DELETE", url) }
-        guard (200...299).contains(r.status) || r.status == 404 else { throw CardDAVError.http(r.status, book.url) }
+        try await mapped { try await dav.delete(objectURL: book.url, etag: nil) }
     }
 
     /// CalDAV transport errors reported in contacts terms.

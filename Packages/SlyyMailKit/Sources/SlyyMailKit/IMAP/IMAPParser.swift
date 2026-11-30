@@ -78,17 +78,7 @@ public struct IMAPParser {
         skipSpaces()
         var code: [IMAPValue]?
         if i < bytes.count, bytes[i] == UInt8(ascii: "[") {
-            i += 1
-            var items: [IMAPValue] = []
-            // A malformed reply may end before the closing "]": every access is bounds-checked
-            // and whatever was parsed up to the end of the line becomes the code.
-            while i < bytes.count, bytes[i] != UInt8(ascii: "]") {
-                skipSpaces()
-                if i >= bytes.count || bytes[i] == UInt8(ascii: "]") { break }
-                items.append(value())
-            }
-            if i < bytes.count { i += 1 } // consume "]"
-            code = items
+            code = bracketItems()
             skipSpaces()
         }
         let text = String(decoding: bytes[min(i, bytes.count)...], as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -103,20 +93,26 @@ public struct IMAPParser {
             if i >= bytes.count || bytes[i] == 0x0D || bytes[i] == 0x0A { break }
             if bytes[i] == UInt8(ascii: "[") {
                 // Response code inside an untagged OK/NO/BAD: keep as list
-                i += 1
-                var items: [IMAPValue] = []
-                while i < bytes.count, bytes[i] != UInt8(ascii: "]") {
-                    skipSpaces()
-                    if i < bytes.count, bytes[i] == UInt8(ascii: "]") { break }
-                    items.append(value())
-                }
-                if i < bytes.count { i += 1 } // consume "]"
-                out.append(.list([.atom("[")] + items))
+                out.append(.list([.atom("[")] + bracketItems()))
                 continue
             }
             out.append(value())
         }
         return out
+    }
+
+    /// The items of a response code, from its "[" through "]". A malformed reply may end before the "]":
+    /// every access is bounds-checked and whatever was parsed up to the end of the line becomes the code.
+    mutating func bracketItems() -> [IMAPValue] {
+        i += 1
+        var items: [IMAPValue] = []
+        while i < bytes.count, bytes[i] != UInt8(ascii: "]") {
+            skipSpaces()
+            if i >= bytes.count || bytes[i] == UInt8(ascii: "]") { break }
+            items.append(value())
+        }
+        if i < bytes.count { i += 1 } // consume "]"
+        return items
     }
 
     mutating func value() -> IMAPValue {

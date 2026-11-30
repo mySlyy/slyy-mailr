@@ -23,7 +23,7 @@ final class AccountListTests: XCTestCase {
         XCTAssertEqual(list.count, 1)
         XCTAssertNil(list[0].label)
         XCTAssertNil(list[0].colorHex)
-        XCTAssertEqual(list[0].shownLabel, "slyy.ai")
+        XCTAssertEqual(AccountList.label(of: list[0], among: list), "slyy.ai")
         XCTAssertEqual(AccountList.colorHex(of: list[0], in: list), "#2B3BFF")
         // And round-trips with the new fields.
         var a = list[0]
@@ -36,10 +36,9 @@ final class AccountListTests: XCTestCase {
 
     func testLabelFallbacks() {
         let work = account("anna@slyy.ai", name: "Anna Weber", label: "  Slyy ")
-        XCTAssertEqual(work.shownLabel, "Slyy")
+        XCTAssertEqual(AccountList.label(of: work, among: [work]), "Slyy")
         let blank = account("anna@posteo.de", name: "Anna", label: " ")
-        XCTAssertEqual(blank.shownLabel, "posteo.de", "an empty label falls back to the domain")
-        XCTAssertEqual(AccountList.label(of: blank, among: [work, blank]), "posteo.de")
+        XCTAssertEqual(AccountList.label(of: blank, among: [work, blank]), "posteo.de", "an empty label falls back to the domain")
         // Two accounts of one domain: the display name tells them apart, else the address.
         let r2 = account("r2@example.com", name: "Rita")
         let r3 = account("r3@example.com")

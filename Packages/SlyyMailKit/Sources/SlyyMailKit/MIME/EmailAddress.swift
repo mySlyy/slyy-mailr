@@ -110,19 +110,11 @@ public enum RFC822Date {
         "d MMM yyyy HH:mm:ss zzz",
     ]
 
-    private static func formatter(_ f: String) -> DateFormatter {
-        let df = DateFormatter()
-        df.locale = Locale(identifier: "en_US_POSIX")
-        df.timeZone = TimeZone(identifier: "UTC")
-        df.dateFormat = f
-        return df
-    }
-
     /// Built once: a DateFormatter is expensive and parse runs per FETCH line and per parsed message.
     /// Parsing with a shared, unmodified formatter is thread-safe.
-    private static let parsers = formats.map(formatter)
+    private static let parsers = formats.map { DateFormatter.posix($0) }
     /// `format` changes the time zone per call, so it is used under a lock.
-    private static let writer = formatter("EEE, dd MMM yyyy HH:mm:ss Z")
+    private static let writer = DateFormatter.posix("EEE, dd MMM yyyy HH:mm:ss Z")
     private static let writerLock = NSLock()
 
     public static func parse(_ raw: String) -> Date? {
@@ -225,5 +217,16 @@ public enum ChipFlow {
         }
         lines.append(start..<widths.count)
         return lines
+    }
+}
+
+extension DateFormatter {
+    /// A fixed-format formatter (en_US_POSIX) in `timeZone` (nil: the current one).
+    static func posix(_ format: String, timeZone: TimeZone? = TimeZone(identifier: "UTC")) -> DateFormatter {
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX")
+        if let timeZone { df.timeZone = timeZone }
+        df.dateFormat = format
+        return df
     }
 }

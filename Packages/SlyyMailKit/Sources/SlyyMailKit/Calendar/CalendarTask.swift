@@ -163,19 +163,8 @@ extension ICalendarWriter {
 
     /// A complete calendar object holding the task, updating `original` (the stored object) when given.
     public static func object(_ t: CalendarTask, keeping original: ICalComponent? = nil, now: Date = Date()) -> String {
-        let cal: ICalComponent
-        if let original {
-            cal = original.copy()
-            cal.set("PRODID", prodID)
-            cal.remove("METHOD")
-        } else {
-            cal = calendar(method: nil)
+        upsert("VTODO", in: container(original: original, method: nil), where: { $0.first("UID")?.value == t.uid && $0.first("RECURRENCE-ID") == nil }) {
+            apply(t, to: $0, now: now)
         }
-        let existing = cal.children("VTODO").first { $0.first("UID")?.value == t.uid && $0.first("RECURRENCE-ID") == nil }
-        let v = existing ?? ICalComponent("VTODO")
-        if existing == nil { cal.components.append(v) }
-        apply(t, to: v, now: now)
-        ensureTimeZones(cal)
-        return cal.serialize()
     }
 }

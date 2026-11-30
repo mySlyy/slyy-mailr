@@ -18,13 +18,6 @@ public struct DateMention: Hashable, Sendable {
     public var kind: Kind
     /// When to be reminded: that day at 09:00.
     public var suggestedReminder: Date
-
-    public init(date: Date, phrase: String, kind: Kind, suggestedReminder: Date) {
-        self.date = date
-        self.phrase = phrase
-        self.kind = kind
-        self.suggestedReminder = suggestedReminder
-    }
 }
 
 /// Lean, deterministic, on-device detection of dates in a mail's text (English and German).
@@ -225,11 +218,13 @@ public enum DateMentions {
             for m in DateMentions.nextWeek.matches(in: text, range: all) { add(nextWeekday(2), m.range) }
         }
 
-        func int(_ m: NSTextCheckingResult, _ i: Int) -> Int? {
+        /// The text of capture group `i` (nil when it did not take part in the match).
+        func group(_ m: NSTextCheckingResult, _ i: Int) -> String? {
             let r = m.range(at: i)
-            guard r.location != NSNotFound else { return nil }
-            return Int(ns.substring(with: r))
+            return r.location == NSNotFound ? nil : ns.substring(with: r)
         }
+
+        func int(_ m: NSTextCheckingResult, _ i: Int) -> Int? { group(m, i).flatMap { Int($0) } }
 
         /// "may" and "mar" are words too ("you may 5 times"): as months they are written with a capital.
         func isCommonWord(_ r: NSRange) -> Bool {
@@ -238,11 +233,7 @@ public enum DateMentions {
             return word.first?.isLowercase ?? true
         }
 
-        func monthNumber(_ m: NSTextCheckingResult, _ i: Int) -> Int? {
-            let r = m.range(at: i)
-            guard r.location != NSNotFound else { return nil }
-            return DateMentions.months[ns.substring(with: r).lowercased()]
-        }
+        func monthNumber(_ m: NSTextCheckingResult, _ i: Int) -> Int? { group(m, i).flatMap { DateMentions.months[$0.lowercased()] } }
 
         /// The weekday a match starts with, if any ("Monday December 7th" → Monday).
         func weekday(at range: NSRange) -> Int? {

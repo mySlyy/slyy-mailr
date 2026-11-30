@@ -57,12 +57,6 @@ public actor HavenClient {
             case name, description
             case inputSchema = "input_schema"
         }
-
-        public init(name: String, description: String, inputSchema: JSONValue) {
-            self.name = name
-            self.description = description
-            self.inputSchema = inputSchema
-        }
     }
 
     /// Answers one `app_tools/call` (tool name, arguments) with its result.
@@ -78,7 +72,6 @@ public actor HavenClient {
     private var early: [String: [JSONValue]] = [:]
     private var readTask: Task<Void, Never>?
     private var isClosed = false
-    public private(set) var serverInfo: JSONValue?
 
     public init(stream: ByteStream) {
         self.stream = stream
@@ -117,7 +110,6 @@ public actor HavenClient {
         if let p = r["protocol"]?.string, Self.major(p) != Self.major(Self.protocolVersion) {
             throw Failure.protocolMismatch(p)
         }
-        serverInfo = r
     }
 
     static func major(_ version: String) -> String {
@@ -132,8 +124,6 @@ public actor HavenClient {
     }
 
     // MARK: API
-
-    public func models() async throws -> JSONValue { try await call("models/list", [:]) }
 
     /// Starts an agent run on Pi-Host. `tools` are Mailr's app tools; `appTools` answers Haven's `app_tools/call`
     /// for this run. The stream yields each `assist/event` params object until `done` (or throws on `error`).

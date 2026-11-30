@@ -82,8 +82,9 @@ final class ParsingCRIETests: XCTestCase {
         XCTAssertEqual(items.last?.data, Data(body))
         let last = try await io.readLine()
         XCTAssertEqual(String(decoding: last, as: UTF8.self), "A1 OK done")
-        let tail = try await io.readExactly(0)
-        XCTAssertEqual(tail, Data())
+        var tail: [UInt8] = []
+        try await io.readExactly(0, appendingTo: &tail)
+        XCTAssertEqual(tail, [])
     }
 
     // MARK: CR27 static regular expressions (same output as before)

@@ -121,12 +121,6 @@ public final class BufferedStream: @unchecked Sendable {
         }
     }
 
-    public func readExactly(_ count: Int) async throws -> Data {
-        var out = Data()
-        try await readExactly(count, appendingTo: &out)
-        return out
-    }
-
     /// Reads `count` bytes straight into `out` (an IMAP literal into the response being assembled).
     public func readExactly<C: RangeReplaceableCollection>(_ count: Int, appendingTo out: inout C) async throws where C.Element == UInt8 {
         while buffer.count - offset < count {

@@ -196,15 +196,12 @@ public extension ParsedMessage {
         } else {
             quoted = "\n\n" + quoteIntro(kind) + "\n" + original.split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n")
         }
-        var refs = references
-        if let messageID { refs.append(messageID) }
         var msg = OutgoingMessage(from: me, to: to, cc: cc, subject: newSubject, text: quoted)
-        if kind != .forward {
-            msg.inReplyTo = messageID
-            msg.references = refs
-        }
         if kind == .forward {
             msg.attachments = files.map(\.outgoing)
+        } else {
+            msg.inReplyTo = messageID
+            msg.references = references + [messageID].compactMap { $0 }
         }
         return msg
     }

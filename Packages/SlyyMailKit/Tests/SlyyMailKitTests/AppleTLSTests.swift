@@ -14,14 +14,23 @@ final class AppleTLSTests: XCTestCase {
 
     let slyyMail = "mail.mc1.simplify-erp.de"
 
+    /// Greeting, capabilities and (if configured) STARTTLS, without logging in.
+    func probe(_ endpoint: ServerEndpoint) async throws -> Set<String> {
+        let c = IMAPClient(endpoint: endpoint)
+        try await c.openSession()
+        let caps = await c.capabilities
+        await c.disconnect()
+        return caps
+    }
+
     func testIMAPImplicitTLS() async throws {
-        let caps = try await IMAPClient(endpoint: ServerEndpoint(host: slyyMail, port: 993, security: .tls)).probe()
+        let caps = try await probe(ServerEndpoint(host: slyyMail, port: 993, security: .tls))
         XCTAssertTrue(caps.contains("IMAP4REV1") || caps.contains("IMAP4rev1".uppercased()), "\(caps)")
         XCTAssertTrue(caps.contains("IDLE"))
     }
 
     func testIMAPStartTLS() async throws {
-        let caps = try await IMAPClient(endpoint: ServerEndpoint(host: slyyMail, port: 143, security: .startTLS)).probe()
+        let caps = try await probe(ServerEndpoint(host: slyyMail, port: 143, security: .startTLS))
         XCTAssertFalse(caps.contains("STARTTLS"), "after the upgrade the server stops offering STARTTLS")
         XCTAssertFalse(caps.contains("LOGINDISABLED"), "login must be allowed once encrypted")
     }

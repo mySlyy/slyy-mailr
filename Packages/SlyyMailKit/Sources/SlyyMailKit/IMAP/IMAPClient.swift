@@ -143,7 +143,6 @@ public struct SelectedMailbox: Sendable, Equatable {
     public var path: String
     public var exists: Int
     public var uidValidity: UInt32
-    public var uidNext: UInt32
 }
 
 public enum IdleResult: Sendable {
@@ -156,6 +155,7 @@ public actor IMAPClient {
     public let endpoint: ServerEndpoint
     private var io: BufferedStream?
     private var tagCounter = 0
+    private func nextTag() -> String { tagCounter += 1; return "S\(tagCounter)" }
     public private(set) var capabilities: Set<String> = []
     public private(set) var selected: SelectedMailbox?
     /// Set while an IDLE is running. A command issued meanwhile ends the IDLE (DONE) and runs after it.
@@ -193,18 +193,9 @@ public actor IMAPClient {
         }
     }
 
-    /// Connects, reads the greeting and capabilities and upgrades with STARTTLS if configured, without logging in.
-    /// Used to check that a server is reachable and speaks IMAP securely.
-    public func probe() async throws -> Set<String> {
-        defer { disconnect() }
-        try await openSession()
-        _ = try? await command("LOGOUT")
-        return capabilities
-    }
-
     /// Opens the connection, checks the greeting, reads the capabilities and upgrades with STARTTLS if configured.
     /// The caller disconnects on failure.
-    private func openSession() async throws {
+    func openSession() async throws {
         let stream = try await Transport.connect(endpoint)
         let io = BufferedStream(stream)
         self.io = io
@@ -267,8 +258,7 @@ public actor IMAPClient {
         await acquireSlot()
         defer { releaseSlot() }
         guard let io else { throw TransportError.closed }
-        tagCounter += 1
-        let tag = "S\(tagCounter)"
+        let tag = nextTag()
         var pending = Data("\(tag) ".utf8)
         let literalPlus = capabilities.contains("LITERAL+")
         for part in parts {
@@ -488,15 +478,11 @@ public actor IMAPClient {
     public func select(_ serverPath: String, force: Bool = false) async throws -> SelectedMailbox {
         if !force, let s = selected, s.path == serverPath { return s }
         let r = try await command([.text("SELECT "), .astring(serverPath)], name: "SELECT")
-        var sel = SelectedMailbox(path: serverPath, exists: 0, uidValidity: 0, uidNext: 0)
+        var sel = SelectedMailbox(path: serverPath, exists: 0, uidValidity: 0)
         for line in r.untagged {
             if line.count >= 2, line[1].text?.uppercased() == "EXISTS" { sel.exists = line[0].int ?? 0 }
-            if let code = line.first(where: { $0.list?.first == .atom("[") })?.list, code.count >= 3 {
-                switch code[1].text?.uppercased() {
-                case "UIDVALIDITY": sel.uidValidity = UInt32(code[2].text ?? "") ?? 0
-                case "UIDNEXT": sel.uidNext = UInt32(code[2].text ?? "") ?? 0
-                default: break
-                }
+            if let code = line.first(where: { $0.list?.first == .atom("[") })?.list, code.count >= 3, code[1].text?.uppercased() == "UIDVALIDITY" {
+                sel.uidValidity = UInt32(code[2].text ?? "") ?? 0
             }
         }
         selected = sel
@@ -696,8 +682,7 @@ public actor IMAPClient {
         }
         defer { releaseSlot() }
         guard let io else { throw TransportError.closed }
-        tagCounter += 1
-        let tag = "S\(tagCounter)"
+        let tag = nextTag()
         // Set before the first suspension point: a command issued from here on sees the IDLE and ends it.
         let done = DoneSender(io: io)
         idleDone = done
@@ -777,12 +762,7 @@ public actor IMAPClient {
         return map
     }
 
-    static let imapDate: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "d-MMM-yyyy HH:mm:ss Z"
-        return f
-    }()
+    static let imapDate = DateFormatter.posix("d-MMM-yyyy HH:mm:ss Z", timeZone: nil)
 
     /// Invitations are usually multipart, so the top-level type alone misses most of them.
     static func looksLikeInvite(contentType: HeaderValue, contentClass: String?, subject: String) -> Bool {

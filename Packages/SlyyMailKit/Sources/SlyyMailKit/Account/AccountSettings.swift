@@ -28,7 +28,7 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
     /// Booking page where people pick a free time with me (e.g. https://meetly.rocket.re-cloud.io/ashant).
     /// The writer pastes it at the cursor. Optional: settings saved before 0.8.4 load without it.
     public var bookingURL: String?
-    /// Name of the account in the sidebar and the account switcher (e.g. "Privat"). nil/empty = `shownLabel`'s fallback.
+    /// Name of the account in the sidebar and the account switcher (e.g. "Privat"). nil/empty = `AccountList.label`'s fallback.
     /// Optional, like every field added later: accounts stored by older versions still load.
     public var label: String?
     /// Colour of the account's dot (#RRGGBB). nil = a palette colour by its place in the list (`AccountList.colorHex`).
@@ -102,15 +102,8 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
         return defaultIdentity
     }
     public var domain: String { address.domain }
-
-    /// The name shown for the account: its label, else the email's domain, else the display name, else the address.
-    /// (`AccountList.label` also tells apart two accounts of one domain.)
-    public var shownLabel: String {
-        if let l = label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty { return l }
-        if !domain.isEmpty { return domain }
-        let name = displayName.trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? email : name
-    }
+    /// The CalDAV address (CardDAV is found on its host); nil when none is set.
+    var davBaseURL: URL? { caldavURL.isEmpty ? nil : URL(string: caldavURL) }
 }
 
 /// The accounts on this device, in their stored order (the order of the switcher and of ⌃⌘1…9).
@@ -321,11 +314,6 @@ public enum XMLTree {
                 out += c.all(name)
             }
             return out
-        }
-
-        /// Direct children with this local name.
-        public func childrenNamed(_ name: String) -> [Node] {
-            children.filter { $0.name == name }
         }
     }
 

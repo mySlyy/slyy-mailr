@@ -24,11 +24,7 @@ public actor CalendarService {
     public init(account: AccountSettings, password: String, mail: MailService) {
         self.account = account
         self.mail = mail
-        if let url = URL(string: account.caldavURL), !account.caldavURL.isEmpty {
-            caldav = CalDAVClient(baseURL: url, username: account.username, password: password)
-        } else {
-            caldav = nil
-        }
+        caldav = account.davBaseURL.map { CalDAVClient(baseURL: $0, username: account.username, password: password) }
     }
 
     public var isAvailable: Bool { caldav != nil }
@@ -55,15 +51,9 @@ public actor CalendarService {
         guard let caldav else { return [] }
         var cals = selected ?? calendarsCache
         if cals.isEmpty { cals = try await calendars() }
-        var all: [CalendarEvent] = []
-        try await withThrowingTaskGroup(of: [CalendarEvent].self) { group in
-            for cal in cals {
-                group.addTask {
-                    // objects(in:) already sets calendarURL, objectURL and etag on each event.
-                    try await caldav.objects(in: cal, from: from, to: to).flatMap { ICalendarReader.expand($0.events, from: from, to: to) }
-                }
-            }
-            for try await chunk in group { all += chunk }
+        let all = try await cals.concurrentFlatMap { cal in
+            // objects(in:) already sets calendarURL, objectURL and etag on each event.
+            try await caldav.objects(in: cal, from: from, to: to).flatMap { ICalendarReader.expand($0.events, from: from, to: to) }
         }
         return AccountScope.tag(all, account.id).sorted { $0.start < $1.start }
     }
@@ -145,7 +135,6 @@ public actor CalendarService {
 
     /// Where new tasks go: the default calendar if it holds tasks, else the first writable one that does.
     public func taskCalendar() async throws -> CalDAVCalendar? {
-        if calendarsCache.isEmpty { _ = try await calendars() }
         if let def = try await defaultCalendar(), def.supportsTasks, !def.isReadOnly { return def }
         return calendarsCache.first { $0.supportsTasks && !$0.isReadOnly }
     }
@@ -154,13 +143,7 @@ public actor CalendarService {
     public func tasks(from: Date, to: Date) async throws -> [CalendarTask] {
         guard let caldav else { return [] }
         if calendarsCache.isEmpty { _ = try await calendars() }
-        var all: [CalendarTask] = []
-        try await withThrowingTaskGroup(of: [CalendarTask].self) { group in
-            for cal in calendarsCache where cal.supportsTasks {
-                group.addTask { try await caldav.tasks(in: cal, from: from, to: to) }
-            }
-            for try await chunk in group { all += chunk }
-        }
+        let all = try await calendarsCache.filter(\.supportsTasks).concurrentFlatMap { try await caldav.tasks(in: $0, from: from, to: to) }
         return AccountScope.tag(all, account.id).sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
     }
 
@@ -213,12 +196,7 @@ public actor CalendarService {
         if status == .declined {
             guard let existing else { return }
             // Declining one occurrence removes only that one, not the series.
-            if let rid = invite.recurrenceID, let root = ICalComponent.parse(existing.ics), let rest = ICalendarWriter.cancelOccurrence(rid, uid: invite.uid, in: root) {
-                _ = try await caldav.put(ics: rest, uid: invite.uid, calendarURL: "", objectURL: existing.url, etag: existing.etag)
-            } else {
-                try await caldav.delete(objectURL: existing.url, etag: existing.etag)
-            }
-            return
+            return try await caldav.removeOccurrence(invite.recurrenceID, uid: invite.uid, of: existing)
         }
         var mine = invite
         if let idx = mine.attendees.firstIndex(where: { account.isMine($0.email) }) {
@@ -247,15 +225,7 @@ public actor CalendarService {
         switch method {
         case "CANCEL":
             // One occurrence (RECURRENCE-ID): exclude just that one from the series; otherwise the whole event goes.
-            if let rid = e.recurrenceID, let root = ICalComponent.parse(obj.ics) {
-                if let rest = ICalendarWriter.cancelOccurrence(rid, uid: e.uid, in: root) {
-                    _ = try await caldav.put(ics: rest, uid: e.uid, calendarURL: "", objectURL: obj.url, etag: obj.etag)
-                } else {
-                    try await caldav.delete(objectURL: obj.url, etag: obj.etag)
-                }
-            } else {
-                try await caldav.delete(objectURL: obj.url, etag: obj.etag)
-            }
+            try await caldav.removeOccurrence(e.recurrenceID, uid: e.uid, of: obj)
         case "REPLY":
             guard let reply = e.attendees.first else { return }
             // A reply for one occurrence updates that occurrence (its override, made from the master if needed), not the series.
@@ -322,5 +292,28 @@ public actor CalendarService {
         if !e.location.isEmpty && e.location != e.videoURL?.absoluteString { lines.append("Location: \(e.location)") }
         if !e.notes.isEmpty { lines.append("\n" + e.notes) }
         return lines.joined(separator: "\n")
+    }
+}
+
+private extension CalDAVClient {
+    /// Removes occurrence `rid` from the stored object (an EXDATE), or the whole object without `rid` or when nothing would be left.
+    func removeOccurrence(_ rid: Date?, uid: String, of obj: CalendarObject) async throws {
+        if let rid, let root = ICalComponent.parse(obj.ics), let rest = ICalendarWriter.cancelOccurrence(rid, uid: uid, in: root) {
+            _ = try await put(ics: rest, uid: uid, calendarURL: "", objectURL: obj.url, etag: obj.etag)
+        } else {
+            try await delete(objectURL: obj.url, etag: obj.etag)
+        }
+    }
+}
+
+extension Sequence where Element: Sendable {
+    /// `transform` on all elements concurrently; the results joined in the order they finish.
+    func concurrentFlatMap<T: Sendable>(_ transform: @escaping @Sendable (Element) async throws -> [T]) async throws -> [T] {
+        try await withThrowingTaskGroup(of: [T].self) { group in
+            for element in self { group.addTask { try await transform(element) } }
+            var all: [T] = []
+            for try await chunk in group { all += chunk }
+            return all
+        }
     }
 }

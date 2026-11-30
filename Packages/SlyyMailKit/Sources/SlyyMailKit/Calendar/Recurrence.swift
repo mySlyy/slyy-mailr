@@ -9,11 +9,6 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
     public struct WeekdayNum: Codable, Hashable, Sendable {
         public var weekday: Int
         public var ordinal: Int?
-
-        public init(weekday: Int, ordinal: Int? = nil) {
-            self.weekday = weekday
-            self.ordinal = ordinal
-        }
     }
 
     public var frequency: Frequency
@@ -74,8 +69,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
     /// Occurrence start times in [`rangeStart`, `rangeEnd`) (from `start` without `rangeStart`); at most `limit` of them.
     /// Times keep the wall-clock time of `start` in `zone` across DST changes.
     public func occurrences(start: Date, zone: TimeZone, rangeStart: Date? = nil, rangeEnd: Date, exdates: Set<Date> = [], limit: Int = 5000) -> [Date] {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = zone
+        var cal = ICalTime.gregorian(zone)
         cal.firstWeekday = 2 // WKST=MO
         let base = cal.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: start)
         var result: [Date] = []

@@ -170,10 +170,10 @@ public enum ICalendarReader {
         if end < start.date { end = start.date }
         let zone = start.timeZone ?? defaultZone
         let exdates = exceptionDates(of: v, calendar: calendar, defaultZone: defaultZone)
-        let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: mailto(p.value)) }
+        let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: p.value.droppingScheme("mailto:")) }
         let attendees: [Attendee] = v.all("ATTENDEE").map { p in
             Attendee(
-                email: mailto(p.value),
+                email: p.value.droppingScheme("mailto:"),
                 name: p.param("CN") ?? "",
                 status: ParticipationStatus(rawValue: (p.param("PARTSTAT") ?? "NEEDS-ACTION").uppercased()) ?? .needsAction,
                 role: p.param("ROLE") ?? "REQ-PARTICIPANT",
@@ -206,10 +206,6 @@ public enum ICalendarReader {
             recurrenceID: v.first("RECURRENCE-ID").flatMap { ICalTime.parse($0, calendar: calendar, defaultZone: defaultZone)?.date },
             alarmMinutes: alarm
         )
-    }
-
-    static func mailto(_ s: String) -> String {
-        s.lowercased().hasPrefix("mailto:") ? String(s.dropFirst(7)) : s
     }
 
     /// ISO 8601 duration (P1D, PT15M, -PT10M, P1W) → seconds.
@@ -333,14 +329,11 @@ public enum ICalendarWriter {
         v.remove("ORGANIZER")
         v.remove("ATTENDEE")
         if !e.attendees.isEmpty, let org = e.organizer {
-            var p: [String: String] = [:]
-            if !org.name.isEmpty { p["CN"] = org.name }
-            v.properties.append(ICalProperty("ORGANIZER", "mailto:\(org.address)", params: p))
+            v.properties.append(person("ORGANIZER", org.name, org.address))
             for a in e.attendees {
                 var ap: [String: String] = ["PARTSTAT": a.status.rawValue, "ROLE": a.role, "CUTYPE": "INDIVIDUAL"]
                 if a.rsvp { ap["RSVP"] = "TRUE" }
-                if !a.name.isEmpty { ap["CN"] = a.name }
-                v.properties.append(ICalProperty("ATTENDEE", "mailto:\(a.email)", params: ap))
+                v.properties.append(person("ATTENDEE", a.name, a.email, ap))
             }
         }
         v.components.removeAll { $0.name == "VALARM" }
@@ -355,21 +348,32 @@ public enum ICalendarWriter {
 
     /// A complete calendar object for storage (no METHOD) or an iTIP message (with METHOD).
     public static func object(_ e: CalendarEvent, method: String? = nil, keeping original: ICalComponent? = nil) -> String {
-        let cal: ICalComponent
-        if let original {
-            cal = original.copy()
-            cal.set("PRODID", prodID)
-            if let method { cal.set("METHOD", method) } else { cal.remove("METHOD") }
-        } else {
-            cal = calendar(method: method)
-        }
+        let cal = container(original: original, method: method)
         // The master, or for a single occurrence (RECURRENCE-ID) its override, never the master in its place.
-        let existing = cal.children("VEVENT").first { $0.first("UID")?.value == e.uid && recurrenceID(of: $0, in: cal) == e.recurrenceID }
-        let v = existing ?? ICalComponent("VEVENT")
+        return upsert("VEVENT", in: cal, where: { $0.first("UID")?.value == e.uid && recurrenceID(of: $0, in: cal) == e.recurrenceID }) { apply(e, to: $0) }
+    }
+
+    /// A copy of `original` (PRODID refreshed, METHOD set or dropped), or a new calendar.
+    static func container(original: ICalComponent?, method: String?) -> ICalComponent {
+        guard let cal = original?.copy() else { return calendar(method: method) }
+        cal.set("PRODID", prodID)
+        if let method { cal.set("METHOD", method) } else { cal.remove("METHOD") }
+        return cal
+    }
+
+    /// Writes into the first `name` component that `matches` (appended when there is none); the serialized calendar.
+    static func upsert(_ name: String, in cal: ICalComponent, where matches: (ICalComponent) -> Bool, _ write: (ICalComponent) -> Void) -> String {
+        let existing = cal.children(name).first(where: matches)
+        let v = existing ?? ICalComponent(name)
         if existing == nil { cal.components.append(v) }
-        apply(e, to: v)
+        write(v)
         ensureTimeZones(cal)
         return cal.serialize()
+    }
+
+    /// An ORGANIZER or ATTENDEE property: `params`, plus CN when there is a name.
+    static func person(_ prop: String, _ name: String, _ address: String, _ params: [String: String] = [:]) -> ICalProperty {
+        ICalProperty(prop, "mailto:\(address)", params: name.isEmpty ? params : params.merging(["CN": name]) { _, cn in cn })
     }
 
     static func recurrenceID(of v: ICalComponent, in cal: ICalComponent) -> Date? {
@@ -447,12 +451,8 @@ public enum ICalendarWriter {
         v.set(ICalTime.property("DTSTART", date: invite.start, allDay: invite.isAllDay, zone: zone))
         v.set(ICalTime.property("DTEND", date: invite.end, allDay: invite.isAllDay, zone: zone))
         if let rid = invite.recurrenceID { v.set(ICalTime.property("RECURRENCE-ID", date: rid, allDay: invite.isAllDay, zone: zone)) }
-        if let org = invite.organizer {
-            v.properties.append(ICalProperty("ORGANIZER", "mailto:\(org.address)", params: org.name.isEmpty ? [:] : ["CN": org.name]))
-        }
-        var p = ["PARTSTAT": status.rawValue]
-        if !attendee.name.isEmpty { p["CN"] = attendee.name }
-        v.properties.append(ICalProperty("ATTENDEE", "mailto:\(attendee.address)", params: p))
+        if let org = invite.organizer { v.properties.append(person("ORGANIZER", org.name, org.address)) }
+        v.properties.append(person("ATTENDEE", attendee.name, attendee.address, ["PARTSTAT": status.rawValue]))
         if let comment, !comment.isEmpty { v.setText("COMMENT", comment) }
         cal.components.append(v)
         ensureTimeZones(cal)

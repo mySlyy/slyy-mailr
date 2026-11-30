@@ -124,15 +124,10 @@ public enum VCard {
         ContentLine.unescape(l.value).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Drops a URI scheme some servers put before addresses (vCard 4 "tel:", "mailto:").
-    private static func strippingScheme(_ s: String, _ scheme: String) -> String {
-        s.lowercased().hasPrefix(scheme) ? String(s.dropFirst(scheme.count)) : s
-    }
-
     static func apply(_ l: Line, to c: inout Contact) {
         switch l.name {
         case "UID":
-            let v = strippingScheme(text(l), "urn:uuid:")
+            let v = text(l).droppingScheme("urn:uuid:")
             if !v.isEmpty { c.uid = v }
         case "FN":
             c.fullName = text(l)
@@ -153,10 +148,10 @@ public enum VCard {
         case "TITLE":
             c.title = text(l)
         case "EMAIL":
-            let v = strippingScheme(text(l), "mailto:")
+            let v = text(l).droppingScheme("mailto:")
             if !v.isEmpty { c.emails.append(.init(value: v, types: l.types)) }
         case "TEL":
-            let v = strippingScheme(text(l), "tel:")
+            let v = text(l).droppingScheme("tel:")
             if !v.isEmpty { c.phones.append(.init(value: v, types: l.types)) }
         case "URL":
             let v = text(l)
@@ -189,13 +184,7 @@ public enum VCard {
         return nil
     }
     private static let revisionFormats: [DateFormatter] = ["yyyyMMdd'T'HHmmssX", "yyyyMMdd'T'HHmmss", "yyyy-MM-dd'T'HH:mm:ssXXXXX",
-                                                          "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyyMMdd", "yyyy-MM-dd"].map {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = $0
-        return f
-    }
+                                                          "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyyMMdd", "yyyy-MM-dd"].map { DateFormatter.posix($0) }
 
     /// Inline photo bytes: ENCODING=b/BASE64 (3.0/2.1) or a data: URI (4.0). Linked photos give nil.
     private static func photoData(_ l: Line) -> Data? {
@@ -207,5 +196,12 @@ public enum VCard {
             return Data(base64Encoded: String(v[v.index(after: comma)...]), options: .ignoreUnknownCharacters)
         }
         return nil
+    }
+}
+
+extension String {
+    /// Without a leading URI `scheme` (lowercase, matched in any case), as some servers put before addresses ("mailto:", "tel:").
+    func droppingScheme(_ scheme: String) -> String {
+        lowercased().hasPrefix(scheme) ? String(dropFirst(scheme.count)) : self
     }
 }

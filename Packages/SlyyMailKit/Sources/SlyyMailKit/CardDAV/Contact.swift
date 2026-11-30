@@ -30,18 +30,6 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         public var country = ""
         public var types: [String] = []
 
-        public init(poBox: String = "", extended: String = "", street: String = "", locality: String = "", region: String = "",
-                    postalCode: String = "", country: String = "", types: [String] = []) {
-            self.poBox = poBox
-            self.extended = extended
-            self.street = street
-            self.locality = locality
-            self.region = region
-            self.postalCode = postalCode
-            self.country = country
-            self.types = types
-        }
-
         public var label: String? { types.first { !["pref", "postal", "parcel", "intl", "dom"].contains($0) } }
 
         /// Lines as printed on a letter (European order: postal code before the city).

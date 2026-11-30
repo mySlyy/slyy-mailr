@@ -9,11 +9,7 @@ public actor ContactsService {
 
     public init(account: AccountSettings, password: String) {
         self.account = account
-        if let url = URL(string: account.caldavURL), !account.caldavURL.isEmpty {
-            carddav = CardDAVClient(baseURL: url, username: account.username, password: password)
-        } else {
-            carddav = nil
-        }
+        carddav = account.davBaseURL.map { CardDAVClient(baseURL: $0, username: account.username, password: password) }
     }
 
     init(account: AccountSettings, client: CardDAVClient?) {
@@ -34,13 +30,7 @@ public actor ContactsService {
     public func contacts() async throws -> [Contact] {
         guard let carddav else { return [] }
         let list = try await addressBooks()
-        var all: [Contact] = []
-        try await withThrowingTaskGroup(of: [Contact].self) { group in
-            for book in list {
-                group.addTask { try await carddav.contacts(in: book) }
-            }
-            for try await chunk in group { all += chunk }
-        }
+        let all = try await list.concurrentFlatMap { try await carddav.contacts(in: $0) }
         return Contact.sortedByNewest(AccountScope.tag(all, account.id))
     }
 

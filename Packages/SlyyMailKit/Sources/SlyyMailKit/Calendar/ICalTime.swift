@@ -76,9 +76,7 @@ public enum ICalTime {
         let v = raw.trimmingCharacters(in: .whitespaces)
         if isDate || v.count == 8 {
             guard let comps = dateComponents(v) else { return nil }
-            var cal = Calendar(identifier: .gregorian)
-            cal.timeZone = defaultZone
-            return cal.date(from: comps).map { Parsed(date: $0, isAllDay: true, timeZone: nil) }
+            return gregorian(defaultZone).date(from: comps).map { Parsed(date: $0, isAllDay: true, timeZone: nil) }
         }
         guard v.count >= 15, var comps = dateComponents(String(v.prefix(8))) else { return nil }
         let t = Array(v)
@@ -86,7 +84,6 @@ public enum ICalTime {
         comps.hour = hh
         comps.minute = mm
         comps.second = ss
-        var cal = Calendar(identifier: .gregorian)
         let zone: TimeZone
         var keep: TimeZone?
         if v.hasSuffix("Z") {
@@ -97,8 +94,14 @@ public enum ICalTime {
         } else {
             zone = defaultZone // floating
         }
+        return gregorian(zone).date(from: comps).map { Parsed(date: $0, isAllDay: false, timeZone: keep) }
+    }
+
+    /// A Gregorian calendar in `zone`.
+    static func gregorian(_ zone: TimeZone) -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
         cal.timeZone = zone
-        return cal.date(from: comps).map { Parsed(date: $0, isAllDay: false, timeZone: keep) }
+        return cal
     }
 
     static func dateComponents(_ s: String) -> DateComponents? {
@@ -113,16 +116,12 @@ public enum ICalTime {
     }
 
     public static func format(_ date: Date, zone: TimeZone) -> String {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = zone
-        let c = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let c = gregorian(zone).dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         return String(format: "%04d%02d%02dT%02d%02d%02d", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!)
     }
 
     public static func formatDate(_ date: Date, zone: TimeZone = .current) -> String {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = zone
-        let c = cal.dateComponents([.year, .month, .day], from: date)
+        let c = gregorian(zone).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d%02d%02d", c.year!, c.month!, c.day!)
     }
 
@@ -142,8 +141,7 @@ public enum ICalTime {
         let tz = ICalComponent("VTIMEZONE")
         tz.set("TZID", zone.identifier)
         tz.set("X-LIC-LOCATION", zone.identifier)
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = utc
+        let cal = gregorian(utc)
         let year = referenceYear ?? cal.component(.year, from: Date())
         let jan1 = cal.date(from: DateComponents(year: year, month: 1, day: 1))!
         guard let t1 = zone.nextDaylightSavingTimeTransition(after: jan1),
@@ -164,8 +162,7 @@ public enum ICalTime {
             let isDaylight = zone.isDaylightSavingTime(for: t)
             let comp = ICalComponent(isDaylight ? "DAYLIGHT" : "STANDARD")
             // Local wall time at which the transition happens (in the old offset).
-            var local = Calendar(identifier: .gregorian)
-            local.timeZone = TimeZone(secondsFromGMT: before)!
+            let local = gregorian(TimeZone(secondsFromGMT: before)!)
             let c = local.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: t)
             let daysInMonth = local.range(of: .day, in: .month, for: t)?.count ?? 31
             let ordinal = c.day! > daysInMonth - 7 ? -1 : (c.day! - 1) / 7 + 1
@@ -173,8 +170,7 @@ public enum ICalTime {
             let rule = RecurrenceRule(frequency: .yearly, byDay: [.init(weekday: c.weekday!, ordinal: ordinal)], byMonth: [c.month!])
             let day1970 = rule.daysInMonth(cal: cal, year: 1970, month: c.month!, defaultDay: c.day!).first ?? c.day!
             comp.set("DTSTART", String(format: "1970%02d%02dT%02d%02d%02d", c.month!, day1970, c.hour!, c.minute!, c.second!))
-            let wd = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][c.weekday! - 1]
-            comp.set("RRULE", "FREQ=YEARLY;BYMONTH=\(c.month!);BYDAY=\(ordinal)\(wd)")
+            comp.set("RRULE", "FREQ=YEARLY;BYMONTH=\(c.month!);BYDAY=\(ordinal)\(RecurrenceRule.dayCodes[c.weekday! - 1])")
             comp.set("TZOFFSETFROM", offsetString(before))
             comp.set("TZOFFSETTO", offsetString(after))
             comp.set("TZNAME", zone.abbreviation(for: t) ?? (isDaylight ? "DST" : "STD"))

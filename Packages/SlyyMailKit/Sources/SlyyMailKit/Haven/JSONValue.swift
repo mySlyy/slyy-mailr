@@ -49,7 +49,6 @@ public enum JSONValue: Codable, Hashable, Sendable, ExpressibleByStringLiteral, 
     public var number: Double? { if case .number(let n) = self { return n }; return nil }
     public var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
     public var array: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
-    public var object: [String: JSONValue]? { if case .object(let o) = self { return o }; return nil }
 
     /// Compact JSON text (sorted keys, so output is stable).
     public var jsonText: String {
@@ -58,16 +57,8 @@ public enum JSONValue: Codable, Hashable, Sendable, ExpressibleByStringLiteral, 
         return (try? enc.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
     }
 
-    public static func parse(_ text: String) -> JSONValue? {
-        try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
-    }
-
     /// Converts any Encodable value.
     public static func from<T: Encodable>(_ value: T) throws -> JSONValue {
         try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
-    }
-
-    public func decode<T: Decodable>(_ type: T.Type) throws -> T {
-        try JSONDecoder().decode(type, from: JSONEncoder().encode(self))
     }
 }

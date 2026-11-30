@@ -274,9 +274,7 @@ public struct MailAssistant: Sendable {
             if let d = f.date(from: s) { return (d, false) }
         }
         // Local time without offset: "2026-12-01T10:00" / "2026-12-01T10:00:00".
-        let local = DateFormatter()
-        local.locale = Locale(identifier: "en_US_POSIX")
-        local.timeZone = timeZone
+        let local = DateFormatter.posix("", timeZone: timeZone)
         for fmt in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm"] {
             local.dateFormat = fmt
             if let d = local.date(from: s) { return (d, false) }
