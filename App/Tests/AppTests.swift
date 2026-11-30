@@ -1117,7 +1117,7 @@ final class CleanupTests: XCTestCase {
         m.quoteSelection = [m.messages[0].id: "Hallo"]
         m.phonePath = [m.messages[0]]
         XCTAssertFalse(m.openConversation.isEmpty)
-        await m.removeAccount()
+        await m.removeAccount(m.account!.id)
         XCTAssertNil(m.account)
         XCTAssertEqual(m.sidebarSelection, .folder("INBOX"))
         XCTAssertTrue(m.folders.isEmpty && m.messages.isEmpty && m.totalMessages == 0)

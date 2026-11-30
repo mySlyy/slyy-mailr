@@ -21,8 +21,7 @@ enum ReminderScheduler {
     /// Replaces all scheduled reminders with those for the next 7 days (max 60; iOS keeps 64).
     static func schedule(_ events: [CalendarEvent]) async {
         let center = UNUserNotificationCenter.current()
-        let pending = await center.pendingNotificationRequests()
-        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
+        await clear()
         let now = Date()
         let horizon = now.addingTimeInterval(7 * 86400)
         let due = events.compactMap { e -> (CalendarEvent, Date)? in
@@ -52,10 +51,9 @@ enum ReminderScheduler {
         }
     }
 
-    static func clear() {
+    static func clear() async {
         let center = UNUserNotificationCenter.current()
-        center.getPendingNotificationRequests { reqs in
-            center.removePendingNotificationRequests(withIdentifiers: reqs.map(\.identifier).filter { $0.hasPrefix(prefix) })
-        }
+        let pending = await center.pendingNotificationRequests()
+        center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
     }
 }

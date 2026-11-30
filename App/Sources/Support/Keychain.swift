@@ -50,8 +50,7 @@ final class ContactsStore {
     private let url: URL
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        let dir = base.appendingPathComponent("Slyy Mailr", isDirectory: true)
+        let dir = DraftJournal.appFolder
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("contacts.json")
         if let data = try? Data(contentsOf: url), let list = try? JSONDecoder().decode([EmailAddress].self, from: data) {

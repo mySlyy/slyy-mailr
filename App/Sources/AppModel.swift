@@ -142,16 +142,13 @@ struct ComposeDraft: Identifiable, Codable {
 
     private func key(body: String) -> String {
         let files = attachments.map { "\($0.filename):\($0.data.count)" }.joined(separator: "/")
+        let invite = meeting.map { m in "\(m.uid)|\(m.title)|\(m.start.timeIntervalSince1970)|\(m.minutes)|\(m.videoURL?.absoluteString ?? "")" }
         return [to, cc, bcc, subject, body, quoted, from?.email ?? "", accountID?.uuidString ?? "", files,
-                videoURL?.absoluteString ?? "", meeting.map(Self.meetingKey) ?? ""].joined(separator: "\u{1F}")
-    }
-
-    static func meetingKey(_ m: MeetingInvite) -> String {
-        "\(m.uid)|\(m.title)|\(m.start.timeIntervalSince1970)|\(m.minutes)|\(m.videoURL?.absoluteString ?? "")"
+                videoURL?.absoluteString ?? "", invite ?? ""].joined(separator: "\u{1F}")
     }
 
     func message(from fallback: EmailAddress) -> OutgoingMessage {
-        let m = OutgoingMessage(
+        OutgoingMessage(
             from: from.map { EmailAddress(name: $0.name.isEmpty ? fallback.name : $0.name, address: $0.email) } ?? fallback,
             to: EmailAddress.parseList(to),
             cc: EmailAddress.parseList(cc),
@@ -164,7 +161,6 @@ struct ComposeDraft: Identifiable, Codable {
             references: references,
             messageID: messageID ?? OutgoingMessage.newMessageID(domain: fallback.domain, id: id)
         )
-        return m
     }
 
     init() {}
@@ -310,17 +306,12 @@ final class AppModel {
         let junk = list.filter(isInJunk)
         guard !junk.isEmpty else { return }
         notJunkSenders.formUnion(junk.flatMap { Self.senderKeys($0) })
-        await markNotJunk(junk, mail: mail)
+        try? await mail.setFlags(add: ["$NotJunk"], remove: ["$Junk"], for: junk)
         await move(junk, to: inbox)
     }
 
     /// A message's sender addresses as `notJunkSenders` keeps them (lower-cased).
     private static func senderKeys(_ m: MessageSummary) -> [String] { m.from.map { $0.address.lowercased() } }
-
-    /// Tells the server the mail is not junk: $NotJunk instead of $Junk, in one go per folder.
-    private func markNotJunk(_ list: [MessageSummary], mail: MailService) async {
-        try? await mail.setFlags(add: ["$NotJunk"], remove: ["$Junk"], for: list)
-    }
 
     /// The Junk folder as last checked by rescueFromJunk: Junk is fetched again only when its counts changed.
     @ObservationIgnored private var junkChecked: IMAPFolder?
@@ -332,7 +323,7 @@ final class AppModel {
         junkChecked = junk
         let back = r.messages.filter { m in Self.senderKeys(m).contains { notJunkSenders.contains($0) } }
         guard !back.isEmpty else { return }
-        await markNotJunk(back, mail: mail)
+        try? await mail.setFlags(add: ["$NotJunk"], remove: ["$Junk"], for: back)
         guard (try? await mail.move(back, to: inbox.serverPath)) != nil else { return }
         if currentFolder == junk.serverPath { removeLocally(back) }
         if currentFolder == inbox.serverPath, !isSearchActive { await loadMessages(reset: true) }
@@ -560,7 +551,7 @@ final class AppModel {
     }
 
     /// Id of the account shown last (restored at launch).
-    private static let activeKey = "activeAccount"
+    private nonisolated static let activeKey = "activeAccount"
 
     /// Stores the account list and which one is shown (`active`; default the shown one).
     private func persistAccounts(active: UUID?? = nil) {
@@ -569,9 +560,8 @@ final class AppModel {
         if let id { UserDefaults.standard.set(id.uuidString, forKey: Self.activeKey) } else { UserDefaults.standard.removeObject(forKey: Self.activeKey) }
     }
 
-    /// The account to show at launch and its password: the one shown last, else the first, among those with a stored password.
-    private func launchAccount() -> (account: AccountSettings, password: String)? {
-        let preferred = UserDefaults.standard.string(forKey: Self.activeKey).flatMap(UUID.init(uuidString:))
+    /// The account to show and its password: `preferred` (default the one shown last) if its password is stored, else the first that has one.
+    private func launchAccount(preferred: UUID? = UserDefaults.standard.string(forKey: AppModel.activeKey).flatMap(UUID.init(uuidString:))) -> (account: AccountSettings, password: String)? {
         for a in AccountList.launchOrder(accounts, preferred: preferred) {
             if let pw = Keychain.password(for: a.id) { return (a, pw) } // one Keychain read per account
         }
@@ -738,11 +728,6 @@ final class AppModel {
         if let account, let mail { calendarService = CalendarService(account: account, password: password, mail: mail) }
     }
 
-    /// Removes the shown account.
-    func removeAccount() async {
-        if let id = account?.id { await removeAccount(id) }
-    }
-
     /// Removes one account from this device (password, cached mail, snoozes; mail on the server stays). When it was
     /// the shown one, the next account is shown (`AccountList.nextActive`), or the setup when none is left.
     func removeAccount(_ id: UUID) async {
@@ -770,12 +755,11 @@ final class AppModel {
         mail = nil
         calendarService = nil
         contactsService = nil
-        ReminderScheduler.clear()
+        Task { await ReminderScheduler.clear() }
         resetSession()
-        let order = next.map { n in AccountList.launchOrder(accounts, preferred: n) } ?? []
-        let shown = order.first { Keychain.password(for: $0.id) != nil }
-        persistAccounts(active: .some(shown?.id))
-        if let a = shown, let pw = Keychain.password(for: a.id) { await activate(a, password: pw) }
+        let shown = next.flatMap { launchAccount(preferred: $0) }
+        persistAccounts(active: .some(shown?.account.id))
+        if let shown { await activate(shown.account, password: shown.password) }
     }
 
     /// Forgets everything that belongs to the signed-in account (folders, lists, open message, search, selection,
@@ -792,9 +776,7 @@ final class AppModel {
         companions = []
         companionsSentTotal = nil
         junkChecked = nil
-        selectedMessageIDs = []
-        openSummary = nil
-        openMessage = nil
+        clearOpenAndSearch()
         openConversation = []
         conversationBodies = [:]
         renderedCache = [:]
@@ -803,9 +785,6 @@ final class AppModel {
         quoteSelection = [:]
         mentionCache = [:]
         correspondenceCache = [:]
-        searchText = ""
-        endSearch()
-        unreadOnly = false
         trashUndo = []
         snoozes = []
         snoozeRequest = nil
@@ -873,13 +852,7 @@ final class AppModel {
             try await reloadFolders()
             await rescueFromJunk()
             await learnOtherFolderCounts()
-            if sidebarSelection == .calendar {
-                await loadEvents(force: true)
-            } else if sidebarSelection == .contacts {
-                await loadContacts(force: true)
-            } else {
-                await loadMessages(reset: true, releaseSnoozes: false) // released above
-            }
+            await loadSection(sidebarSelection, force: true, releaseSnoozes: false) // snoozes released above
         } catch {
             report(error)
         }
@@ -988,7 +961,7 @@ final class AppModel {
         }
         if let f = try? await service.folders() {
             // The temporary service has no list, so no adjusted counts: its raw number is the best there is.
-            if temporary { setBadge(f.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0) } else if service === mail { applyFolders(f) }
+            if temporary { updateBadge(f.first { $0.specialUse == .inbox }.map { shownCounts($0).unseen } ?? 0) } else if service === mail { applyFolders(f) }
         }
         if temporary { await service.disconnect() }
     }
@@ -1007,22 +980,29 @@ final class AppModel {
 
     func select(_ item: SidebarItem?) {
         sidebarSelection = item
-        openMessage = nil
+        clearOpenAndSearch()
+        Task {
+            if item != .calendar, item != .contacts, let f = currentFolder, let a = account { messages = listable(cache.summaries(folder: f, account: a.id)) }
+            await loadSection(item, force: false)
+        }
+    }
+
+    /// Loads what a sidebar item shows: the calendar, the contacts, else the open folder's list.
+    private func loadSection(_ item: SidebarItem?, force: Bool, releaseSnoozes: Bool = true) async {
+        switch item {
+        case .calendar?: await loadEvents(force: force)
+        case .contacts?: await loadContacts(force: force)
+        default: await loadMessages(reset: true, releaseSnoozes: releaseSnoozes)
+        }
+    }
+
+    private func clearOpenAndSearch() {
         openSummary = nil
+        openMessage = nil
         selectedMessageIDs = []
         searchText = ""
         endSearch()
         unreadOnly = false
-        Task {
-            if item == .calendar {
-                await loadEvents(force: false)
-            } else if item == .contacts {
-                await loadContacts(force: false)
-            } else {
-                if let f = currentFolder, let a = account { messages = listable(cache.summaries(folder: f, account: a.id)) }
-                await loadMessages(reset: true)
-            }
-        }
     }
 
     /// `releaseSnoozes: false` when the caller released due snoozes just before.
@@ -1061,16 +1041,15 @@ final class AppModel {
                 // changed (a hidden unread mail left, a moved-in unread mail arrived), and then the number showed 0.
                 await learnUnread(folder, force: true)
             }
-            totalMessages = max(0, r.total - hiddenLoaded)
             if reset {
                 messages = shown
                 dropVanished(loaded: r.messages, folder: folder)
-                totalMessages = max(0, r.total - hiddenLoaded)
             } else {
                 let known = Set(messages.map(\.id))
                 let knownIDs = Set(messages.compactMap(\.threadKey))
                 messages += shown.filter { !known.contains($0.id) && !($0.threadKey.map { knownIDs.contains($0) } ?? false) }
             }
+            totalMessages = max(0, r.total - hiddenLoaded) // after dropVanished, which counts down what it removes
             contacts.add(r.messages.flatMap(\.from))
             if reset { await loadCompanions(for: folder) }
             if reset, folder == "INBOX", let a = account { await MailNotifier.process(inbox: r.messages, account: a.id) }
@@ -1711,28 +1690,25 @@ final class AppModel {
     }
 
     func createFolder(_ name: String) async {
-        guard let mail, !name.isEmpty else { return }
-        do {
-            try await mail.createFolder(name)
-            try await reloadFolders()
-        } catch { report(error) }
+        guard !name.isEmpty else { return }
+        await folderChange { try await $0.createFolder(name) }
     }
 
     func deleteFolder(_ f: IMAPFolder) async {
-        guard let mail else { return }
-        do {
-            try await mail.deleteFolder(f)
-            try await reloadFolders()
-            if currentFolder == f.serverPath { select(.folder("INBOX")) }
-        } catch { report(error) }
+        if await folderChange({ try await $0.deleteFolder(f) }), currentFolder == f.serverPath { select(.folder("INBOX")) }
     }
 
     func renameFolder(_ f: IMAPFolder, to name: String) async {
-        guard let mail, !name.isEmpty else { return }
-        do {
-            try await mail.renameFolder(f, to: name)
-            try await reloadFolders()
-        } catch { report(error) }
+        guard !name.isEmpty else { return }
+        await folderChange { try await $0.renameFolder(f, to: name) }
+    }
+
+    /// A folder change on the server, then the new folder list; false (and reported) when either failed.
+    @discardableResult
+    private func folderChange(_ op: (MailService) async throws -> Void) async -> Bool {
+        guard let mail else { return false }
+        do { try await op(mail); try await reloadFolders() } catch { report(error); return false }
+        return true
     }
 
     /// Reloads the folder list from the server (see applyFolders).
@@ -1756,11 +1732,8 @@ final class AppModel {
     /// The Inbox's unread number as its list and the sidebar show it: the Dock, app and tab badge.
     var inboxUnread: Int { inboxFolder.map { shownCounts($0).unseen } ?? 0 }
 
-    private func updateBadge() {
-        setBadge(inboxUnread)
-    }
-
-    private func setBadge(_ unread: Int) {
+    private func updateBadge(_ unread: Int? = nil) {
+        let unread = unread ?? inboxUnread
         #if os(macOS)
         NSApp?.dockTile.badgeLabel = unread > 0 ? String(unread) : nil
         #else
@@ -1994,7 +1967,7 @@ final class AppModel {
             }
         }
         // Through the account of the From address: its SMTP server, its Sent, the draft removed from its Drafts.
-        guard let c = connection(for: draft) else { return fail(notConnected) }
+        guard let c = connection(account: draft.accountID) else { return fail(notConnected) }
         do {
             try await c.mail.send(msg, replacingDraft: draft.draftUID)
             if let original = draft.repliedTo { await markAnswered(original, sentThrough: c) }
@@ -2036,7 +2009,7 @@ final class AppModel {
 
     /// Discard in the writer: the draft's copies in Drafts go too (autosave may have stored some).
     func discardDraft(_ d: ComposeDraft) async {
-        guard let c = connection(for: d) else { return }
+        guard let c = connection(account: d.accountID) else { return }
         do {
             try await c.mail.deleteDraft(messageID: d.message(from: c.account.address).messageID, uid: d.draftUID)
         } catch {
@@ -2045,14 +2018,10 @@ final class AppModel {
         if c.temporary { await c.mail.disconnect() }
     }
 
-    /// The one connection a mail is sent, saved or discarded through: the shown account's own; for a mail from
-    /// another account's address a short-lived one to that account (`temporary`: disconnected after use), so it goes
-    /// out through that account's server and lands in its own Sent and Drafts. nil without the account or its password.
-    private func connection(for d: ComposeDraft) -> (mail: MailService, account: AccountSettings, temporary: Bool)? {
-        connection(account: d.accountID)
-    }
-
-    /// The connection to an account (nil = the shown one): see `connection(for:)`.
+    /// The one connection a mail is sent, saved or discarded through (`id`: its account; nil = the shown one): the
+    /// shown account's own; for a mail from another account's address a short-lived one to that account (`temporary`:
+    /// disconnected after use), so it goes out through that account's server and lands in its own Sent and Drafts.
+    /// nil without the account or its password.
     private func connection(account id: UUID?) -> (mail: MailService, account: AccountSettings, temporary: Bool)? {
         if id == nil || id == account?.id {
             guard let mail, let account else { return nil }
@@ -2079,7 +2048,7 @@ final class AppModel {
 
     /// Saves to Drafts: the draft with its new UID, nil when it could not be saved (empty, no connection, server error).
     private func storeDraft(_ draft: ComposeDraft) async -> ComposeDraft? {
-        guard !draft.isEmpty, let c = connection(for: draft) else { return nil }
+        guard !draft.isEmpty, let c = connection(account: draft.accountID) else { return nil }
         var d = draft
         var saved = true
         do {
@@ -2193,11 +2162,14 @@ final class AppModel {
 
     /// Answers an invitation: through the calendar of the event's account (an invitation in a mail: the shown one).
     func respond(to invite: CalendarEvent, status: ParticipationStatus) async {
-        guard let cal = accountCalendar(invite.accountID) else { return }
-        do {
-            try await cal.respond(to: invite, status: status)
-            loadedRange = nil
-        } catch { report(error) }
+        if await withCalendar(invite.accountID, { try await $0.respond(to: invite, status: status) }) { loadedRange = nil }
+    }
+
+    /// A change through the calendar of account `id` (`accountCalendar`); false when it has none or the change
+    /// failed (reported).
+    private func withCalendar(_ id: UUID?, _ op: (CalendarService) async throws -> Void) async -> Bool {
+        guard let cal = accountCalendar(id) else { return false }
+        do { try await op(cal); return true } catch { report(error); return false }
     }
 
     // MARK: Calendar
@@ -2243,9 +2215,7 @@ final class AppModel {
             for (id, service, reload) in jobs {
                 group.addTask { await AccountCalendarLoad.fetch(id, service, calendars: reload, from: from, to: to) }
             }
-            var all: [AccountCalendarLoad] = []
-            for await r in group { all.append(r) }
-            return all
+            return await group.reduce(into: [AccountCalendarLoad]()) { $0.append($1) }
         }
         guard generation == calendarGeneration else { return } // the shown account changed meanwhile
         var freshCalendars: [UUID: [CalDAVCalendar]] = [:]
@@ -2328,27 +2298,20 @@ final class AppModel {
 
     /// Saves an event in its account's calendar (invitations go out from that account).
     func save(event: CalendarEvent, notify: Bool) async -> Bool {
-        guard let cal = accountCalendar(event.accountID) else { return false }
-        do {
+        guard await withCalendar(event.accountID, { cal in
             let saved = try await cal.save(event, notify: notify)
             contacts.add(saved.attendees.map { EmailAddress(name: $0.name, address: $0.email) })
-            selectedEvent = nil
-            await loadEvents(force: true)
-            return true
-        } catch {
-            report(error)
-            return false
-        }
+        }) else { return false }
+        selectedEvent = nil
+        await loadEvents(force: true)
+        return true
     }
 
     func delete(event: CalendarEvent) async {
-        guard let cal = accountCalendar(event.accountID) else { return }
-        do {
-            try await cal.delete(event)
-            selectedEvent = nil
-            events.removeAll { $0.uid == event.uid && $0.accountID == event.accountID }
-            await loadEvents(force: true)
-        } catch { report(error) }
+        guard await withCalendar(event.accountID, { try await $0.delete(event) }) else { return }
+        selectedEvent = nil
+        events.removeAll { $0.uid == event.uid && $0.accountID == event.accountID }
+        await loadEvents(force: true)
     }
 
     // MARK: Follow-up tasks
@@ -2425,14 +2388,9 @@ final class AppModel {
     }
 
     func deleteTask(_ task: CalendarTask) async {
-        guard let cal = accountCalendar(task.accountID) else { return }
-        do {
-            try await cal.deleteTask(task)
-            tasks.removeAll { $0.id == task.id }
-            if selectedTask?.id == task.id { selectedTask = nil }
-        } catch {
-            report(error)
-        }
+        guard await withCalendar(task.accountID, { try await $0.deleteTask(task) }) else { return }
+        tasks.removeAll { $0.id == task.id }
+        if selectedTask?.id == task.id { selectedTask = nil }
     }
 
     /// Finds the mail a task follows up on, by its Message-ID in any folder. iOS shows it in the mail view
@@ -2493,9 +2451,7 @@ final class AppModel {
                     do { return (id, .success(try await service.contacts())) } catch { return (id, .failure(error)) }
                 }
             }
-            var all: [(UUID, Result<[Contact], Error>)] = []
-            for await r in group { all.append(r) }
-            return all
+            return await group.reduce(into: [(UUID, Result<[Contact], Error>)]()) { $0.append($1) }
         }
         guard generation == calendarGeneration else { return } // the shown account changed meanwhile
         var fresh: [UUID: [Contact]] = [:]
@@ -2621,10 +2577,6 @@ final class AppModel {
         #else
         UIPasteboard.general.string = s
         #endif
-    }
-
-    func handle(url: URL) {
-        if url.scheme?.lowercased() == "mailto" { compose(.mailto(url)) }
     }
 }
 
