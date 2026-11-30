@@ -127,9 +127,7 @@ final class HavenRun {
 /// the user inserts text, reviews events and confirms every write in a connected system.
 struct AskHavenBar: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     /// What Mailr knows where the bar sits (read when the prompt is sent).
     let context: () -> AssistantContext
     var quickActions: [QuickAction] = []
@@ -257,13 +255,7 @@ struct AskHavenBar: View {
         reviewing = event
     }
 
-    func open(_ m: MessageSummary) {
-        #if os(macOS)
-        openWindow(value: m)
-        #else
-        model.phonePath.append(m)
-        #endif
-    }
+    func open(_ m: MessageSummary) { model.openCited(m, openWindow) }
 }
 
 /// The card's content: answer, what Haven did, numbered sources, proposals (draft, event, action with confirm).
@@ -315,75 +307,70 @@ struct HavenResultBody: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder
     func proposalRow(_ p: AssistantProposal) -> some View {
-        switch p {
-        case .draft(let d):
-            VStack(alignment: .leading, spacing: 8) {
-                if let s = d.subject, !s.isEmpty { Text(s).font(Slyy.font(13, .semibold)) }
-                Text(d.body).font(Slyy.font(13)).foregroundStyle(model.replyColor).lineLimit(8).textSelection(.enabled)
-                HStack(spacing: 8) {
-                    ForEach(Array(draftButtons.enumerated()), id: \.offset) { i, b in
-                        if i == 0 {
-                            Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
-                        } else {
-                            Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyOutline)
+        Group {
+            switch p {
+            case .draft(let d):
+                VStack(alignment: .leading, spacing: 8) {
+                    if let s = d.subject, !s.isEmpty { Text(s).font(Slyy.font(13, .semibold)) }
+                    Text(d.body).font(Slyy.font(13)).foregroundStyle(model.replyColor).lineLimit(8).textSelection(.enabled)
+                    HStack(spacing: 8) {
+                        ForEach(Array(draftButtons.enumerated()), id: \.offset) { i, b in
+                            if i == 0 {
+                                Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
+                            } else {
+                                Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyOutline)
+                            }
+                        }
+                        Button("Discard") { run.dismiss(p) }.buttonStyle(.slyyOutline)
+                    }
+                }
+            case .event(let e):
+                HStack(spacing: 10) {
+                    Rectangle().fill(Slyy.accent).frame(width: 3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            if e.video { Image(systemName: SlyyIcon.video).font(.system(size: 10)) }
+                            Text(e.title).font(Slyy.font(13, .semibold)).lineLimit(1)
+                        }
+                        Text(Self.eventLine(e)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
+                    }
+                    Spacer()
+                    Button("Review event") { onReview(e); run.dismiss(p) }
+                        .buttonStyle(.slyyAccent(height: 28))
+                    Button { run.dismiss(p) } label: { Image(systemName: "xmark").font(.system(size: 10)) }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Slyy.muted)
+                        .accessibilityLabel("Discard")
+                }
+            case .action(let a):
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Text(a.title).font(Slyy.font(13, .semibold))
+                        MonoTag(text: a.source.uppercased(), background: Slyy.ink2)
+                    }
+                    Text(a.detail).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+                    if let r = run.actionResults[p.id] {
+                        Text(r).font(Slyy.font(12)).foregroundStyle(Slyy.ink2)
+                    } else if confirming == p.id {
+                        Text("Haven will write this to \(a.source). OK?").font(Slyy.font(12))
+                        HStack(spacing: 8) {
+                            Button("Do it") { confirming = nil; Task { await run.perform(a, id: p.id) } }
+                                .buttonStyle(.slyyPrimary(height: 28))
+                            Button("Cancel") { confirming = nil }.buttonStyle(.slyyOutline)
+                        }
+                    } else {
+                        HStack(spacing: 8) {
+                            Button("Review and create…") { confirming = p.id }.buttonStyle(.slyyOutline)
+                            Button("Discard") { run.dismiss(p) }.buttonStyle(.plain).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                         }
                     }
-                    Button("Discard") { run.dismiss(p) }.buttonStyle(.slyyOutline)
                 }
             }
-            .padding(10)
-            .background(Color.white)
-            .hairlineBorder()
-        case .event(let e):
-            HStack(spacing: 10) {
-                Rectangle().fill(Slyy.accent).frame(width: 3)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        if e.video { Image(systemName: SlyyIcon.video).font(.system(size: 10)) }
-                        Text(e.title).font(Slyy.font(13, .semibold)).lineLimit(1)
-                    }
-                    Text(Self.eventLine(e)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
-                }
-                Spacer()
-                Button("Review event") { onReview(e); run.dismiss(p) }
-                    .buttonStyle(.slyyAccent(height: 28))
-                Button { run.dismiss(p) } label: { Image(systemName: "xmark").font(.system(size: 10)) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.muted)
-                    .accessibilityLabel("Discard")
-            }
-            .padding(10)
-            .background(Color.white)
-            .hairlineBorder()
-        case .action(let a):
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Text(a.title).font(Slyy.font(13, .semibold))
-                    MonoTag(text: a.source.uppercased(), background: Slyy.ink2)
-                }
-                Text(a.detail).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
-                if let r = run.actionResults[p.id] {
-                    Text(r).font(Slyy.font(12)).foregroundStyle(Slyy.ink2)
-                } else if confirming == p.id {
-                    Text("Haven will write this to \(a.source). OK?").font(Slyy.font(12))
-                    HStack(spacing: 8) {
-                        Button("Do it") { confirming = nil; Task { await run.perform(a, id: p.id) } }
-                            .buttonStyle(.slyyPrimary(height: 28))
-                        Button("Cancel") { confirming = nil }.buttonStyle(.slyyOutline)
-                    }
-                } else {
-                    HStack(spacing: 8) {
-                        Button("Review and create…") { confirming = p.id }.buttonStyle(.slyyOutline)
-                        Button("Discard") { run.dismiss(p) }.buttonStyle(.plain).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                    }
-                }
-            }
-            .padding(10)
-            .background(Color.white)
-            .hairlineBorder()
         }
+        .padding(10)
+        .background(Color.white)
+        .hairlineBorder()
     }
 
     static func eventLine(_ e: EventProposal) -> String {
@@ -442,9 +429,7 @@ enum MarkdownNotesShared {
 /// "Ask Haven this question across your mail" (from the search field): the answer pane in place of the reader.
 struct HavenAnswerView: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     let question: String
     @State private var run = HavenRun()
     @State private var followUp = ""
@@ -517,18 +502,23 @@ struct HavenAnswerView: View {
         run.start(q, context: .mailbox(question: history + "\nNew question: " + q, me: model.account?.email ?? ""), model: model)
     }
 
-    func open(_ m: MessageSummary) {
-        #if os(macOS)
-        openWindow(value: m)
-        #else
-        model.phonePath.append(m)
-        #endif
-    }
+    func open(_ m: MessageSummary) { model.openCited(m, openWindow) }
 
     /// A reply to the newest cited mail, with Haven's answer as a starting point below the greeting.
     func followUpMail() async {
         guard let first = run.sources.map(\.mail).max(by: { $0.date < $1.date }), let p = await model.parsedMessage(first) else { return }
         model.compose(.reply(p), among: [first])
+    }
+}
+
+extension AppModel {
+    /// A mail Haven cites: its own window on the Mac, pushed in the Mail tab on the phone.
+    func openCited(_ m: MessageSummary, _ openWindow: OpenWindowAction) {
+        #if os(macOS)
+        openWindow(value: m)
+        #else
+        phonePath.append(m)
+        #endif
     }
 }
 

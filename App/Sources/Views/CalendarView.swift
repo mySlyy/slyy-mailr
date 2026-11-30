@@ -80,22 +80,9 @@ struct CalendarView: View {
                 .layoutPriority(1)
                 .padding(.leading, 8)
             Spacer(minLength: 8)
-            HStack(spacing: 0) {
-                ForEach(CalendarMode.available(compact: false)) { m in
-                    Button { model.calendarMode = m; Task { await model.loadEvents(force: false) } } label: {
-                        Text(m.title)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .font(Slyy.font(14, model.calendarMode == m ? .semibold : .regular))
-                            .foregroundStyle(model.calendarMode == m ? Color.white : Slyy.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 32)
-                            .background(model.calendarMode == m ? Slyy.ink : Color.white)
-                    }
-                    .buttonStyle(.plain)
-                }
+            modeSegments(CalendarMode.available(compact: false), selection: model.calendarMode, height: 32) { m in
+                model.calendarMode = m; Task { await model.loadEvents(force: false) }
             }
-            .hairlineBorder(Slyy.lineStrong)
             .help("Keys: D day · W week · M month · Y year")
             .background {
                 // d / w / m / y switch the view (no modifier; not while a text field has the keyboard). Year has no button.
@@ -109,6 +96,28 @@ struct CalendarView: View {
         .headerBar(iOSTop: 12, bottom: 12)
     }
 
+    /// The view switch: one segment per mode, the selected one black (phone: also announced as selected).
+    func modeSegments(_ modes: [CalendarMode], selection: CalendarMode, height: CGFloat, marksSelected: Bool = false,
+                      pick: @escaping (CalendarMode) -> Void) -> some View {
+        HStack(spacing: 0) {
+            ForEach(modes) { m in
+                Button { pick(m) } label: {
+                    Text(m.title)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .font(Slyy.font(14, selection == m ? .semibold : .regular))
+                        .foregroundStyle(selection == m ? Color.white : Slyy.ink)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: height)
+                        .background(selection == m ? Slyy.ink : Color.white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(marksSelected && selection == m ? .isSelected : [])
+            }
+        }
+        .hairlineBorder(Slyy.lineStrong)
+    }
+
     /// iPhone (M3): month title, new-event button, a strip of this week's days.
     var phoneHeader: some View {
         let week = model.range(for: model.calendarDate, mode: .week).0
@@ -117,23 +126,7 @@ struct CalendarView: View {
             HStack {
                 Text(model.calendarDate.formatted(.dateTime.month(.wide))).font(Slyy.font(20, .bold))
                 Spacer()
-                HStack(spacing: 0) {
-                    ForEach([CalendarMode.agenda, .day]) { m in
-                        Button { phoneMode = m } label: {
-                            Text(m.title)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .font(Slyy.font(14, phoneMode == m ? .semibold : .regular))
-                                .foregroundStyle(phoneMode == m ? Color.white : Slyy.ink)
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 44)
-                                .background(phoneMode == m ? Slyy.ink : Color.white)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(phoneMode == m ? .isSelected : [])
-                    }
-                }
-                .hairlineBorder(Slyy.lineStrong)
+                modeSegments([.agenda, .day], selection: phoneMode, height: 44, marksSelected: true) { phoneMode = $0 }
                 Button { model.newEvent(at: nil) } label: {
                     Image(systemName: "plus").foregroundStyle(.white).frame(width: 44, height: 44).background(Slyy.ink)
                 }
