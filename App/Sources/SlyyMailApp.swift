@@ -24,7 +24,7 @@ struct SlyyMailApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .onOpenURL { model.handle(url: $0) }
+                .onOpenURL { url in if url.scheme?.lowercased() == "mailto" { model.compose(.mailto(url)) } }
                 #if os(iOS)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { BackgroundRefresh.schedule() }

@@ -7,10 +7,10 @@ import SlyyMailKit
 struct DraftJournal {
     let directory: URL
 
-    static let standard: DraftJournal = {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        return DraftJournal(directory: base.appendingPathComponent("Slyy Mailr", isDirectory: true).appendingPathComponent("Unsent", isDirectory: true))
-    }()
+    /// Mailr's folder in Application Support (also the address suggestions, `ContactsStore`).
+    static let appFolder = (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
+        .appendingPathComponent("Slyy Mailr", isDirectory: true)
+    static let standard = DraftJournal(directory: appFolder.appendingPathComponent("Unsent", isDirectory: true))
 
     func url(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).json") }
 
