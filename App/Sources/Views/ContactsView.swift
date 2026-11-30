@@ -290,11 +290,7 @@ struct ContactDetailView: View {
                 }
                 if !contact.note.isEmpty {
                     section("Note") {
-                        Text(contact.note)
-                            .font(Slyy.font(13))
-                            .foregroundStyle(Slyy.ink2)
-                            .lineSpacing(3)
-                            .textSelection(.enabled)
+                        NotesText(text: contact.note)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

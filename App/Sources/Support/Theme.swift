@@ -364,3 +364,31 @@ func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, 
         .keyboardShortcut(shortcut)
         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
 }
+
+// MARK: Shared view pieces (CRIE check 3)
+
+extension Text {
+    /// A small muted hint under a field or a form: 12 pt, muted.
+    func hint() -> some View {
+        font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+    }
+}
+
+extension View {
+    /// A control (picker, date) in a square box with a strong hairline, its own label hidden.
+    func boxedControl() -> some View {
+        labelsHidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(4)
+            .hairlineBorder(Slyy.lineStrong)
+    }
+}
+
+/// Notes of an event, a task or a contact: 13 pt, a little line spacing, selectable.
+struct NotesText: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).lineSpacing(3).textSelection(.enabled)
+    }
+}

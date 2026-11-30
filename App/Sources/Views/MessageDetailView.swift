@@ -203,7 +203,7 @@ struct InviteCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if phone {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(EventFormat.short(invite).uppercased())
+                    Text(EventFormat.line(invite, weekday: .abbreviated).uppercased())
                         .font(Slyy.font(11, .semibold))
                         .tracking(0.66)
                         .foregroundStyle(Slyy.accent)
@@ -222,7 +222,7 @@ struct InviteCard: View {
                     dateBadge
                     VStack(alignment: .leading, spacing: 2) {
                         Text(invite.summary).font(Slyy.font(16, .semibold))
-                        Text(EventFormat.medium(invite) + (invite.recurrence.map { " · " + RepeatOption($0.frequency).label.lowercased() } ?? ""))
+                        Text(EventFormat.line(invite) + (invite.recurrence.map { " · " + RepeatOption($0.frequency).label.lowercased() } ?? ""))
                             .foregroundStyle(Slyy.ink2)
                         Text(subtitle).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                     }
@@ -268,17 +268,11 @@ struct InviteCard: View {
         switch method {
         case "REQUEST":
             if phone {
-                HStack(spacing: 0) {
-                    rsvp("Accept", .accepted)
-                    rsvp("Maybe", .tentative)
-                    rsvp("Decline", .declined)
-                }
-                .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+                HStack(spacing: 0) { rsvpButtons }
+                    .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
             } else {
                 HStack(spacing: 8) {
-                    rsvp("Accept", .accepted)
-                    rsvp("Maybe", .tentative)
-                    rsvp("Decline", .declined)
+                    rsvpButtons
                     Spacer()
                     Text(statusText).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
                 }
@@ -288,18 +282,10 @@ struct InviteCard: View {
                 .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
             }
         case "CANCEL":
-            Text("This event was cancelled and removed from your calendar.")
-                .font(Slyy.font(13))
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Slyy.sidebar)
+            footerNote(Text("This event was cancelled and removed from your calendar."))
         case "REPLY":
             if let a = invite.attendees.first {
-                Text("\(a.name.isEmpty ? a.email : a.name): \(EventFormat.status(a.status)) · applied to your calendar")
-                    .font(Slyy.font(13))
-                    .padding(.horizontal, 16).padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Slyy.sidebar)
+                footerNote(Text("\(a.name.isEmpty ? a.email : a.name): \(EventFormat.status(a.status)) · applied to your calendar"))
             }
         default:
             EmptyView()
@@ -317,6 +303,17 @@ struct InviteCard: View {
         case .declined?: return String(localized: "Declined · reply sent")
         default: return String(localized: "No answer yet")
         }
+    }
+
+    var rsvpButtons: some View {
+        ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) }
+    }
+
+    func footerNote(_ text: Text) -> some View {
+        text.font(Slyy.font(13))
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Slyy.sidebar)
     }
 
     func rsvp(_ title: LocalizedStringKey, _ status: ParticipationStatus) -> some View {
@@ -361,31 +358,15 @@ struct AttachmentFile: Transferable {
 }
 
 enum EventFormat {
-    /// "Friday 27 Nov · 10:00 – 10:30"
-    static func medium(_ e: CalendarEvent) -> String {
-        let day = e.start.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+    /// "Friday 27 Nov · 10:00 – 10:30"; with `weekday: .abbreviated` "Fri 27 Nov · 10:00 – 10:30".
+    static func line(_ e: CalendarEvent, weekday: Date.FormatStyle.Symbol.Weekday = .wide) -> String {
+        let day = e.start.formatted(.dateTime.weekday(weekday).day().month(.abbreviated))
         if e.isAllDay { return day }
         return "\(day) · \(e.start.formatted(date: .omitted, time: .shortened)) – \(e.end.formatted(date: .omitted, time: .shortened))"
     }
 
-    /// "Fri 27 Nov · 10:00 – 10:30"
-    static func short(_ e: CalendarEvent) -> String {
-        let day = e.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        if e.isAllDay { return day }
-        return "\(day) · \(e.start.formatted(date: .omitted, time: .shortened)) – \(e.end.formatted(date: .omitted, time: .shortened))"
-    }
-
-    static func when(_ e: CalendarEvent) -> String {
-        if e.isAllDay {
-            let last = e.end.addingTimeInterval(-1)
-            if Calendar.current.isDate(e.start, inSameDayAs: last) { return e.start.formatted(date: .complete, time: .omitted) }
-            return "\(e.start.formatted(date: .abbreviated, time: .omitted)) – \(last.formatted(date: .abbreviated, time: .omitted))"
-        }
-        if Calendar.current.isDate(e.start, inSameDayAs: e.end) {
-            return "\(e.start.formatted(date: .complete, time: .shortened)) – \(e.end.formatted(date: .omitted, time: .shortened))"
-        }
-        return "\(e.start.formatted(date: .abbreviated, time: .shortened)) – \(e.end.formatted(date: .abbreviated, time: .shortened))"
-    }
+    /// The answers to an invitation, in their order on the buttons.
+    static var answers: [(LocalizedStringKey, ParticipationStatus)] { [("Accept", .accepted), ("Maybe", .tentative), ("Decline", .declined)] }
 
     static func status(_ s: ParticipationStatus) -> String {
         switch s {
@@ -569,8 +550,7 @@ struct MessageHeaderRow: View {
                             .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
                         Spacer(minLength: 8)
                         if summary.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
-                        Text(summary.date.formatted(date: .abbreviated, time: .shortened))
-                            .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                        Text(summary.date.formatted(date: .abbreviated, time: .shortened)).hint()
                     }
                     .padding(.horizontal, foldable ? 4 : 0)
                     .padding(.vertical, foldable ? 10 : 0)

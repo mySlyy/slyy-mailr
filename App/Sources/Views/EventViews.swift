@@ -26,7 +26,7 @@ struct EventDetailView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Close")
                 }
-                Text(EventFormat.medium(event) + (event.isRecurring ? "\n" + repeatText : ""))
+                Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : ""))
                     .foregroundStyle(Slyy.ink2)
                 if let tag = model.accountTag(event.accountID) {
                     AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
@@ -61,11 +61,7 @@ struct EventDetailView: View {
                     }
                 }
                 if !isMine, myStatus != nil {
-                    HStack(spacing: 6) {
-                        rsvp("Accept", .accepted)
-                        rsvp("Maybe", .tentative)
-                        rsvp("Decline", .declined)
-                    }
+                    HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
                 }
                 if let m = event.alarmMinutes {
                     VStack(alignment: .leading, spacing: 4) {
@@ -74,13 +70,7 @@ struct EventDetailView: View {
                             .font(Slyy.font(13))
                     }
                 }
-                if !event.notes.isEmpty {
-                    Text(event.notes)
-                        .font(Slyy.font(13))
-                        .foregroundStyle(Slyy.ink2)
-                        .lineSpacing(3)
-                        .textSelection(.enabled)
-                }
+                if !event.notes.isEmpty { NotesText(text: event.notes) }
                 Button(event.isRecurring ? "Delete series…" : "Delete…", role: .destructive) { confirmDelete = true }
                     .buttonStyle(.plain)
                     .foregroundStyle(Slyy.danger)
@@ -238,7 +228,7 @@ struct EventEditorView: View {
                         }
                     }
                     if event.isRecurring && event.recurrenceID != nil {
-                        Text("Changes apply to all events in the series.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                        Text("Changes apply to all events in the series.").hint()
                     }
 
                     videoSection
@@ -301,22 +291,13 @@ struct EventEditorView: View {
     }
 
     func labeled<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        settingsField(title, color: Slyy.ink2, content: content)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A labelled control (picker, date) in a square box, its own label hidden.
     func fieldRow<Content: View>(_ title: LocalizedStringKey, @ViewBuilder control: () -> Content) -> some View {
-        labeled(title) {
-            control()
-                .labelsHidden()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(4)
-                .hairlineBorder(Slyy.lineStrong)
-        }
+        labeled(title) { control().boxedControl() }
     }
 
     var dateTimeSection: some View {
@@ -341,7 +322,7 @@ struct EventEditorView: View {
             HStack {
                 Toggle("All day", isOn: $event.isAllDay).toggleStyle(SlyyCheckboxStyle())
                 Spacer()
-                Text(event.isAllDay ? "" : (event.timeZoneID ?? TimeZone.current.identifier)).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text(event.isAllDay ? "" : (event.timeZoneID ?? TimeZone.current.identifier)).hint()
             }
         }
     }
@@ -353,7 +334,7 @@ struct EventEditorView: View {
                     Image(systemName: SlyyIcon.video).foregroundStyle(Slyy.accent)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Video call").font(Slyy.font(14, .semibold))
-                        Text("On for meetings with people; a new private room each time").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                        Text("On for meetings with people; a new private room each time").hint()
                     }
                 }
             }
@@ -368,8 +349,7 @@ struct EventEditorView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(Slyy.panel)
-                Text("Goes into location, description and the Outlook \"Join\" field, so every guest sees it.")
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text("Goes into location, description and the Outlook \"Join\" field, so every guest sees it.").hint()
             }
         }
         .padding(14)
@@ -385,11 +365,7 @@ struct EventEditorView: View {
                     .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, addPerson) { commitTyping() } }
                     .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: typing, pick: addPerson)
                     .onChange(of: typing) { _, t in if t.hasSuffix(",") || t.hasSuffix(" ") && t.contains("@") { commitTyping() } }
-                    #if os(iOS)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    #endif
+                    .serverField(email: true, onMac: false)
                     .frame(minWidth: 140)
             }
             .padding(6)

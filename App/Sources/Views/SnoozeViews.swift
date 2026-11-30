@@ -126,15 +126,15 @@ struct SnoozePicker: View {
     var best: DateMention? { suggestion ?? found }
 
     var body: some View {
-        Group {
-            #if os(macOS)
-            content.frame(width: 340) // popovers and sheets size to their content
-            #else
-            ScrollView { content }
-                .frame(maxWidth: 420)
-            #endif
+        ReminderSheet(title: "Snooze & remind", subtitle: "The mail is hidden until then and comes back unread, with a reminder.",
+                      primary: "Snooze", onCancel: onDone, onPrimary: snooze) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { choices }
+                VStack(alignment: .leading, spacing: 6) { choices }
+            }
+            ReminderDatePicker(when: $when, touched: $touched, from: Date(), iOSLabel: "Remind me")
+            Text("Snoozes are kept on this device.").hint()
         }
-        .background(Color.white)
         .task {
             guard suggestion == nil, let first = messages.max(by: { $0.date < $1.date }) else { return }
             if let m = await model.dateSuggestion(for: first) {
@@ -144,58 +144,11 @@ struct SnoozePicker: View {
         }
     }
 
-    var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Snooze & remind").font(Slyy.font(17, .semibold))
-                Text("The mail is hidden until then and comes back unread, with a reminder.")
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { choices }
-                VStack(alignment: .leading, spacing: 6) { choices }
-            }
-            picker
-            Text("Snoozes are kept on this device.")
-                .font(Slyy.font(12))
-                .foregroundStyle(Slyy.muted)
-            HStack(spacing: 8) {
-                Spacer()
-                Button("Cancel") { onDone() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
-                Button("Snooze") {
-                    let list = messages
-                    let until = max(when, Date().addingTimeInterval(60))
-                    onDone()
-                    Task { await model.snooze(list, until: until) }
-                }
-                .buttonStyle(.slyyPrimary(height: 34))
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(18)
-    }
-
-    @ViewBuilder
-    var picker: some View {
-        let binding = Binding(get: { when }, set: { when = $0; touched = true })
-        #if os(macOS)
-        VStack(alignment: .leading, spacing: 8) {
-            DatePicker("Date", selection: binding, in: Date()..., displayedComponents: [.date])
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-            DatePicker("Time", selection: binding, displayedComponents: [.hourAndMinute])
-                .datePickerStyle(.stepperField)
-                .font(Slyy.font(13))
-        }
-        #else
-        DatePicker("Remind me", selection: binding, in: Date()..., displayedComponents: [.date, .hourAndMinute])
-            .datePickerStyle(.graphical)
-            .font(Slyy.font(14))
-        #endif
+    func snooze() {
+        let list = messages
+        let until = max(when, Date().addingTimeInterval(60))
+        onDone()
+        Task { await model.snooze(list, until: until) }
     }
 
     @ViewBuilder
@@ -214,5 +167,93 @@ struct SnoozePicker: View {
             touched = true
         }
         .buttonStyle(SlyyOutlineButtonStyle(height: 28, selected: abs(when.timeIntervalSince(date)) < 30))
+    }
+}
+
+/// The shell of a reminder picker (Snooze, Follow up; also fits a "Send later" picker): title and hint, the form,
+/// Cancel and the primary button. A fixed width on the Mac (popovers and sheets size to their content), scrolling on iPhone.
+struct ReminderSheet<Content: View>: View {
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+    var width: CGFloat = 340
+    let primary: LocalizedStringKey
+    var disabled = false
+    let onCancel: () -> Void
+    let onPrimary: () -> Void
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Group {
+            #if os(macOS)
+            form.frame(width: width)
+            #else
+            ScrollView { form }
+                .frame(maxWidth: 420)
+            #endif
+        }
+        .background(Color.white)
+    }
+
+    var form: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(Slyy.font(17, .semibold))
+                Text(subtitle)
+                    .font(Slyy.font(13))
+                    .foregroundStyle(Slyy.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            content()
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .buttonStyle(.slyyOutline)
+                    .keyboardShortcut(.cancelAction)
+                Button(primary, action: onPrimary)
+                    .buttonStyle(.slyyPrimary(height: 34))
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(disabled)
+            }
+        }
+        .padding(18)
+    }
+}
+
+/// When a reminder is due: Mac a month calendar and time stepper (no time when `allDay`), iPhone one graphical picker.
+/// Picking sets `touched` (a suggestion found later then leaves it alone); days before `from` cannot be picked.
+struct ReminderDatePicker: View {
+    @Binding var when: Date
+    @Binding var touched: Bool
+    var allDay = false
+    var from: Date?
+    let iOSLabel: LocalizedStringKey
+
+    var body: some View {
+        let binding = Binding(get: { when }, set: { when = $0; touched = true })
+        #if os(macOS)
+        VStack(alignment: .leading, spacing: 8) {
+            picker("Date", binding, [.date])
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+            if !allDay {
+                DatePicker("Time", selection: binding, displayedComponents: [.hourAndMinute])
+                    .datePickerStyle(.stepperField)
+                    .font(Slyy.font(13))
+            }
+        }
+        #else
+        picker(iOSLabel, binding, allDay ? .date : [.date, .hourAndMinute])
+            .datePickerStyle(.graphical)
+            .font(Slyy.font(14))
+        #endif
+    }
+
+    @ViewBuilder
+    func picker(_ label: LocalizedStringKey, _ selection: Binding<Date>, _ components: DatePickerComponents) -> some View {
+        if let from {
+            DatePicker(label, selection: selection, in: from..., displayedComponents: components)
+        } else {
+            DatePicker(label, selection: selection, displayedComponents: components)
+        }
     }
 }

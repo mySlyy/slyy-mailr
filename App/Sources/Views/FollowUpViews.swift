@@ -44,33 +44,9 @@ struct FollowUpPicker: View {
     var best: DateMention? { request.suggestion ?? found }
 
     var body: some View {
-        Group {
-            #if os(macOS)
-            content.frame(width: 360)
-            #else
-            ScrollView { content }
-                .frame(maxWidth: 420)
-            #endif
-        }
-        .background(Color.white)
-        .task {
-            guard request.suggestion == nil, let m = await model.dateSuggestion(for: request.summary) else { return }
-            found = m
-            if !touched { when = SnoozeFormat.defaultTime(m) }
-        }
-    }
-
-    var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Follow up").font(Slyy.font(17, .semibold))
-                Text("A task in your calendar on that day, linked to this mail.")
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        ReminderSheet(title: "Follow up", subtitle: "A task in your calendar on that day, linked to this mail.", width: 360,
+                      primary: "Add follow-up", disabled: saving, onCancel: onDone, onPrimary: { Task { await save() } }) {
             TextField("Title", text: $title)
-                .textFieldStyle(SlyyFieldStyle(padding: 8))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 6) { choices }
                 VStack(alignment: .leading, spacing: 6) { choices }
@@ -78,22 +54,16 @@ struct FollowUpPicker: View {
             Toggle("All day", isOn: $allDay)
                 .toggleStyle(SlyyCheckboxStyle())
                 .font(Slyy.font(13))
-            picker
+            ReminderDatePicker(when: $when, touched: $touched, allDay: allDay, iOSLabel: "Due")
             TextField("Note (optional)", text: $note, axis: .vertical)
                 .lineLimit(2...5)
-                .textFieldStyle(SlyyFieldStyle(padding: 8))
-            HStack(spacing: 8) {
-                Spacer()
-                Button("Cancel") { onDone() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
-                Button("Add follow-up") { Task { await save() } }
-                    .buttonStyle(.slyyPrimary(height: 34))
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(saving)
-            }
         }
-        .padding(18)
+        .textFieldStyle(SlyyFieldStyle(padding: 8))
+        .task {
+            guard request.suggestion == nil, let m = await model.dateSuggestion(for: request.summary) else { return }
+            found = m
+            if !touched { when = SnoozeFormat.defaultTime(m) }
+        }
     }
 
     func save() async {
@@ -101,28 +71,6 @@ struct FollowUpPicker: View {
         let ok = await model.addFollowUp(for: request.summary, parsed: request.parsed, title: title, due: when, allDay: allDay, note: note)
         saving = false
         if ok { onDone() }
-    }
-
-    @ViewBuilder
-    var picker: some View {
-        let binding = Binding(get: { when }, set: { when = $0; touched = true })
-        #if os(macOS)
-        VStack(alignment: .leading, spacing: 8) {
-            DatePicker("Date", selection: binding, displayedComponents: [.date])
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-            if !allDay {
-                DatePicker("Time", selection: binding, displayedComponents: [.hourAndMinute])
-                    .datePickerStyle(.stepperField)
-                    .font(Slyy.font(13))
-            }
-        }
-        #else
-        let components: DatePickerComponents = allDay ? .date : [.date, .hourAndMinute]
-        DatePicker("Due", selection: binding, displayedComponents: components)
-            .datePickerStyle(.graphical)
-            .font(Slyy.font(14))
-        #endif
     }
 
     @ViewBuilder
@@ -295,13 +243,7 @@ struct TaskDetailView: View {
                 if let tag = model.accountTag(task.accountID) {
                     AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
                 }
-                if !task.notes.isEmpty {
-                    Text(task.notes)
-                        .font(Slyy.font(13))
-                        .foregroundStyle(Slyy.ink2)
-                        .lineSpacing(3)
-                        .textSelection(.enabled)
-                }
+                if !task.notes.isEmpty { NotesText(text: task.notes) }
                 if let line = task.mailLine {
                     VStack(alignment: .leading, spacing: 6) {
                         SectionLabel("Mail")
