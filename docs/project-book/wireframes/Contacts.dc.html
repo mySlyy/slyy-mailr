@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: contacts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+
+  <nav aria-label="Folders" style="flex: 1 1 210px; max-width: 232px; min-width: 0; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 14px; background: #f9f9f7; border-right: 1px solid #e2e2e2;">
+    <span style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; letter-spacing: -0.025em; padding: 0 6px;"><span style="width: 14px; height: 14px; border-radius: 50%; background: #2b3bff; display: inline-block;"></span>slyy <span style="font-weight: 500; color: #5c5c5c;">mailr</span></span>
+    <a href="Compose.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; background: #0a0a0a; color: #ffffff; text-decoration: none; font-weight: 600;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>New message</a>
+    <a href="VideoCall.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; border: 1px solid #a3a3a3; color: #0a0a0a; text-decoration: none; font-weight: 600;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg>Meet now</a>
+    <div style="display: flex; flex-direction: column; gap: 1px;">
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 4px 8px;">Mail</div>
+      <a href="Main.dc.html" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none;">Inbox<span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">12</span></a>
+      <a href="#" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none;">Drafts<span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #5c5c5c;">2</span></a>
+      <a href="#" style="padding: 7px 8px; color: #0a0a0a; text-decoration: none;">Sent</a>
+      <a href="#" style="padding: 7px 8px; color: #0a0a0a; text-decoration: none;">Archive</a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px;">
+      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 4px 8px;">Calendar</div>
+      <a href="Calendar.dc.html" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none;">Calendar<span style="font-size: 12px; color: #5c5c5c;">Next 14:00</span></a>
+      <span aria-current="page" style="padding: 7px 8px; display: flex; justify-content: space-between; background: #e2e2e2; font-weight: 600;">Contacts<span style="font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 400; color: #5c5c5c;">148</span></span>
+    </div>
+  </nav>
+
+  <section aria-label="Contacts" style="flex: 1 1 320px; max-width: 370px; min-width: 0; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column;">
+    <div style="padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #e2e2e2;">
+      <div style="display: flex; align-items: baseline; gap: 8px;">
+        <h1 style="margin: 0; font-size: 20px; font-weight: 600; flex: 1;">Contacts</h1>
+        <button type="button" title="Load the contacts from the server again" style="align-self: center; height: 24px; padding: 0 8px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">↻ Reload</button>
+        <span style="font-size: 12px; color: #5c5c5c;">{{ countText }}</span>
+      </div>
+      <div role="group" aria-label="Account" style="display: flex; border: 1px solid #a3a3a3;">
+        <button type="button" onClick="{{ showAll }}" style="{{ segAll }}">All</button>
+        <button type="button" onClick="{{ showSlyy }}" style="{{ segSlyy }}">Slyy</button>
+        <button type="button" onClick="{{ showPrivat }}" style="{{ segPrivat }}">Privat</button>
+      </div>
+      <label for="csearch" style="position: absolute; left: -9999px;">Search contacts</label>
+      <input id="csearch" placeholder="Search name, company, email, phone" style="border: 1px solid #a3a3a3; padding: 8px; font-size: 14px;">
+    </div>
+    <sc-if value="{{ slyyRows }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; background: #e6e8ff;">
+        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Heiko Meier</strong><span style="font-size: 12px; color: #3d3d3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Slyy GmbH · heiko@slyy.ai</span></span>
+        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
+        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">JS</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Jürgen Schott</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Schott Haustechnik · j.schott@schott-haustechnik.de</span></span>
+        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{ privatRows }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
+        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">LW</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Lena Weber</strong><span style="font-size: 12px; color: #5c5c5c;">lena.weber@posteo.de</span></span>
+        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1f9d55;"></span>Privat</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{ slyyRows }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
+        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BL</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Brandt Logistik</strong><span style="font-size: 12px; color: #5c5c5c;">dispo@brandt-logistik.de</span></span>
+        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
+        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BK</span>
+        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Bob Krause</strong><span style="font-size: 12px; color: #5c5c5c;">Slyy GmbH · bob@slyy.ai</span></span>
+        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
+      </div>
+    </sc-if>
+  </section>
+
+  <main style="flex: 999 1 440px; min-width: 0; box-sizing: border-box; padding: 40px 24px 24px; display: flex; flex-direction: column; gap: 18px; max-width: 690px;">
+    <div style="display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #e2e2e2;">
+      <span aria-hidden="true" style="width: 52px; height: 52px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 20px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span>
+      <span style="display: flex; flex-direction: column; gap: 3px;"><strong style="font-size: 24px; font-weight: 600;">Heiko Meier</strong><span style="color: #3d3d3d;">Vertrieb · Slyy GmbH</span><span style="font-size: 13px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Account: Slyy</span></span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <a href="Compose.dc.html" style="height: 36px; padding: 0 14px; background: #0a0a0a; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">✉ Write mail</a>
+      <a href="VideoCall.dc.html" title="Start a video call and send the link to this contact" style="height: 36px; padding: 0 12px; border: 1px solid #a3a3a3; color: #0a0a0a; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg>Video call</a>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #e2e2e2;">
+      <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Email</span>
+      <span style="display: flex; gap: 10px; align-items: baseline;"><span style="width: 64px; font-size: 12px; color: #5c5c5c;">Work</span><span style="flex: 1;">heiko@slyy.ai</span><a href="Compose.dc.html" style="font-size: 13px; text-decoration: none;">Write mail</a></span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #e2e2e2;">
+      <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Phone</span>
+      <span style="display: flex; gap: 10px; align-items: baseline;"><span style="width: 64px; font-size: 12px; color: #5c5c5c;">Mobile</span><span style="flex: 1; font-family: 'Martian Mono', monospace; font-size: 13px;">+49 171 4471203</span><button type="button" onClick="{{ copy }}" title="Copy the number" style="border: none; background: none; padding: 0; font: inherit; font-size: 13px; color: #2b3bff; cursor: pointer;">{{ copyLabel }}</button></span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 4px;">
+      <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding-bottom: 4px;">Correspondence in Slyy</span>
+      <a href="Main.dc.html" title="Double-click to open" style="display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; margin-top: 6px; flex: none;"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><strong>Heiko Meier</strong><span style="font-size: 12px; color: #5c5c5c;">09:41</span></span><span style="display: flex; gap: 6px; align-items: center;"><span style="font-family: 'Martian Mono', monospace; font-size: 10px; background: #2b3bff; color: #fff; padding: 1px 5px;">INVITE</span><strong>Invitation: ERP Wochenfazit</strong></span></span></a>
+      <a href="#" title="Double-click to open" style="display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; flex: none;"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; align-items: baseline; gap: 6px;"><span>Heiko Meier, Me</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #3d3d3d; border: 1px solid #a3a3a3; padding: 0 5px;">4</span><span style="flex: 1;"></span><span style="font-size: 12px; color: #5c5c5c;">12.11.</span></span><span style="color: #3d3d3d;">Montagepreise 2027</span><span style="font-size: 13px; color: #5c5c5c;">4 messages</span></span></a>
+      <span style="font-size: 12px; color: #5c5c5c; padding-top: 4px;">All folders but Trash, Junk and Drafts, in the shown account. Double-click opens the conversation in its own window.</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { account: 'all', copied: false }; }
+  renderVals() {
+    const a = this.state.account;
+    const seg = (on) => 'flex: 1; height: 26px; border: none; font-size: 13px; cursor: pointer; ' + (on ? 'background: #0a0a0a; color: #ffffff; font-weight: 600;' : 'background: #ffffff; color: #0a0a0a;');
+    return {
+      // Several accounts: All · Slyy · Privat (a menu with more than three accounts).
+      showAll: () => this.setState({ account: 'all' }),
+      showSlyy: () => this.setState({ account: 'slyy' }),
+      showPrivat: () => this.setState({ account: 'privat' }),
+      segAll: seg(a === 'all'), segSlyy: seg(a === 'slyy'), segPrivat: seg(a === 'privat'),
+      slyyRows: a !== 'privat',
+      privatRows: a !== 'slyy',
+      countText: { all: '148 contacts', slyy: '131 contacts', privat: '17 contacts' }[a],
+      copy: () => this.setState({ copied: true }),
+      copyLabel: this.state.copied ? '✓ Copied' : 'Copy'
+    };
+  }
+}
+</script>
+</body>
+</html>

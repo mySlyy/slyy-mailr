@@ -16,46 +16,69 @@ button{font-family:inherit}
 </style>
 </helmet>
 <div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 15px; overflow: hidden;">
-  <header style="display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 8px;">
-    <span style="font-weight: 700; font-size: 20px; letter-spacing: -0.02em;">November</span>
+  <header style="display: flex; align-items: center; gap: 8px; padding: 18px 18px 8px;">
+    <span style="flex: 1; font-weight: 700; font-size: 20px; letter-spacing: -0.02em;">December</span>
+    <span role="group" aria-label="View" style="display: inline-flex; border: 1px solid #a3a3a3;"><button type="button" onClick="{{ showList }}" aria-pressed="{{ isList }}" style="{{ segList }}">List</button><button type="button" onClick="{{ showDay }}" aria-pressed="{{ isDay }}" style="{{ segDay }}">Day</button></span>
     <a href="#" aria-label="New event" style="width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: #0a0a0a; color: #ffffff;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></a>
   </header>
 
-  <div role="group" aria-label="Choose day" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 10px 10px; border-bottom: 1px solid #e2e2e2; text-align: center; font-size: 12px; color: #5c5c5c;">
-    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Mo<span style="font-size: 16px; color: #0a0a0a;">23</span></button>
-    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Tu<span style="font-size: 16px; color: #0a0a0a;">24</span></button>
-    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">We<span style="font-size: 16px; color: #0a0a0a;">25</span></button>
-    <button type="button" aria-pressed="true" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #2b3bff; font-weight: 600;">Th<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: #2b3bff; color: #ffffff; border-radius: 50%;">26</span></button>
-    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Fr<span style="font-size: 16px; color: #0a0a0a;">27</span></button>
-    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Sa<span style="font-size: 16px; color: #5c5c5c;">28</span></button>
-    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Su<span style="font-size: 16px; color: #5c5c5c;">29</span></button>
+  <div role="group" aria-label="Choose day" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 10px 6px; border-bottom: 1px solid #e2e2e2; text-align: center; font-size: 12px;">
+    <button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Mon<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #0a0a0a;">30</span></button><button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #2b3bff;">Tue<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: #2b3bff; color: #ffffff; border-radius: 50%; font-weight: 600;">1</span></button><button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Wed<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #0a0a0a;">2</span></button><button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Thu<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #0a0a0a;">3</span></button><button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Fri<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #0a0a0a;">4</span></button><button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Sat<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #0a0a0a;">5</span></button><button type="button" style="border: none; background: none; padding: 6px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; color: #5c5c5c;">Sun<span style="font-size: 16px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #0a0a0a;">6</span></button>
   </div>
 
+  <sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column;">
+      <div style="display: flex; gap: 8px; padding: 8px 18px; background: #f4f4f2; border-bottom: 1px solid #e2e2e2; font-size: 13px;"><strong style="color: #2b3bff;">Today</strong><span style="color: #5c5c5c;">1 December</span></div>
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #e2e2e2;"><span style="width: 58px; flex: none; text-align: right; font-family: 'Martian Mono', monospace; font-size: 11px; color: rgba(180,35,24,0.8);">overdue</span><span style="color: #3d3d3d;">○</span><span style="flex: 1; display: flex; flex-direction: column; gap: 3px;"><span style="color: #3d3d3d;">Rechnung Brandt prüfen</span><span style="font-size: 13px; color: #5c5c5c;">From Brandt Logistik: Rechnung 2026-1184</span></span></div>
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #e2e2e2;"><span style="width: 58px; flex: none; text-align: right; font-family: 'Martian Mono', monospace; font-size: 11px; display: flex; flex-direction: column; gap: 2px;">14:00<span style="color: #5c5c5c;">16:00</span></span><span style="width: 3px; align-self: stretch; background: #2b3bff;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;"><strong>Kundentermin Schott</strong><span style="font-size: 13px; color: #5c5c5c;">Bayreuth</span><span style="font-size: 12px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></span><a href="MobileReminder.dc.html" style="height: 32px; padding: 0 12px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600; font-size: 14px;">Join</a></div>
+      <div style="display: flex; gap: 8px; padding: 8px 18px; background: #f4f4f2; border-bottom: 1px solid #e2e2e2; font-size: 13px;"><strong style="color: #0a0a0a;">Wednesday</strong><span style="color: #5c5c5c;">2 December</span></div>
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #e2e2e2;"><span style="width: 58px; flex: none; text-align: right; font-family: 'Martian Mono', monospace; font-size: 11px; display: flex; flex-direction: column; gap: 2px;">10:00<span style="color: #5c5c5c;">11:30</span></span><span style="width: 3px; align-self: stretch; background: #d9730d;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;"><strong>Lager-Inventur</strong><span style="font-size: 12px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></span></div>
+      <div style="display: flex; gap: 8px; padding: 8px 18px; background: #f4f4f2; border-bottom: 1px solid #e2e2e2; font-size: 13px;"><strong style="color: #0a0a0a;">Friday</strong><span style="color: #5c5c5c;">4 December</span></div>
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #e2e2e2;"><span style="width: 58px; flex: none; text-align: right; font-family: 'Martian Mono', monospace; font-size: 11px; display: flex; flex-direction: column; gap: 2px;">10:00<span style="color: #5c5c5c;">10:30</span></span><span style="width: 3px; align-self: stretch; background: #2b3bff;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;"><strong>ERP Wochenfazit</strong><span style="font-size: 12px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></span><a href="MobileReminder.dc.html" style="height: 32px; padding: 0 12px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600; font-size: 14px;">Join</a></div>
+      <div style="display: flex; gap: 8px; padding: 8px 18px; background: #f4f4f2; border-bottom: 1px solid #e2e2e2; font-size: 13px;"><strong style="color: #0a0a0a;">Saturday</strong><span style="color: #5c5c5c;">5 December</span></div>
+      <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #e2e2e2;"><span style="width: 58px; flex: none; text-align: right; font-family: 'Martian Mono', monospace; font-size: 11px; display: flex; flex-direction: column; gap: 2px;">all day<span style="color: #5c5c5c;"></span></span><span style="width: 3px; align-self: stretch; background: #1f9d55;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;"><strong>Geburtstag Mama</strong><span style="font-size: 12px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1f9d55;"></span>Privat</span></span></div>
+      <button type="button" style="align-self: flex-start; margin: 18px; height: 34px; padding: 0 12px; border: 1px solid #e2e2e2; background: #ffffff; font-size: 14px;">Next 14 days</button>
+    </div>
+  </sc-if>
+  <sc-if value="{{ isDay }}" hint-placeholder-val="{{ false }}">
   <div style="flex: 1 1 auto; display: grid; grid-template-columns: 52px minmax(0, 1fr); position: relative; overflow: hidden;">
     <div style="display: grid; grid-template-rows: repeat(9, 64px); font-size: 11px; color: #5c5c5c;">
       <span style="padding: 2px 8px; text-align: right;">09:00</span><span style="padding: 2px 8px; text-align: right;">10:00</span><span style="padding: 2px 8px; text-align: right;">11:00</span><span style="padding: 2px 8px; text-align: right;">12:00</span><span style="padding: 2px 8px; text-align: right;">13:00</span><span style="padding: 2px 8px; text-align: right;">14:00</span><span style="padding: 2px 8px; text-align: right;">15:00</span><span style="padding: 2px 8px; text-align: right;">16:00</span><span style="padding: 2px 8px; text-align: right;">17:00</span>
     </div>
-    <div style="position: relative; border-left: 1px solid #e2e2e2; background: repeating-linear-gradient(#ffffff 0 63px, #e2e2e2 63px 64px);">
-      <a href="#" style="position: absolute; top: 192px; height: 62px; left: 4px; right: 8px; box-sizing: border-box; background: #fbe4d0; border-top: 3px solid #d9730d; padding: 4px 8px; color: #0a0a0a; text-decoration: none; font-size: 13px; opacity: 0.55;"><strong>Mittag Team</strong> · declined</a>
-      <span aria-hidden="true" style="position: absolute; top: 300px; left: 0; right: 0; height: 2px; background: #2b3bff;"></span>
-      <div style="position: absolute; top: 320px; height: 120px; left: 4px; right: 8px; box-sizing: border-box; background: #e6e8ff; border-top: 3px solid #2b3bff; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px;">
+    <div style="position: relative; border-left: 1px solid #e2e2e2; background: repeating-linear-gradient(#f7f8ff 0 63px, #e2e2e2 63px 64px);">
+      <span aria-hidden="true" style="position: absolute; top: 110px; left: 0; right: 0; height: 2px; background: #2b3bff;"></span>
+      <span style="position: absolute; top: 128px; left: 4px; right: 8px; height: 22px; box-sizing: border-box; padding: 0 6px; background: #ffffff; border: 1px dashed #a3a3a3; color: #3d3d3d; font-size: 12px; display: flex; align-items: center; gap: 4px;">○ <span style="font-size: 11px;">11:00</span> Schott nachfassen</span>
+      <div style="position: absolute; top: 320px; height: 126px; left: 4px; right: 8px; box-sizing: border-box; background: rgba(43,59,255,0.14); border-top: 3px solid #2b3bff; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; font-size: 12px;">
         <strong>Kundentermin Schott</strong>
-        <span style="font-size: 13px; color: #3d3d3d;">14:00 – 16:00 · video call</span>
-        <a href="MobileReminder.dc.html" style="align-self: flex-start; margin-top: auto; height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; background: #2b3bff; color: #ffffff; text-decoration: none; font-weight: 600; font-size: 14px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg>Join</a>
+        <span>14:00</span>
+        <span>Bayreuth</span>
       </div>
     </div>
   </div>
+  </sc-if>
 
-  <nav aria-label="Main" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #e2e2e2; padding: 6px 4px 22px; font-size: 11px;">
+  <nav aria-label="Main" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #e2e2e2; padding: 6px 4px 22px; font-size: 11px;">
     <a href="MobileInbox.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; color: #3d3d3d; text-decoration: none;"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18v12H3z"/><path d="M3 7l9 6 9-6"/></svg>Mail</a>
     <a href="MobileCalendar.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; color: #2b3bff; text-decoration: none; font-weight: 600;"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Calendar</a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; color: #3d3d3d; text-decoration: none;"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18a6 6 0 0 1 11 0"/></svg>Contacts</a>
     <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; color: #3d3d3d; text-decoration: none;"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Settings</a>
   </nav>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-  renderVals() { return {}; }
+  constructor(props) { super(props); this.state = { mode: 'list' }; }
+  renderVals() {
+    const list = this.state.mode === 'list';
+    const seg = (on) => 'height: 44px; padding: 0 12px; border: none; font-size: 14px; cursor: pointer; ' + (on ? 'background: #0a0a0a; color: #ffffff; font-weight: 600;' : 'background: #ffffff; color: #0a0a0a;');
+    return {
+      // iPhone: List (next 14 days, the default) or Day; tasks show quietly with a circle.
+      isList: list, isDay: !list,
+      showList: () => this.setState({ mode: 'list' }),
+      showDay: () => this.setState({ mode: 'day' }),
+      segList: seg(list), segDay: seg(!list)
+    };
+  }
 }
 </script>
 </body>

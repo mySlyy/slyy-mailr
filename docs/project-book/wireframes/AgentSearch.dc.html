@@ -15,71 +15,99 @@ a{color:#2b3bff}a:hover{color:#1f2ed0}
 button,input{font-family:inherit}
 </style>
 </helmet>
-<div style="width: 100%; min-height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
-
-  <section aria-label="Search" style="flex: 1 1 360px; max-width: 420px; min-width: 0; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column;">
+<div style="width: 100%; min-height: 800px; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+ <div style="flex: 1 1 auto; display: flex; flex-wrap: wrap;">
+  <section aria-label="Search" style="flex: 1 1 340px; max-width: 380px; min-width: 0; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column;">
     <div style="padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #e2e2e2;">
-      <h1 style="margin: 0; font-size: 20px; font-weight: 600;">All mail</h1>
-      <label for="q" style="position: absolute; left: -9999px;">Search or ask</label>
-      <input id="q" value="What did we agree with Schott about the Montage?" style="border: 1px solid #2b3bff; padding: 8px 10px; font-size: 14px;">
-      <button type="button" onClick="{{ ask }}" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #e2e2e2; background: #e6e8ff; text-align: left; cursor: pointer; font-size: 13px; color: #0a0a0a;">
+      <div style="display: flex; align-items: baseline; gap: 6px;"><h1 style="margin: 0; font-size: 20px; font-weight: 600;">Inbox</h1><span style="flex: 1; color: #5c5c5c;">· Slyy</span><span style="font-size: 12px; color: #5c5c5c;">12 unread · push on</span></div>
+      <label for="q" style="position: absolute; left: -9999px;">Search</label>
+      <input id="q" value="What did we agree with Schott about the Montage?" style="border: 1px solid #a3a3a3; padding: 8px; font-size: 14px;">
+      <button type="button" onClick="{{ ask }}" title="Enter searches as before; ⌘↩ asks Haven across the mailbox" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: none; background: #e6e8ff; text-align: left; cursor: pointer; font-size: 13px; color: #0a0a0a;">
         <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; flex: none;"></span>
-        <span style="flex: 1;">Ask Haven this question across your mail</span>
+        <span style="flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ask Haven this question across your mail</span>
         <span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #3d3d3d;">⌘↩</span>
       </button>
-      <span style="font-size: 12px; color: #5c5c5c;">Enter searches as usual · Haven answers with sources</span>
     </div>
-    <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 10px 16px 4px;">Mails Haven used</div>
-    <a href="AgentReader.dc.html" style="display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff; width: 22px;">[1]</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span style="display: flex; justify-content: space-between;"><strong>Jürgen Schott</strong><span style="font-size: 12px; color: #5c5c5c;">today</span></span><span style="color: #3d3d3d;">Re: Angebot Wärmepumpe</span></span></a>
-    <a href="#" style="display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff; width: 22px;">[2]</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span style="display: flex; justify-content: space-between;"><span>You → Schott</span><span style="font-size: 12px; color: #5c5c5c;">25 Nov</span></span><span style="color: #3d3d3d;">Angebot SO-2026-118</span></span></a>
-    <a href="#" style="display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff; width: 22px;">[3]</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span style="display: flex; justify-content: space-between;"><span>Heiko Meier</span><span style="font-size: 12px; color: #5c5c5c;">12 Nov</span></span><span style="color: #3d3d3d;">Fwd: Montagepreise 2027</span></span></a>
-    <a href="#" style="display: flex; gap: 10px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff; width: 22px;">[4]</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><span style="display: flex; justify-content: space-between;"><span>Jürgen Schott</span><span style="font-size: 12px; color: #5c5c5c;">3 Oct</span></span><span style="color: #3d3d3d;">Anfrage Wärmepumpe Neubau Halle 2</span></span></a>
+    <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; margin-top: 6px; flex: none;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><strong>Jürgen Schott, Me</strong><span style="font-size: 12px; color: #5c5c5c;">09:12</span></span><span style="color: #0a0a0a;">Angebot Wärmepumpe</span></span></a>
+    <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: transparent; margin-top: 6px; flex: none;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><span>Anna Weber</span><span style="font-size: 12px; color: #5c5c5c;">25.11.</span></span><span style="color: #3d3d3d;">Angebot SO-2026-118</span></span></a>
+    <span style="display: flex; gap: 6px; padding: 14px 16px 6px; font-size: 12px; color: #5c5c5c; border-bottom: 1px solid #e2e2e2;">▾ Mentioned in the text <span style="font-family: 'Martian Mono', monospace; font-size: 11px;">2</span></span>
+    <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: transparent; margin-top: 6px; flex: none;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><span>Heiko Meier</span><span style="font-size: 12px; color: #5c5c5c;">12.11.</span></span><span style="color: #3d3d3d;">Fwd: Montagepreise 2027</span></span></a>
+    <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: transparent; margin-top: 6px; flex: none;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><span>Jürgen Schott</span><span style="font-size: 12px; color: #5c5c5c;">3.10.</span></span><span style="color: #3d3d3d;">Anfrage Wärmepumpe Neubau Halle 2</span></span></a>
   </section>
 
   <main style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column;">
     <sc-if value="{{ answered }}" hint-placeholder-val="{{ true }}">
-      <div style="padding: 20px 28px; display: flex; flex-direction: column; gap: 14px; line-height: 1.55; max-width: 720px;">
+      <div style="padding: 22px 28px; display: flex; flex-direction: column; gap: 14px; line-height: 1.55; max-width: 760px; box-sizing: border-box;">
         <div style="display: flex; align-items: baseline; gap: 10px;">
           <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #2b3bff;">HAVEN</span>
-          <span style="font-size: 12px; color: #5c5c5c;">answer from 4 mails and Odoo · 6 s</span>
+          <span style="flex: 1; font-size: 12px; color: #5c5c5c;">Answer from your mail</span>
+          <button type="button" onClick="{{ reset }}" aria-label="Close answer" title="Esc" style="border: none; background: none; cursor: pointer; color: #5c5c5c; font-size: 12px;">✕</button>
         </div>
         <h2 style="margin: 0; font-size: 20px; font-weight: 600;">What did we agree with Schott about the Montage?</h2>
-        <p style="margin: 0;">Nothing is agreed yet. Schott first asked for the heat pump only <a href="#">[4]</a>; you sent quotation SO-2026-118 without installation <a href="#">[2]</a>. Today he asked to add the Montage and wants to install in January <a href="#">[1]</a>.</p>
-        <p style="margin: 0;">Heiko's 2027 price list puts a two-day WP-12 installation at 2.480 € net <a href="#">[3]</a>. Odoo has no installation line on the quotation yet.</p>
-        <div style="border: 1px solid #e2e2e2; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-family: 'Martian Mono', monospace; font-size: 11px; color: #3d3d3d;">
-          <span>✓ mail · searched “Schott Montage”, read 4 of 9 hits</span>
-          <span>✓ odoo · read quotation SO-2026-118 (no changes)</span>
-        </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <a href="AgentCompose.dc.html" style="height: 36px; padding: 0 14px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600;">Draft a follow-up to Schott</a>
-          <button type="button" style="height: 36px; padding: 0 12px; background: #ffffff; border: 1px solid #a3a3a3; cursor: pointer;">Open all 4 mails</button>
-          <button type="button" style="height: 36px; padding: 0 12px; background: #ffffff; border: 1px solid #a3a3a3; cursor: pointer;">Copy answer</button>
-        </div>
-        <span style="font-size: 12px; color: #5c5c5c;">Haven read these mails through Mailr on this Mac; nothing was changed. Ask a follow-up below.</span>
+        <sc-if value="{{ today }}" hint-placeholder-val="{{ true }}">
+          <span style="font-size: 12px; color: #b42318;">Ask Haven is not available yet.</span>
+        </sc-if>
+        <sc-if value="{{ later }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0; font-size: 13px;">Nothing is agreed yet. Schott first asked for the heat pump only [4]; you sent quotation SO-2026-118 without installation [2]. Today he asked to add the Montage and wants to install in January [1].</p>
+          <p style="margin: 0; font-size: 13px;">Heiko's 2027 price list puts a two-day WP-12 installation at 2.480 € net [3].</p>
+          <div style="display: flex; flex-direction: column; gap: 3px; font-family: 'Martian Mono', monospace; font-size: 11px; color: #3d3d3d;">
+            <span>✓ mail · searched “Schott Montage”, read 4 of 9 hits</span>
+            <span>✓ odoo · read quotation SO-2026-118 (no changes)</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px; font-size: 12px;">
+            <span style="display: flex; gap: 8px;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">[1]</span><strong>Jürgen Schott</strong><span style="flex: 1; color: #3d3d3d;">Re: Angebot Wärmepumpe</span><span style="font-size: 11px; color: #5c5c5c;">1 Dec 2026</span></span>
+            <span style="display: flex; gap: 8px;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">[2]</span><strong>Anna Weber</strong><span style="flex: 1; color: #3d3d3d;">Angebot SO-2026-118</span><span style="font-size: 11px; color: #5c5c5c;">25 Nov 2026</span></span>
+            <span style="display: flex; gap: 8px;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">[3]</span><strong>Heiko Meier</strong><span style="flex: 1; color: #3d3d3d;">Fwd: Montagepreise 2027</span><span style="font-size: 11px; color: #5c5c5c;">12 Nov 2026</span></span>
+            <span style="display: flex; gap: 8px;"><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #2b3bff;">[4]</span><strong>Jürgen Schott</strong><span style="flex: 1; color: #3d3d3d;">Anfrage Wärmepumpe Neubau Halle 2</span><span style="font-size: 11px; color: #5c5c5c;">3 Oct 2026</span></span>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="AgentCompose.dc.html" style="height: 34px; padding: 0 14px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; font-weight: 600;">Draft a follow-up</a>
+            <button type="button" style="height: 34px; padding: 0 12px; background: #ffffff; border: 1px solid #e2e2e2; cursor: pointer;">Open all 4 mails</button>
+            <button type="button" style="height: 34px; padding: 0 12px; background: #ffffff; border: 1px solid #e2e2e2; cursor: pointer;">Copy answer</button>
+          </div>
+          <span style="font-size: 12px; color: #5c5c5c;">Haven read these mails through Mailr on this device; nothing was changed.</span>
+        </sc-if>
       </div>
     </sc-if>
     <sc-if value="{{ notAnswered }}" hint-placeholder-val="{{ false }}">
-      <div style="flex: 1; display: flex; align-items: center; justify-content: center; color: #5c5c5c;">Press ⌘↩ to ask Haven, or Enter to search.</div>
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; color: #5c5c5c;">No message selected</div>
     </sc-if>
     <span style="flex: 1;"></span>
-    <div style="border-top: 1px solid #2b3bff; padding: 10px 20px 12px; display: flex; align-items: center; gap: 10px;">
-      <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff;"></span>
-      <label for="follow" style="position: absolute; left: -9999px;">Follow-up question</label>
-      <input id="follow" placeholder="Follow up: and what did we offer Brandt for the same pump?" style="flex: 1; border: none; outline: none; font-size: 13px; padding: 6px 0;">
-      <button type="button" onClick="{{ reset }}" style="height: 30px; padding: 0 10px; background: #ffffff; border: 1px solid #e2e2e2; cursor: pointer; font-size: 13px;">New question</button>
-    </div>
+    <sc-if value="{{ answered }}" hint-placeholder-val="{{ true }}">
+      <div style="border-top: 1px solid rgba(43,59,255,0.6); padding: 12px 20px; display: flex; align-items: center; gap: 10px;">
+        <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff;"></span>
+        <label for="follow" style="position: absolute; left: -9999px;">Follow-up question</label>
+        <input id="follow" placeholder="Ask a follow-up…" style="flex: 1; border: none; outline: none; font-size: 13px; padding: 4px 0;">
+      </div>
+    </sc-if>
   </main>
+ </div>
+  <div aria-label="Wireframe note" style="box-sizing: border-box; border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">TRY</span>
+    <button type="button" onClick="{{ showToday }}" style="{{ segToday }}">Today</button>
+    <button type="button" onClick="{{ showLater }}" style="{{ segLater }}">Once Haven runs the loop on Pi-Host</button>
+    <span>{{ note }}</span>
+  </div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { answered: true }; }
+  constructor(props) { super(props); this.state = { answered: true, phase: 'today' }; }
   renderVals() {
+    const s = this.state;
+    const today = s.phase === 'today';
+    const seg = (on) => 'height: 26px; padding: 0 9px; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;') + ' font-size: 12px; cursor: pointer;';
     return {
-      answered: this.state.answered,
-      notAnswered: !this.state.answered,
+      answered: s.answered,
+      notAnswered: !s.answered,
+      today: today,
+      later: !today,
       ask: () => this.setState({ answered: true }),
-      reset: () => this.setState({ answered: false })
+      reset: () => this.setState({ answered: false }),
+      showToday: () => this.setState({ phase: 'today', answered: true }),
+      showLater: () => this.setState({ phase: 'later', answered: true }),
+      segToday: seg(today), segLater: seg(!today),
+      note: today ? 'Enter searches as before (hits in sender and subject first, text mentions below). ⌘↩ opens Haven’s answer in place of the reader; today it says “Ask Haven is not available yet.”' : 'Target: an answer with numbered sources; a click opens the mail in its own window. Read-only: nothing is changed.'
     };
   }
 }
