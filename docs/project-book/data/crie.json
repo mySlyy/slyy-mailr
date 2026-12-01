@@ -1,6 +1,6 @@
 {
-  "checked": "2026-11-29",
-  "lead": "Check 1 (29 Nov, morning): 44 findings, all fixed in 0.11.0. Check 2 (29 Nov, evening), over the code added since (send delay, read timer, unread counting, contacts, preview, drafts, launch): 36 findings, 8 high. CR45 (an open message deleted on the server stayed in the reader) is fixed; the others are open. Spot-checked against the code.",
+  "checked": "2026-11-30",
+  "lead": "Three checks so far; every finding is fixed. Check 1 (29 Nov, morning): 44 findings, 12 high, all fixed in 0.11.0. Check 2 (29 Nov, evening), over the code added since (send delay, read timer, unread counting, contacts, preview, drafts, launch): 36 findings, 8 high; CR45 fixed in 0.11.10, the highs in 0.12.4, the mediums in 0.12.5, the lows in 0.12.6. Check 3 (30 Nov), a redundancy scan: 9 groups of duplicated or dead code (CR81–CR89), removed the same day with no behaviour change (net −362 production lines, released in 0.12.8); 13 more candidates were skipped as no saving or a behaviour change. Spot-checked against the code.",
   "items": [
     {
       "kind": "C",

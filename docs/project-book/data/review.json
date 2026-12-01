@@ -98,9 +98,9 @@
    "severity": "minor",
    "area": "Privacy",
    "file": "App/Sources/Support/WebViews.swift",
-   "line": 104,
+   "line": 155,
    "summary": "A mail could perhaps get around blocked remote images with a meta refresh",
-   "scenario": "A tracking mail redirects to a data: page whose images might load without the injected content rules (unconfirmed whether WebKit allows it).",
+   "scenario": "A tracking mail redirects to a data: page whose images might load without the mail's Content-Security-Policy (unconfirmed whether WebKit allows it).",
    "status": "open"
   }
  ]

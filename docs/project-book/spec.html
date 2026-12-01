@@ -1,191 +1,203 @@
 <section id="spec" class="part">
   <div class="part-head">
     <span class="eyebrow">Part 1 · Spec</span>
-    <h2>Simple Mail &amp; Calendar Client (Outlook Replacement)</h2>
-    <p class="meta">Spec dated 26 Nov 2026. This is the first spec, written before the native Swift build: where the app now differs (native macOS/iOS instead of a web app, no backend, mailcow with SOGo), the backlog and the code are what's current.</p>
+    <h2>Slyy Mailr: mail, calendar and video calls on our own servers</h2>
+    <p class="meta">What Mailr is and does as of release %%VERSION%%, checked against the code (App/Sources, Packages/SlyyMailKit, project.yml, .github/workflows/build.yml). Feature-by-feature status is in the backlog.</p>
   </div>
 
   <article class="prose">
     <h3 id="spec-overview">Overview</h3>
-    <p>Build a lean web + desktop client (working name <b>Mailr</b>) that replaces Outlook for internal staff: mail over our own IMAP/SMTP, a CalDAV calendar with meeting invites, and one-click Jitsi video calls on vid.rocket.re-cloud.io. Scope is deliberately smaller than Outlook: the 20% of features used 95% of the time.</p>
+    <p><b>Slyy Mailr</b> is a native Swift/SwiftUI app for macOS and iPhone/iPad that replaces Outlook for our staff: mail over our own IMAP/SMTP servers, a CalDAV calendar with invitations that Outlook, Google and Apple users can answer, CardDAV contacts, and one-click Jitsi video calls on vid.rocket.re-cloud.io. It talks to those servers directly; there is no Mailr backend. An AI assistant (Ask Haven) is reached only through Slyy Haven, and Mailr works fully without it.</p>
     <p><b>Goals</b></p>
     <ul>
-      <li>Read, write, search, file mail on our IMAP/SMTP server; multiple accounts per user.</li>
-      <li>Calendar: day/week/month views, create events, send/receive invites (iCalendar/iTIP), shared team calendars.</li>
-      <li>Every meeting can carry a video link; join from mail, calendar or reminder in one click.</li>
-      <li>Runs in the browser (PWA) and as a desktop app; German and English UI.</li>
+      <li>Read, write, search and file mail on our own servers, with several accounts per user (Gmail and Google Workspace with an app password too).</li>
+      <li>Calendar with day, week, month and year views (a list on narrow screens), events with recurrence, reminders and invitations (iCalendar/iTIP over iMIP); follow-up tasks from mail.</li>
+      <li>Contacts from the server's address books; every meeting can carry a video link and is joined in one click.</li>
+      <li>Nothing lost: crash-safe writer, send delay with Stop send, Send Later, undo of Move to Trash.</li>
+      <li>German and English UI; the same app code on Mac and iPhone/iPad.</li>
     </ul>
-    <p><b>Non-goals (v1)</b></p>
+    <p><b>Not in the app (as it stands)</b></p>
     <ul>
-      <li>Exchange/EWS, MAPI, Microsoft 365 connectivity.</li>
-      <li>PST import (use IMAP migration on server side instead), tasks/to-dos, notes, RSS.</li>
-      <li>S/MIME, PGP, mail rules engine beyond server-side Sieve.</li>
-      <li>Native mobile apps (PWA on mobile is acceptable).</li>
+      <li>Exchange/EWS, MAPI and Microsoft 365 sign-in (the XOAUTH2 login is kept in the library; Microsoft is named as next in <code>KnownProviders.swift</code>).</li>
+      <li>Server-side rules (Sieve), out-of-office, S/MIME and PGP: no code for them.</li>
+      <li>Free/busy lookup and calendar subscriptions (ICS feeds); <code>.ics</code> import/export.</li>
+      <li>A unified inbox: one account is shown at a time, with the others' unread counts beside it.</li>
+      <li>Intel Macs: the last version for them is 0.3.4.</li>
     </ul>
-    <p><b>Users</b>: ~5–50 internal staff, office + remote. Primary devices: Windows/macOS laptops, secondary: phones.</p>
+    <p class="note"><b>History.</b> The first spec (26 Nov 2026) planned a web app (PWA) plus a Tauri desktop shell in front of a Node.js Mailr backend that would speak IMAP/SMTP/CalDAV for the browsers. It was replaced by the native Swift app built the same day: the app speaks the protocols itself, so the backend was dropped. This part was rewritten for %%VERSION%% to describe the app as it is.</p>
 
     <h3 id="spec-architecture">Architecture</h3>
-    <p>Browsers cannot speak IMAP/SMTP, so a thin Mailr backend sits between the clients and our mail and CalDAV servers. Video media flows directly between client and Jitsi.</p>
+    <p>Everything runs on the user's device. The app connects straight to the mail server, the SOGo groupware (calendars, tasks, contacts) and Jitsi. Ask Haven goes through Slyy Haven, a local daemon reached over a unix socket; the assistant loop itself runs on Pi-Host in the user's DART.</p>
     <figure class="diagram">
       <div class="scroll">
-      <svg viewBox="0 0 760 368" role="img" aria-label="Architecture: two Mailr clients talk to one Mailr backend over HTTPS; the backend talks to the mail server and the CalDAV server; video goes directly from the clients to Jitsi Meet" font-size="11.5" font-family="var(--sans)">
+      <svg viewBox="0 0 760 512" role="img" aria-label="Architecture: the Slyy Mailr app on a Mac, iPhone or iPad talks directly to the mail server over IMAP and SMTP, to SOGo over CalDAV and CardDAV, and to Jitsi Meet in a web view; optionally it talks to the local Slyy Haven daemon over a unix socket, which reaches Pi-Host; updates come from GitHub Releases through Sparkle on the Mac and from TestFlight on iPhone and iPad" font-size="11.5" font-family="var(--sans)">
         <defs><marker id="arch-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--line-strong)"/></marker></defs>
-        <text x="24" y="28" font-size="15" font-weight="600" fill="var(--ink)">One backend fronts mail and calendar; video connects directly to Jitsi</text>
-        <text x="24" y="50" fill="var(--muted)">Highlighted: the only new server-side component. Right column: self-hosted servers.</text>
+        <text x="24" y="28" font-size="15" font-weight="600" fill="var(--ink)">No Mailr backend: the app talks straight to our servers</text>
+        <text x="24" y="50" fill="var(--muted)">Highlighted: the app. Dashed: optional (Mailr works without Haven). Right column: servers.</text>
         <g fill="none" stroke="var(--line-strong)" stroke-width="1.25">
-          <path d="M240 184H312" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
-          <path d="M504 150H528V116H552" marker-end="url(#arch-arrow)"/>
-          <path d="M504 204H552" marker-end="url(#arch-arrow)"/>
-          <path d="M132 288V344H644V328" marker-end="url(#arch-arrow)"/>
+          <path d="M248 116H520" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+          <path d="M248 204H520" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+          <path d="M248 292H520" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+          <path d="M144 300V346" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)" stroke-dasharray="4 3"/>
+          <path d="M248 376H520" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)" stroke-dasharray="4 3"/>
+          <path d="M520 456H264" marker-end="url(#arch-arrow)"/>
         </g>
-        <text x="276" y="174" text-anchor="middle" fill="var(--muted)">HTTPS, WSS</text>
-        <text x="300" y="336" fill="var(--muted)">WebRTC media + IFrame API, direct</text>
-        <rect x="24" y="80" width="216" height="208" fill="none" stroke="var(--line-strong)"/>
-        <text x="40" y="102" font-size="13" font-weight="600" fill="var(--ink)">Mailr clients</text>
-        <rect x="40" y="112" width="184" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
-        <text x="52" y="136" font-size="13" font-weight="600" fill="var(--ink)">Web app (PWA)</text>
-        <text x="52" y="152" fill="var(--muted)">Mail, calendar, contacts</text>
-        <text x="52" y="168" fill="var(--muted)">Offline cache, push</text>
-        <rect x="40" y="200" width="184" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
-        <text x="52" y="224" font-size="13" font-weight="600" fill="var(--ink)">Desktop app</text>
-        <text x="52" y="240" fill="var(--muted)">Same UI, Tauri wrapper</text>
-        <text x="52" y="256" fill="var(--muted)">Keychain, notifications</text>
-        <rect x="312" y="124" width="192" height="120" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
-        <text x="324" y="148" font-size="13" font-weight="600" fill="var(--ink)">Mailr backend</text>
-        <text x="324" y="164" fill="var(--ink)">IMAP/SMTP sync + IDLE push</text>
-        <text x="324" y="180" fill="var(--ink)">CalDAV/CardDAV proxy</text>
-        <text x="324" y="196" fill="var(--ink)">Local search index</text>
-        <text x="324" y="212" fill="var(--ink)">Sends iTIP invites</text>
-        <text x="324" y="228" fill="var(--ink)">Signs Jitsi JWT (later)</text>
-        <rect x="552" y="80" width="184" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
-        <text x="564" y="104" font-size="13" font-weight="600" fill="var(--ink)">Mail server</text>
-        <text x="564" y="120" fill="var(--muted)">IMAP 993 · SMTP 587</text>
-        <text x="564" y="136" fill="var(--muted)">ManageSieve 4190</text>
-        <rect x="552" y="168" width="184" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
-        <text x="564" y="192" font-size="13" font-weight="600" fill="var(--ink)">CalDAV / CardDAV</text>
-        <text x="564" y="208" fill="var(--muted)">Radicale / SOGo (TBD)</text>
-        <text x="564" y="224" fill="var(--muted)">Calendars, contacts</text>
-        <rect x="552" y="256" width="184" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
-        <text x="564" y="280" font-size="13" font-weight="600" fill="var(--ink)">Jitsi Meet</text>
-        <text x="564" y="296" fill="var(--muted)">vid.rocket.re-cloud.io</text>
-        <text x="564" y="312" fill="var(--muted)">Rooms, lobby, IFrame API</text>
+        <text x="384" y="108" text-anchor="middle" fill="var(--muted)">IMAP (TLS or STARTTLS), SMTP</text>
+        <text x="384" y="196" text-anchor="middle" fill="var(--muted)">CalDAV, CardDAV over HTTPS</text>
+        <text x="384" y="284" text-anchor="middle" fill="var(--muted)">Jitsi Meet in a web view</text>
+        <text x="152" y="327" fill="var(--muted)">haven.v1, unix socket</text>
+        <text x="384" y="368" text-anchor="middle" fill="var(--muted)">Haven → Slyyd → Pi-Host</text>
+        <text x="392" y="448" text-anchor="middle" fill="var(--muted)">updates</text>
+        <rect x="24" y="64" width="240" height="424" fill="none" stroke="var(--line-strong)"/>
+        <text x="40" y="86" font-size="13" font-weight="600" fill="var(--ink)">On your Mac, iPhone or iPad</text>
+        <rect x="40" y="96" width="208" height="204" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2"/>
+        <text x="52" y="120" font-size="13" font-weight="600" fill="var(--ink)">Slyy Mailr app</text>
+        <text x="52" y="140" fill="var(--ink)">SwiftUI, macOS 14+ and iOS 17+</text>
+        <text x="52" y="164" fill="var(--ink)">SlyyMailKit library:</text>
+        <text x="52" y="180" fill="var(--ink)">IMAP, SMTP, MIME,</text>
+        <text x="52" y="196" fill="var(--ink)">iCalendar, CalDAV, CardDAV,</text>
+        <text x="52" y="212" fill="var(--ink)">Jitsi links, Haven client</text>
+        <text x="52" y="236" fill="var(--ink)">Keychain: passwords</text>
+        <text x="52" y="252" fill="var(--ink)">App Support: mail cache,</text>
+        <text x="52" y="268" fill="var(--ink)">unsent-mail journal</text>
+        <text x="52" y="284" fill="var(--ink)">Settings: UserDefaults</text>
+        <rect x="40" y="346" width="208" height="60" fill="var(--bg)" stroke="var(--line-strong)" stroke-dasharray="4 3"/>
+        <text x="52" y="370" font-size="13" font-weight="600" fill="var(--ink)">Slyy Haven</text>
+        <text x="52" y="386" fill="var(--muted)">local daemon, holds AI keys</text>
+        <text x="52" y="400" fill="var(--muted)">and grants</text>
+        <rect x="520" y="80" width="216" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
+        <text x="532" y="104" font-size="13" font-weight="600" fill="var(--ink)">Mail server (mailcow)</text>
+        <text x="532" y="120" fill="var(--muted)">IMAP 993/143, IDLE push</text>
+        <text x="532" y="136" fill="var(--muted)">SMTP submission 587/465</text>
+        <rect x="520" y="168" width="216" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
+        <text x="532" y="192" font-size="13" font-weight="600" fill="var(--ink)">SOGo</text>
+        <text x="532" y="208" fill="var(--muted)">Calendars, follow-up tasks</text>
+        <text x="532" y="224" fill="var(--muted)">Address books</text>
+        <rect x="520" y="256" width="216" height="72" fill="var(--bg)" stroke="var(--line-strong)"/>
+        <text x="532" y="280" font-size="13" font-weight="600" fill="var(--ink)">Jitsi Meet</text>
+        <text x="532" y="296" fill="var(--muted)">vid.rocket.re-cloud.io</text>
+        <text x="532" y="312" fill="var(--muted)">open rooms, random names</text>
+        <rect x="520" y="346" width="216" height="60" fill="var(--bg)" stroke="var(--line-strong)" stroke-dasharray="4 3"/>
+        <text x="532" y="370" font-size="13" font-weight="600" fill="var(--ink)">Pi-Host (DART)</text>
+        <text x="532" y="386" fill="var(--muted)">assistant loop and its tools</text>
+        <rect x="520" y="424" width="216" height="64" fill="var(--bg)" stroke="var(--line-strong)"/>
+        <text x="532" y="448" font-size="13" font-weight="600" fill="var(--ink)">Releases</text>
+        <text x="532" y="464" fill="var(--muted)">Mac: Sparkle appcast, GitHub</text>
+        <text x="532" y="480" fill="var(--muted)">iPhone/iPad: TestFlight</text>
       </svg>
       </div>
-      <figcaption>Architecture · 2 clients, 1 backend, 3 servers</figcaption>
+      <figcaption>Architecture · one app, three servers, optional Haven</figcaption>
     </figure>
-    <p><b>Stack (proposal)</b>: TypeScript throughout. Frontend React PWA; desktop = same build in a Tauri shell. Backend Node.js with ImapFlow (IMAP), Nodemailer (SMTP), tsdav (CalDAV/CardDAV), ical.js (iCalendar), PostgreSQL for sync state + search index. Deployed as Docker containers next to the mail server. The backend stores no mail permanently beyond the cache; IMAP stays the source of truth.</p>
+    <p><b>Code</b>: Swift throughout. <code>Packages/SlyyMailKit</code> is the platform-independent core (IMAP, SMTP, MIME, iCalendar/RRULE/iTIP, CalDAV, CardDAV, Jitsi links, Haven client, services; its tests also run on Linux). <code>App/Sources</code> is one SwiftUI app for both platforms; <code>project.yml</code> (XcodeGen) defines the macOS and iOS targets and their test bundles. The only third-party dependency is Sparkle 2 (Mac updates).</p>
+    <p><b>Servers</b>: our mail runs on mailcow (Dovecot for IMAP, SMTP submission) with SOGo for CalDAV/CardDAV; the library's integration tests run against a local Dovecot/Radicale setup (<code>Tools/dev-servers</code>) and, by hand, against the real SOGo. IMAP stays the source of truth; the app keeps only a cache.</p>
 
-    <h3 id="spec-mail">Mail (IMAP / SMTP)</h3>
-    <p>The client talks only to our own servers. IMAP for reading and folders, SMTP submission for sending, server-side Sieve for rules and out-of-office.</p>
+    <h3 id="spec-mail">Mail</h3>
+    <p><b>Accounts and setup</b></p>
+    <ul>
+      <li>Setup asks for the address and password. Servers are found like Thunderbird: autoconfig at the domain, then at its MX host, then a guess from the MX host or the domain. The CalDAV address is probed (<code>/.well-known/caldav</code>, then SOGo's <code>/SOGo/dav/</code>), never assumed.</li>
+      <li>Gmail and Google Workspace (also own domains, detected by MX) use Google's servers with an app password; a refused login shows the app-password guide.</li>
+      <li>Several accounts: a switcher (⌃⌘1…9), each with a label and colour, the others' unread counts in the sidebar. The From picker lists the addresses of all accounts; a mail goes out through, and is saved in, the account of the chosen address. Calendars and contacts of all accounts are merged and can be filtered by account.</li>
+      <li>Sender addresses (aliases) per account and a default sender; a signature per account.</li>
+      <li>A password changed elsewhere shows a warning and asks for the new one instead of failing silently.</li>
+    </ul>
     <p><b>Protocols</b></p>
     <ul>
-      <li>IMAP4rev1 over TLS (993), extensions used when offered: IDLE (push), CONDSTORE/QRESYNC (fast sync), MOVE, UIDPLUS, SPECIAL-USE (Sent/Drafts/Trash/Junk/Archive detection), SORT/THREAD, QUOTA.</li>
-      <li>SMTP submission on 587 (STARTTLS) or 465 (TLS), AUTH PLAIN/LOGIN; XOAUTH2 optional later.</li>
-      <li>ManageSieve (4190) for filters and vacation reply.</li>
-      <li>Autoconfig: read <code>autoconfig.&lt;domain&gt;/mail/config-v1.1.xml</code>; user only types email + password.</li>
+      <li>IMAP4rev1 with TLS (993) or STARTTLS (143); login is refused if STARTTLS is configured but not offered. Used when offered: IDLE (push; NOOP polling otherwise), MOVE, UIDPLUS, SPECIAL-USE with LIST-EXTENDED (Sent/Drafts/Trash/Junk/Archive), LITERAL+. Without MOVE/UIDPLUS the app falls back safely (review findings R3, R4).</li>
+      <li>SMTP submission (RFC 6409) on 587 with STARTTLS or 465 with TLS; AUTH PLAIN or LOGIN, XOAUTH2 in the library. An unencrypted connection is offered only as "None (local testing only)" and the writer warns about it.</li>
+      <li>Search runs on the server (IMAP <code>UID SEARCH</code> over subject, sender, recipients and text, every word must match).</li>
     </ul>
-    <p><b>Features (v1)</b></p>
+    <p><b>Reading</b></p>
+    <ul>
+      <li>Folder list with unread numbers that match what "Unread only" lists; conversation view on or off; double-click opens the conversation, or one message, in its own window on the Mac.</li>
+      <li>HTML mail renders with JavaScript off, a throwaway web store and a Content-Security-Policy that blocks every remote load until "Load images" (remembered per sender if wanted). Links open in the browser; quotes show as a line on the left.</li>
+      <li>An unread mail becomes read after 10 s in focus; U toggles at once. After a delete the next message is shown, still unread.</li>
+      <li>Invitations (<code>text/calendar</code>) show as a card with Accept / Maybe / Decline; the reply goes to the organizer and the event into the calendar. Cancellations and replies are only applied from the organizer or that attendee (R2).</li>
+      <li>Right-click any address in the header: write, call, copy, add to address book.</li>
+    </ul>
+    <p><b>Writing</b></p>
+    <ul>
+      <li>Plain-text editor; the mail goes out as text plus HTML. Replies are written in a reply colour (Slyy blue by default) and quote the original as HTML when it was HTML; reply, reply all and forward work on one message or only the selected text. ⌘K turns the selection into a Markdown link; ⇧⌘P previews the mail as sent.</li>
+      <li>To/Cc/Bcc as chips with suggestions from the server's address books and from recent recipients; attachments (photos and camera on iPhone).</li>
+      <li>Drafts are saved to the server's Drafts every 10 s; a crash copy is written a second after each change and reopened after a crash (Settings: auto-save, on by default).</li>
+      <li><b>Send delay</b>: a sent mail waits (at once, 5, 10, 20, 30 or 60 s; default 10 s) in the sidebar with <b>Stop send</b>, which keeps it in Drafts.</li>
+      <li><b>Send Later</b>: right-click Send (long-press on iPhone) and pick a time; the mail waits in the sidebar, survives quitting the app (journal) and goes out from this device while Mailr runs.</li>
+      <li>Meeting invitation from the writer (title, date, time, length, video link): To and Cc are invited, the event is saved in the calendar first and the mail carries the invitation. A video-link button adds a meeting link; on the Mac a booking-link button pastes the link from Settings → Calendar.</li>
+      <li>"Edit as New Message" turns any mail into a new one.</li>
+    </ul>
+    <p><b>Organising</b></p>
+    <ul>
+      <li>Flag, archive, move (on the Mac also by dragging to a folder), delete with ⌘⌫ and undo with ⌘Z; ⌘A selects all. Create, rename and delete folders.</li>
+      <li>Junk and "Not Junk": a sender taken out of Junk is remembered on this device and their mail is moved back to the Inbox.</li>
+      <li><b>Snooze</b>: dates in a mail (English and German, detected on the device) offer "Back on …"; the mail is hidden until then and returns unread with a notification. Snoozes are kept on this device.</li>
+      <li><b>Follow up…</b>: creates a task (VTODO) on the calendar server, shown quietly in the calendar (dashed outline); open the mail, mark done or delete from there.</li>
+    </ul>
+
+    <h3 id="spec-calendar">Calendar and contacts</h3>
+    <p>Calendars, tasks and contacts live on the CalDAV/CardDAV server (SOGo), not in the app. Invitations travel as iCalendar (RFC 5545) over iTIP/iMIP, so Outlook, Google and Apple users can answer them.</p>
+    <ul>
+      <li>Views: day, week and month in the switcher, and a year view (twelve small months, dots on busy days); keys D / W / M / Y. Narrow screens get a 14-day list, day and month.</li>
+      <li>Events: title, date and time or all-day (in the device's time zone), location, notes, repeat (RRULE, with single occurrences and their exceptions), reminder, calendar, attendees, video link. Recurring series can be deleted as a whole.</li>
+      <li>As organizer, saving or deleting an event with attendees mails REQUEST or CANCEL; aliases count as "me" (CRIE CR1).</li>
+      <li>Shown calendars per account; calendars of all accounts merged, each event marked with its account; writes go to the event's own account.</li>
+      <li>Reminders are local notifications for the next 7 days, with a "Join video call" action when the event has a link.</li>
+      <li><b>Contacts</b> come from the server's address books (CardDAV): a searchable list, newest first, with details, write mail, video call, copy number, and all correspondence with the person. "Add to address book" stores a vCard 3.0 in the default book; otherwise contacts are read-only.</li>
+    </ul>
+
+    <h3 id="spec-video">Video calls</h3>
+    <p>vid.rocket.re-cloud.io runs Jitsi Meet with open rooms (no server authentication), so room names must be unguessable.</p>
+    <ul>
+      <li>New room: <code>https://vid.rocket.re-cloud.io/slyy-&lt;20 random characters&gt;</code> (about 100 bits), never derived from the title. Settings → Video Calls can name another server, or a personal room (e.g. <code>vid.rocket.re-cloud.io/YourName</code>) used for every meeting.</li>
+      <li>The link goes into the event as <code>URL</code> and <code>X-JITSI-URL</code> and at the top of the text, so other clients see it too.</li>
+      <li>Join from the event, the invitation card, the reminder, a contact or Meet now. The call opens in an in-app Jitsi web view (camera and microphone for the meeting host only) with Leave, Copy link and Open in browser.</li>
+      <li>Recommended server change: JWT auth on Jitsi; not required by the app.</li>
+    </ul>
+
+    <h3 id="spec-haven">Ask Haven (AI)</h3>
+    <p>Mailr has no AI keys and talks to no AI service. Ask Haven (in the writer, the reader and search across all mail; a sheet on iPhone) goes only to <b>Slyy Haven</b>, a local daemon: JSON-RPC 2.0, newline-delimited, over the unix socket <code>haven.sock</code> in the shared Slyy app-group container (<code>HAVEN_SOCKET</code> overrides it). Haven holds the model keys and data-source credentials.</p>
+    <ul>
+      <li>Since 0.12.7 (I-14) the assistant loop runs on <b>Pi-Host</b> in the user's DART, reached by Haven via Slyyd. Mailr starts a run (<code>assist/run</code>), offers its own tools for that run (<code>mailr__search_mail</code>, <code>mailr__read_mail</code>, answered on <code>app_tools/call</code>), and shows the <code>assist/event</code> stream with sources. Contract: <code>docs/proposals/haven-v1.1-app-tools.md</code> (proposal, haven.v1.1).</li>
+      <li>Nothing is sent, saved or written by the assistant: drafts are inserted by the user, events reviewed, and writes in other systems run (<code>assist/confirm</code>) only after the user confirms.</li>
+      <li>Until Haven and Pi-Host offer <code>assist/run</code>, Ask Haven stays visible and says "Ask Haven is not available yet." Without Haven installed, everything else works as before.</li>
+    </ul>
+
+    <h3 id="spec-data">Data on the device, security and privacy</h3>
     <div class="scroll"><table>
-      <thead><tr><th>Area</th><th>Must have</th><th>Later</th></tr></thead>
+      <thead><tr><th>What</th><th>Where</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td>Inbox</td><td>Unified inbox across accounts, conversation view toggle, unread/flag/star, push via IDLE</td><td>Focused inbox</td></tr>
-        <tr><td>Folders</td><td>Create/rename/delete, drag-and-drop move, archive with one key</td><td>Smart folders</td></tr>
-        <tr><td>Compose</td><td>Rich text + plain text, reply/reply-all/forward, drafts auto-saved to IMAP every 10 s, attachments up to server limit (drag-and-drop, paste images), signatures per account</td><td>Templates, send later</td></tr>
-        <tr><td>Addressing</td><td>Autocomplete from contacts + recently used, To/Cc/Bcc</td><td>Distribution lists</td></tr>
-        <tr><td>Search</td><td>Server-side IMAP SEARCH + local index of headers/bodies</td><td>Saved searches</td></tr>
-        <tr><td>Safety</td><td>Remote images blocked by default, phishing link hover preview, sanitised HTML (no scripts, no forms)</td><td>DKIM/SPF result badge</td></tr>
-        <tr><td>Rules</td><td>Sieve filters UI (from/subject/to → move/flag/forward), out-of-office</td><td>—</td></tr>
-        <tr><td>Invites</td><td>iMIP mails (<code>text/calendar</code>) shown as invite card with Accept / Tentative / Decline</td><td>—</td></tr>
+        <tr><td>Passwords</td><td>Keychain (service <code>ai.slyy.mailr</code>)</td><td>Never in settings or files; available after first unlock.</td></tr>
+        <tr><td>Accounts and preferences</td><td>UserDefaults</td><td>Server settings, labels, colours, send delay, reply colour; snoozes, "load images" and "not junk" senders, per device.</td></tr>
+        <tr><td>Mail cache</td><td>Application Support/Slyy Mail/Cache</td><td>Newest message list per folder and message sources; bodies older than 30 days are pruned.</td></tr>
+        <tr><td>Unsent-mail journal</td><td>Application Support/Slyy Mailr/Unsent</td><td>Open drafts, mails waiting for their send delay and Send Later; atomic writes, removed once sent or saved.</td></tr>
+        <tr><td>Address suggestions</td><td>Application Support/Slyy Mailr/contacts.json</td><td>Recipients of sent mail.</td></tr>
+        <tr><td>Calendars, tasks, contacts, mail</td><td>Our servers</td><td>Not stored by the app beyond the mail cache.</td></tr>
       </tbody>
     </table></div>
-    <p><b>Offline</b>: last 30 days of each folder cached locally (configurable); outbox queues sends while offline.</p>
-
-    <h3 id="spec-calendar">Calendar</h3>
-    <p>Calendar data lives on a CalDAV server, not in the client. Invites travel as standard iCalendar (RFC 5545) over iTIP/iMIP (RFC 5546/6047), so external Outlook, Google and Apple users can accept them.</p>
-    <p><b>Server</b>: IMAP/SMTP do not store calendars. We need a CalDAV/CardDAV server next to the mail server: Radicale (minimal) or SOGo / Nextcloud (with shared calendars + free/busy). Auth against the same user directory as IMAP. See open questions.</p>
-    <p><b>Features (v1)</b></p>
     <ul>
-      <li>Views: day, work week, week, month, agenda list; side-by-side overlay of several calendars with colours.</li>
-      <li>Create/edit events: title, time, all-day, time zone, location, description, recurrence (daily/weekly/monthly/yearly, end by date/count, exceptions), reminders (popup + email).</li>
-      <li>Invites: add attendees, client sends <code>METHOD:REQUEST</code> via SMTP; replies (<code>REPLY</code>) update attendee status; cancel sends <code>CANCEL</code>. Prefer server-side scheduling (CalDAV Scheduling, RFC 6638) when the server supports it.</li>
-      <li>Incoming invites in the inbox: Accept / Tentative / Decline / Propose new time; accepted event written to default calendar.</li>
-      <li>Free/busy lookup for internal attendees when creating a meeting (scheduling assistant: one row per attendee, busy blocks shown).</li>
-      <li>Shared calendars: team and room calendars, read-only or read-write per user.</li>
-      <li>Subscribe to external ICS feeds (holidays, public calendars), read-only.</li>
-      <li>Drag to move/resize events; quick-create by click in an empty slot.</li>
-      <li>Reminder notifications on desktop/browser; "Join" button inside the reminder when the event has a video link.</li>
-      <li>Import/export <code>.ics</code> files (for one-off migration from Outlook).</li>
+      <li>Mac app sandboxed, hardened runtime; network client, camera, microphone, user-selected files and Downloads; app group for Haven's socket; Sparkle's installer reached over two mach-lookup exceptions; read-only <code>/Volumes/</code> to eject old installer disks.</li>
+      <li>No telemetry or analytics code in the app. It connects to the account's servers, the autoconfig and DAV lookups at setup, Jitsi, and on the Mac the update feed on GitHub.</li>
+      <li>Open review finding R10: a mail might get around blocked remote images with a meta refresh to a <code>data:</code> page (unconfirmed).</li>
     </ul>
 
-    <h3 id="spec-video">Video calls (vid.rocket.re-cloud.io)</h3>
-    <p>vid.rocket.re-cloud.io runs Jitsi Meet (docker-jitsi-meet; checked 2026-11-26). Its public config shows no authentication domain, so anyone with a room URL can join. The client generates the room, puts the link into the event, and embeds the call.</p>
-    <p><b>Integration</b></p>
-    <ul>
-      <li>Room URL: <code>https://vid.rocket.re-cloud.io/&lt;room&gt;</code>; room name = random, unguessable slug (≥ 16 chars, e.g. <code>mailr-7f3k9q2xw4bt8zne</code>), never the meeting title.</li>
-      <li>"Add video call" toggle in the event form (default on for events with attendees). Writes the link to: iCalendar <code>LOCATION</code> (if empty), <code>URL</code>, <code>X-JITSI-URL</code>, and a "Join video call" block at the top of <code>DESCRIPTION</code>, so Outlook/Google/Apple recipients see it too.</li>
-      <li>Optional dial-in/PIN block if the server later offers phone dial-in.</li>
-      <li>Join points: event popover, invite card in mail, reminder notification, "Meet now" button in the toolbar (ad-hoc room + copy link), "Call" action on a contact or mail thread (creates room, sends link).</li>
-      <li>Embedded call: Jitsi IFrame API (<code>https://vid.rocket.re-cloud.io/external_api.js</code>) in an in-app window; display name and email pre-filled from the account; option "open in browser" instead.</li>
-      <li>Desktop app: grant camera/mic/screen-share permissions to the Jitsi origin only.</li>
-    </ul>
-    <p><b>Security</b></p>
-    <ul>
-      <li>Short term: unguessable names + Jitsi lobby enabled by the organiser (moderator) for external meetings.</li>
-      <li>Recommended: enable JWT auth on the Jitsi server (<code>ENABLE_AUTH=1</code>, <code>AUTH_TYPE=jwt</code>). The Mailr backend then signs short-lived tokens for internal users (moderator rights); guests join through the lobby. Spec the token claims once the server change is agreed.</li>
-      <li>Optional: end-to-end encryption toggle for small internal calls.</li>
-    </ul>
-
-    <h3 id="spec-nonfunctional">Contacts, security, non-functional</h3>
-    <p><b>Contacts</b>: CardDAV address book on the same server as the calendar; personal + shared company address book. Auto-collect recipients into a "Collected" book. Optional read-only sync of Odoo <code>res.partner</code> into the shared book (one-way, nightly).</p>
-    <p><b>Security</b></p>
-    <ul>
-      <li>TLS everywhere; reject plain IMAP/SMTP. Certificate pinning not required.</li>
-      <li>Credentials: stored in OS keychain (desktop) or encrypted server-side session (web); never in localStorage.</li>
-      <li>2FA: web login supports TOTP; IMAP/SMTP use per-device app passwords if the server supports them.</li>
-      <li>HTML mail rendered in a sandboxed iframe with strict CSP; attachments never auto-opened.</li>
-      <li>GDPR: data stays on our servers (mail, CalDAV, Jitsi, backend all self-hosted, EU); no third-party telemetry; logs keep no message content, 30-day retention.</li>
-    </ul>
-    <p><b>Non-functional</b></p>
+    <h3 id="spec-release">Platforms and releases</h3>
     <div class="scroll"><table>
-      <thead><tr><th>Requirement</th><th>Target</th></tr></thead>
+      <thead><tr><th></th><th>Mac</th><th>iPhone and iPad</th></tr></thead>
       <tbody>
-        <tr><td>Inbox open (cached)</td><td>&lt; 1 s</td></tr>
-        <tr><td>New mail shown after arrival (IDLE)</td><td>&lt; 5 s</td></tr>
-        <tr><td>Mailbox size supported</td><td>100,000 messages / 20 GB per account</td></tr>
-        <tr><td>Search result (server)</td><td>&lt; 3 s on 100k messages</td></tr>
-        <tr><td>Browsers</td><td>Current Chrome, Edge, Firefox, Safari</td></tr>
-        <tr><td>Desktop</td><td>Windows 10+, macOS 13+, Ubuntu 22.04+</td></tr>
-        <tr><td>Accessibility</td><td>Full keyboard navigation (Outlook-like shortcuts optional), WCAG 2.1 AA</td></tr>
-        <tr><td>Languages</td><td>German, English</td></tr>
-        <tr><td>Availability (backend)</td><td>99.5 % in business hours</td></tr>
+        <tr><td>System</td><td>macOS 14+, Apple Silicon only</td><td>iOS/iPadOS 17+</td></tr>
+        <tr><td>Distribution</td><td>Notarized DMG on GitHub Releases (<code>slyy-mailr-&lt;version&gt;-mac-apple-silicon.dmg</code> and a stable <code>SlyyMailr.dmg</code>)</td><td>TestFlight, group "Slyy Testers" (public link, up to 100)</td></tr>
+        <tr><td>Updates</td><td>Sparkle 2: appcast checked every 6 h, EdDSA-signed, installed automatically; Slyy update window with the release notes</td><td>TestFlight / App Store</td></tr>
+        <tr><td>Background</td><td>IDLE push while running, new-mail notifications</td><td>Background refresh (about every 15 min, as iOS allows) for notifications and badge</td></tr>
+        <tr><td>Languages</td><td colspan="2">English and German (<code>en.lproj</code>, <code>de.lproj</code>); snooze date detection reads both</td></tr>
       </tbody>
     </table></div>
+    <p><b>Release process</b> (<code>.github/workflows/build.yml</code>): every push to <code>main</code> runs the library tests, generates the project with XcodeGen, builds the Mac app (arm64 only) and the iOS app, and runs the app tests with screenshots on an iPhone simulator and on macOS. With the signing secrets set it signs with Developer ID, packages and notarizes the DMG, and writes the signed Sparkle appcast with <code>RELEASE_NOTES.md</code>. When <code>MARKETING_VERSION</code> in <code>project.yml</code> (now %%VERSION%%) has no release yet, CI creates <code>v&lt;version&gt;</code> with the DMG and appcast; the same run archives the iOS app and sends it to TestFlight. A release is made only from a notarized, update-signed build.</p>
 
-    <h3 id="spec-milestones">Milestones, acceptance, open questions</h3>
-    <p>Four phases, ~14 weeks for 2 developers (estimate; confirm after open questions).</p>
-    <ol>
-      <li><b>M1 Mail core (wk 1–5)</b>: account setup via autoconfig, sync, read, compose, send, folders, search, offline cache. Pilot with 3 users.</li>
-      <li><b>M2 Calendar (wk 6–9)</b>: CalDAV server live, views, events, recurrence, iTIP invites, invite cards in mail, <code>.ics</code> import.</li>
-      <li><b>M3 Video + contacts (wk 10–11)</b>: Jitsi links in events, Meet now, embedded call, reminders with Join; CardDAV contacts, autocomplete.</li>
-      <li><b>M4 Rollout (wk 12–14)</b>: desktop builds, Sieve/out-of-office, shared calendars, free/busy; migrate all users, Outlook switched off.</li>
-    </ol>
-    <p><b>Acceptance criteria</b></p>
-    <ul class="checks">
-      <li>New user is set up with email + password only, in &lt; 2 min.</li>
-      <li>Mail sent from Mailr arrives with correct headers at Gmail and Outlook.com (not spam).</li>
-      <li>Invite sent from Mailr is accepted in Outlook and Google Calendar; the reply updates the attendee status in Mailr.</li>
-      <li>Invite from Outlook is shown as invite card in Mailr; Accept puts it in the calendar.</li>
-      <li>Every meeting with attendees carries a working vid.rocket.re-cloud.io link that external recipients see in their own client.</li>
-      <li>"Join" from reminder opens the call with camera/mic in ≤ 2 clicks.</li>
-      <li>Pilot users run 2 weeks without Outlook.</li>
-    </ul>
-    <p><b>Open questions</b></p>
+    <h3 id="spec-open">Limits and open points</h3>
     <ul>
-      <li>Which IMAP/SMTP server do we run (Dovecot/Postfix, Mailcow, Stalwart, other)? Does it ship CalDAV/CardDAV (e.g. SOGo in Mailcow, Stalwart's built-in)?</li>
-      <li>Where do existing Outlook calendars live (Exchange, local PST)? Defines the migration path.</li>
-      <li>Will the Jitsi server get JWT auth, and who administers it?</li>
-      <li>Build vs. adopt: SOGo, Roundcube + plugins or Thunderbird cover most of this spec today. Is a custom client required (branding, Odoo integration), or would configuring one of these be enough?</li>
-      <li>Web-only first, or desktop app needed from day one?</li>
+      <li>Send Later and snoozes live on the device: they happen only while Mailr runs there.</li>
+      <li>Ask Haven waits for haven.v1.1 (<code>assist/run</code>) in Haven and Pi-Host.</li>
+      <li>iOS features are compile- and simulator-tested; the device test pass is backlog #76.</li>
+      <li>Jitsi rooms are open; JWT auth on the server is still recommended.</li>
+      <li>Not built: Sieve rules and out-of-office, free/busy, calendar subscriptions, Microsoft 365.</li>
     </ul>
   </article>
 </section>
