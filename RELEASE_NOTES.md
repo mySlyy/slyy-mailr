@@ -1,5 +1,4 @@
-Slyy Mailr 0.12.13 — Contacts redesign
+Slyy Mailr 0.12.14 — a friendlier date & time picker
 
-- Contacts: instead of an empty pane, an overview of who you were recently in touch with (from your latest mail, with Write mail and Video call) and who was added last. Click a name to open the contact; × or Esc goes back.
-- The account filter above the contacts is now one menu ("All accounts ▾") and no longer gets cut off with long account names.
-- Sidebar: the Calendar heading is gone, Calendar and Contacts sit under a thin line.
+- Send later, Snooze and Follow up share one new picker: a line on top says exactly when ("Sends Wed 2 Dec, 09:00 · in 18 h"); quick choices show their real day (Later today, Tomorrow morning/afternoon, Monday morning; Friday knows the weekend); a two-week day grid; times as buttons (8, 9, 12, 14, 17, Other… in 15-minute steps, no more 14:57); type a day ("Friday", "7.12.", "morgen").
+- Snooze and Follow up still suggest the date the mail mentions.
