@@ -25,7 +25,7 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "1 · Mail: inbox, reader, invite card; account switcher (bottom of the sidebar)",
+   "title": "1 · Mail: sidebar (Mail, Folders, Calendar, Contacts), pending sends with Stop send, account switcher; threads with count; reader with U, Flag, Archive, trash, ⋮, snooze",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -35,7 +35,7 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "2 · Compose: From picks account and address; Markdown, Preview (⇧⌘P), video link",
+   "title": "2 · Writer window: From across accounts; booking link, video, meeting card; Preview ⇧⌘P, ⌘K link; Delete for drafts; right-click Send → Send Later…",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -45,7 +45,7 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "3 · Add account: own IMAP, SMTP, CalDAV",
+   "title": "3 · Add account: first launch or “Add another account”; own IMAP, SMTP, CalDAV, meeting link",
    "expand": "fill",
    "page": "desktop"
   },
@@ -54,7 +54,7 @@
    "y": 920,
    "w": 1280,
    "h": 800,
-   "title": "4 · Calendar week + event detail",
+   "title": "4 · Calendar: week and year view (keys D/W/M/Y), quiet follow-up tasks, account switches, event and task detail",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -64,7 +64,7 @@
    "y": 920,
    "w": 1280,
    "h": 800,
-   "title": "5 · New meeting: invitees + video call",
+   "title": "5 · New meeting: invitees, video call, calendar by account",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -74,7 +74,7 @@
    "y": 920,
    "w": 1280,
    "h": 800,
-   "title": "6 · Video call window (Jitsi)",
+   "title": "6 · Video call window (Jitsi Meet inside the app)",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -84,7 +84,7 @@
    "y": 0,
    "w": 390,
    "h": 844,
-   "title": "M1 · Inbox",
+   "title": "M1 · Inbox: folder and account menu, threads, swipe actions, Stop send, four tabs",
    "page": "mobile",
    "is_interactive": true
   },
@@ -102,7 +102,7 @@
    "y": 0,
    "w": 390,
    "h": 844,
-   "title": "M3 · Day view",
+   "title": "M3 · Calendar: List (default) and Day, tasks",
    "page": "mobile",
    "is_interactive": true
   },
@@ -111,7 +111,7 @@
    "y": 0,
    "w": 390,
    "h": 844,
-   "title": "M4 · Reminder with Join",
+   "title": "M4 · Reminders: Join, snoozed mail back",
    "page": "mobile"
   },
   "AgentCompose.dc.html": {
@@ -119,7 +119,7 @@
    "y": 2120,
    "w": 1280,
    "h": 800,
-   "title": "7 · Proposal: Haven in the writer (draft, shorten, facts)",
+   "title": "7 · Ask Haven in the writer: today “Ask Haven is not available yet” (loop moves to Pi-Host); target: draft, shorten, facts",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -129,7 +129,7 @@
    "y": 2120,
    "w": 1280,
    "h": 800,
-   "title": "8 · Proposal: Haven in the reader (summarize, reply, task, meeting)",
+   "title": "8 · Ask Haven in the reader: today “not available yet”; target: summary, reply, event, task with confirm",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -139,7 +139,7 @@
    "y": 2120,
    "w": 1280,
    "h": 800,
-   "title": "9 · Proposal: ask across all mail (search + summary with sources)",
+   "title": "9 · Ask Haven across all mail (⌘↩ from search): today “not available yet”; target: answer with sources",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -149,7 +149,7 @@
    "y": 0,
    "w": 390,
    "h": 844,
-   "title": "M5 · Proposal: Ask Haven on iPhone",
+   "title": "M5 · Ask Haven on iPhone: not shown today (no Haven on iOS); target sheet",
    "page": "mobile",
    "is_interactive": true
   },
@@ -158,7 +158,17 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "3b · Settings: Accounts (several accounts, colours, default)",
+   "title": "3b · Settings: Accounts (colours, shown/default), Reading and Writing (send delay), Assistant",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "Contacts.dc.html": {
+   "x": 4080,
+   "y": 920,
+   "w": 1280,
+   "h": 800,
+   "title": "6b · Contacts: address books of all accounts, newest first; account filter; correspondence",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -168,9 +178,11 @@
   "Main.dc.html",
   "Compose.dc.html",
   "Setup.dc.html",
+  "Settings.dc.html",
   "Calendar.dc.html",
   "EventEditor.dc.html",
   "VideoCall.dc.html",
+  "Contacts.dc.html",
   "MobileInbox.dc.html",
   "MobileMessage.dc.html",
   "MobileCalendar.dc.html",
@@ -200,7 +212,7 @@
   "agent-title": {
    "x": 0,
    "y": 1860,
-   "text": "Proposal · Ask Haven: an AI agent in writer, reader and search",
+   "text": "Ask Haven: the on-device assistant in writer, reader and search · the agent loop now runs on Pi-Host; until Haven offers it, Ask Haven says “Ask Haven is not available yet”",
    "kind": "title1",
    "maxW": 4000,
    "page": "desktop"
