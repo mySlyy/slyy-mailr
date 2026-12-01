@@ -34,7 +34,7 @@ for name, b in canvas['boards'].items():
     boards.append({'id': 'wf-' + name.replace('.dc.html', ''), 'title': b['title'], 'group': group, 'x': b['x'], 'y': b['y'],
                    'mobile': group == 'mobile', 'tpl': inner, 'code': code})
 boards.sort(key=lambda b: (['desktop', 'agent', 'mobile'].index(b['group']), b['y'], b['x']))
-groups = [('desktop', 'wf-desktop', 'Mac app', 'Mail with an invitation and the account switcher, the writer (Send Later, Preview, From across accounts), setup, settings, calendar with year view and tasks, new meeting, contacts, video call. Buttons work; dashed TRY notes switch states clicks cannot show.'),
+groups = [('desktop', 'wf-desktop', 'Mac app', 'Mail with an invitation and the account switcher, the Agenda overlay (⇧⌘A), the writer (Send Later, Preview, From across accounts), setup, settings, calendar with year view and tasks, new meeting, contacts, video call. Buttons work; dashed TRY notes switch states clicks cannot show.'),
           ('agent', 'wf-agent', 'Ask Haven', 'The assistant in the writer, the reader and in search across all mail. Worked on the device from 0.6.0; since 0.12.7 the loop runs on Pi-Host and Ask Haven says "not available yet" until Haven and Pi-Host support it. TRY shows the target state. Writes always ask first.'),
           ('mobile', 'wf-mobile', 'iPhone', 'Inbox with folders and accounts, an invitation, the calendar list and day view, a reminder with Join, and Ask Haven (Mac only today).')]
 wf_html = []
