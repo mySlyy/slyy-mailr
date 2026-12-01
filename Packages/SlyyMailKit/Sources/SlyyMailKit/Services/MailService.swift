@@ -351,7 +351,15 @@ public actor MailService {
     }
 }
 
-/// Watches one folder with IDLE on its own connection and calls `onChange` for new/removed mail.
+/// What a watcher saw change in its folder.
+public enum MailChange: Sendable, Equatable {
+    /// Mail arrived or was removed.
+    case messages
+    /// Only flags changed (read, flagged elsewhere, or the echo of this app's own flag change).
+    case flags
+}
+
+/// Watches one folder with IDLE on its own connection and calls `onChange` for new/removed mail and flag changes.
 public actor MailWatcher {
     private let account: AccountSettings
     private let password: String
@@ -360,6 +368,8 @@ public actor MailWatcher {
     private var client: IMAPClient?
     /// Length of one backoff step (the delay doubles from 2 steps up to 300). Tests shorten it.
     var backoffUnit: UInt64 = 1_000_000_000
+    /// A connection that worked this long counts as healthy even without IDLE (the backoff starts over).
+    var healthyAfter: TimeInterval = 60
 
     public init(account: AccountSettings, password: String, tokenSource: (@Sendable () async throws -> String)? = nil) {
         self.account = account
@@ -369,22 +379,24 @@ public actor MailWatcher {
 
     /// `onLoginRejected`: the server refused the password (changed elsewhere). The watcher stops instead of
     /// retrying with a password that can't work (which can also lock the account).
-    public func start(folder: String = "INBOX", onChange: @escaping @Sendable () async -> Void,
+    public func start(folder: String = "INBOX", onChange: @escaping @Sendable (MailChange) async -> Void,
                       onLoginRejected: (@Sendable () async -> Void)? = nil) {
         task?.cancel()
-        task = Task { [account, password, tokenSource, backoffUnit] in
+        task = Task { [account, password, tokenSource, backoffUnit, healthyAfter] in
             var backoff: UInt64 = 2
             while !Task.isCancelled {
                 // nil until logged in: a failed connect has already closed its connection.
                 var c: IMAPClient?
+                var connectedAt = Date()
                 do {
                     let client = try await MailService.connectIMAP(account, password: password, tokenSource: tokenSource)
                     c = client
+                    connectedAt = Date()
                     self.setClient(client)
-                    backoff = 2
                     while !Task.isCancelled {
                         let r = try await client.idle(folder: folder, timeout: 25 * 60)
-                        if r == .changed { await onChange() }
+                        backoff = 2 // the folder is watched: a later failure retries soon
+                        if r == .changed { await onChange(.messages) } else if r == .flagsChanged { await onChange(.flags) }
                     }
                     await client.logout()
                 } catch IMAPError.authenticationFailed {
@@ -392,6 +404,9 @@ public actor MailWatcher {
                     await onLoginRejected?()
                     return
                 } catch {
+                    // A login alone does not reset the backoff: a server that then refuses SELECT or IDLE would
+                    // otherwise be hit every 2 s forever. Only an accepted IDLE or a long-lived connection does.
+                    if let c, await c.idleAccepted || Date().timeIntervalSince(connectedAt) >= healthyAfter { backoff = 2 }
                     // Every failed iteration (transport error, NO/BAD on SELECT or IDLE, cancellation) must
                     // release its connection before retrying, or each retry leaks a logged-in connection.
                     await c?.logout()
@@ -406,8 +421,9 @@ public actor MailWatcher {
         client = c
     }
 
-    func setBackoffUnit(_ nanoseconds: UInt64) {
+    func setBackoffUnit(_ nanoseconds: UInt64, healthyAfter: TimeInterval = 60) {
         backoffUnit = nanoseconds
+        self.healthyAfter = healthyAfter
     }
 
     public func stop() async {

@@ -133,14 +133,20 @@ public final class BufferedStream: @unchecked Sendable {
     private func consume(to end: Int) {
         offset = end
         scanned = max(scanned, offset)
+        // A long-lived connection (the IDLE watcher) must not keep the capacity of the biggest message it read.
+        let shrink = buffer.capacity > Self.keptCapacity
         if offset == buffer.count {
-            buffer.removeAll(keepingCapacity: true)
+            if shrink { buffer = [] } else { buffer.removeAll(keepingCapacity: true) }
             (offset, scanned) = (0, 0)
-        } else if offset > buffer.count / 2 {
-            buffer.removeFirst(offset)
+        } else if offset > buffer.count / 2 || (shrink && buffer.count - offset <= Self.keptCapacity) {
+            if shrink { buffer = Array(buffer[offset...]) } else { buffer.removeFirst(offset) }
             (scanned, offset) = (scanned - offset, 0)
         }
     }
+
+    /// Read-buffer capacity kept for reuse once its bytes are consumed; a larger buffer is released.
+    static let keptCapacity = 1024 * 1024
+    var bufferCapacity: Int { buffer.capacity }
 
     public func write(_ data: Data) async throws {
         try await stream.write(data)
