@@ -271,6 +271,12 @@ public enum LinkMarkup {
 /// is shown and sent apart from my text (and not in my colour). The split is at the first quote intro:
 /// "On … wrote:" (Mailr's own), "Am … schrieb …:" or a "Forwarded message" line.
 public enum QuoteSplit {
+    /// Paste as Quotation (⇧⌘V): a copied snippet as "> " lines ("> >" nests an already quoted line).
+    public static func quoted(_ snippet: String) -> String {
+        let text = snippet.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? "" : text.components(separatedBy: "\n").map { $0.isEmpty ? ">" : $0.hasPrefix(">") ? ">" + $0 : "> " + $0 }.joined(separator: "\n")
+    }
+
     static let intro = try! NSRegularExpression(
         pattern: #"^(On .+ wrote:|Am .+ schrieb .*:|-{5,} ?Forwarded message ?-{5,})\s*$"#, options: [.anchorsMatchLines, .caseInsensitive])
 
@@ -375,7 +381,9 @@ public enum HTMLText {
 
     /// Plain text → simple HTML with clickable links (used for display of text-only mail).
     /// "[text](https://…)" (inserted with ⌘K in the writer) becomes a link labelled "text".
-    public static func fromPlain(_ text: String) -> String {
+    /// `quoteColor`: the colour of "> " blocks (a pasted snippet of the original stays in the normal colour
+    /// inside a coloured reply).
+    public static func fromPlain(_ text: String, quoteColor: String = "inherit") -> String {
         let escaped = escape(text)
         var links: [String] = []
         // Named links first, parked as placeholders so the bare-URL rule below doesn't touch them.
@@ -387,13 +395,13 @@ public enum HTMLText {
             }.joined()
         var linked = bareURL.replacing(in: named, with: "<a href=\"$1\">$1</a>")
         for (i, link) in links.enumerated() { linked = linked.replacingOccurrences(of: "\u{2}\(i)\u{2}", with: link) }
-        return "<div style=\"white-space:pre-wrap\">\(quoteBlocks(linked))</div>"
+        return "<div style=\"white-space:pre-wrap\">\(quoteBlocks(linked, color: quoteColor))</div>"
     }
 
     /// "> " quote lines (already escaped as "&gt;") as quote blocks with a line on the left; ">>" nests.
     /// Mail programs show the blocks; the plain-text part keeps its "> ".
-    static func quoteBlocks(_ escaped: String) -> String {
-        let open = "<blockquote style=\"margin:0 0 0 2px;border-left:2px solid #c8c8c8;padding-left:10px;color:inherit\">"
+    static func quoteBlocks(_ escaped: String, color: String = "inherit") -> String {
+        let open = "<blockquote style=\"margin:0 0 0 2px;border-left:2px solid #c8c8c8;padding-left:10px;color:\(color)\">"
         var groups: [(depth: Int, lines: [String])] = []
         for raw in escaped.components(separatedBy: "\n") {
             var line = Substring(raw)

@@ -451,4 +451,13 @@ final class DisplayAddressTests: XCTestCase {
         XCTAssertTrue(intro.contains("Jörg <j@x.de> wrote:"), intro)
         XCTAssertFalse(intro.contains("=?UTF-8?"))
     }
+
+    /// Paste as Quotation: "> " lines, empty lines as ">", an already quoted line nests; blocks get the given colour.
+    func testPasteAsQuotation() {
+        XCTAssertEqual(QuoteSplit.quoted("\r\n Point one\r\n\r\n> earlier\r\n"), "> Point one\n>\n>> earlier")
+        XCTAssertEqual(QuoteSplit.quoted("  \n "), "")
+        let html = HTMLText.fromPlain("> snippet\nmy answer", quoteColor: "#1a1a1a")
+        XCTAssertTrue(html.contains("color:#1a1a1a\">snippet</blockquote>my answer"), html)
+        XCTAssertTrue(HTMLText.fromPlain("> a").contains("color:inherit"), "default unchanged")
+    }
 }

@@ -823,6 +823,21 @@ final class AppLogicTests: XCTestCase {
         await m.stopSend(m.pendingSends[0].id)
     }
 
+    /// An edited quote (a gaudy signature removed) is what goes out, also when the original was HTML;
+    /// a pasted snippet in a coloured reply keeps the normal colour.
+    func testEditedQuoteAndPastedSnippet() {
+        var d = ComposeDraft()
+        d.body = "> point one\nAgreed."
+        d.quoted = "Original\n-- \nBIG SIGNATURE"
+        d.quotedHTML = "<p>Original</p><p>BIG SIGNATURE</p>"
+        d.quotedSource = d.quoted
+        d.blueReply = true
+        XCTAssertTrue(d.html.contains("<p>BIG SIGNATURE</p>"), "unedited: the original HTML")
+        XCTAssertTrue(d.html.contains("color:#1a1a1a"), "the snippet is not in the reply colour")
+        d.quoted = "Original"
+        XCTAssertFalse(d.html.contains("BIG SIGNATURE"), "edited: the edited text is sent")
+    }
+
     /// Send Later: the mail waits (also with no send delay), is journalled with its time even with autosave off,
     /// and comes back into the queue at launch instead of reopening in the writer.
     func testSendLaterWaitsAndSurvivesARestart() async {

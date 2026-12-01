@@ -505,3 +505,4 @@
 "Send at" = "Senden um";
 "Sends %@" = "Versand %@";
 "The mail waits in the sidebar (Stop send keeps it in Drafts) and goes out from this device while Mailr runs." = "Die Mail wartet in der Seitenleiste („Senden stoppen“ legt sie in Entwürfe) und wird von diesem Gerät gesendet, solange Mailr läuft.";
+"Paste as Quotation" = "Als Zitat einsetzen";

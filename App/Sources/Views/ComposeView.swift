@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 #if os(iOS)
 import PhotosUI
 import GameController
+import UIKit
 #else
 import AppKit
 #endif
@@ -261,6 +262,27 @@ struct ComposeView: View {
         }
     }
 
+    /// ⇧⌘V: the copied text (e.g. a passage of the original below) as a "> " quote at the cursor in my text, on lines
+    /// of its own, so a long mail is answered point by point; the full original stays below.
+    func pasteQuote() {
+        #if os(macOS)
+        let clip = NSPasteboard.general.string(forType: .string) ?? ""
+        #else
+        let clip = UIPasteboard.general.string ?? ""
+        #endif
+        let quote = QuoteSplit.quoted(clip)
+        guard !quote.isEmpty else { return }
+        #if os(macOS)
+        if let tv = bodyTextView() {
+            let r = tv.selectedRange(), text = tv.string as NSString
+            let lineStart = r.location == 0 || text.character(at: r.location - 1) == 10
+            tv.insertText((lineStart ? "" : "\n") + quote + "\n\n", replacementRange: r)
+            return
+        }
+        #endif
+        paste(quote + "\n")
+    }
+
     /// ⌘K (Mac): the selected words become a Markdown link, [words](address). The address comes from the
     /// clipboard when it holds one; otherwise the cursor lands in the brackets to type it.
     func markLink() {
@@ -312,6 +334,7 @@ struct ComposeView: View {
                 #if os(macOS)
                 .background(hiddenShortcut("Insert link", KeyboardShortcut("k", modifiers: .command)) { markLink() })
                 #endif
+                .background(hiddenShortcut("Paste as Quotation", KeyboardShortcut("v", modifiers: [.command, .shift])) { pasteQuote() })
             if let booking = model.sendingAccount(draft)?.bookingURL, !booking.isEmpty { bookingButton(booking) }
             IconOutlineButton(icon: SlyyIcon.video, label: "Add video link") { addVideo() }
                 .disabled(draft.videoURL != nil || draft.meeting?.videoURL != nil)

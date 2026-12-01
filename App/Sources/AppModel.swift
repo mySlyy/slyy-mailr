@@ -74,6 +74,8 @@ struct ComposeDraft: Identifiable, Codable {
     var quoted = ""
     /// The original as HTML for the HTML part of a reply/forward (plain `quoted` stays for the text part and the editor).
     var quotedHTML: String?
+    /// `quoted` as it came with `quotedHTML`: once the quote is edited (a signature removed), the edited text is sent.
+    var quotedSource: String?
     /// Reopened after a crash (the editor says so).
     var recovered = false
     /// My reply text is written and sent in blue (Settings → Mail).
@@ -97,10 +99,10 @@ struct ComposeDraft: Identifiable, Codable {
 
     /// HTML part: my text (blue for replies), then the quote in the default colour.
     var html: String {
-        let mine = HTMLText.fromPlain(fullBody)
+        let mine = HTMLText.fromPlain(fullBody, quoteColor: blueReply ? "#1a1a1a" : "inherit") // pasted snippets: normal colour
         let colour = Color.isHex(replyColor) ? replyColor : Slyy.replyDefaultHex // never raw text in the CSS
         let top = blueReply ? "<div style=\"color:\(colour)\">\(mine)</div>" : mine
-        if let quotedHTML { return top + quotedHTML }
+        if let quotedHTML, quoted == quotedSource { return top + quotedHTML }
         guard !quoted.isEmpty else { return top }
         return top + HTMLText.fromPlain(quoted)
     }
@@ -1766,6 +1768,7 @@ final class AppModel {
             var d = ComposeDraft(m.draft(kindOf, me: id.address, myAddresses: a.myAddresses), signature: signature(for: id))
             d.from = id
             d.quotedHTML = m.htmlQuote(kindOf) // an HTML mail is quoted as HTML, not as its source
+            d.quotedSource = d.quoted
             if kindOf != .forward { d.repliedTo = original(of: m, among: among).map { RepliedMessage(summary: $0, accountID: a.id) } }
             present(d)
         case .mailto(let url):
