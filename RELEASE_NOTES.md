@@ -1,6 +1,4 @@
-Slyy Mailr 0.12.15 — lighter on memory and CPU
+Slyy Mailr 0.12.16 — Agenda
 
-- Long conversations no longer open one web view per mail: only the newest 3 unread unfold, only what is on screen is built, and conversation windows start with older mails folded. All mail views share one memory store.
-- Push no longer triggers a full refresh on every server notice: notices are bundled, and the echoes of your own flag changes (read, flag, junk) only update flags.
-- One push connection per account (switching accounts quickly could leave extra ones running), and reconnects back off properly after errors.
-- Memory is freed when you leave a conversation; calendar connections are released; the address list is capped, indexed and saved less often; timers tick only while a countdown shows.
+- Agenda (⇧⌘A, or the Agenda button in the sidebar): one overlay with what needs you now, today and in the next 7 days, in short sentences — "Reply to Jürgen about Angebot Wärmepumpe", "Meet Bob about Planung Q1" — from your mail, calendar, tasks and contacts. Overdue and starting-soon items are highlighted; each line has one button (Reply Jürgen, Meet Bob, Answer Heiko …). Esc closes.
+- Meet now has moved to File ▸ Meet Now (⌥⌘J) and the Calendar header.
