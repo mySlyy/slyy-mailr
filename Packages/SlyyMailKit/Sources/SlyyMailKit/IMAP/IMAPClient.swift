@@ -146,8 +146,23 @@ public struct SelectedMailbox: Sendable, Equatable {
 }
 
 public enum IdleResult: Sendable {
+    /// Messages arrived or were removed (EXISTS, EXPUNGE, RECENT).
     case changed
+    /// Only flags changed (FETCH): no new or removed mail, e.g. read elsewhere or the echo of our own STORE.
+    case flagsChanged
     case timeout
+
+    /// The stronger of two results: a message change wins over a flag change, which wins over nothing.
+    func merged(_ other: IdleResult) -> IdleResult {
+        self == .changed || other == .changed ? .changed : self == .flagsChanged || other == .flagsChanged ? .flagsChanged : .timeout
+    }
+
+    /// The result an untagged response stands for (`.timeout`: none).
+    static func of(_ v: [IMAPValue]) -> IdleResult {
+        guard v.count >= 2, let kind = v[1].text?.uppercased() else { return .timeout }
+        if ["EXISTS", "EXPUNGE", "RECENT"].contains(kind) { return .changed }
+        return kind == "FETCH" ? .flagsChanged : .timeout
+    }
 }
 
 /// IMAP4rev1 client. One instance = one connection; commands are serialised by the actor.
@@ -158,6 +173,8 @@ public actor IMAPClient {
     private func nextTag() -> String { tagCounter += 1; return "S\(tagCounter)" }
     public private(set) var capabilities: Set<String> = []
     public private(set) var selected: SelectedMailbox?
+    /// The server accepted an IDLE on this connection ("+ idling"): the connection works, not just the login.
+    public private(set) var idleAccepted = false
     /// Set while an IDLE is running. A command issued meanwhile ends the IDLE (DONE) and runs after it.
     private var idleDone: DoneSender?
     /// The connection's exclusive slot: held by one command or one IDLE from writing its tag to reading its tagged reply.
@@ -672,8 +689,8 @@ public actor IMAPClient {
                 try await Task.sleep(nanoseconds: UInt64(min(timeout, 60) * 1_000_000_000))
                 let before = selected?.exists
                 let r = try await command("NOOP")
-                let changed = r.untagged.contains { $0.count >= 2 && ["EXISTS", "EXPUNGE", "FETCH"].contains($0[1].text?.uppercased() ?? "") }
-                return changed || before != selected?.exists ? .changed : .timeout
+                if before != selected?.exists { return .changed }
+                return r.untagged.reduce(IdleResult.timeout) { $0.merged(.of($1)) }
             }
             await acquireSlot()
             // Another command may have selected a different folder while we waited for the slot.
@@ -706,11 +723,14 @@ public actor IMAPClient {
                 switch r {
                 case .continuation:
                     // "+ idling": from now on DONE may be written (a stop requested earlier is sent now).
+                    idleAccepted = true
                     await done.idling()
                 case .untagged(let v):
                     track(v)
-                    if v.count >= 2, ["EXISTS", "EXPUNGE", "FETCH", "RECENT"].contains(v[1].text?.uppercased() ?? "") {
-                        result = .changed
+                    let change = IdleResult.of(v)
+                    if change != .timeout {
+                        // Replies read after DONE still count: a FETCH followed by EXISTS is new mail.
+                        result = result.merged(change)
                         await done.send()
                     }
                 case .tagged(let t, let status, _, let text):

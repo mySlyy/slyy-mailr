@@ -51,10 +51,12 @@ public struct CalendarObject: Sendable {
 }
 
 /// CalDAV (RFC 4791) client: discovery, calendar list, time-range query, PUT/DELETE with ETags.
-public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDelegate {
+public final class CalDAVClient: @unchecked Sendable {
     public let baseURL: URL
     private let authHeader: String
-    private var session: URLSession!
+    /// Its delegate is a separate object, so the session does not keep the client alive; the client's deinit
+    /// invalidates the session, which frees it when the calendar or contacts service is replaced.
+    let session: URLSession
     public private(set) var homeURL: URL?
 
     public convenience init(baseURL: URL, username: String, password: String) {
@@ -62,17 +64,31 @@ public final class CalDAVClient: NSObject, @unchecked Sendable, URLSessionTaskDe
     }
 
     /// `configuration` is replaceable for tests (e.g. a stub URLProtocol); the CardDAV client shares this transport.
-    init(baseURL: URL, username: String, password: String, configuration cfg: URLSessionConfiguration) {
+    /// `onInvalidated`: tests learn that the session was freed.
+    init(baseURL: URL, username: String, password: String, configuration cfg: URLSessionConfiguration,
+         onInvalidated: (@Sendable () -> Void)? = nil) {
         self.baseURL = baseURL
         self.authHeader = "Basic " + Data("\(username):\(password)".utf8).base64EncodedString()
-        super.init()
         cfg.timeoutIntervalForRequest = 30
-        session = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+        session = URLSession(configuration: cfg, delegate: SessionDelegate(onInvalidated: onInvalidated), delegateQueue: nil)
     }
 
-    // Redirects are followed manually so PROPFIND/REPORT keep their method and body.
-    public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
+    deinit {
+        session.finishTasksAndInvalidate()
+    }
+
+    private final class SessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+        let onInvalidated: (@Sendable () -> Void)?
+        init(onInvalidated: (@Sendable () -> Void)?) { self.onInvalidated = onInvalidated }
+
+        // Redirects are followed manually (in `send`) so PROPFIND/REPORT keep their method and body.
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+
+        func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) {
+            onInvalidated?()
+        }
     }
 
     // MARK: HTTP

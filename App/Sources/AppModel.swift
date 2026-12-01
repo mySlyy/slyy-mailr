@@ -215,6 +215,13 @@ final class AppModel {
     private(set) var calendarService: CalendarService?
     private(set) var contactsService: ContactsService?
     private var watcher: MailWatcher?
+    /// Counts activations (and account removals): an activation that finds a newer one started meanwhile stops
+    /// before starting a watcher, so overlapping switches never leave a second IDLE connection running.
+    @ObservationIgnored private var activation = 0
+    /// Push changes become one sync at a time (see ChangeCoalescer): a burst of mails or flag echoes is one reload.
+    private let mailSync = ChangeCoalescer(interval: 3) { change in await AppModel.shared.syncMail(change) }
+    /// When this app last changed flags itself: the server's echo of that change (IDLE FETCH) needs no sync.
+    @ObservationIgnored private var ownFlagChange = Date.distantPast
     let contacts = ContactsStore()
     let cache = MessageCache.standard()
 
@@ -755,6 +762,7 @@ final class AppModel {
         // Send was pressed: its mails go out before the account goes (all of them when it is the shown one).
         await flushPendingSends { wasActive || $0.accountID == id }
         if wasActive {
+            activation &+= 1 // an activation still running for this account must not start its watcher
             otherUnreadLoop?.cancel()
             await watcher?.stop()
             watcher = nil
@@ -822,6 +830,8 @@ final class AppModel {
 
     private func activate(_ a: AccountSettings, password: String) async {
         let launching = mail == nil && account?.id == a.id // `init` already shows its cached Inbox; nothing else is loaded
+        activation &+= 1
+        let generation = activation
         await watcher?.stop()
         await mail?.disconnect()
         // The account left keeps its Inbox number in the switcher until the next check.
@@ -836,14 +846,18 @@ final class AppModel {
         otherDAV[a.id] = nil // the shown account uses the two above
         if !launching { resetSession(); showCached(a) }
         await refresh()
+        // A newer activation (fast switching, retry, removal) started meanwhile: it does the rest.
+        guard generation == activation else { return }
         // Address-book contacts in the background: the writer suggests them before Contacts is opened.
         Task { await loadContacts(force: false) }
         scheduleSnoozeWake()
         startOtherUnreadLoop()
+        await watcher?.stop() // one watcher at a time, whatever started meanwhile
+        guard generation == activation else { return }
         let w = MailWatcher(account: a, password: password)
         watcher = w
-        await w.start(folder: "INBOX", onChange: {
-            await AppModel.shared.mailChanged()
+        await w.start(folder: "INBOX", onChange: { change in
+            await AppModel.shared.mailChanged(change)
         }, onLoginRejected: {
             await AppModel.shared.loginRejected()
         })
@@ -877,7 +891,16 @@ final class AppModel {
         if accounts.count > 1 { Task { await checkOtherAccounts() } }
     }
 
-    func mailChanged() async {
+    /// The watcher saw the Inbox change. A flag change right after one of our own is its echo (the list and the
+    /// counts show it already) and is skipped; the rest is coalesced into one sync at a time.
+    func mailChanged(_ change: MailChange = .messages) async {
+        if change == .flags, Date().timeIntervalSince(ownFlagChange) < 5 { return }
+        await mailSync.submit(change)
+    }
+
+    /// New or removed mail: folders, then the Inbox list (if shown) or a "new mail" check. Only flags changed
+    /// elsewhere: folders (counts), then the flags of the listed Inbox mails, without a full reload.
+    private func syncMail(_ change: MailChange) async {
         guard let mail else { return }
         let inboxBefore = inboxFolder
         let reloaded: Bool
@@ -885,6 +908,7 @@ final class AppModel {
             reloaded = false
             if SignInError.isAuthFailure(error) { report(error) } // a refused password must not fail silently
         }
+        if change == .flags { await syncInboxFlags(mail); return }
         await rescueFromJunk()
         if currentFolder == "INBOX" && !isSearchActive {
             await loadMessages(reset: true)
@@ -892,6 +916,21 @@ final class AppModel {
                   let a = account, let r = try? await mail.messages(in: "INBOX", page: 0) {
             await MailNotifier.process(inbox: r.messages, account: a.id)
         }
+    }
+
+    /// A flag change elsewhere: the newest Inbox page gives the listed mails their flags; the unread number is
+    /// relearnt only when the server's count changed. Mail flagged deleted (hidden by the list) takes a full reload.
+    private func syncInboxFlags(_ mail: MailService) async {
+        guard currentFolder == "INBOX", !isSearchActive else { return }
+        if unreadOnly { await loadMessages(reset: true); return } // mail read elsewhere leaves the unread list
+        guard let r = try? await mail.messages(in: "INBOX", page: 0),
+              mail === self.mail, currentFolder == "INBOX", !isSearchActive, !unreadOnly else { return }
+        let flags = Dictionary(r.messages.map { ($0.id, $0.flags) }, uniquingKeysWith: { a, _ in a })
+        if messages.contains(where: { flags[$0.id]?.contains("\\Deleted") == true }) { await loadMessages(reset: true); return }
+        var list = messages
+        for i in list.indices { if let f = flags[list[i].id] { list[i].flags = f } }
+        if list != messages { messages = list }
+        await learnUnread("INBOX")
     }
 
     /// Connects to Slyy Haven on this Mac (its socket in the shared Slyy app group). iOS has no Haven.
@@ -1515,6 +1554,7 @@ final class AppModel {
     /// The folder's unread count changes only by its own listed messages whose Seen state changed.
     /// Each list is assigned once and only when it changed, so conversations regroup once.
     func setLocalFlag(_ flag: String, on: Bool, ids: Set<String>) {
+        ownFlagChange = Date()
         func apply(_ list: [MessageSummary]) -> [MessageSummary] {
             var list = list
             for i in list.indices where ids.contains(list[i].id) {

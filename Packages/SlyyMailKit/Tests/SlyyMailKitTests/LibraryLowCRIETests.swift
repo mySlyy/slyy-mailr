@@ -81,7 +81,7 @@ final class LibraryLowCRIETests: XCTestCase {
         let rejected = LockedLines()
         let watcher = MailWatcher(account: account, password: "wrong")
         await watcher.setBackoffUnit(1_000_000)
-        await watcher.start(onChange: {}, onLoginRejected: { rejected.append("x") })
+        await watcher.start(onChange: { _ in }, onLoginRejected: { rejected.append("x") })
         let deadline = Date().addingTimeInterval(5)
         while rejected.lines.isEmpty && Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
         try await Task.sleep(nanoseconds: 50_000_000)

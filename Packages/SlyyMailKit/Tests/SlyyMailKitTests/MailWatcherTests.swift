@@ -98,7 +98,7 @@ final class MailWatcherTests: XCTestCase {
                                       smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain))
         let watcher = MailWatcher(account: account, password: "secret")
         await watcher.setBackoffUnit(5_000_000)  // 5 ms per step instead of 1 s
-        await watcher.start { }
+        await watcher.start { _ in }
 
         let deadline = Date().addingTimeInterval(10)
         while ledger.selects < 4 && Date() < deadline {
