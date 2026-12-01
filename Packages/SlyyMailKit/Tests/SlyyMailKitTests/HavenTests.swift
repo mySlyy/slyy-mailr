@@ -265,6 +265,37 @@ final class HavenTests: XCTestCase {
         await client.close()
     }
 
+    /// Messages for runs that are over (late events after `done`) or never claimed are not kept for the
+    /// connection's lifetime: a closed run's are dropped (its tool calls get an error), unknown runs are capped.
+    func testEarlyMessagesOfClosedAndUnknownRunsAreDropped() async throws {
+        let fake = try FakeHaven()
+        defer { fake.stop() }
+        fake.handler = { req in
+            switch req["method"]?.string {
+            case "haven/initialize": return [FakeHaven.result(req, ["protocol": "haven.v1"])]
+            case "assist/run": return [FakeHaven.result(req, ["run_id": "r1"]), FakeHaven.event("r1", "done")]
+            case "assist/confirm":
+                // Late messages of the finished run and of many runs nobody started, then the answer.
+                var out = [FakeHaven.event("r1", "text", ["text": "late"]),
+                           FakeHaven.request("late-call", "app_tools/call", ["run_id": "r1", "name": "x", "arguments": [:]])]
+                out += (0..<40).map { FakeHaven.event("ghost\($0)", "text", ["text": "boo"]) }
+                return out + [FakeHaven.result(req, [:])]
+            default: return req["method"] == nil ? [] : [FakeHaven.result(req, [:])]
+            }
+        }
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.3.0")
+        let (_, events) = try await client.assist(prompt: "x", context: [:], tools: [], appTools: { _, _ in .null })
+        for try await _ in events {}
+        _ = try await client.confirm(runID: "r1", proposalID: "p") // answered after the late messages were read
+        let kept = await client.earlyRunCount
+        XCTAssertLessThanOrEqual(kept, HavenClient.earlyRunLimit, "unknown runs are capped")
+        XCTAssertGreaterThan(kept, 0, "a run not registered yet still keeps its messages")
+        for _ in 0..<50 where !fake.requests.contains(where: { $0["id"]?.string == "late-call" }) { try await Task.sleep(nanoseconds: 20_000_000) }
+        let answer = fake.requests.first { $0["id"]?.string == "late-call" && $0["method"] == nil }
+        XCTAssertEqual(answer?["error"]?["code"]?.number, -32602, "a tool call for a finished run is answered, not parked")
+        await client.close()
+    }
+
     func testProposalParsing() {
         let tz = TimeZone(identifier: "Europe/Berlin")!
         let e = MailAssistant.event(from: ["title": "Messe", "start": "2026-12-03"], timeZone: tz)

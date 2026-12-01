@@ -375,6 +375,60 @@ final class AppLogicTests: XCTestCase {
         XCTAssertFalse(m.isInAddressBook("heiko@slyy.ai"))
     }
 
+    /// A contacts file of its own (and its last-seen file beside it).
+    private func tempContactsURL() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("contacts-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return dir.appendingPathComponent("contacts.json")
+    }
+
+    /// Each address once (case ignored); a later name fills an empty one. Written after the delay or on flush.
+    func testContactsAreKeptOnceAndWrittenOnFlush() throws {
+        let url = try tempContactsURL()
+        let store = ContactsStore(url: url, writeDelay: 60)
+        store.add([EmailAddress(address: "anna@slyy.ai"), EmailAddress(address: "bob@example.com")])
+        store.add([EmailAddress(name: "Anna", address: "Anna@Slyy.ai"), EmailAddress(address: "not an address")])
+        XCTAssertEqual(store.contacts.map(\.address), ["anna@slyy.ai", "bob@example.com"])
+        XCTAssertEqual(store.contacts.first?.name, "Anna")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "the write waits for its delay")
+        store.flush()
+        let again = ContactsStore(url: url)
+        XCTAssertEqual(again.contacts, store.contacts)
+        again.add([EmailAddress(address: "BOB@example.com")])
+        XCTAssertEqual(again.contacts.count, 2, "found through the index after loading")
+    }
+
+    /// Past the limit the contacts seen longest ago go; the rest keep their order. Last seen survives a restart.
+    func testContactsCapKeepsTheMostRecentlySeen() throws {
+        let url = try tempContactsURL()
+        let a = EmailAddress(address: "a@x.de"), b = EmailAddress(address: "b@x.de"), c = EmailAddress(address: "c@x.de")
+        let store = ContactsStore(url: url, limit: 3, writeDelay: 60)
+        store.add([a, b, c])
+        store.add([a]) // seen again: now more recent than b and c
+        store.add([EmailAddress(address: "d@x.de")])
+        XCTAssertEqual(store.contacts.map(\.address), ["a@x.de", "c@x.de", "d@x.de"], "b seen longest ago (before c in the list)")
+        store.flush()
+        let again = ContactsStore(url: url, limit: 3, writeDelay: 60)
+        again.add([EmailAddress(address: "e@x.de")])
+        XCTAssertEqual(again.contacts.map(\.address), ["a@x.de", "d@x.de", "e@x.de"])
+        again.add([b])
+        XCTAssertEqual(again.contacts.map(\.address), ["d@x.de", "e@x.de", "b@x.de"], "a was last seen before d")
+    }
+
+    /// Suggestions keep their ranking: mail contacts in first-seen order (seeing one again doesn't move it), then
+    /// address-book entries, at most `limit`.
+    func testContactSuggestionsKeepTheirOrder() throws {
+        let store = ContactsStore(url: try tempContactsURL(), writeDelay: 60)
+        store.add([EmailAddress(name: "Zoe", address: "zoe@schott.de"), EmailAddress(name: "Anna Schott", address: "anna@slyy.ai"),
+                   EmailAddress(address: "ben@schott.de")])
+        store.add([EmailAddress(address: "ben@schott.de"), EmailAddress(address: "zoe@schott.de")])
+        store.setDirectory([EmailAddress(name: "Jürgen Schott", address: "j@haustechnik.de"), EmailAddress(address: "anna@slyy.ai")])
+        XCTAssertEqual(store.suggestions(for: "schott").map(\.address), ["zoe@schott.de", "anna@slyy.ai", "ben@schott.de", "j@haustechnik.de"])
+        XCTAssertEqual(store.suggestions(for: "SCHOTT", limit: 2).map(\.address), ["zoe@schott.de", "anna@slyy.ai"])
+        XCTAssertEqual(store.suggestions(for: " ").map(\.address), [])
+    }
+
     func testRepliesAreBlueAndQuoteIsNot() throws {
         let m = AppModel.sample()
         m.blueReplies = true
