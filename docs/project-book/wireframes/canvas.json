@@ -182,12 +182,23 @@
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
+  },
+  "DateTimePicker.dc.html": {
+   "x": 5440,
+   "y": 920,
+   "w": 1280,
+   "h": 800,
+   "title": "2c · Date & time picker for Send later, Snooze and Follow up: live result line, quick choices with the computed day, two-week day grid, time chips in 15-minute steps, typed day (DateMentions)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
   }
  },
  "order": [
   "Main.dc.html",
   "Agenda.dc.html",
   "Compose.dc.html",
+  "DateTimePicker.dc.html",
   "Setup.dc.html",
   "Settings.dc.html",
   "Calendar.dc.html",

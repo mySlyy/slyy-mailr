@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: date and time picker</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button,input,textarea{font-family:inherit}
+code{font-family:'Martian Mono',monospace;font-size:11px}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; box-sizing: border-box; background: #e2e2e2; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+  <div style="width: 100%; max-width: 1200px; display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; justify-content: center;">
+
+  <div role="dialog" aria-label="{{ windowTitle }}" style="flex: 1 1 640px; min-width: 0; max-width: 860px; background: #ffffff; box-shadow: 0 16px 48px rgba(0,0,0,0.18); display: flex; flex-direction: column; position: relative; min-height: 960px;">
+    <div aria-hidden="true" style="height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #f9f9f7; border-bottom: 1px solid #e2e2e2;"><span style="width: 11px; height: 11px; border-radius: 50%; background: #d92d20;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #d9730d;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #1f9d55;"></span><span style="flex: 1; text-align: center; font-size: 12px; color: #5c5c5c; margin-right: 50px;">{{ windowTitle }}</span></div>
+
+    <sc-if value="{{ isLater }}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2;">
+        <span style="padding: 7px 12px; border: 1px solid #e2e2e2;">Cancel</span>
+        <strong style="flex: 1; text-align: center; font-size: 15px;">Re: Angebot Wärmepumpe</strong>
+        <span aria-hidden="true" style="width: 34px; height: 34px; border: 1px solid #e2e2e2;"></span><span aria-hidden="true" style="width: 34px; height: 34px; border: 1px solid #e2e2e2;"></span>
+        <span title="Send (⌘↩) · right-click: Send Later…" style="height: 34px; padding: 0 14px; background: #2b3bff; color: #ffffff; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; outline: 2px solid #2b3bff; outline-offset: 2px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Send</span>
+      </div>
+      <div style="padding: 8px 16px; border-bottom: 1px solid #e2e2e2; color: #5c5c5c;">To&nbsp;&nbsp;&nbsp;<span style="color: #0a0a0a; background: #f4f4f2; padding: 3px 8px;">Jürgen Schott</span></div>
+      <div style="padding: 8px 16px; border-bottom: 1px solid #e2e2e2; color: #5c5c5c;">Subject&nbsp;&nbsp;&nbsp;<span style="color: #0a0a0a;">Re: Angebot Wärmepumpe</span></div>
+      <div style="padding: 16px; line-height: 1.55; color: #3d3d3d; min-height: 560px; box-sizing: border-box;">Hallo Herr Schott,<br><br>anbei das <strong>überarbeitete Angebot</strong>. Neu sind Montage und Inbetriebnahme.<br><br><span style="color: #5c5c5c;">--<br>Anna Weber · Slyy</span></div>
+    </sc-if>
+    <sc-if value="{{ isReader }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2;">
+        <span style="flex: 1; color: #5c5c5c; font-size: 13px;">Inbox · Slyy</span>
+        <span style="padding: 6px 10px; border: 1px solid #e2e2e2; font-size: 13px;">Reply</span><span style="padding: 6px 10px; border: 1px solid #e2e2e2; font-size: 13px;">Archive</span>
+        <span title="Message menu: Snooze… / Follow up…" style="padding: 6px 10px; border: 1px solid {{ menuLine }}; font-size: 13px;">⋮</span>
+      </div>
+      <div style="padding: 18px 24px 0; display: flex; flex-direction: column; gap: 6px;">
+        <h2 style="margin: 0; font-size: 22px; font-weight: 600;">Re: Angebot Wärmepumpe</h2>
+        <span style="color: #5c5c5c;">Jürgen Schott · Tue 1 Dec 2026, 09:12</span>
+        <div style="display: flex; align-items: center; gap: 8px; padding: 7px 0; margin-top: 8px; border-top: 1px solid #e2e2e2; border-bottom: 1px solid #e2e2e2; font-size: 13px; color: #5c5c5c;">
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span style="flex: 1;">{{ mentionText }}</span><span style="color: #2b3bff; outline: {{ mentionOutline }}; outline-offset: 3px;">{{ mentionAction }}</span>
+        </div>
+      </div>
+      <div style="padding: 16px 24px; line-height: 1.55; color: #3d3d3d; min-height: 560px; box-sizing: border-box;">Hallo Frau Weber,<br><br>{{ mailText }}<br><br>Viele Grüße<br>Jürgen Schott</div>
+    </sc-if>
+
+    <div role="dialog" aria-label="{{ title }}" style="position: absolute; right: 14px; top: {{ popTop }}; z-index: 4; width: 392px; max-width: calc(100% - 28px); box-sizing: border-box; background: #ffffff; border: 1px solid #a3a3a3; box-shadow: 0 12px 32px rgba(0,0,0,0.16); padding: 18px; display: flex; flex-direction: column; gap: 14px;">
+      <strong style="font-size: 17px;">{{ title }}</strong>
+      <sc-if value="{{ isFollow }}" hint-placeholder-val="{{ false }}">
+        <span style="border: 1px solid #a3a3a3; padding: 8px; font-size: 14px;">Angebot Wärmepumpe: Unterlagen von Jürgen Schott</span>
+      </sc-if>
+
+      <div aria-live="polite" style="background: #f7f8ff; border-left: 3px solid #2b3bff; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; font-size: 10px;">{{ verb }}</span>
+        <span style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;"><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.01em;">{{ resultText }}</span><span style="flex: 1;"></span><span style="font-family: 'Martian Mono', monospace; font-size: 12px; color: #2b3bff;">{{ relText }}</span></span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <sc-if value="{{ hasSuggestion }}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{ sPick }}" aria-pressed="{{ sOn }}" title="{{ sTip }}" style="min-height: 40px; padding: 7px 10px; border: 1px solid {{ sLine }}; background: {{ sBg }}; color: {{ sFg }}; display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; font: inherit;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span style="font-size: 13px; font-weight: 600; flex: 1;">{{ sT }}</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; opacity: 0.75;">{{ sS }}</span></button>
+        </sc-if>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+          <sc-if value="{{ qShow0 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ qPick0 }}" aria-pressed="{{ qOn0 }}" style="min-height: 50px; padding: 7px 10px; border: 1px solid {{ qLine0 }}; background: {{ qBg0 }}; color: {{ qFg0 }}; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; cursor: pointer; font: inherit;"><span style="font-size: 13px; font-weight: 600;">{{ qT0 }}</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; opacity: 0.75;">{{ qS0 }}</span></button></sc-if><sc-if value="{{ qShow1 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ qPick1 }}" aria-pressed="{{ qOn1 }}" style="min-height: 50px; padding: 7px 10px; border: 1px solid {{ qLine1 }}; background: {{ qBg1 }}; color: {{ qFg1 }}; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; cursor: pointer; font: inherit;"><span style="font-size: 13px; font-weight: 600;">{{ qT1 }}</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; opacity: 0.75;">{{ qS1 }}</span></button></sc-if><sc-if value="{{ qShow2 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ qPick2 }}" aria-pressed="{{ qOn2 }}" style="min-height: 50px; padding: 7px 10px; border: 1px solid {{ qLine2 }}; background: {{ qBg2 }}; color: {{ qFg2 }}; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; cursor: pointer; font: inherit;"><span style="font-size: 13px; font-weight: 600;">{{ qT2 }}</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; opacity: 0.75;">{{ qS2 }}</span></button></sc-if><sc-if value="{{ qShow3 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ qPick3 }}" aria-pressed="{{ qOn3 }}" style="min-height: 50px; padding: 7px 10px; border: 1px solid {{ qLine3 }}; background: {{ qBg3 }}; color: {{ qFg3 }}; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; text-align: left; cursor: pointer; font: inherit;"><span style="font-size: 13px; font-weight: 600;">{{ qT3 }}</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; opacity: 0.75;">{{ qS3 }}</span></button></sc-if>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; flex: 1;">Day <span style="text-transform: none; letter-spacing: 0; font-weight: 400;">· {{ rangeText }}</span></span>
+          <button type="button" onClick="{{ pagePrev }}" aria-label="Previous two weeks" style="width: 28px; height: 26px; border: 1px solid #e2e2e2; background: #ffffff; cursor: pointer; opacity: {{ prevOp }};">‹</button>
+          <button type="button" onClick="{{ pageNext }}" aria-label="Next two weeks" style="width: 28px; height: 26px; border: 1px solid #e2e2e2; background: #ffffff; cursor: pointer;">›</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;">
+          <button type="button" onClick="{{ dPick0 }}" aria-label="{{ dAria0 }}" aria-pressed="{{ dOn0 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine0 }}; background: {{ dBg0 }}; color: {{ dFg0 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW0 }}</span><span style="font-size: 15px; font-weight: {{ dWt0 }};">{{ dN0 }}</span></button><button type="button" onClick="{{ dPick1 }}" aria-label="{{ dAria1 }}" aria-pressed="{{ dOn1 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine1 }}; background: {{ dBg1 }}; color: {{ dFg1 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW1 }}</span><span style="font-size: 15px; font-weight: {{ dWt1 }};">{{ dN1 }}</span></button><button type="button" onClick="{{ dPick2 }}" aria-label="{{ dAria2 }}" aria-pressed="{{ dOn2 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine2 }}; background: {{ dBg2 }}; color: {{ dFg2 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW2 }}</span><span style="font-size: 15px; font-weight: {{ dWt2 }};">{{ dN2 }}</span></button><button type="button" onClick="{{ dPick3 }}" aria-label="{{ dAria3 }}" aria-pressed="{{ dOn3 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine3 }}; background: {{ dBg3 }}; color: {{ dFg3 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW3 }}</span><span style="font-size: 15px; font-weight: {{ dWt3 }};">{{ dN3 }}</span></button><button type="button" onClick="{{ dPick4 }}" aria-label="{{ dAria4 }}" aria-pressed="{{ dOn4 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine4 }}; background: {{ dBg4 }}; color: {{ dFg4 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW4 }}</span><span style="font-size: 15px; font-weight: {{ dWt4 }};">{{ dN4 }}</span></button><button type="button" onClick="{{ dPick5 }}" aria-label="{{ dAria5 }}" aria-pressed="{{ dOn5 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine5 }}; background: {{ dBg5 }}; color: {{ dFg5 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW5 }}</span><span style="font-size: 15px; font-weight: {{ dWt5 }};">{{ dN5 }}</span></button><button type="button" onClick="{{ dPick6 }}" aria-label="{{ dAria6 }}" aria-pressed="{{ dOn6 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine6 }}; background: {{ dBg6 }}; color: {{ dFg6 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW6 }}</span><span style="font-size: 15px; font-weight: {{ dWt6 }};">{{ dN6 }}</span></button><button type="button" onClick="{{ dPick7 }}" aria-label="{{ dAria7 }}" aria-pressed="{{ dOn7 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine7 }}; background: {{ dBg7 }}; color: {{ dFg7 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW7 }}</span><span style="font-size: 15px; font-weight: {{ dWt7 }};">{{ dN7 }}</span></button><button type="button" onClick="{{ dPick8 }}" aria-label="{{ dAria8 }}" aria-pressed="{{ dOn8 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine8 }}; background: {{ dBg8 }}; color: {{ dFg8 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW8 }}</span><span style="font-size: 15px; font-weight: {{ dWt8 }};">{{ dN8 }}</span></button><button type="button" onClick="{{ dPick9 }}" aria-label="{{ dAria9 }}" aria-pressed="{{ dOn9 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine9 }}; background: {{ dBg9 }}; color: {{ dFg9 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW9 }}</span><span style="font-size: 15px; font-weight: {{ dWt9 }};">{{ dN9 }}</span></button><button type="button" onClick="{{ dPick10 }}" aria-label="{{ dAria10 }}" aria-pressed="{{ dOn10 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine10 }}; background: {{ dBg10 }}; color: {{ dFg10 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW10 }}</span><span style="font-size: 15px; font-weight: {{ dWt10 }};">{{ dN10 }}</span></button><button type="button" onClick="{{ dPick11 }}" aria-label="{{ dAria11 }}" aria-pressed="{{ dOn11 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine11 }}; background: {{ dBg11 }}; color: {{ dFg11 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW11 }}</span><span style="font-size: 15px; font-weight: {{ dWt11 }};">{{ dN11 }}</span></button><button type="button" onClick="{{ dPick12 }}" aria-label="{{ dAria12 }}" aria-pressed="{{ dOn12 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine12 }}; background: {{ dBg12 }}; color: {{ dFg12 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW12 }}</span><span style="font-size: 15px; font-weight: {{ dWt12 }};">{{ dN12 }}</span></button><button type="button" onClick="{{ dPick13 }}" aria-label="{{ dAria13 }}" aria-pressed="{{ dOn13 }}" style="height: 46px; padding: 0; border: 1px solid {{ dLine13 }}; background: {{ dBg13 }}; color: {{ dFg13 }}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; font: inherit;"><span style="font-size: 11px; opacity: 0.8;">{{ dW13 }}</span><span style="font-size: 15px; font-weight: {{ dWt13 }};">{{ dN13 }}</span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; border: 1px solid {{ typedLine }}; padding: 0 8px; height: 32px;">
+          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>
+          <span style="flex: 1; font-size: 13px; color: {{ typedFg }};">{{ typedShown }}</span>
+          <span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: {{ typedNoteFg }};">{{ typedNote }}</span>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 6px;">
+        <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Time</span>
+        <div style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center;">
+          <sc-if value="{{ isFollow }}" hint-placeholder-val="{{ false }}">
+            <button type="button" onClick="{{ pickAllDay }}" aria-pressed="{{ allDayOn }}" style="height: 32px; padding: 0 10px; border: 1px solid {{ adLine }}; background: {{ adBg }}; color: {{ adFg }}; font: inherit; font-size: 13px; cursor: pointer;">All day</button>
+          </sc-if>
+          <button type="button" onClick="{{ tPick0 }}" aria-pressed="{{ tOn0 }}" title="{{ tTip0 }}" style="height: 32px; padding: 0 9px; border: 1px solid {{ tLine0 }}; background: {{ tBg0 }}; color: {{ tFg0 }}; opacity: {{ tOp0 }}; font: inherit; font-size: 13px; font-weight: {{ tWt0 }}; cursor: pointer;">{{ tL0 }}</button><button type="button" onClick="{{ tPick1 }}" aria-pressed="{{ tOn1 }}" title="{{ tTip1 }}" style="height: 32px; padding: 0 9px; border: 1px solid {{ tLine1 }}; background: {{ tBg1 }}; color: {{ tFg1 }}; opacity: {{ tOp1 }}; font: inherit; font-size: 13px; font-weight: {{ tWt1 }}; cursor: pointer;">{{ tL1 }}</button><button type="button" onClick="{{ tPick2 }}" aria-pressed="{{ tOn2 }}" title="{{ tTip2 }}" style="height: 32px; padding: 0 9px; border: 1px solid {{ tLine2 }}; background: {{ tBg2 }}; color: {{ tFg2 }}; opacity: {{ tOp2 }}; font: inherit; font-size: 13px; font-weight: {{ tWt2 }}; cursor: pointer;">{{ tL2 }}</button><button type="button" onClick="{{ tPick3 }}" aria-pressed="{{ tOn3 }}" title="{{ tTip3 }}" style="height: 32px; padding: 0 9px; border: 1px solid {{ tLine3 }}; background: {{ tBg3 }}; color: {{ tFg3 }}; opacity: {{ tOp3 }}; font: inherit; font-size: 13px; font-weight: {{ tWt3 }}; cursor: pointer;">{{ tL3 }}</button><button type="button" onClick="{{ tPick4 }}" aria-pressed="{{ tOn4 }}" title="{{ tTip4 }}" style="height: 32px; padding: 0 9px; border: 1px solid {{ tLine4 }}; background: {{ tBg4 }}; color: {{ tFg4 }}; opacity: {{ tOp4 }}; font: inherit; font-size: 13px; font-weight: {{ tWt4 }}; cursor: pointer;">{{ tL4 }}</button>
+          <sc-if value="{{ otherClosed }}" hint-placeholder-val="{{ true }}">
+            <button type="button" onClick="{{ openOther }}" style="height: 32px; padding: 0 10px; border: 1px solid #e2e2e2; background: #ffffff; font: inherit; font-size: 13px; cursor: pointer;">Other…</button>
+          </sc-if>
+          <sc-if value="{{ otherOpen }}" hint-placeholder-val="{{ false }}">
+            <span style="display: inline-flex; align-items: stretch; height: 32px; border: 1px solid {{ oLine }};">
+              <button type="button" onClick="{{ minus }}" aria-label="15 minutes earlier" style="width: 26px; border: none; border-right: 1px solid #e2e2e2; background: #ffffff; cursor: pointer;">−</button>
+              <span style="display: inline-flex; align-items: center; padding: 0 8px; background: {{ oBg }}; color: {{ oFg }}; font-family: 'Martian Mono', monospace; font-size: 12px;">{{ otherText }}</span>
+              <button type="button" onClick="{{ plus }}" aria-label="15 minutes later" style="width: 26px; border: none; border-left: 1px solid #e2e2e2; background: #ffffff; cursor: pointer;">+</button>
+            </span>
+          </sc-if>
+        </div>
+      </div>
+
+      <span style="font-size: 12px; color: #5c5c5c;">{{ hint }}</span>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;"><span style="height: 34px; padding: 0 12px; border: 1px solid #e2e2e2; display: inline-flex; align-items: center;">Cancel</span><span style="height: 34px; padding: 0 14px; background: #0a0a0a; color: #ffffff; display: inline-flex; align-items: center; font-weight: 600;">{{ primary }}</span></div>
+    </div>
+  </div>
+
+  <aside aria-label="Before" style="flex: 0 1 280px; min-width: 240px; display: flex; flex-direction: column; gap: 8px;">
+    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">BEFORE · what this replaces</span>
+    <div aria-hidden="true" style="background: #ffffff; border: 1px solid #a3a3a3; padding: 12px; display: flex; flex-direction: column; gap: 8px; opacity: 0.85;">
+      <strong style="font-size: 13px;">Send later</strong>
+      <span style="font-size: 10px; color: #5c5c5c; line-height: 1.35;">The mail waits in the sidebar (Stop send keeps it in Drafts) and goes out from this device while Mailr runs.</span>
+      <span style="display: flex; gap: 4px;"><span style="font-size: 10px; padding: 3px 6px; border: 1px solid #e2e2e2;">Tomorrow 9:00</span><span style="font-size: 10px; padding: 3px 6px; border: 1px solid #e2e2e2;">Next Monday 9:00</span></span>
+      <div style="width: 150px; background: #f4f4f2; padding: 6px; display: flex; flex-direction: column; gap: 3px;">
+        <span style="display: flex; justify-content: space-between; font-size: 8px; color: #6b6b6b;"><b>December 2026</b><span>‹ ○ ›</span></span>
+        <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;"><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">30</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">1</span><span style="background: #2b3bff; color: #fff; border-radius: 50%; font-size: 7px; line-height: 11px; text-align: center;">2</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">3</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">4</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">5</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">6</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">7</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">8</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">9</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">10</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">11</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">12</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">13</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">14</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">15</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">16</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">17</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">18</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">19</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">20</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">21</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">22</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">23</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">24</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">25</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">26</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">27</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">28</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">29</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">30</span><span style="color: #6b6b6b; font-size: 7px; line-height: 11px; text-align: center;">31</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">1</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">2</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">3</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">4</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">5</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">6</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">7</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">8</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">9</span><span style="color: #c4c4c4; font-size: 7px; line-height: 11px; text-align: center;">10</span></div>
+      </div>
+      <span style="font-size: 10px; color: #5c5c5c;">Time <span style="border: 1px solid #c4c4c4; padding: 1px 4px; font-family: 'Martian Mono', monospace; font-size: 9px; color: #3d3d3d;">14:57 ⇅</span></span>
+      <span style="display: flex; justify-content: flex-end; gap: 4px; font-size: 10px;"><span style="padding: 3px 6px; border: 1px solid #e2e2e2;">Cancel</span><span style="padding: 3px 6px; background: #0a0a0a; color: #fff;">Schedule</span></span>
+    </div>
+    <span style="font-size: 12px; color: #3d3d3d; line-height: 1.45;">Two quick buttons, a small grey month with six weeks of other months, a stepper that keeps odd minutes (14:57) and no line that says what was picked. Same in Snooze and Follow up.</span>
+  </aside>
+  </div>
+
+  <div aria-label="Wireframe note" style="width: 100%; max-width: 1200px; box-sizing: border-box; border: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">TRY</span>
+    <button type="button" onClick="{{ modeLater }}" aria-pressed="{{ onLater }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: {{ bgLater }}; color: {{ fgLater }}; font-size: 12px; cursor: pointer;">Send later</button>
+    <button type="button" onClick="{{ modeSnooze }}" aria-pressed="{{ onSnooze }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: {{ bgSnooze }}; color: {{ fgSnooze }}; font-size: 12px; cursor: pointer;">Snooze</button>
+    <button type="button" onClick="{{ modeFollow }}" aria-pressed="{{ onFollow }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: {{ bgFollow }}; color: {{ fgFollow }}; font-size: 12px; cursor: pointer;">Follow up</button>
+    <button type="button" onClick="{{ toggleFriday }}" aria-pressed="{{ friday }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: {{ bgFriday }}; color: {{ fgFriday }}; font-size: 12px; cursor: pointer;">Today is Friday</button>
+    <span style="color: #5c5c5c;">Type a day:</span>
+    <button type="button" onClick="{{ typeFriday }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">“Friday”</button>
+    <button type="button" onClick="{{ type712 }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">“7.12.”</button>
+    <button type="button" onClick="{{ typeMorgen }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">“morgen”</button>
+    <button type="button" onClick="{{ typeBad }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">“Fri 10:00”</button>
+    <span>{{ nowText }} · ↩ {{ primary }}, Esc Cancel</span>
+  </div>
+
+  <div aria-label="Build notes" style="width: 100%; max-width: 1200px; box-sizing: border-box; border: 1px dashed #a3a3a3; background: #f9f9f7; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #3d3d3d; line-height: 1.5;">
+    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">BUILD NOTES (LOW-CODE)</span>
+    <span><b>One view, three uses.</b> A new <code>WhenPicker(when:touched:allDay:verb:suggestion:)</code> goes inside the existing <code>ReminderSheet</code> (shell, Cancel / primary, ↩ = <code>.defaultAction</code>, Esc = <code>.cancelAction</code> unchanged; width 392). SendLaterPicker, SnoozePicker and FollowUpPicker only pass title, verb (Sends / Comes back / Due), primary button, the one-line hint and their suggestion.</span>
+    <span><b>Pieces.</b> Result: <code>Text(verb)</code> over <code>SnoozeFormat.dayTime(when)</code> and a 6-line <code>SnoozeFormat.relative</code> (“in 35 min”, “in 18 h”, “tomorrow”, “in 6 days”). Quick choices: <code>LazyVGrid</code> with 2 columns of <code>reminderChoice</code>, given a second line (the computed day); the list comes from a new <code>SnoozeFormat.quickChoices(now:)</code> (~20 lines) built on <code>tomorrowMorning</code> / <code>nextMondayMorning</code> plus “next working day” via <code>Calendar.isDateInWeekend</code>; “Later today 17:00” only before 16:00. Day: <code>LazyVGrid</code> with 7 columns, <code>ForEach(0..&lt;14)</code> plain Buttons from today, a page <code>@State</code> and ‹ ›; a day keeps the chosen time (<code>FollowUpPicker.day(of:keepingTimeOf:)</code>, moved to SnoozeFormat). Time: an <code>HStack</code> of 5 preset Buttons (<code>SlyyOutlineButtonStyle(selected:)</code>) and “Other…” → − / + in 15-minute steps; past times today are disabled, picking today with a past time takes <code>nextHalfHour(after:)</code>. Follow up adds an “All day” chip instead of the checkbox. Typed day: a <code>TextField</code> whose <code>onChange</code> runs <code>DateMentions.find(in: "on " + text, sentAt: .now).first</code> and sets the day only (the “on ” lets a bare “Friday” match).</span>
+    <span><b>Goes away.</b> <code>ReminderDatePicker</code> (macOS <code>.graphical</code> DatePicker + <code>.stepperField</code>; iOS graphical picker — the new grid works on both), the three <code>ViewThatFits</code> choice rows and the “All day” checkbox. <b>Size:</b> ~130 new lines (WhenPicker ~100, quickChoices + relative ~30), ~70 removed; ~40 lines of tests for quickChoices on a Friday / Saturday and for relative. No custom gestures, no new dependencies.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'later', friday: false, page: 0, at: null, other: false, typed: '' }; }
+  renderVals() {
+    const s = this.state;
+    const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const WDL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    // "Now" of the wireframe: Tuesday 1 Dec 14:57 (the owner's screenshot), or Friday 4 Dec 11:20.
+    const now = s.friday ? new Date(2026, 11, 4, 11, 20) : new Date(2026, 11, 1, 14, 57);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const day = (off) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + off);
+    const weekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+    const fmtDay = (d) => WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()];
+    const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const short = (m) => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+    // SnoozeFormat.nextHalfHour(after:): the next :00 or :30 at least 5 minutes ahead.
+    const nextHalf = Math.floor((nowMin + 5) / 30) * 30 + 30;
+    const past = (d, m) => d === 0 && m < nowMin + 5;
+    const offsetOf = (date) => Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - day(0)) / 864e5);
+    // Quick choices (SnoozeFormat.quickChoices): later today until 16:00; the next working day's morning and afternoon;
+    // then next Monday, or, when the next working day is already Monday, tomorrow (the weekend, shown dimmer).
+    let w = 1; while (weekend(day(w))) w++;
+    const wname = w === 1 ? 'Tomorrow' : WDL[day(w).getDay()];
+    const chips = [];
+    chips.push({ show: nowMin < 16 * 60, t: 'Later today', d: 0, m: 17 * 60 });
+    chips.push({ show: true, t: wname + ' morning', d: w, m: 9 * 60 });
+    chips.push({ show: true, t: wname + ' afternoon', d: w, m: 14 * 60 });
+    if (w === 1) { const mon = (1 - now.getDay() + 7) % 7 || 7; chips.push({ show: true, t: 'Monday morning', d: mon, m: 9 * 60 }); }
+    else chips.push({ show: true, t: 'Tomorrow morning', d: 1, m: 9 * 60, we: true });
+    // Suggestion from DateMentions (reader only): the mail's date at 09:00, never in the past (SnoozeFormat.defaultTime).
+    const sugg = s.mode === 'snooze' ? { t: 'Suggested', lbl: 'Back on',  tip: 'The mail says “ab Donnerstag, 10. Dezember wieder im Büro”', date: new Date(2026, 11, 10) }
+      : s.mode === 'follow' ? { t: 'Suggested', lbl: 'Due',  tip: 'The mail says “bis spätestens 4.12.”', date: new Date(2026, 11, 4) } : null;
+    if (sugg) { sugg.d = offsetOf(sugg.date); sugg.m = 9 * 60; if (sugg.d < 0 || past(sugg.d, sugg.m)) { sugg.d = 0; sugg.m = nextHalf; } }
+    const at = s.at || (sugg ? { d: sugg.d, m: sugg.m } : { d: chips[1].d, m: chips[1].m });
+    const allDay = s.mode === 'follow' && at.allDay;
+    const set = (a, extra) => this.setState(Object.assign({ at: a, page: Math.floor(a.d / 14) }, extra || {}));
+    const pickDay = (d) => { let m = at.m; if (!allDay && past(d, m)) m = nextHalf; set({ d, m, allDay }, { typed: '' }); };
+    const v = {};
+    const sel = (on, weak) => ({ bg: on ? '#0a0a0a' : (weak ? '#f9f9f7' : '#ffffff'), fg: on ? '#ffffff' : (weak ? '#5c5c5c' : '#0a0a0a'), line: on ? '#0a0a0a' : '#e2e2e2' });
+    chips.forEach((c, i) => {
+      const on = !allDay && at.d === c.d && at.m === c.m;
+      const st = sel(on, c.we);
+      const d = day(c.d);
+      Object.assign(v, { ['qShow' + i]: c.show, ['qT' + i]: c.t, ['qS' + i]: c.d === 0 ? 'Today, ' + short(c.m) : fmtDay(d) + ', ' + short(c.m),
+        ['qOn' + i]: on, ['qBg' + i]: st.bg, ['qFg' + i]: st.fg, ['qLine' + i]: st.line, ['qPick' + i]: () => set({ d: c.d, m: c.m }, { other: false, typed: '' }) });
+    });
+    v.hasSuggestion = !!sugg;
+    if (sugg) {
+      const on = !allDay && at.d === sugg.d && at.m === sugg.m; const st = sel(on);
+      Object.assign(v, { sT: sugg.t, sS: sugg.lbl + ' ' + fmtDay(sugg.date) + (sugg.d === 0 ? ' → today, ' : ', ') + short(sugg.m), sTip: sugg.tip, sOn: on,
+        sBg: on ? st.bg : '#f7f8ff', sFg: st.fg, sLine: on ? st.line : '#2b3bff', sPick: () => set({ d: sugg.d, m: sugg.m }, { other: false, typed: '' }) });
+    }
+    // Two weeks from today, seven a row; weekends dimmer, today in blue.
+    for (let i = 0; i < 14; i++) {
+      const off = s.page * 14 + i, d = day(off), on = at.d === off, isToday = off === 0;
+      v['dW' + i] = isToday ? 'Today' : WD[d.getDay()];
+      v['dN' + i] = d.getDate() === 1 && !isToday ? '1 ' + MO[d.getMonth()] : d.getDate();
+      v['dWt' + i] = on || isToday ? '600' : '400';
+      v['dBg' + i] = on ? '#0a0a0a' : weekend(d) ? '#f9f9f7' : '#ffffff';
+      v['dFg' + i] = on ? '#ffffff' : isToday ? '#2b3bff' : weekend(d) ? '#5c5c5c' : '#0a0a0a';
+      v['dLine' + i] = on ? '#0a0a0a' : isToday ? '#2b3bff' : '#e2e2e2';
+      v['dOn' + i] = on;
+      v['dAria' + i] = fmtDay(d);
+      v['dPick' + i] = () => pickDay(off);
+    }
+    const first = day(s.page * 14), last = day(s.page * 14 + 13);
+    v.rangeText = fmtDay(first).replace(first.getMonth() === last.getMonth() ? ' ' + MO[first.getMonth()] : '#', '') + ' – ' + fmtDay(last);
+    v.prevOp = s.page === 0 ? '0.35' : '1';
+    v.pagePrev = () => { if (s.page > 0) this.setState({ page: s.page - 1 }); };
+    v.pageNext = () => this.setState({ page: Math.min(s.page + 1, 25) });
+    // Times: five presets and Other… (− / + in 15-minute steps); no odd minutes.
+    const presets = [8 * 60, 9 * 60, 12 * 60, 14 * 60, 17 * 60];
+    presets.forEach((m, i) => {
+      const on = !allDay && at.m === m, off = past(at.d, m), st = sel(on);
+      Object.assign(v, { ['tL' + i]: short(m), ['tOn' + i]: on, ['tBg' + i]: st.bg, ['tFg' + i]: st.fg, ['tLine' + i]: st.line,
+        ['tWt' + i]: on ? '600' : '400', ['tOp' + i]: off ? '0.35' : '1', ['tTip' + i]: off ? 'Already past today' : '',
+        ['tPick' + i]: () => { if (!off) set({ d: at.d, m }, { other: false }); } });
+    });
+    const odd = !allDay && presets.indexOf(at.m) < 0;
+    v.otherOpen = s.other || odd;
+    v.otherClosed = !v.otherOpen;
+    v.otherText = allDay ? '--:--' : hm(at.m);
+    v.oBg = odd ? '#0a0a0a' : '#ffffff'; v.oFg = odd ? '#ffffff' : '#0a0a0a'; v.oLine = odd ? '#0a0a0a' : '#a3a3a3';
+    v.openOther = () => this.setState({ other: true });
+    v.minus = () => { const m = at.m - 15; if (m >= 0 && !past(at.d, m)) set({ d: at.d, m }, { other: true }); };
+    v.plus = () => { const m = at.m + 15; if (m < 24 * 60) set({ d: at.d, m }, { other: true }); };
+    v.allDayOn = allDay;
+    const ad = sel(allDay); v.adBg = ad.bg; v.adFg = ad.fg; v.adLine = ad.line;
+    v.pickAllDay = () => set({ d: at.d, m: at.m, allDay: !allDay });
+    // Result line: verb, the day and time, and how far away.
+    const d = day(at.d);
+    v.resultText = allDay ? fmtDay(d) + ' · all day' : fmtDay(d) + ', ' + hm(at.m);
+    const diff = at.d * 1440 + at.m - nowMin;
+    v.relText = allDay ? (at.d === 0 ? 'today' : at.d === 1 ? 'tomorrow' : 'in ' + at.d + ' days')
+      : diff < 60 ? 'in ' + diff + ' min' : diff < 1440 ? 'in ' + Math.round(diff / 60) + ' h' : at.d === 1 ? 'tomorrow' : 'in ' + at.d + ' days';
+    // Typed day: what DateMentions.find(in: "on " + text) understands (days only, no times).
+    const typedDay = (txt) => {
+      if (txt === 'Friday') { let k = 1; while (day(k).getDay() !== 5) k++; return k; }
+      if (txt === '7.12.') return offsetOf(new Date(2026, 11, 7));
+      if (txt === 'morgen') return 1;
+      return null;
+    };
+    const type = (txt) => { const k = typedDay(txt); if (k === null) this.setState({ typed: txt }); else { let m = at.m; if (past(k, m)) m = nextHalf; set({ d: k, m, allDay }, { typed: txt }); } };
+    v.typeFriday = () => type('Friday'); v.type712 = () => type('7.12.'); v.typeMorgen = () => type('morgen'); v.typeBad = () => type('Fri 10:00');
+    const bad = s.typed && typedDay(s.typed) === null;
+    v.typedShown = s.typed || 'Type a day: Friday, 7.12., 7 Dec, morgen…';
+    v.typedFg = s.typed ? '#0a0a0a' : '#5c5c5c';
+    v.typedNote = !s.typed ? '' : bad ? 'days only: Friday, 7.12.' : '→ ' + fmtDay(day(typedDay(s.typed)));
+    v.typedNoteFg = bad ? '#b42318' : '#2b3bff';
+    v.typedLine = bad ? '#b42318' : '#a3a3a3';
+    // The three uses: only title, verb, primary button and the hint change.
+    const M = {
+      later: { title: 'Send later', verb: 'Sends', primary: 'Schedule', hint: 'Waits in the sidebar; Stop send keeps it in Drafts.', win: 'Reply' },
+      snooze: { title: 'Snooze & remind', verb: 'Comes back', primary: 'Snooze', hint: 'Hidden until then; comes back unread with a reminder.', win: 'Mail' },
+      follow: { title: 'Follow up', verb: 'Due', primary: 'Add follow-up', hint: 'A task in your calendar, linked to this mail.', win: 'Mail' }
+    }[s.mode];
+    Object.assign(v, { title: M.title, verb: M.verb, primary: M.primary, hint: M.hint, windowTitle: M.win });
+    v.isLater = s.mode === 'later'; v.isReader = !v.isLater; v.isFollow = s.mode === 'follow';
+    v.popTop = v.isLater ? '84px' : s.mode === 'snooze' ? '240px' : '74px';
+    v.mentionText = s.mode === 'snooze' ? 'Back on Thu 10 Dec' : 'Due Fri 4 Dec';
+    v.mentionAction = 'Snooze & remind…';
+    v.mentionOutline = s.mode === 'snooze' ? '2px solid #2b3bff' : 'none';
+    v.menuLine = s.mode === 'follow' ? '#2b3bff' : '#e2e2e2';
+    v.mailText = s.mode === 'snooze' ? 'ich bin ab morgen im Urlaub und ab Donnerstag, 10. Dezember wieder im Büro. Das Angebot schaue ich mir danach an.'
+      : 'danke für das Angebot. Bitte schicken Sie uns die unterschriebenen Unterlagen bis spätestens 4.12. zurück.';
+    const mode = (m) => () => this.setState({ mode: m, at: null, page: 0, other: false, typed: '' });
+    v.modeLater = mode('later'); v.modeSnooze = mode('snooze'); v.modeFollow = mode('follow');
+    for (const [k, on] of [['Later', s.mode === 'later'], ['Snooze', s.mode === 'snooze'], ['Follow', s.mode === 'follow'], ['Friday', s.friday]]) {
+      v['bg' + k] = on ? '#0a0a0a' : '#ffffff'; v['fg' + k] = on ? '#ffffff' : '#0a0a0a'; v['on' + k] = on;
+    }
+    v.friday = s.friday;
+    v.toggleFriday = () => this.setState({ friday: !s.friday, at: null, page: 0, other: false, typed: '' });
+    v.nowText = 'Now: ' + WDL[now.getDay()] + ' ' + now.getDate() + ' Dec, ' + hm(nowMin);
+    return v;
+  }
+}
+</script>
+</body>
+</html>
