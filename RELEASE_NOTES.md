@@ -1,4 +1,6 @@
-Slyy Mailr 0.12.14 — a friendlier date & time picker
+Slyy Mailr 0.12.15 — lighter on memory and CPU
 
-- Send later, Snooze and Follow up share one new picker: a line on top says exactly when ("Sends Wed 2 Dec, 09:00 · in 18 h"); quick choices show their real day (Later today, Tomorrow morning/afternoon, Monday morning; Friday knows the weekend); a two-week day grid; times as buttons (8, 9, 12, 14, 17, Other… in 15-minute steps, no more 14:57); type a day ("Friday", "7.12.", "morgen").
-- Snooze and Follow up still suggest the date the mail mentions.
+- Long conversations no longer open one web view per mail: only the newest 3 unread unfold, only what is on screen is built, and conversation windows start with older mails folded. All mail views share one memory store.
+- Push no longer triggers a full refresh on every server notice: notices are bundled, and the echoes of your own flag changes (read, flag, junk) only update flags.
+- One push connection per account (switching accounts quickly could leave extra ones running), and reconnects back off properly after errors.
+- Memory is freed when you leave a conversation; calendar connections are released; the address list is capped, indexed and saved less often; timers tick only while a countdown shows.

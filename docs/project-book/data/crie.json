@@ -1169,7 +1169,7 @@
       "risk": "low",
       "priority": "high",
       "id": "CR90",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1182,7 +1182,7 @@
       "risk": "low",
       "priority": "high",
       "id": "CR91",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1195,7 +1195,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR92",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1208,7 +1208,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR93",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1221,7 +1221,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR94",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1234,7 +1234,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR95",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1247,7 +1247,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR96",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1260,7 +1260,7 @@
       "risk": "low",
       "priority": "medium",
       "id": "CR97",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1273,7 +1273,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR98",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1286,7 +1286,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR99",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     },
     {
@@ -1299,7 +1299,7 @@
       "risk": "low",
       "priority": "low",
       "id": "CR100",
-      "status": "fixing for 0.12.15",
+      "status": "fixed 0.12.15",
       "check": "4 · 2 Dec (memory/CPU)"
     }
   ]
