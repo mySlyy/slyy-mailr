@@ -986,7 +986,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.folders[0].unseen, 2, "inbox2 was unread already")
     }
 
-    /// CR16 / CR17: ⌫, ⌘⌫, the reader's buttons and its Read/Unread label all use one "selection or this one" rule.
+    /// CR16 / CR17: ⌫, #, the reader's buttons and its Read/Unread label all use one "selection or this one" rule.
     func testActionTargetsAreTheSelectionOrThisMessage() {
         let a = countsMessage(1, "INBOX", seen: true), b = countsMessage(2, "INBOX"), c = countsMessage(3, "INBOX", seen: true)
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 1)], messages: [a, b, c])
@@ -995,7 +995,7 @@ final class AppLogicTests: XCTestCase {
         m.selectedMessageIDs = [c.id]
         XCTAssertEqual(m.actionTargets(for: a).map(\.id), [a.id], "one other message selected: this one")
         XCTAssertEqual(m.actionTargets(for: c).map(\.id), [c.id])
-        XCTAssertEqual(m.actionTargets(for: nil).map(\.id), [c.id], "⌘⌫ with no message open: the selection")
+        XCTAssertEqual(m.actionTargets(for: nil).map(\.id), [c.id], "# with no message open: the selection")
         m.selectedMessageIDs = [b.id, c.id]
         XCTAssertEqual(m.actionTargets(for: a).map(\.id), [b.id, c.id], "several selected: all of them, as the reader's Delete did")
         XCTAssertEqual(m.actionTargets(for: c).map(\.id), [b.id, c.id])

@@ -71,12 +71,13 @@ struct ThreadWindow: View {
                         Spacer(minLength: 16)
                     }
                     // The same actions as the reader: Reply · Reply all · Forward (newest message), then read/unread (U),
-                    // Flag, Archive, Move to Trash (⌘⌫) for the whole conversation, as on its row in the list.
+                    // Flag, Archive, Move to Trash for the whole conversation, as on its row in the list (by click only: # deletes
+                    // one mail, never a whole conversation).
                     HStack(spacing: 4) {
                         ReplyButtons(shortcuts: true) { k in if let m = latestQuoted { compose(.answer(k, m)) } }
                             .disabled(latest == nil)
                         Spacer(minLength: 16)
-                        MessageListActions(list: targets, trashShortcut: KeyboardShortcut(.delete, modifiers: .command),
+                        MessageListActions(list: targets, trashShortcut: nil,
                                            flagged: { flag, on in
                                                for i in messages.indices where targets.contains(where: { $0.id == messages[i].id }) {
                                                    if on { messages[i].flags.insert(flag) } else { messages[i].flags.remove(flag) }

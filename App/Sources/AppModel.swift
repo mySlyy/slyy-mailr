@@ -1487,7 +1487,7 @@ final class AppModel {
         messages.filter { selectedMessageIDs.contains($0.id) }
     }
 
-    /// What an action on this message (the open one, the reader's buttons, ⌫/⌘⌫) acts on: the selection when it is
+    /// What an action on this message (the open one, the reader's buttons, ⌫/#) acts on: the selection when it is
     /// several messages or includes this one, else just this message; without a message, the selection.
     func actionTargets(for m: MessageSummary?) -> [MessageSummary] {
         let selection = selectedMessages
@@ -1495,7 +1495,7 @@ final class AppModel {
         return selection.count > 1 || selection.contains(where: { $0.id == m.id }) ? selection : [m]
     }
 
-    /// Move to Trash for ⌫, ⌘⌫ and the reader: the selection, or `fallback` (the open message) as actionTargets says.
+    /// Move to Trash for ⌫, # and the reader: the selection, or `fallback` (the open message) as actionTargets says.
     func deleteSelection(fallback: MessageSummary? = nil, undo: UndoManager? = nil) async {
         await delete(actionTargets(for: fallback), undo: undo)
     }
@@ -1616,7 +1616,7 @@ final class AppModel {
         let trash = folders.first { $0.specialUse == .trash }?.serverPath
         let undoable = list.filter { $0.folder != trash && $0.messageID != nil }
         removeLocally(list)
-        // Undoable at once, also while the server is still moving them (⌘Z right after ⌘⌫ waits for the move).
+        // Undoable at once, also while the server is still moving them (⌘Z right after # waits for the move).
         let move = Task { try await mail.delete(list) }
         let batch = TrashBatch(messages: undoable, move: move)
         if !undoable.isEmpty {

@@ -484,7 +484,7 @@
 "Switch back to that account to read and answer it." = "Wechseln Sie zurück zu diesem Konto, um sie zu lesen und zu beantworten.";
 "Show these results" = "Diese Ergebnisse zeigen";
 "Hide these results" = "Diese Ergebnisse ausblenden";
-"Move to Trash (⌘⌫)" = "In den Papierkorb (⌘⌫)";
+"Move to Trash (#)" = "In den Papierkorb (#)";
 "sent via %@" = "gesendet über %@";
 "The account this mail was written in is no longer on this device. Choose another address under From." = "Das Konto, in dem diese E-Mail geschrieben wurde, ist nicht mehr auf diesem Gerät. Wählen Sie unter „Von“ eine andere Adresse.";
 "Invitations go out from the shown account, whose calendar keeps the meeting. Choose one of its addresses under From." = "Einladungen werden vom angezeigten Konto gesendet, dessen Kalender den Termin speichert. Wählen Sie unter „Von“ eine seiner Adressen.";

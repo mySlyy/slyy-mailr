@@ -116,10 +116,18 @@ struct MessageListView: View {
         .background {
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
-            // ⌘⌫ (the only owner on the Mac, also with a message open): the selection or the open message, as ⌫ and
-            // the reader's Move to Trash. Not while typing: there it deletes to the start of the line.
-            hiddenShortcut("Move to Trash", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut(.delete, modifiers: .command)) {
-                Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) }
+            // # (the only owner on the Mac, also with a message open): the open message, not its conversation, or the
+            // selection when several are selected (⌘A), as ⌫ and the reader's Move to Trash. Not while typing.
+            // "#" is its own key on German keyboards and ⇧3 on US ones, so both are listened to.
+            ForEach([EventModifiers(), .shift], id: \.rawValue) { mods in
+                hiddenShortcut("Move to Trash", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("#", modifiers: mods)) {
+                    // Any text field that has the keyboard (also ones that don't report typing) gets its "#".
+                    if AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView {
+                        tv.insertText("#", replacementRange: tv.selectedRange())
+                        return
+                    }
+                    Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) }
+                }
             }
         }
         #endif
@@ -153,7 +161,7 @@ struct MessageListView: View {
 
     func select(_ m: MessageSummary) {
         model.havenQuestion = nil // picking a mail closes Haven's answer pane
-        // Clicking a mail leaves the search field, so ⌘⌫, ⌘A and U act on mail again; a plain click selects just this one (not on the field's text).
+        // Clicking a mail leaves the search field, so #, ⌘A and U act on mail again; a plain click selects just this one (not on the field's text).
         searchFocused = false
         model.typingInField = false
         #if os(macOS)

@@ -113,13 +113,13 @@ struct MessageDetailView: View {
         .headerBar(iOSTop: 10, bottom: 10)
     }
 
-    /// ⌘⌫ on the iPad (not while typing: there it deletes to the start of the line); ⌘Z undoes. On the Mac the
-    /// list's hidden Move to Trash owns ⌘⌫, with or without an open message, so no second button claims it.
+    /// # on the iPad with a keyboard (not while typing); ⌘Z undoes. On the Mac the list's hidden Move to Trash
+    /// owns #, with or without an open message, so no second button claims it.
     var trashShortcut: KeyboardShortcut? {
         #if os(macOS)
         return nil
         #else
-        return model.typingInField ? nil : KeyboardShortcut(.delete, modifiers: .command)
+        return model.typingInField ? nil : KeyboardShortcut("#", modifiers: [])
         #endif
     }
 
@@ -867,7 +867,7 @@ struct MessageListActions: View {
             }
         } label: { Image(systemName: "trash") }
         .keyboardShortcut(trashShortcut)
-        .help("Move to Trash (⌘⌫)")
+        .help("Move to Trash (#)")
         .accessibilityLabel("Move to Trash")
     }
 
