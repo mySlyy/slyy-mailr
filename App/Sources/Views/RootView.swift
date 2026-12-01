@@ -112,6 +112,10 @@ struct DesktopShell: View {
             }
         }
         .background(Color.white)
+        // The Agenda (#195) covers the whole window, sidebar included.
+        .overlay {
+            if model.agendaShown { AgendaOverlay() }
+        }
         #if os(macOS)
         .frame(minWidth: 1000, minHeight: 640)
         #endif

@@ -43,11 +43,25 @@ struct SidebarView: View {
                 }
                 .buttonStyle(.slyyPrimary(fullWidth: true))
             }
-            Button { model.meetNow() } label: {
-                Label("Meet now", systemImage: SlyyIcon.video)
+            // Agenda (#195) instead of Meet now, which stays in File ▸ Meet Now (⌥⌘J) and the Calendar header.
+            Button { model.toggleAgenda() } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "checklist").font(.system(size: 14))
+                    Text("Agenda").font(Slyy.font(14, .semibold))
+                    Spacer(minLength: 4)
+                    #if os(macOS)
+                    Text(verbatim: "\u{21E7}\u{2318}A").font(Slyy.mono(10)).foregroundStyle(Slyy.muted)
+                    #endif
+                }
+                .foregroundStyle(Slyy.ink)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(model.agendaShown ? Slyy.panel : Color.white)
+                .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
+                .contentShape(Rectangle())
             }
-            .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 40))
-            .help("Start a video call now; the link is copied to the clipboard")
+            .buttonStyle(.plain)
+            .help("Agenda: what needs you now (⇧⌘A)")
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {

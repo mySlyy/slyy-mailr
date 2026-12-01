@@ -116,14 +116,7 @@ button{font-family:inherit}
                 <svg role="img" aria-label="Contact" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="2" style="flex: none;"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
                 <span style="flex: 1; min-width: 0;">Call <strong>Andy</strong> about Lagerbestand Dezember</span>
                 <span style="width: 112px; flex: none; white-space: nowrap; text-align: right; font-family: 'Martian Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.75);">open 8 days</span>
-              </button><button type="button" onClick="{{ pickT5 }}" style="height: 26px; min-width: 136px; margin-right: 12px; padding: 0 10px; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.5); background: transparent; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; cursor: pointer; flex: none;">Call Andy</button></div>
-              <sc-if value="{{ callOpen }}" hint-placeholder-val="{{ false }}">
-                <div style="display: flex; gap: 8px; padding: 0 12px 10px 42px;">
-                  <a href="VideoCall.dc.html" style="height: 30px; padding: 0 12px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg>Video call with Andy</a>
-                  <a href="Compose.dc.html" style="height: 30px; padding: 0 12px; border: 1px solid rgba(255,255,255,0.45); color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; font-size: 13px;">Write to Andy</a>
-                  <a href="Contacts.dc.html" style="height: 30px; padding: 0 12px; color: rgba(255,255,255,0.75); text-decoration: none; display: inline-flex; align-items: center; font-size: 13px;">Show contact</a>
-                </div>
-              </sc-if>
+              </button><a href="VideoCall.dc.html" style="height: 26px; min-width: 136px; margin-right: 12px; padding: 0 10px; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.5); background: transparent; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; cursor: pointer; flex: none;">Call Andy</a></div>
             </div>
           </div>
 
@@ -172,6 +165,7 @@ button{font-family:inherit}
     <button type="button" onClick="{{ toggle }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; color: #0a0a0a; font-size: 12px; cursor: pointer;">{{ toggleLabel }}</button>
     <span style="flex: 1 1 420px;">{{ note }}</span>
     <span style="flex: 1 1 100%; color: #5c5c5c;">Meet now left the sidebar for Agenda; it stays in File ▸ Meet Now (⌥⌘J), the Calendar header and a contact’s or sender’s Video call. ⇧⌘A is free in Mailr (⌘A is Select All).</span>
+    <span style="flex: 1 1 100%; color: #5c5c5c;">Built in 0.12.16 (Mac and iPad; not on iPhone yet). Mail lines come from the shown account’s Inbox and Sent; with several accounts the header says “all calendars · mail of Slyy”. Call Andy starts the video call directly (no Video call / Write / Show contact choice). Meet is blue only for a meeting in Now.</span>
   </div>
 </div>
 </x-dc>
@@ -189,9 +183,9 @@ class Component extends DCLogic {
       T2: 'Snoozed mail: opens it now; otherwise it is back in the Inbox at 14:00 by itself.',
       T3: 'Event today: opens it in Calendar (attendees, notes, video link).',
       T4: 'Invitation not answered: opens Heiko’s mail with Accept / Maybe / Decline.',
-      T5: 'Contact with an open thread (your last mail, no answer for 8 days): offers Video call, Write or the contact.',
+      T5: 'Contact with an open thread (your last mail, no answer for 8 days): the line opens that mail; Call Andy starts a video call with Andy (a new room, the link in a new mail to him).',
       W1: 'Follow-up task made with Follow up… on a mail: opens the task; the mail is one click from it.',
-      W2: 'Send Later mail: opens it in the writer; Stop send keeps it in Drafts.'
+      W2: 'Send Later mail: opens it in the writer. It leaves the queue and waits in Drafts until Send or Send later is used again.'
     };
     const v = {
       isOpen: s.open, busy: s.busy, empty: !s.busy,
@@ -202,7 +196,6 @@ class Component extends DCLogic {
       showBusy: () => this.setState({ busy: true, open: true }),
       showEmpty: () => this.setState({ busy: false, open: true, sel: null }),
       segBusy: seg(s.busy), segEmpty: seg(!s.busy),
-      callOpen: s.sel === 'T5',
       note: !s.open ? 'Closed: the sidebar button Agenda (⇧⌘A) opens it again.' : !s.busy ? 'Nothing due: one calm line, and the next thing ahead.' : s.sel ? opens[s.sel] : 'Click a line to see what it opens. Orange: overdue. Blue: within the hour. Calm otherwise.'
     };
     Object.keys(opens).forEach(k => {

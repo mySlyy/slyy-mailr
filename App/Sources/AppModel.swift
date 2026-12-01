@@ -1294,7 +1294,12 @@ final class AppModel {
 
     /// Shows a snoozed message again now (and cancels its reminder).
     func unsnooze(_ s: MessageSummary) async {
-        guard let a = account, let e = snoozeEntry(for: s) else { return }
+        guard let e = snoozeEntry(for: s) else { return }
+        await unsnooze(entry: e)
+    }
+
+    private func unsnooze(entry e: SnoozeEntry) async {
+        guard let a = account else { return }
         // A conversation snoozed together comes back together.
         var keys: Set<String> = [e.key]
         if let batch = e.batch { keys.formUnion(snoozes.filter { $0.batch == batch }.map(\.key)) }
@@ -2670,6 +2675,188 @@ final class AppModel {
         contactsLoaded = false
         contactsErrors = [:]
         contactSearch = ""
+    }
+
+    // MARK: Agenda (#195)
+
+    /// The Agenda over the main window (⇧⌘A or the sidebar's Agenda; Esc or a click outside the list closes it).
+    var agendaShown = false {
+        didSet { if agendaShown && !oldValue { refreshAgenda() } }
+    }
+    /// Its lines: built when it opens, when a source changes (`agendaSignature`) and once a minute while it shows;
+    /// never per redraw.
+    private(set) var agenda: [AgendaItem] = []
+
+    /// ⇧⌘A and the sidebar button. Not on the iPhone (no Agenda there yet). Calendars not loaded since launch are
+    /// loaded once (the Agenda's meetings, invitations and tasks).
+    func toggleAgenda() {
+        guard !compactLayout else { return }
+        agendaShown.toggle()
+        if agendaShown, loadedRange == nil, !calendarAccounts.isEmpty || hasCalendar { Task { await loadEvents(force: false) } }
+    }
+
+    func refreshAgenda(now: Date = Date()) {
+        agenda = AgendaBuilder.items(now: now, input: agendaInput())
+    }
+
+    /// Changes when what the Agenda reads changes (lists, flags, events, tasks, sends, snoozes); read by the open Agenda only.
+    var agendaSignature: [Int] {
+        [messages.count, messages.reduce(0) { sum, m in sum &+ m.flags.count }, companions.count, events.count, tasks.count,
+         tasks.reduce(0) { sum, t in sum + (t.isDone ? 1 : 0) }, pendingSends.count, snoozes.count, hiddenCalendars.count, account?.id.hashValue ?? 0]
+    }
+
+    /// "Tuesday 1 December · 09:50 · Slyy": the shown account's mail; with several accounts every calendar.
+    func agendaSubtitle(now: Date) -> String {
+        let day = now.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        let time = now.formatted(date: .omitted, time: .shortened)
+        let name = account.map { label(of: $0) } ?? ""
+        let scope = calendarAccounts.count > 1 ? String(localized: "all calendars · mail of \(name)") : name
+        return [day, time, scope].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// What Mailr has loaded: the Inbox (shown, else its cached first page) and Sent (the companions, else cached),
+    /// snoozes, the calendars switched on, their tasks, Send Later mails. No server is asked.
+    private func agendaInput() -> AgendaInput {
+        guard let a = account else { return AgendaInput() }
+        let inboxShown = currentFolder == "INBOX" && !isSearchActive && !unreadOnly
+        let cachedInbox = cache.summaries(folder: "INBOX", account: a.id) // snoozed mails too: their senders
+        let inbox = inboxShown ? messages : listable(cachedInbox)
+        var sent = companions
+        if !inboxShown || sent.isEmpty, let path = folders.first(where: { $0.specialUse == .sent })?.serverPath {
+            sent = listable(cache.summaries(folder: path, account: a.id))
+        }
+        var senders: [String: EmailAddress] = [:]
+        for m in cachedInbox { if let f = m.from.first { senders[SnoozeStore.key(for: m)] = f } }
+        let mine = senderAccounts.reduce(into: Set<String>()) { all, acc in all.formUnion(acc.myAddresses) }
+        return AgendaInput(
+            inbox: inbox,
+            sent: sent,
+            snoozes: snoozes.map { e in
+                AgendaInput.Snooze(key: e.key, until: e.until, subject: e.subject, sender: e.sender, address: senders[e.key], folder: e.folder, uid: e.uid)
+            },
+            events: visibleEvents,
+            tasks: visibleTasks,
+            pending: pendingSends.compactMap { p in
+                p.draft.sendAt == nil ? nil : AgendaInput.PendingSend(id: p.id, due: p.due, to: EmailAddress.parseList(p.draft.to), subject: p.draft.subject)
+            },
+            myAddresses: mine,
+            contactEmails: contactsLoaded && !addressBookEmails.isEmpty ? addressBookEmails : nil,
+            followUpPrefixes: Array(Set(["Follow up:", String(localized: "Follow up: \("")").trimmingCharacters(in: .whitespaces)]))
+        )
+    }
+
+    /// A click on an Agenda line opens what it is about: a mail in the reader, an event or task in Calendar, a Send
+    /// Later mail in the writer, an invitation with its Accept / Maybe / Decline card. The Agenda closes.
+    func openAgendaItem(_ item: AgendaItem) async {
+        agendaShown = false
+        switch item.target {
+        case .message(let s), .thread(let s):
+            await showMessage(s)
+        case .snoozed(let key, _, _):
+            guard let e = snoozes.first(where: { $0.key == key }) else { return }
+            await unsnooze(entry: e) // opened now: no longer snoozed
+            await openFromNotification(folder: e.folder, uid: e.uid)
+        case .event(let e):
+            if item.action == .answerInvitation, let s = invitationMail(for: e) { await showMessage(s) } else { showInCalendar(event: e) }
+        case .task(let t):
+            showInCalendar(task: t)
+        case .pendingSend(let id):
+            await reviewPendingSend(id)
+        }
+    }
+
+    /// The line's button: Reply (writer with the reply), Meet (joins the video call, else opens the event), Answer
+    /// (the invitation's card), Call (video call with the person), Followup (reply to the task's mail), Send (a mail to
+    /// the person; without one: Mark done), Check (the queued mail in the writer).
+    func agendaAction(_ item: AgendaItem) async {
+        switch item.action {
+        case .reply, .getBack:
+            agendaShown = false
+            let s: MessageSummary?
+            switch item.target {
+            case .message(let m): s = m
+            case .snoozed(let key, _, _): s = snoozes.first { $0.key == key }?.summary
+            default: s = nil
+            }
+            if let s, let m = await body(of: s) { compose(.reply(m)) }
+        case .meet:
+            if let url = item.videoURL {
+                agendaShown = false
+                join(url)
+            } else {
+                await openAgendaItem(item)
+            }
+        case .answerInvitation, .checkSend:
+            await openAgendaItem(item)
+        case .call:
+            agendaShown = false
+            if let a = item.address { call([a]) }
+        case .followUp:
+            agendaShown = false
+            if case .task(let t) = item.target, t.messageID != nil {
+                if let s = await openTaskMail(t), let m = await body(of: s) { compose(.reply(m)) }
+            } else if let a = item.address {
+                compose(.to(a))
+            }
+        case .finish:
+            agendaShown = false
+            if let a = item.address {
+                compose(.to(a))
+            } else if case .task(let t) = item.target {
+                await toggleDone(t)
+            }
+        }
+    }
+
+    /// A mail in the reader: at once when its folder's list shows it, else its folder is opened first.
+    private func showMessage(_ s: MessageSummary) async {
+        guard currentFolder == s.folder, !isSearchActive, messages.contains(where: { $0.id == s.id }) else {
+            await openFromNotification(folder: s.folder, uid: s.uid)
+            return
+        }
+        selectedMessageIDs = [s.id]
+        #if os(iOS)
+        phonePath = [s]
+        #endif
+        await open(s)
+    }
+
+    /// Calendar on the event's or task's day, with its details aside.
+    private func showInCalendar(event: CalendarEvent? = nil, task: CalendarTask? = nil) {
+        calendarDate = event?.start ?? task?.due ?? Date()
+        select(.calendar)
+        if let event {
+            selectedEvent = event
+        } else {
+            selectedEvent = nil
+            selectedTask = task
+        }
+    }
+
+    /// The newest invitation mail in the Inbox for an event of the shown account (same title).
+    private func invitationMail(for e: CalendarEvent) -> MessageSummary? {
+        guard let a = account, e.accountID == nil || e.accountID == a.id else { return nil }
+        let inbox = currentFolder == "INBOX" && !isSearchActive ? messages : listable(cache.summaries(folder: "INBOX", account: a.id))
+        let title = AgendaBuilder.shortSubject(e.summary)
+        return inbox.filter { m in m.isInvite && AgendaBuilder.shortSubject(m.subject) == title }.max { x, y in x.date < y.date }
+    }
+
+    /// A Send Later mail back in the writer: out of the queue and kept in Drafts first, so closing the writer can't
+    /// lose it (Send or Send later there queues it again).
+    private func reviewPendingSend(_ id: UUID) async {
+        guard let p = pendingSends.first(where: { $0.id == id }) else { return }
+        sendTasks[id]?.cancel()
+        sendTasks[id] = nil
+        pendingSends.removeAll { $0.id == id }
+        var d = p.draft
+        d.sendAt = nil
+        if let saved = await storeDraft(d) {
+            d = saved
+            journal.remove(d.id)
+        } else {
+            journal.save(d) // not in Drafts: the crash copy keeps it (no longer as Send Later)
+        }
+        present(d)
     }
 
     // MARK: Video
