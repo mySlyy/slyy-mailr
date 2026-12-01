@@ -1,5 +1,4 @@
-Slyy Mailr 0.12.10 — # deletes, ⇧⌘J junks
+Slyy Mailr 0.12.11 — Add to Calendar, writer header
 
-- # moves the open mail to the Trash: just that mail, not its conversation (or the selection after ⌘A). It replaces ⌘⌫; ⌫ still works and ⌘Z brings the mail back. On German keyboards it's the # key, on US keyboards ⇧3.
-- ⇧⌘J moves the open mail to Junk and trains the spam filter; also "Move to Junk" in a mail's menu. A sender you had marked "Not Junk" is no longer trusted.
-- Meet Now is now ⌥⌘J.
+- Add to Calendar in one click: an event mail that asks no answer (a webinar registration, a published event) now has an Add to Calendar button on its card; afterwards it says "In your calendar".
+- Writer: with many recipients and a long quote, the header (From, To, Cc, Subject) no longer slides under the title bar; the texts scroll inside themselves instead.
