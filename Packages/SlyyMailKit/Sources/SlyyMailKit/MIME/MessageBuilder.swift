@@ -395,7 +395,10 @@ public enum HTMLText {
             }.joined()
         var linked = bareURL.replacing(in: named, with: "<a href=\"$1\">$1</a>")
         for (i, link) in links.enumerated() { linked = linked.replacingOccurrences(of: "\u{2}\(i)\u{2}", with: link) }
-        return "<div style=\"white-space:pre-wrap\">\(quoteBlocks(linked, color: quoteColor))</div>"
+        // Line breaks as <br>, not only through white-space:pre-wrap: Outlook and others drop that style when they
+        // quote or forward a mail, and all lines then ran into one paragraph. pre-wrap stays for runs of spaces.
+        let html = quoteBlocks(linked, color: quoteColor).replacingOccurrences(of: "\n", with: "<br>")
+        return "<div style=\"white-space:pre-wrap\">\(html)</div>"
     }
 
     /// "> " quote lines (already escaped as "&gt;") as quote blocks with a line on the left; ">>" nests.

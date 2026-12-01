@@ -460,4 +460,12 @@ final class DisplayAddressTests: XCTestCase {
         XCTAssertTrue(html.contains("color:#1a1a1a\">snippet</blockquote>my answer"), html)
         XCTAssertTrue(HTMLText.fromPlain("> a").contains("color:inherit"), "default unchanged")
     }
+
+    /// Line breaks survive clients that drop white-space:pre-wrap when quoting (Outlook): each one is a <br>.
+    func testPlainTextLinesBecomeBreaks() {
+        let html = HTMLText.fromPlain("Viele Grüße\nAshant\n\n> quoted\nafter")
+        XCTAssertTrue(html.contains("Viele Grüße<br>Ashant<br>"), html)
+        XCTAssertFalse(html.contains("\n"), "no bare newline left to collapse")
+        XCTAssertTrue(html.contains("</blockquote>after"), html)
+    }
 }
