@@ -191,7 +191,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 <div class="book">
   <nav class="toc" aria-label="Contents">
     <div class="brand"><span class="dot"></span><span>slyy</span><span>mailr</span></div>
-    <p class="toc-sub">Project book · 28 Nov 2026</p>
+    <p class="toc-sub">Project book · %%VERSION%% · %%DATE%%</p>
     %%TOC%%
   </nav>
   <main class="content">
@@ -199,12 +199,12 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
       <header class="intro">
         <details class="toc-mobile"><summary>Contents</summary>%%TOC%%</details>
         <h1>Slyy Mailr Project Book</h1>
-        <p>Everything about Slyy Mailr in one place: the first spec, the wireframes for Mac and iPhone, the backlog of what's built and what's next, and the latest code analytics. Current release 0.6.1.</p>
+        <p>Everything about Slyy Mailr in one place: the spec of what the app is and does, the wireframes for Mac and iPhone, the backlog of what's built and what's next, and the latest code analytics. Current release %%VERSION%%, book built %%DATE%%.</p>
         <nav class="parts" aria-label="Parts">
-          <a href="#spec"><b>Spec</b><span>What Mailr was meant to do</span></a>
-          <a href="#wireframes"><b>Wireframes</b><span>14 screens, clickable</span></a>
+          <a href="#spec"><b>Spec</b><span>What Mailr is and does</span></a>
+          <a href="#wireframes"><b>Wireframes</b><span>%%NBOARDS%% screens, clickable</span></a>
           <a href="#backlog"><b>Backlog</b><span>Built, in progress, next</span></a>
-          <a href="#analytics"><b>Code analytics</b><span>Size, tests, bugs, cleanup</span></a>
+          <a href="#analytics"><b>Code analytics</b><span>Size, tests, review, CRIE</span></a>
         </nav>
       </header>
 
@@ -214,7 +214,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
         <div class="part-head">
           <span class="eyebrow">Part 2 · Wireframes</span>
           <h2>Wireframes</h2>
-          <p class="meta">From the <a href="https://claude.ai/artifact/4uEdFGq4abjGre83GPsda3" target="_blank" rel="noopener">Slyy Mailr design canvas</a>. Links between screens jump to that screen here. Mockup names and content are examples.</p>
+          <p class="meta">Kept in <code>docs/project-book/wireframes/</code>; first drawn on the <a href="https://claude.ai/artifact/4uEdFGq4abjGre83GPsda3" target="_blank" rel="noopener">Slyy Mailr design canvas</a>. Links between screens jump to that screen here. Mockup names and content are examples.</p>
         </div>
         %%WF%%
       </section>
@@ -223,7 +223,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
         <div class="part-head">
           <span class="eyebrow">Part 3 · Backlog</span>
           <h2>Backlog</h2>
-          <p class="meta">Mac app and iPhone &amp; iPad app on one list, kept here since 28 Nov 2026 and current to 0.6.1. Open items come first, by priority; implemented items are struck through and folded at the end of each section.</p>
+          <p class="meta">Mac app and iPhone &amp; iPad app on one list, kept here since 28 Nov 2026 and current to %%VERSION%%. Open items come first, by priority; implemented items are struck through and folded at the end of each section.</p>
         </div>
         <div class="bl-head">
           <div class="meters" id="meters"></div>
@@ -246,7 +246,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
           </div>
         </div>
         <div id="list"></div>
-        <p class="note">Numbers are stable; new items get the next free number. The device test pass (#76) is the gate for every “not yet tested” iOS item. TestFlight (#77) waits for the App Store Connect app record.</p>
+        <p class="note">Numbers are stable; new items get the next free number. The device test pass (#76) is the gate for every “not yet tested” iOS item. TestFlight is #77.</p>
       </section>
 
       %%AN%%
