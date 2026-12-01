@@ -25,6 +25,9 @@ struct MailHTMLView: PlatformViewRepresentable {
     var zoom: CGFloat = 1
     /// Text size of mails that set none, in pt before the zoom; nil: the system size.
     var textSize: CGFloat? = MailHTMLView.defaultTextSize
+    /// A view wider than the mail column (the single reader): the text keeps this line length in px, centred
+    /// (Slyy.mailMeasure; pageZoom scales it along with the text). nil: as wide as the view.
+    var measure: CGFloat? = nil
     /// Reports the document height (accordion sections size themselves to their mail).
     var onHeight: ((CGFloat) -> Void)? = nil
     var onMailto: (URL) -> Void = { _ in }
@@ -41,8 +44,11 @@ struct MailHTMLView: PlatformViewRepresentable {
     });
     """
 
-    static func document(_ body: String, allowRemote: Bool, textSize: CGFloat? = nil) -> String {
+    static func document(_ body: String, allowRemote: Bool, textSize: CGFloat? = nil, measure: CGFloat? = nil) -> String {
         let size = textSize.map { " font-size: \(Int($0))px;" } ?? ""
+        let margin = Int(Slyy.mailDocumentMargin)
+        // Centred column: the side margin becomes padding, so a narrow view still keeps it.
+        let column = measure.map { "\nbody { max-width: \(Int($0))px; margin: \(margin)px auto; padding: 0 \(margin)px; }" } ?? ""
         let img = allowRemote ? "data: cid: https: http:" : "data: cid:"
         let csp = "default-src 'none'; img-src \(img); style-src 'unsafe-inline'\(allowRemote ? " https:" : ""); font-src data:\(allowRemote ? " https:" : ""); media-src 'none'; script-src 'none'; frame-src 'none'; form-action 'none'"
         return """
@@ -51,7 +57,7 @@ struct MailHTMLView: PlatformViewRepresentable {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
         html { -webkit-text-size-adjust: 100%; }
-        body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif;\(size) margin: 16px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }
+        body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif;\(size) margin: \(margin)px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }\(column)
         img { max-width: 100%; height: auto; }
         pre, code { white-space: pre-wrap; }
         blockquote { border-left: 3px solid #c8c8c8; margin-left: 0; padding-left: 12px; color: #555; }
@@ -117,13 +123,18 @@ struct MailHTMLView: PlatformViewRepresentable {
         if web.pageZoom != zoom {
             web.pageZoom = zoom
             context.coordinator.measure(web) // the same mail at another size needs another height
+            // Once more after this layout pass: the column widens with the zoom, so the mail also reflows at a new width.
+            if onHeight != nil {
+                let coordinator = context.coordinator
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak web] in if let web { coordinator.measure(web) } }
+            }
         }
         // Runs on every redraw: compare the inputs, not the built document (multi-MB with inline images). The html
         // is usually the same cached string, so the comparison is cheap and no second copy is kept.
-        let key = LoadedKey(html: html, allowRemote: allowRemoteContent, textSize: textSize)
+        let key = LoadedKey(html: html, allowRemote: allowRemoteContent, textSize: textSize, measure: measure)
         guard context.coordinator.loaded != key else { return }
         context.coordinator.loaded = key
-        web.loadHTMLString(Self.document(html, allowRemote: allowRemoteContent, textSize: textSize), baseURL: nil)
+        web.loadHTMLString(Self.document(html, allowRemote: allowRemoteContent, textSize: textSize, measure: measure), baseURL: nil)
     }
 
     /// What the loaded document was built from (zoom is applied with pageZoom, not in the document).
@@ -131,6 +142,7 @@ struct MailHTMLView: PlatformViewRepresentable {
         let html: String
         let allowRemote: Bool
         let textSize: CGFloat?
+        let measure: CGFloat?
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {

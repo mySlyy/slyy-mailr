@@ -49,15 +49,17 @@ struct MessageDetailView: View {
                                 .background(Slyy.panel)
                             }
                         }
-                        .padding(.horizontal, phone ? 18 : 28)
+                        .padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding)
                         .padding(.top, 20)
                         .padding(.bottom, 8)
-                        .frame(maxWidth: 760, alignment: .leading)
-                        MailHTMLView(html: r.html, allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom, onMailto: { url in
+                        .mailColumn(zoom: model.bodyZoom)
+                        // As wide as the pane (it scrolls wherever the pointer is); its text keeps the column, centred.
+                        MailHTMLView(html: r.html, allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
+                                     measure: Slyy.mailMeasure, onMailto: { url in
                             model.compose(.mailto(url))
                         }, onSelection: { text in model.setQuoteSelection(text, for: s.id) })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.horizontal, phone ? 2 : 12)
+                        .padding(.horizontal, phone ? 2 : Slyy.mailViewInset)
                     }
                     askBar(m)
                     if phone { phoneReplyBar(m) }
@@ -110,7 +112,10 @@ struct MessageDetailView: View {
             MessageListActions(list: list, trashShortcut: trashShortcut) { await model.deleteSelection(fallback: s, undo: undoManager) }
         }
         .buttonStyle(.slyyOutline)
-        .headerBar(iOSTop: 10, bottom: 10)
+        // Its buttons line up with the mail column's edges; the hairline spans the pane.
+        .padding(.horizontal, Slyy.mailColumnPadding)
+        .mailColumn(zoom: model.bodyZoom)
+        .headerBar(iOSTop: 10, bottom: 10, horizontal: 0)
     }
 
     /// # on the iPad with a keyboard (not while typing); ⌘Z undoes. On the Mac the list's hidden Move to Trash
@@ -443,9 +448,9 @@ struct ConversationAccordion: View {
                     AccordionSection(summary: m, phone: phone)
                 }
             }
-            .padding(.horizontal, phone ? 14 : 24)
+            .padding(.horizontal, phone ? 14 : Slyy.mailColumnPadding)
             .padding(.vertical, 18)
-            .frame(maxWidth: 820, alignment: .leading)
+            .mailColumn(zoom: model.bodyZoom)
         }
         .background(Color.white)
     }

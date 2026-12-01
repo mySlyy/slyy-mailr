@@ -32,6 +32,35 @@ final class AppLogicTests: XCTestCase {
         #endif
     }
 
+    /// One mail column for reader, conversation window and writer: it widens with ⌘+ instead of reflowing the bigger
+    /// text into a narrow strip, and a 600 px newsletter still fits in a conversation's message box at every zoom step.
+    func testMailColumnScalesWithTheZoom() {
+        XCTAssertEqual(Slyy.mailTextInset(zoom: 1), 24, "text at 100 % starts where headers and action bars do")
+        XCTAssertEqual(Slyy.mailColumnWidth(zoom: 1), 738)
+        XCTAssertEqual(Slyy.mailColumnWidth(zoom: 2), 1460)
+        XCTAssertEqual(Slyy.mailFontSize(zoom: 1.5), 21)
+        var last: CGFloat = 0
+        for z in AppModel.zoomSteps.map({ CGFloat($0) }) {
+            let column = Slyy.mailColumnWidth(zoom: z)
+            XCTAssertGreaterThan(column, last, "wider at \(z)")
+            last = column
+            // The text's line length grows with the text (the insets are small next to it).
+            XCTAssertEqual(column - 2 * Slyy.mailTextInset(zoom: z), Slyy.mailMeasure * z, accuracy: 1)
+            // Conversation window: column padding, the message box's padding (14) and border; inside, the mail's margins.
+            let webView = column - 2 * Slyy.mailColumnPadding - 2 * 14 - 2
+            XCTAssertGreaterThanOrEqual(webView, (600 + 2 * Slyy.mailDocumentMargin) * z, "a 600 px newsletter fits at \(z)")
+        }
+    }
+
+    /// The single reader's web view spans the pane; its text keeps the column's measure, centred, its margin kept.
+    func testReaderDocumentCentresTheMeasure() {
+        let doc = MailHTMLView.document("<p>Hi</p>", allowRemote: false, measure: Slyy.mailMeasure)
+        XCTAssertTrue(doc.contains("body { max-width: 690px; margin: 16px auto; padding: 0 16px; }"))
+        let plain = MailHTMLView.document("<p>Hi</p>", allowRemote: false)
+        XCTAssertFalse(plain.contains("max-width: 690px"), "conversations and the preview: as wide as their view")
+        XCTAssertTrue(plain.contains(" margin: 16px; word-wrap"))
+    }
+
     func testUntouchedNewMessageIgnoresSignature() {
         let sig = "https://slyy.ai | Business Agents"
         var d = ComposeDraft()

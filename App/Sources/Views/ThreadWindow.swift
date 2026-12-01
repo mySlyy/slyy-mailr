@@ -97,9 +97,8 @@ struct ThreadWindow: View {
                                       open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id) })
                     }
                 }
-                .padding(24)
-                .frame(maxWidth: 820, alignment: .leading)
-                .frame(maxWidth: .infinity)
+                .padding(Slyy.mailColumnPadding)
+                .mailColumn(zoom: model.bodyZoom) // the reader's column: centred, widening with ⌘+
             }
         }
         .background(Color.white)

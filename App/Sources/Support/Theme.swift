@@ -49,8 +49,29 @@ enum Slyy {
     }
 
     static let body = font(14)
-    /// Text size of a mail in the writer, the reader and the preview (⌘+ / ⌘− scale the reader and the preview).
+    /// Text size of a mail in the writer, the reader and the preview, at 100 %; ⌘+ / ⌘− scale all of them alike.
     static let mailTextSize: CGFloat = 14
+
+    // MARK: The mail column (reader, conversation window, writer, preview: one rule)
+
+    /// Line length of mail text at 100 % (~90 characters of 14 pt text): wide enough that a 600 px newsletter fits in
+    /// a conversation's message box at every zoom step. Scales with the zoom, so bigger text widens the column.
+    static let mailMeasure: CGFloat = 690
+    /// Space between the column's edges and its headers, action bars and message boxes (iPhone: its own, smaller).
+    static let mailColumnPadding: CGFloat = 24
+    /// Space between the column's edges and a mail's web view or text editor (the mail's own margin follows inside).
+    static let mailViewInset: CGFloat = 8
+    /// Side margin of the mail document (MailHTMLView.document), in px at 100 %.
+    static let mailDocumentMargin: CGFloat = 16
+
+    /// Mail text size at a zoom (⌘+ / ⌘−): the reader's web views get it as pageZoom, the writer's editors as font size.
+    static func mailFontSize(zoom: CGFloat) -> CGFloat { mailTextSize * zoom }
+    /// Where a mail's text starts inside the column: the view's inset plus the document's margin, which zooms along.
+    static func mailTextInset(zoom: CGFloat) -> CGFloat { mailViewInset + mailDocumentMargin * zoom }
+    /// Widest mail column at a zoom: the measure and its insets. Narrower windows get a narrower column; wider ones
+    /// show it centred (even space on both sides).
+    static func mailColumnWidth(zoom: CGFloat) -> CGFloat { (mailMeasure * zoom + 2 * mailTextInset(zoom: zoom)).rounded() }
+
     static let bodyPhone = font(15)
 
     /// Registers the bundled fonts for this process (macOS and iOS).
@@ -315,16 +336,21 @@ extension View {
     }
 
     /// The bar at the top of a pane: room for the macOS title bar above, a hairline below.
-    func headerBar(iOSTop: CGFloat, bottom: CGFloat) -> some View {
+    func headerBar(iOSTop: CGFloat, bottom: CGFloat, horizontal: CGFloat = 16) -> some View {
         #if os(macOS)
         let top: CGFloat = 30
         #else
         let top = iOSTop
         #endif
-        return padding(.horizontal, 16)
+        return padding(.horizontal, horizontal)
             .padding(.top, top)
             .padding(.bottom, bottom)
             .bottomHairline()
+    }
+
+    /// The mail column (reader, conversation window, writer): at most Slyy.mailColumnWidth(zoom:) wide, centred.
+    func mailColumn(zoom: CGFloat) -> some View {
+        frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), alignment: .leading).frame(maxWidth: .infinity)
     }
 
     /// Hairline trailing border.

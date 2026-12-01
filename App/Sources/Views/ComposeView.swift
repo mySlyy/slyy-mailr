@@ -82,19 +82,27 @@ struct ComposeView: View {
 
             // No scrolling page around the text: each text area scrolls itself, so the wheel works wherever the
             // pointer is (a text area inside a scroll view kept the wheel). My text takes the free space.
+            // The texts sit in the reader's mail column (same width, inset, size and ⌘+ / ⌘− zoom); the fields above
+            // stay as wide as the window.
+            let zoom = CGFloat(model.bodyZoom)
             VStack(alignment: .leading, spacing: 12) {
-                if let m = draft.meeting { meetingCard(m) }
-                if let v = draft.videoURL { videoCard(v) }
+                // Cards line up with the column's padding, as the reader's header does.
+                Group {
+                    if let m = draft.meeting { meetingCard(m) }
+                    if let v = draft.videoURL { videoCard(v) }
+                }
+                .padding(.horizontal, compact ? 0 : Slyy.mailColumnPadding - Slyy.mailViewInset)
                 // The editors stay in place while previewing (the preview lies over them): swapping them out made
                 // a fresh text view take the keyboard and scroll the whole window up under its title bar.
                 VStack(alignment: .leading, spacing: 12) {
                 let textHeight = bodyHeight
                 TextEditor(text: $draft.body)
-                    .font(Slyy.font(Slyy.mailTextSize))
-                    .lineSpacing(4)
+                    .font(Slyy.font(Slyy.mailFontSize(zoom: zoom)))
+                    .lineSpacing(4 * zoom)
                     .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
                     .focused($focus, equals: .body)
                     .scrollContentBackground(.hidden)
+                    .padding(.horizontal, editorInset(zoom))
                     // With a quote: as tall as my text (it grows while I write), the quote gets the rest. Both give way
                     // when the window is short (many recipients, a long quote): the header must never be pushed
                     // up under the title bar; the texts scroll inside themselves instead.
@@ -102,10 +110,11 @@ struct ComposeView: View {
                     .layoutPriority(2)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
-                        .font(Slyy.font(Slyy.mailTextSize))
-                        .lineSpacing(4)
+                        .font(Slyy.font(Slyy.mailFontSize(zoom: zoom)))
+                        .lineSpacing(4 * zoom)
                         .foregroundStyle(Slyy.ink2)
                         .scrollContentBackground(.hidden)
+                        .padding(.horizontal, editorInset(zoom))
                         .frame(minHeight: 60, maxHeight: .infinity)
                         .layoutPriority(1)
                         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
@@ -116,8 +125,10 @@ struct ComposeView: View {
                 .disabled(previewing) // no typing into the hidden text while previewing
                 .overlay { if previewing { preview.background(Color.white) } }
             }
-            .padding(16)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.vertical, 16)
+            .padding(.horizontal, compact ? 16 : Slyy.mailViewInset)
+            .frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity)
 
             if model.havenState == .connected {
                 AskHavenBar(
@@ -684,10 +695,16 @@ struct ComposeView: View {
         return h.finalize()
     }
 
-    /// Height for my text above a quote: its lines (long ones wrap at ~90 characters), 4 to 14 lines.
+    /// Height for my text above a quote: its lines (long ones wrap at ~90 characters), 4 to 14 lines, at the zoom.
     var bodyHeight: CGFloat {
         let lines = draft.body.components(separatedBy: "\n").reduce(0) { $0 + max(1, ($1.count + 89) / 90) }
-        return CGFloat(min(max(lines, 4), 14)) * (Slyy.mailTextSize + 8) + 16
+        return CGFloat(min(max(lines, 4), 14)) * (Slyy.mailTextSize + 8) * CGFloat(model.bodyZoom) + 16
+    }
+
+    /// Side inset of the text editors: their text starts where the preview's (and the reader's) does, the mail's
+    /// zoomed margin less the text view's own 5 pt line padding. iPhone: as before.
+    func editorInset(_ zoom: CGFloat) -> CGFloat {
+        compact ? 0 : Slyy.mailTextInset(zoom: zoom) - Slyy.mailViewInset - 5
     }
 
     var currentKey: String { draft.contentKey(signature: currentSignature) }
