@@ -76,6 +76,9 @@ struct MessageDetailView: View {
                     }
                 }
                 #endif
+            } else if let s = model.openSummary, let detail = model.bodyErrors[s.id] {
+                BodyLoadFailed(detail: detail, large: true) { Task { await model.open(s) } }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.isLoadingMessage {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -479,6 +482,8 @@ struct AccordionSection: View {
                             model.focus(summary)
                             model.compose(kind)
                         }
+                    } else if let detail = model.bodyErrors[summary.id] {
+                        BodyLoadFailed(detail: detail) { Task { await model.unfold(summary, focusing: false) } }
                     } else {
                         ProgressView().controlSize(.small).padding(8)
                     }
@@ -713,27 +718,40 @@ extension ComposeKind {
     }
 }
 
-/// Attachment chips with save/share/open.
+/// Attachment chips with save/share/open. An attached mail (message/rfc822, .eml) opens in Mailr itself, in a window
+/// on the Mac and a sheet on iPhone and iPad: Quick Look can't show one and would load without end.
 struct AttachmentChips: View {
+    @Environment(AppModel.self) private var model
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     let attachments: [Attachment]
     @State private var exporting: Attachment?
     /// File shown in Quick Look (tap a chip).
     @State private var previewURL: URL?
+    /// iPhone and iPad: the attached mail shown in a sheet.
+    @State private var openedMail: Attachment?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(attachments) { a in
                     Menu {
-                        Button("Quick Look") { preview(a) }
+                        if a.isMessage {
+                            Button("Open") { open(a) }
+                        } else {
+                            Button("Quick Look") { preview(a) }
+                        }
                         Button("Save…") { exporting = a }
                         ShareLink(item: AttachmentFile(attachment: a), preview: SharePreview(a.filename))
                         #if os(macOS)
-                        Button("Open") { if let url = Self.temporaryFile(a) { NSWorkspace.shared.open(url) } }
+                        if !a.isMessage {
+                            Button("Open") { if let url = Self.temporaryFile(a) { NSWorkspace.shared.open(url) } }
+                        }
                         #endif
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: SlyyIcon.doc).imageScale(.small)
+                            Image(systemName: a.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small)
                             Text("\(a.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(a.data.count), countStyle: .file))").lineLimit(1)
                         }
                         .font(Slyy.font(13))
@@ -742,7 +760,7 @@ struct AttachmentChips: View {
                         .padding(.vertical, 6)
                         .background(Slyy.panel)
                     } primaryAction: {
-                        preview(a)
+                        if a.isMessage { open(a) } else { preview(a) }
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)
@@ -752,6 +770,12 @@ struct AttachmentChips: View {
             }
         }
         .quickLookPreview($previewURL)
+        #if os(iOS)
+        .sheet(item: $openedMail) { a in
+            NavigationStack { AttachedMailView(attachment: a, title: a.filename) }
+                .environment(model)
+        }
+        #endif
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
                       document: exporting.map { AttachmentDocument(data: $0.data) },
                       contentType: .data,
@@ -760,6 +784,15 @@ struct AttachmentChips: View {
 
     func preview(_ a: Attachment) {
         previewURL = Self.temporaryFile(a)
+    }
+
+    /// An attached mail, read in Mailr (its own attachments are chips again).
+    func open(_ a: Attachment) {
+        #if os(macOS)
+        openWindow(value: model.keepAttachedMail(a))
+        #else
+        openedMail = a
+        #endif
     }
 
     /// Writes the attachment to a private temporary folder under its own name (Quick Look and Open need a file).

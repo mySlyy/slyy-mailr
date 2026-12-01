@@ -235,6 +235,18 @@ final class AppModel {
     private(set) var openSummary: MessageSummary?
     private(set) var openMessage: ParsedMessage?
     private(set) var isLoadingMessage = false
+    /// Messages whose body could not be loaded (an error, or no answer within `bodyTimeout`), with what went wrong:
+    /// the reader shows "Couldn't load this mail · Try again" for them, never a spinner without end.
+    private(set) var bodyErrors: [String: String] = [:]
+    /// Longest wait for one mail's body. A big mail on a slow line goes on loading in the background; Try again then
+    /// waits for that same fetch (`bodyLoads`) instead of starting another one behind it.
+    static let bodyTimeout: Double = 45
+    /// Body fetches still running, by MessageSummary.id (only timed-out ones stay; emptied with the folder).
+    @ObservationIgnored private var bodyLoads: [String: Task<ParsedMessage, Error>] = [:]
+    /// The newest open(): only it ends the reader's spinner (an older, slower one must not end it early).
+    @ObservationIgnored private var openToken = 0
+    /// Attached mails opened in a window of their own (Mac), by AttachedMailRef.id; only while the app runs.
+    @ObservationIgnored private var attachedMails = RecentCache<Attachment>(limit: 5)
     var searchText = ""
     private(set) var isSearching = false
     /// The query the list currently shows results for (nil: the folder). Refreshes then search again
@@ -1110,13 +1122,15 @@ final class AppModel {
     /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main
     /// reader is not touched. Opening the window reads it: its unread mail is marked read in one command per folder.
     /// `unfolded`: the messages the window shows open (the rest folded): the newest and the newest unread ones.
-    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage], unfolded: Set<String>) {
-        guard let mail else { return ([s], [:], [s.id]) }
+    /// `failed`: the messages whose body could not be loaded (the window offers Try again for them).
+    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage], unfolded: Set<String>, failed: Set<String>) {
+        guard let mail else { return ([s], [:], [s.id], [s.id]) }
         var list = [s]
         if !single, let c = try? await mail.conversation(of: s) { list = c }
         var bodies: [String: ParsedMessage] = [:]
+        var failed: Set<String> = []
         for m in list {
-            if let p = try? await mail.message(m, markSeen: false) { bodies[m.id] = p }
+            if let p = await windowBody(m) { bodies[m.id] = p } else { failed.insert(m.id) }
         }
         let unfolded = Self.windowUnfolded(list)
         let unread = list.filter { !$0.isSeen }
@@ -1125,7 +1139,25 @@ final class AppModel {
             do { try await mail.setFlag("\\Seen", on: true, for: unread) } catch { report(error) }
             for i in list.indices { list[i].flags.insert("\\Seen") } // and so does the window
         }
-        return (list, bodies, unfolded)
+        return (list, bodies, unfolded, failed)
+    }
+
+    /// One message's body for a window (not kept for the reader): nil when it fails or takes longer than `bodyTimeout`.
+    func windowBody(_ s: MessageSummary) async -> ParsedMessage? {
+        guard let mail else { return nil }
+        return try? await Deadline.run(seconds: Self.bodyTimeout) { try await mail.message(s, markSeen: false) }
+    }
+
+    /// An attached mail to show in its own window (Mac): kept here, the window gets just a reference.
+    func keepAttachedMail(_ a: Attachment) -> AttachedMailRef {
+        let ref = AttachedMailRef(id: UUID(), filename: a.filename)
+        attachedMails.insert(a, for: ref.id.uuidString)
+        return ref
+    }
+
+    /// The attached mail of a window; nil after a restart (or once five newer ones were opened).
+    func attachedMail(_ ref: AttachedMailRef) -> Attachment? {
+        attachedMails.value(for: ref.id.uuidString)
     }
 
     /// The unread messages a conversation unfolds by itself: the newest `autoUnfoldLimit` (oldest first, as listed).
@@ -1201,6 +1233,8 @@ final class AppModel {
         // Nothing is shown any more: let go of the conversation's bodies and renderings (inline images, attachments).
         openConversation = []
         conversationBodies = [:]
+        bodyErrors = [:]
+        bodyLoads = [:]
         renderedCache.removeAll()
         expandedMessages = []
         selectedMessageIDs = []
@@ -1574,13 +1608,22 @@ final class AppModel {
         if !sameConversation {
             openConversation = []
             conversationBodies = [:]
+            bodyErrors = [:]
+            bodyLoads = bodyLoads.filter { $0.key == s.id } // Try again: wait for the fetch still running
             renderedCache.removeAll()
             expandedMessages = [s.id]
         }
+        bodyErrors[s.id] = nil
+        openToken += 1
+        let token = openToken
         isLoadingMessage = true
-        defer { isLoadingMessage = false }
+        defer { if openToken == token { isLoadingMessage = false } }
         do {
-            guard let m = try await loadBody(s), openSummary?.id == s.id else { return }
+            guard let m = try await loadBody(s) else {
+                if openSummary?.id == s.id { bodyFailed(s.id, nil) }
+                return
+            }
+            guard openSummary?.id == s.id else { return }
             openMessage = m
             markReadLater(s)
             expandedMessages.insert(s.id)
@@ -1604,8 +1647,20 @@ final class AppModel {
                 } catch {}
             }
         } catch {
-            report(error)
+            if openSummary?.id == s.id { bodyFailed(s.id, error) } else if !(error is Deadline.Exceeded) { report(error) }
         }
+    }
+
+    /// A body that could not be loaded: the reader says so with Try again instead of an alert. A rejected password
+    /// or a vanished folder still goes to `report`, which handles those.
+    private func bodyFailed(_ id: String, _ error: Error?) {
+        guard let error else { bodyErrors[id] = ""; return }
+        if error is Deadline.Exceeded {
+            bodyErrors[id] = String(localized: "The server did not answer in time.")
+            return
+        }
+        bodyErrors[id] = error.userText
+        if (error as? IMAPError)?.isMissingMailbox == true || SignInError.isAuthFailure(error) { report(error) }
     }
 
     /// Folds/unfolds one message of the open conversation, loading its body the first time.
@@ -1620,9 +1675,11 @@ final class AppModel {
     func unfold(_ m: MessageSummary, focusing: Bool = true) async {
         expandedMessages.insert(m.id)
         if focusing { focus(m) }
+        bodyErrors[m.id] = nil
         do {
-            if let parsed = try await loadBody(m), openSummary?.id == m.id { openMessage = parsed }
-        } catch { report(error) }
+            guard let parsed = try await loadBody(m) else { return bodyFailed(m.id, nil) }
+            if openSummary?.id == m.id { openMessage = parsed }
+        } catch { bodyFailed(m.id, error) }
     }
 
     /// Makes a message of the open conversation the target of Reply/Archive/Delete.
@@ -1681,10 +1738,21 @@ final class AppModel {
 
     /// A message's body: the one already shown or kept for the conversation, else loaded from the server (without
     /// marking it read) and kept for the conversation.
+    /// Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message, also across Try again.
     private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage? {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
         guard let mail else { return nil }
-        let p = try await mail.message(s, markSeen: false)
+        let load = bodyLoads[s.id] ?? Task<ParsedMessage, Error> { try await mail.message(s, markSeen: false) }
+        bodyLoads[s.id] = load
+        let p: ParsedMessage
+        do {
+            p = try await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
+        } catch {
+            // Timed out: the fetch goes on and stays for Try again. Failed: the next try fetches anew.
+            if !(error is Deadline.Exceeded), bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
+            throw error
+        }
+        if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
         conversationBodies[s.id] = p
         return p
     }

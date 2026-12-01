@@ -664,3 +664,8 @@
 "The file could not be removed (%@). Delete it yourself." = "Die Datei konnte nicht entfernt werden (%@). Löschen Sie sie selbst.";
 "Password needed" = "Passwort benötigt";
 "There is no password for %@ on this device yet. Enter it to show this account." = "Für %@ ist auf diesem Gerät noch kein Passwort gespeichert. Geben Sie es ein, um dieses Konto zu zeigen.";
+"Couldn't load this mail" = "Diese E-Mail konnte nicht geladen werden";
+"Try again" = "Erneut versuchen";
+"The server did not answer in time." = "Der Server hat nicht rechtzeitig geantwortet.";
+"Attached Mail" = "Angehängte E-Mail";
+"This attached mail is no longer open. Open it again from its message." = "Diese angehängte E-Mail ist nicht mehr geöffnet. Öffnen Sie sie erneut aus ihrer E-Mail.";

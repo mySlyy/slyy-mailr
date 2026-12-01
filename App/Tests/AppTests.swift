@@ -479,6 +479,41 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.messages.first { $0.id == s.id }?.isSeen, false, "only the reader's timer or a window marks read")
     }
 
+    /// A body that can't be loaded ends in "Couldn't load this mail · Try again", never in a spinner without end.
+    func testUnloadableBodyShowsTryAgainInsteadOfASpinner() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first)
+        let other = try XCTUnwrap(m.messages.dropFirst().first)
+        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
+        m.showForTesting(s, message: p, conversation: [s, other], bodies: [s.id: p])
+        await m.unfold(other, focusing: false) // no server answers here
+        XCTAssertTrue(m.expandedMessages.contains(other.id))
+        XCTAssertNil(m.conversationBodies[other.id])
+        XCTAssertNotNil(m.bodyErrors[other.id], "the section shows Try again, not a spinner")
+        XCTAssertNil(m.errorMessage, "no alert on top of it")
+        XCTAssertFalse(m.isLoadingMessage)
+        let window = await m.conversationForWindow(other, single: true)
+        XCTAssertEqual(window.failed, [other.id], "the window offers Try again too")
+        XCTAssertGreaterThan(AppModel.bodyTimeout, 10)
+        XCTAssertLessThanOrEqual(AppModel.bodyTimeout, 60)
+    }
+
+    /// An attached mail opens in Mailr (a window on the Mac): the window gets a reference, the model keeps the mail.
+    func testAttachedMailIsKeptForItsWindow() throws {
+        let m = AppModel.sample()
+        let eml = "From: k@x.de\r\nSubject: Alt\r\n\r\nalter Text\r\n"
+        let reply = "Subject: Re: Alt\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSiehe Anhang\r\n"
+            + "--b\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment\r\n\r\n\(eml)\r\n--b--\r\n"
+        let a = try XCTUnwrap(RenderedMessage(ParsedMessage(data: Data(reply.utf8))).files.first)
+        XCTAssertTrue(a.isMessage)
+        let ref = m.keepAttachedMail(a)
+        XCTAssertEqual(ref.filename, "Alt.eml", "named after its subject")
+        XCTAssertEqual(ParsedMessage(data: try XCTUnwrap(m.attachedMail(ref)).data).textBody, "alter Text\r\n")
+        for _ in 1...5 { _ = m.keepAttachedMail(a) }
+        XCTAssertNil(m.attachedMail(ref), "at most five are kept (each can be big)")
+        XCTAssertNil(m.attachedMail(AttachedMailRef(id: UUID(), filename: "x.eml")), "after a restart: gone, the window says so")
+    }
+
     func testReopenedDraftKeepsItsAlias() throws {
         let a = try XCTUnwrap(AppModel.sample().account)
         let p = ParsedMessage(data: Data("From: Slyy Info <info@slyy.ai>\r\nTo: k@x.de\r\nSubject: Entwurf\r\nMessage-ID: <d1@slyy.ai>\r\n\r\nHallo\r\n".utf8))
