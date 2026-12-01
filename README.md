@@ -61,7 +61,7 @@ Releases happen only when all of this succeeded. Keep this repository public, or
 downloads the appcast and DMG without logging in.
 To notarize a DMG by hand on a Mac: `Tools/release/notarize-local.sh <dmg> <p12> <p8> <key id> <issuer id>`.
 
-iOS builds need an Apple Developer team for TestFlight; CI only compile-checks iOS.
+iOS builds need an Apple Developer team: CI archives the iOS app and uploads it to TestFlight (group "Slyy Testers") once the App Store Connect app record exists.
 
 ## Security notes
 
