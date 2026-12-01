@@ -15,9 +15,11 @@ a{color:#2b3bff}a:hover{color:#1f2ed0}
 button,input{font-family:inherit}
 </style>
 </helmet>
-<div style="width: 100%; min-height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+<div style="width: 100%; min-height: 800px; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+ <div style="flex: 1 1 auto; display: flex; background: {{ outsideBg }};">
+ <div style="{{ windowStyle }}">
 
-  <nav aria-label="Folders" style="flex: 1 1 210px; max-width: 232px; min-width: 0; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 14px; background: #f9f9f7; border-right: 1px solid #e2e2e2;">
+  <nav aria-label="Folders" style="flex: 0 0 232px; width: 232px; box-sizing: border-box; padding: 16px 12px; display: flex; flex-direction: column; gap: 14px; background: #f9f9f7; border-right: 1px solid #e2e2e2;">
     <span style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; letter-spacing: -0.025em; padding: 0 6px;"><span style="width: 14px; height: 14px; border-radius: 50%; background: #2b3bff; display: inline-block;"></span>slyy <span style="font-weight: 500; color: #5c5c5c;">mailr</span></span>
     <a href="Compose.dc.html" style="display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; background: #0a0a0a; color: #ffffff; text-decoration: none; font-weight: 600;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>New message</a>
     <a href="Agenda.dc.html" title="Agenda: what needs you now (⇧⌘A). Meet now: File ▸ Meet Now (⌥⌘J)" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid #a3a3a3; color: #0a0a0a; text-decoration: none; font-weight: 600;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11"/><circle cx="5" cy="18" r="1.3"/></svg><span style="flex: 1;">Agenda</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; font-weight: 400; color: #5c5c5c;">⇧⌘A</span></a>
@@ -29,64 +31,82 @@ button,input{font-family:inherit}
       <a href="#" style="padding: 7px 8px; color: #0a0a0a; text-decoration: none;">Archive</a>
     </div>
     <div style="display: flex; flex-direction: column; gap: 1px;">
-      <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 4px 8px;">Calendar</div>
+      <div aria-hidden="true" style="height: 1px; background: #e2e2e2; margin: 4px 8px 5px;"></div>
       <a href="Calendar.dc.html" style="padding: 7px 8px; display: flex; justify-content: space-between; color: #0a0a0a; text-decoration: none;">Calendar<span style="font-size: 12px; color: #5c5c5c;">Next 14:00</span></a>
       <span aria-current="page" style="padding: 7px 8px; display: flex; justify-content: space-between; background: #e2e2e2; font-weight: 600;">Contacts<span style="font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 400; color: #5c5c5c;">148</span></span>
     </div>
   </nav>
 
-  <section aria-label="Contacts" style="flex: 1 1 320px; max-width: 370px; min-width: 0; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column;">
+  <section aria-label="Contacts" style="flex: 0 1 360px; min-width: 280px; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column; overflow: hidden;">
     <div style="padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #e2e2e2;">
-      <div style="display: flex; align-items: baseline; gap: 8px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
         <h1 style="margin: 0; font-size: 20px; font-weight: 600; flex: 1;">Contacts</h1>
-        <button type="button" title="Load the contacts from the server again" style="align-self: center; height: 24px; padding: 0 8px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">↻ Reload</button>
-        <span style="font-size: 12px; color: #5c5c5c;">{{ countText }}</span>
+        <button type="button" title="Load the contacts from the server again" style="height: 24px; padding: 0 8px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px; cursor: pointer;">↻ Reload</button>
       </div>
-      <div role="group" aria-label="Account" style="display: flex; border: 1px solid #a3a3a3;">
-        <button type="button" onClick="{{ showAll }}" style="{{ segAll }}">All</button>
-        <button type="button" onClick="{{ showSlyy }}" style="{{ segSlyy }}">Slyy</button>
-        <button type="button" onClick="{{ showPrivat }}" style="{{ segPrivat }}">Privat</button>
+      <div style="position: relative; display: flex; align-items: center; gap: 8px;">
+        <button type="button" aria-haspopup="menu" aria-expanded="{{ menuOpen }}" onClick="{{ toggleMenu }}" title="Which account’s contacts to list" style="flex: 0 1 auto; min-width: 0; max-width: 220px; height: 26px; padding: 0 8px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;"><span aria-hidden="true" style="{{ filterDot }}"></span><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ filterLabel }}</span><span aria-hidden="true" style="font-size: 9px; color: #5c5c5c;">▼</span></button>
+        <span style="flex: 1;"></span>
+        <span style="font-size: 12px; color: #5c5c5c; white-space: nowrap;">{{ countText }}</span>
+        <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+          <div role="menu" aria-label="Account" style="position: absolute; left: 0; top: 100%; margin-top: 4px; width: 290px; background: #ffffff; border: 1px solid #a3a3a3; box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 6px; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; z-index: 3;">
+            <button type="button" role="menuitemradio" onClick="{{ pickAll }}" style="{{ miAll }}"><span style="width: 14px; color: #0a0a0a;">{{ ckAll }}</span><span style="flex: 1;">All accounts</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #5c5c5c;">148</span></button>
+            <div style="border-top: 1px solid #e2e2e2; margin: 3px 0;"></div>
+            <button type="button" role="menuitemradio" onClick="{{ pickS }}" style="{{ miS }}"><span style="width: 14px;">{{ ckS }}</span><span style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; flex: none;"></span><span style="flex: 1;">Slyy</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #5c5c5c;">118</span></button>
+            <button type="button" role="menuitemradio" onClick="{{ pickP }}" style="{{ miP }}"><span style="width: 14px;">{{ ckP }}</span><span style="width: 8px; height: 8px; border-radius: 50%; background: #1f9d55; flex: none;"></span><span style="flex: 1;">Privat</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #5c5c5c;">17</span></button>
+            <button type="button" role="menuitemradio" onClick="{{ pickC }}" style="{{ miC }}"><span style="width: 14px;">{{ ckC }}</span><span style="width: 8px; height: 8px; border-radius: 50%; background: #d9730d; flex: none;"></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Catchall – Slyy Handwerk Shop</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px; color: #5c5c5c;">13</span></button>
+          </div>
+        </sc-if>
       </div>
       <label for="csearch" style="position: absolute; left: -9999px;">Search contacts</label>
       <input id="csearch" placeholder="Search name, company, email, phone" style="border: 1px solid #a3a3a3; padding: 8px; font-size: 14px;">
     </div>
-    <sc-if value="{{ slyyRows }}" hint-placeholder-val="{{ true }}">
-      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; background: #e6e8ff;">
-        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span>
-        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Heiko Meier</strong><span style="font-size: 12px; color: #3d3d3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Slyy GmbH · heiko@slyy.ai</span></span>
-        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
-        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">JS</span>
-        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Jürgen Schott</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Schott Haustechnik · j.schott@schott-haustechnik.de</span></span>
-        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
-      </div>
-    </sc-if>
-    <sc-if value="{{ privatRows }}" hint-placeholder-val="{{ true }}">
-      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
-        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">LW</span>
-        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Lena Weber</strong><span style="font-size: 12px; color: #5c5c5c;">lena.weber@posteo.de</span></span>
-        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1f9d55;"></span>Privat</span>
-      </div>
-    </sc-if>
-    <sc-if value="{{ slyyRows }}" hint-placeholder-val="{{ true }}">
-      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
-        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BL</span>
-        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Brandt Logistik</strong><span style="font-size: 12px; color: #5c5c5c;">dispo@brandt-logistik.de</span></span>
-        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2;">
-        <span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BK</span>
-        <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Bob Krause</strong><span style="font-size: 12px; color: #5c5c5c;">Slyy GmbH · bob@slyy.ai</span></span>
-        <span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span>
-      </div>
-    </sc-if>
+    <div style="display: flex; flex-direction: column;">
+      <sc-if value="{{ v0 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel0 }}" style="{{ row0 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Heiko Meier</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Slyy GmbH · heiko@slyy.ai</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></div></sc-if>
+      <sc-if value="{{ v1 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel1 }}" style="{{ row1 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">JS</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Jürgen Schott</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Schott Haustechnik · j.schott@schott-haustechnik.de</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></div></sc-if>
+      <sc-if value="{{ v2 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel2 }}" style="{{ row2 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">LW</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Lena Weber</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">lena.weber@posteo.de</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1f9d55;"></span>Privat</span></div></sc-if>
+      <sc-if value="{{ v3 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel3 }}" style="{{ row3 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">EK</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Elif Kaya</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Kaya Elektro · info@kaya-elektro.de</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #d9730d;"></span>Catchall</span></div></sc-if>
+      <sc-if value="{{ v4 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel4 }}" style="{{ row4 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BL</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Brandt Logistik</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">dispo@brandt-logistik.de</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></div></sc-if>
+      <sc-if value="{{ v5 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel5 }}" style="{{ row5 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BK</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Bob Krause</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Slyy GmbH · bob@slyy.ai</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Slyy</span></div></sc-if>
+      <sc-if value="{{ v6 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel6 }}" style="{{ row6 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">TR</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Tom Richter</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">tom.richter@gmx.de</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #1f9d55;"></span>Privat</span></div></sc-if>
+      <sc-if value="{{ v7 }}" hint-placeholder-val="{{ true }}"><div onClick="{{ sel7 }}" style="{{ row7 }}"><span aria-hidden="true" style="width: 30px; height: 30px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">MI</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong>Mara Ilić</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ilić Fliesen · mara@ilic-fliesen.de</span></span><span style="font-size: 11px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #d9730d;"></span>Catchall</span></div></sc-if>
+    </div>
   </section>
 
-  <main style="flex: 999 1 440px; min-width: 0; box-sizing: border-box; padding: 40px 24px 24px; display: flex; flex-direction: column; gap: 18px; max-width: 690px;">
+  <sc-if value="{{ overview }}" hint-placeholder-val="{{ true }}">
+  <main aria-label="Overview" style="flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 40px 28px 24px; display: flex; flex-direction: column; gap: 26px;">
+    <div style="max-width: 560px; display: flex; flex-direction: column; gap: 26px;">
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 0 0 6px;">Recently in touch</span>
+        <sc-if value="{{ t0 }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #e2e2e2;"><button type="button" onClick="{{ sel0 }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer;"><span aria-hidden="true" style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><strong style="font-size: 14px;">Heiko Meier</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Invitation: ERP Wochenfazit</span></span><span style="font-size: 12px; color: #5c5c5c;">09:41</span></button><a href="Compose.dc.html" title="Write mail" aria-label="Write mail to Heiko Meier" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><path d="M3 6l9 7 9-7"/></svg></a><a href="VideoCall.dc.html" title="Video call" aria-label="Video call with Heiko Meier" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></a></div></sc-if>
+        <sc-if value="{{ t1 }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #e2e2e2;"><button type="button" onClick="{{ sel1 }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer;"><span aria-hidden="true" style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">JS</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><strong style="font-size: 14px;">Jürgen Schott</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Re: Angebot Wärmepumpe</span></span><span style="font-size: 12px; color: #5c5c5c;">08:12</span></button><a href="Compose.dc.html" title="Write mail" aria-label="Write mail to Jürgen Schott" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><path d="M3 6l9 7 9-7"/></svg></a><a href="VideoCall.dc.html" title="Video call" aria-label="Video call with Jürgen Schott" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></a></div></sc-if>
+        <sc-if value="{{ t7 }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #e2e2e2;"><button type="button" onClick="{{ sel7 }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer;"><span aria-hidden="true" style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">MI</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><strong style="font-size: 14px;">Mara Ilić</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Bestellung 4471 – Lieferung?</span></span><span style="font-size: 12px; color: #5c5c5c;">Mon</span></button><a href="Compose.dc.html" title="Write mail" aria-label="Write mail to Mara Ilić" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><path d="M3 6l9 7 9-7"/></svg></a><a href="VideoCall.dc.html" title="Video call" aria-label="Video call with Mara Ilić" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></a></div></sc-if>
+        <sc-if value="{{ t5 }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #e2e2e2;"><button type="button" onClick="{{ sel5 }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer;"><span aria-hidden="true" style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BK</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><strong style="font-size: 14px;">Bob Krause</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Accepted: Planung Q1</span></span><span style="font-size: 12px; color: #5c5c5c;">Mon</span></button><a href="Compose.dc.html" title="Write mail" aria-label="Write mail to Bob Krause" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><path d="M3 6l9 7 9-7"/></svg></a><a href="VideoCall.dc.html" title="Video call" aria-label="Video call with Bob Krause" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></a></div></sc-if>
+        <sc-if value="{{ t2 }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #e2e2e2;"><button type="button" onClick="{{ sel2 }}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer;"><span aria-hidden="true" style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 10px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">LW</span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column;"><strong style="font-size: 14px;">Lena Weber</strong><span style="font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Samstag Flohmarkt</span></span><span style="font-size: 12px; color: #5c5c5c;">Sun</span></button><a href="Compose.dc.html" title="Write mail" aria-label="Write mail to Lena Weber" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14"/><path d="M3 6l9 7 9-7"/></svg></a><a href="VideoCall.dc.html" title="Video call" aria-label="Video call with Lena Weber" style="color: #5c5c5c; display: inline-flex; padding: 4px;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></a></div></sc-if>
+        <span style="font-size: 12px; color: #5c5c5c; padding-top: 6px;">Contacts in your latest mail, newest first. A click shows the contact.</span>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 0 0 6px;">Recently added</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 8px;">
+          <sc-if value="{{ v0 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ sel0 }}" style="height: 28px; padding: 0 10px 0 4px; border: 1px solid #e2e2e2; background: #ffffff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span>Heiko Meier<span style="font-size: 11px; color: #5c5c5c;">30 Nov</span></button></sc-if>
+          <sc-if value="{{ v1 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ sel1 }}" style="height: 28px; padding: 0 10px 0 4px; border: 1px solid #e2e2e2; background: #ffffff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">JS</span>Jürgen Schott<span style="font-size: 11px; color: #5c5c5c;">27 Nov</span></button></sc-if>
+          <sc-if value="{{ v2 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ sel2 }}" style="height: 28px; padding: 0 10px 0 4px; border: 1px solid #e2e2e2; background: #ffffff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">LW</span>Lena Weber<span style="font-size: 11px; color: #5c5c5c;">25 Nov</span></button></sc-if>
+          <sc-if value="{{ v3 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ sel3 }}" style="height: 28px; padding: 0 10px 0 4px; border: 1px solid #e2e2e2; background: #ffffff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">EK</span>Elif Kaya<span style="font-size: 11px; color: #5c5c5c;">24 Nov</span></button></sc-if>
+          <sc-if value="{{ v4 }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ sel4 }}" style="height: 28px; padding: 0 10px 0 4px; border: 1px solid #e2e2e2; background: #ffffff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 9px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">BL</span>Brandt Logistik<span style="font-size: 11px; color: #5c5c5c;">19 Nov</span></button></sc-if>
+        </div>
+        <span style="font-size: 12px; color: #5c5c5c; padding-top: 8px;">The first five of the list (newest first). New people come from a mail: click the sender ▸ Add to address book. Cards are edited on the server.</span>
+      </div>
+    </div>
+  </main>
+  </sc-if>
+
+  <sc-if value="{{ detail }}" hint-placeholder-val="{{ false }}">
+  <main aria-label="Contact" style="flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: 40px 28px 24px; display: flex; flex-direction: column; gap: 18px;">
+   <div style="max-width: 640px; display: flex; flex-direction: column; gap: 18px;">
     <div style="display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #e2e2e2;">
-      <span aria-hidden="true" style="width: 52px; height: 52px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 20px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">HM</span>
-      <span style="display: flex; flex-direction: column; gap: 3px;"><strong style="font-size: 24px; font-weight: 600;">Heiko Meier</strong><span style="color: #3d3d3d;">Vertrieb · Slyy GmbH</span><span style="font-size: 13px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2b3bff;"></span>Account: Slyy</span></span>
+      <span aria-hidden="true" style="width: 52px; height: 52px; flex: none; border-radius: 50%; background: #0a0a0a; color: #fff; font-size: 20px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center;">{{ dInit }}</span>
+      <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px;"><strong style="font-size: 24px; font-weight: 600;">{{ dName }}</strong><span style="color: #3d3d3d;">{{ dOrg }}</span><span style="font-size: 13px; color: #5c5c5c; display: inline-flex; align-items: center; gap: 5px;"><span style="{{ dDot }}"></span>Account: {{ dAcc }}</span></span>
+      <button type="button" onClick="{{ deselect }}" title="Back to the overview (Esc)" aria-label="Close contact" style="align-self: flex-start; border: none; background: none; padding: 4px; font-size: 18px; line-height: 1; color: #5c5c5c; cursor: pointer;">×</button>
     </div>
     <div style="display: flex; gap: 8px;">
       <a href="Compose.dc.html" style="height: 36px; padding: 0 14px; background: #0a0a0a; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;">✉ Write mail</a>
@@ -94,39 +114,106 @@ button,input{font-family:inherit}
     </div>
     <div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #e2e2e2;">
       <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Email</span>
-      <span style="display: flex; gap: 10px; align-items: baseline;"><span style="width: 64px; font-size: 12px; color: #5c5c5c;">Work</span><span style="flex: 1;">heiko@slyy.ai</span><a href="Compose.dc.html" style="font-size: 13px; text-decoration: none;">Write mail</a></span>
+      <span style="display: flex; gap: 10px; align-items: baseline;"><span style="width: 64px; flex: none; font-size: 12px; color: #5c5c5c;">Work</span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ dMail }}</span><a href="Compose.dc.html" style="font-size: 13px; text-decoration: none;">Write mail</a></span>
     </div>
+    <sc-if value="{{ dHasPhone }}" hint-placeholder-val="{{ true }}">
     <div style="display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #e2e2e2;">
       <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Phone</span>
-      <span style="display: flex; gap: 10px; align-items: baseline;"><span style="width: 64px; font-size: 12px; color: #5c5c5c;">Mobile</span><span style="flex: 1; font-family: 'Martian Mono', monospace; font-size: 13px;">+49 171 4471203</span><button type="button" onClick="{{ copy }}" title="Copy the number" style="border: none; background: none; padding: 0; font: inherit; font-size: 13px; color: #2b3bff; cursor: pointer;">{{ copyLabel }}</button></span>
+      <span style="display: flex; gap: 10px; align-items: baseline;"><span style="width: 64px; flex: none; font-size: 12px; color: #5c5c5c;">Mobile</span><span style="flex: 1; font-family: 'Martian Mono', monospace; font-size: 13px;">{{ dPhone }}</span><button type="button" onClick="{{ copy }}" title="Copy the number" style="border: none; background: none; padding: 0; font: inherit; font-size: 13px; color: #2b3bff; cursor: pointer;">{{ copyLabel }}</button></span>
     </div>
+    </sc-if>
     <div style="display: flex; flex-direction: column; gap: 4px;">
-      <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding-bottom: 4px;">Correspondence in Slyy</span>
-      <a href="Main.dc.html" title="Double-click to open" style="display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; margin-top: 6px; flex: none;"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><strong>Heiko Meier</strong><span style="font-size: 12px; color: #5c5c5c;">09:41</span></span><span style="display: flex; gap: 6px; align-items: center;"><span style="font-family: 'Martian Mono', monospace; font-size: 10px; background: #2b3bff; color: #fff; padding: 1px 5px;">INVITE</span><strong>Invitation: ERP Wochenfazit</strong></span></span></a>
-      <a href="#" title="Double-click to open" style="display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; flex: none;"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; align-items: baseline; gap: 6px;"><span>Heiko Meier, Me</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #3d3d3d; border: 1px solid #a3a3a3; padding: 0 5px;">4</span><span style="flex: 1;"></span><span style="font-size: 12px; color: #5c5c5c;">12.11.</span></span><span style="color: #3d3d3d;">Montagepreise 2027</span><span style="font-size: 13px; color: #5c5c5c;">4 messages</span></span></a>
+      <span style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding-bottom: 4px;">Correspondence in {{ dAcc }}</span>
+      <sc-if value="{{ dHasMail }}" hint-placeholder-val="{{ true }}">
+        <a href="Main.dc.html" title="Double-click to open" style="display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; margin-top: 6px; flex: none;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between; gap: 8px;"><strong>{{ dName }}</strong><span style="font-size: 12px; color: #5c5c5c;">{{ dWhen }}</span></span><strong style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ dSubj }}</strong></span></a>
+        <a href="#" title="Double-click to open" style="display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;"><span aria-hidden="true" style="width: 8px; flex: none;"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; align-items: baseline; gap: 6px;"><span>{{ dName }}, Me</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #3d3d3d; border: 1px solid #a3a3a3; padding: 0 5px;">{{ dN2 }}</span><span style="flex: 1;"></span><span style="font-size: 12px; color: #5c5c5c;">{{ dWhen2 }}</span></span><span style="color: #3d3d3d;">{{ dSubj2 }}</span><span style="font-size: 13px; color: #5c5c5c;">{{ dN2 }} messages</span></span></a>
+      </sc-if>
+      <sc-if value="{{ dNoMail }}" hint-placeholder-val="{{ false }}"><span style="color: #5c5c5c; padding: 4px 0;">No mail with this contact yet</span></sc-if>
       <span style="font-size: 12px; color: #5c5c5c; padding-top: 4px;">All folders but Trash, Junk and Drafts, in the shown account. Double-click opens the conversation in its own window.</span>
     </div>
+   </div>
   </main>
+  </sc-if>
+ </div>
+ </div>
+
+  <div aria-label="Wireframe note" style="box-sizing: border-box; border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">TRY</span>
+    <button type="button" onClick="{{ showNone }}" style="{{ segNone }}">Nothing selected</button>
+    <button type="button" onClick="{{ showOne }}" style="{{ segOne }}">Contact selected</button>
+    <button type="button" onClick="{{ toggleNarrow }}" style="{{ segNarrow }}">Narrow window (960)</button>
+    <button type="button" onClick="{{ toggleMenu }}" style="{{ segMenu }}">Account menu</button>
+    <span style="flex: 1 1 360px;">{{ note }}</span>
+  </div>
+
+  <div aria-label="Build notes" style="box-sizing: border-box; border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #3d3d3d; line-height: 1.5;">
+    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">BUILD NOTES (LOW-CODE)</span>
+    <span><b>Overview instead of “Select a contact”.</b> <code>ContactDetailPane</code> (ContactsView.swift) shows a new <code>ContactsOverview</code> when <code>selectedContact</code> is nil (~60 lines): two <code>SectionLabel</code> sections in a <code>ScrollView</code>, max width 560 like the detail. <i>Recently in touch</i>: a new <code>AppModel.recentlyInTouch</code> (~20 lines) walks the already loaded <code>messages</code> newest first, maps From (and To, for mail you sent) through the address-book emails to contacts, keeps each once, respects the account filter, takes 5; rows reuse <code>InitialsAvatar</code> and the two icon buttons <code>model.compose(.to:)</code> / <code>model.call(_:)</code>. <i>Recently added</i>: <code>filteredContacts.prefix(5)</code> (already newest first by REV), as small chips with the REV day. A click sets <code>selectedContactID</code>. No “New contact” or “Import”: Mailr does not edit cards (only Add to address book from a mail, #164), and “wrote with most” needs counts Mailr does not keep — left out on purpose. Empty address book: the existing empty text, no sections.</span>
+    <span><b>Back to the overview.</b> The detail header gets a quiet × (and Esc via <code>.onExitCommand</code>) that sets <code>selectedContactID = nil</code> (~6 lines). iPhone is unchanged (list → pushed detail).</span>
+    <span><b>Account filter.</b> <code>ContactListView.accountFilter</code>: drop the segmented branch (<code>calendarAccounts.count &lt;= 3</code>); always <code>Picker</code> with <code>.pickerStyle(.menu).fixedSize()</code> (or a <code>Menu</code> whose label is the coloured dot + “All accounts” / the label, truncated), placed on its own row left of the “148 contacts” count, which moves out of the title row (−8 / +6 lines). Cause of the cut: a segmented picker cannot shrink, so with three long labels it was wider than the list column (max 400) and spilled over both edges, also over the sidebar’s right edge; add <code>.clipped()</code> to the list column in RootView (1 line).</span>
+    <span><b>Sidebar.</b> SidebarView.swift: <code>section("Calendar") { … }</code> becomes a plain <code>VStack(spacing: 1)</code> led by a 1-pt <code>Slyy.line</code> hairline (padding 8 horizontal, 4 vertical) — Calendar and Contacts rows unchanged (±3 lines). Width stays 232 with 12 padding; nothing else may draw over it (see <code>.clipped()</code> above). Meet now → Agenda is #195.</span>
+  </div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { account: 'all', copied: false }; }
+  constructor(props) { super(props); this.state = { account: 'all', sel: null, menu: false, narrow: false, copied: false }; }
   renderVals() {
-    const a = this.state.account;
-    const seg = (on) => 'flex: 1; height: 26px; border: none; font-size: 13px; cursor: pointer; ' + (on ? 'background: #0a0a0a; color: #ffffff; font-weight: 600;' : 'background: #ffffff; color: #0a0a0a;');
-    return {
-      // Several accounts: All · Slyy · Privat (a menu with more than three accounts).
-      showAll: () => this.setState({ account: 'all' }),
-      showSlyy: () => this.setState({ account: 'slyy' }),
-      showPrivat: () => this.setState({ account: 'privat' }),
-      segAll: seg(a === 'all'), segSlyy: seg(a === 'slyy'), segPrivat: seg(a === 'privat'),
-      slyyRows: a !== 'privat',
-      privatRows: a !== 'slyy',
-      countText: { all: '148 contacts', slyy: '131 contacts', privat: '17 contacts' }[a],
+    const s = this.state;
+    // The list, newest first (vCard REV). acc: S Slyy, P Privat, C Catchall.
+    const people = [
+      { init: 'HM', name: 'Heiko Meier', org: 'Vertrieb · Slyy GmbH', acc: 'S', mail: 'heiko@slyy.ai', phone: '+49 171 4471203', subj: 'Invitation: ERP Wochenfazit', when: '09:41', subj2: 'Montagepreise 2027', n2: '4', when2: '12.11.' },
+      { init: 'JS', name: 'Jürgen Schott', org: 'Inhaber · Schott Haustechnik', acc: 'S', mail: 'j.schott@schott-haustechnik.de', phone: '+49 89 2318 440', subj: 'Re: Angebot Wärmepumpe', when: '08:12', subj2: 'Termin Aufmaß', n2: '3', when2: '20.11.' },
+      { init: 'LW', name: 'Lena Weber', org: '', acc: 'P', mail: 'lena.weber@posteo.de', phone: '', subj: 'Samstag Flohmarkt', when: 'Sun', subj2: 'Fotos vom Sommerfest', n2: '6', when2: '02.09.' },
+      { init: 'EK', name: 'Elif Kaya', org: 'Kaya Elektro', acc: 'C', mail: 'info@kaya-elektro.de', phone: '+49 911 50 66 21', subj: '', when: '', subj2: '', n2: '', when2: '' },
+      { init: 'BL', name: 'Brandt Logistik', org: 'Disposition', acc: 'S', mail: 'dispo@brandt-logistik.de', phone: '+49 40 3008 120', subj: 'Abholung KW 49', when: '26.11.', subj2: 'Rahmenvertrag 2027', n2: '2', when2: '03.10.' },
+      { init: 'BK', name: 'Bob Krause', org: 'Projekte · Slyy GmbH', acc: 'S', mail: 'bob@slyy.ai', phone: '+49 160 9921 337', subj: 'Accepted: Planung Q1', when: 'Mon', subj2: 'Urlaubsplanung', n2: '5', when2: '18.11.' },
+      { init: 'TR', name: 'Tom Richter', org: '', acc: 'P', mail: 'tom.richter@gmx.de', phone: '', subj: 'Grillen?', when: '14.11.', subj2: 'Umzug', n2: '3', when2: '01.08.' },
+      { init: 'MI', name: 'Mara Ilić', org: 'Ilić Fliesen', acc: 'C', mail: 'mara@ilic-fliesen.de', phone: '+49 171 8800 412', subj: 'Bestellung 4471 – Lieferung?', when: 'Mon', subj2: 'Rückfrage Muster', n2: '2', when2: '22.11.' }
+    ];
+    const accs = { S: ['Slyy', '#2b3bff'], P: ['Privat', '#1f9d55'], C: ['Catchall – Slyy Handwerk Shop', '#d9730d'] };
+    const f = s.account; // 'all' | 'S' | 'P' | 'C'
+    const shown = (i) => f === 'all' || people[i].acc === f;
+    const seg = (on) => 'height: 26px; padding: 0 9px; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;') + ' font-size: 12px; cursor: pointer;';
+    const mi = (on) => 'display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: none; background: ' + (on ? '#e6e8ff' : '#ffffff') + '; font: inherit; font-size: 13px; text-align: left; cursor: pointer; width: 100%; box-sizing: border-box;';
+    const pick = (a) => () => this.setState({ account: a, menu: false, sel: s.sel !== null && (a === 'all' || people[s.sel].acc === a) ? s.sel : null });
+    const p = s.sel === null ? null : people[s.sel];
+    const v = {
+      outsideBg: s.narrow ? '#e2e2e2' : '#ffffff',
+      windowStyle: 'flex: 0 1 ' + (s.narrow ? '960px' : '100%') + '; min-width: 0; display: flex; position: relative; background: #ffffff;' + (s.narrow ? ' border-right: 1px solid #a3a3a3;' : ''),
+      menuOpen: s.menu,
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      filterLabel: f === 'all' ? 'All accounts' : accs[f][0],
+      filterDot: 'width: 8px; height: 8px; border-radius: 50%; flex: none; ' + (f === 'all' ? 'border: 1px solid #5c5c5c; box-sizing: border-box;' : 'background: ' + accs[f][1] + ';'),
+      countText: { all: '148 contacts', S: '118 contacts', P: '17 contacts', C: '13 contacts' }[f],
+      pickAll: pick('all'), pickS: pick('S'), pickP: pick('P'), pickC: pick('C'),
+      miAll: mi(f === 'all'), miS: mi(f === 'S'), miP: mi(f === 'P'), miC: mi(f === 'C'),
+      ckAll: f === 'all' ? '✓' : '', ckS: f === 'S' ? '✓' : '', ckP: f === 'P' ? '✓' : '', ckC: f === 'C' ? '✓' : '',
+      overview: p === null, detail: p !== null,
+      deselect: () => this.setState({ sel: null, copied: false }),
+      dInit: p ? p.init : '', dName: p ? p.name : '', dOrg: p ? p.org : '', dAcc: p ? accs[p.acc][0] : '',
+      dDot: p ? 'width: 7px; height: 7px; border-radius: 50%; background: ' + accs[p.acc][1] + ';' : '',
+      dMail: p ? p.mail : '', dPhone: p ? p.phone : '', dHasPhone: !!(p && p.phone),
+      dHasMail: !!(p && p.subj), dNoMail: !!(p && !p.subj),
+      dSubj: p ? p.subj : '', dWhen: p ? p.when : '', dSubj2: p ? p.subj2 : '', dN2: p ? p.n2 : '', dWhen2: p ? p.when2 : '',
       copy: () => this.setState({ copied: true }),
-      copyLabel: this.state.copied ? '✓ Copied' : 'Copy'
+      copyLabel: s.copied ? '✓ Copied' : 'Copy',
+      showNone: () => this.setState({ sel: null, menu: false, copied: false }),
+      showOne: () => this.setState({ sel: 0, account: 'all', menu: false, copied: false }),
+      toggleNarrow: () => this.setState({ narrow: !s.narrow }),
+      segNone: seg(p === null), segOne: seg(p !== null), segNarrow: seg(s.narrow), segMenu: seg(s.menu),
+      note: s.menu ? 'One menu instead of tabs: it never outgrows the list, however many accounts or however long their names. The button shows the dot and the chosen account, truncated.'
+        : p ? 'Same detail as today. × or Esc goes back to the overview; picking another row replaces it.'
+        : s.narrow ? 'Narrow window: the sidebar keeps 232, the list shrinks to 280, the overview keeps both sections in one column; long subjects truncate.'
+        : 'Nothing selected: the right side shows who you were recently in touch with and who was added last, built only from data Mailr already has. Click a name to open it.'
     };
+    people.forEach((x, i) => {
+      v['v' + i] = shown(i);
+      v['t' + i] = shown(i);
+      v['sel' + i] = () => this.setState({ sel: i, menu: false, copied: false });
+      v['row' + i] = 'display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e2e2e2; cursor: pointer; background: ' + (s.sel === i ? '#e6e8ff' : '#ffffff') + ';';
+    });
+    return v;
   }
 }
 </script>

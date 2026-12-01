@@ -168,7 +168,7 @@
    "y": 920,
    "w": 1280,
    "h": 800,
-   "title": "6b · Contacts: address books of all accounts, newest first; account filter; correspondence",
+   "title": "6b · Contacts: overview instead of an empty pane (recently in touch, recently added), account filter as one menu, detail with correspondence; sidebar without the CALENDAR heading",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
