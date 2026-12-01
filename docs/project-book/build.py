@@ -130,6 +130,10 @@ crie_open = sum(c['open'] for c in crie_checks)
 crie_sum = (f'{len(crie_checks)} CRIE checks found {sum(c["found"] for c in crie_checks)} findings'
             + (', all fixed.' if crie_open == 0 else f'; {crie_open} still open.'))
 n_secrets = sum(1 for r in sec if r['area'] == 'Secrets')
+_readme = open(os.path.join(HERE, 'README.md')).read()
+_perf = _readme.split('## Performance checklist (memory & CPU)', 1)[1].split('\n## ', 1)[0].strip()
+_md = lambda t: re.sub(r'`([^`]+)`', r'<code>\1</code>', re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', esc(t)))
+perf_html = '<h4>Performance checklist (memory &amp; CPU)</h4>' + ''.join(f'<p>{_md(l)}</p>' for l in _perf.split('\n') if l and not l.startswith('- ')) + '<ul>' + ''.join(f'<li>{_md(l[2:])}</li>' for l in _perf.split('\n') if l.startswith('- ')) + '</ul>'
 an = f'''
 <section id="analytics" class="part">
   <div class="part-head">
@@ -164,6 +168,7 @@ an = f'''
   <p class="lead">Each item is marked in the code as <code>// CLEANUP(Cn)</code> and listed in <code>docs/CLEANUP.md</code>. {"All done on " + day(cln_when.group(0)) if cln_done and cln_when else "Status per item below"}{f" (commits {cln_commits.group(1)} to {cln_commits.group(2)})" if cln_commits else ""}; {cln_effect}.</p>
   {table([("#", "id", 0), ("Action", "action", 0), ("What", "summary", 0), ("Fix", "fix", 0), ("Files", "files", 0), ("~Lines", "lines", 1)], cln)}
   <h3 id="an-crie">CRIE</h3>
+  <div class="note" id="an-perf">{perf_html}</div>
   <p class="lead">A recurring check of the code for <b>C</b>onflicting rules, <b>R</b>edundant code, <b>I</b>ntegration opportunities and <b>E</b>fficiency (see docs/project-book/README.md). {esc(crie["lead"])}</p>
   {table([("Check", "check", 0), ("Ids", "ids", 0), ("Findings", "found", 1), ("High", "high", 1), ("Medium", "medium", 1), ("Low", "low", 1), ("Fixed", "fixed", 1), ("Open", "open", 1)], crie_checks)}
   <div class="tiles">{"".join(f'<div class="tile"><span class="k">{k}</span><span class="v">{sum(1 for r in crie_rows if r["kind"] == c)}</span><span class="n">{n}; {sum(1 for r in crie_rows if r["kind"] == c and r["status"] == "open")} open</span></div>' for c, k, n in [("C", "Conflicting", "found, could disagree"), ("R", "Redundant", "found, unused or duplicated"), ("I", "Integrate", "found, should be one"), ("E", "Efficiency", "found, needless work")])}</div>
