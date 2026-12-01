@@ -535,6 +535,9 @@ final class AppModel {
     /// prompt opens once; mail resumes as soon as a new password is saved.
     private(set) var passwordRejected = false
     var askPassword = false
+    /// The account the password prompt is for when it is not the shown one: it has no password on this device yet
+    /// (`switchAccount`). nil: the shown account's password was rejected.
+    var passwordFor: UUID?
 
     func loginRejected() {
         if !passwordRejected { askPassword = true }
@@ -543,9 +546,10 @@ final class AppModel {
 
     /// Saves a new password after a rejection: verified against the servers, then mail syncs again.
     func retryLogin(password: String) async -> String? {
-        guard let a = account else { return nil }
+        guard let a = passwordFor.flatMap({ id in accounts.first { $0.id == id } }) ?? account else { return nil }
         do {
             try await updateAccount(a, password: password)
+            passwordFor = nil
             return nil
         } catch {
             return SignInError.explain(error, settings: a)
@@ -611,12 +615,133 @@ final class AppModel {
     func switchAccount(_ id: UUID) async {
         guard id != account?.id, let a = accounts.first(where: { $0.id == id }) else { return }
         guard let pw = Keychain.password(for: id) else {
-            errorMessage = String(localized: "The password for \(a.email) is missing on this device. Remove the account and add it again.")
+            // E.g. imported without a password: ask for it; saving it verifies, stores and shows the account.
+            passwordFor = a.id
+            askPassword = true
             return
         }
         await flushPendingSends()
         persistAccounts(active: id)
         await activate(a, password: pw)
+    }
+
+    // MARK: Settings export and import (#200)
+
+    /// A settings file to import (opened by double-click, AirDrop, Files or the file picker): the import sheet shows it.
+    var importRequest: SettingsImportRequest?
+    /// "Import settings…" (setup screen, File menu): the file picker.
+    var pickSettingsFile = false
+    /// File ▸ Export Settings… (Mac): the export sheet.
+    var showExport = false
+    /// After an import: the account to show when the import sheet closes, and whether the shown account was replaced.
+    @ObservationIgnored private var importActivation: UUID?
+    @ObservationIgnored private var importReactivate = false
+
+    /// Reads a settings file and opens the import sheet; a wrong or damaged file is said plainly, nothing changes.
+    func openSettingsFile(_ url: URL) {
+        do {
+            importRequest = SettingsImportRequest(transfer: try SettingsFile.read(url), url: url)
+        } catch {
+            errorMessage = SettingsFile.explain(error)
+        }
+    }
+
+    /// The app preferences as they travel in a settings file.
+    var currentPreferences: SettingsTransfer.Preferences {
+        SettingsTransfer.Preferences(
+            threaded: threaded, bodyZoom: bodyZoom, blueReplies: blueReplies, replyColor: replyColorHex, autoSave: autoSave,
+            sendDelay: sendDelay, notifyNewMail: UserDefaults.standard.object(forKey: "notifyNewMail") as? Bool ?? true,
+            hiddenCalendarAccounts: hiddenCalendarAccounts.sorted { $0.uuidString < $1.uuidString })
+    }
+
+    /// Everything a settings file carries: all accounts in their order, the shown one, preferences, local lists and
+    /// (v1, clear text) the passwords from the Keychain. No snoozes, no mail.
+    func exportTransfer(recentRecipients: Bool) -> SettingsTransfer {
+        var passwords: [String: String] = [:]
+        for a in accounts {
+            if let pw = Keychain.password(for: a.id) { passwords[a.id.uuidString] = pw }
+        }
+        let local = SettingsTransfer.LocalLists(imageSenders: imageSenders.sorted(), notJunkSenders: notJunkSenders.sorted(),
+                                                recentRecipients: recentRecipients ? contacts.contacts : [])
+        let payload = SettingsTransfer.Payload(accounts: accounts, defaultAccount: account?.id, preferences: currentPreferences,
+                                               local: local, secrets: SettingsTransfer.Secrets(passwords: passwords))
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        #if os(macOS)
+        let platform = "macOS"
+        #else
+        let platform = "iOS"
+        #endif
+        return SettingsTransfer(payload: payload, appVersion: "\(short) (\(build))", platform: platform)
+    }
+
+    /// Saves what the import preview chose: accounts (merged, see `SettingsMerge`), their passwords in the Keychain,
+    /// and optionally the preferences and local lists. Accounts are saved whatever the connection test says later.
+    /// The account to show starts when the sheet closes (`finishImport`).
+    @discardableResult
+    func importSettings(_ t: SettingsTransfer, choices: [UUID: SettingsMerge.Choice], preferences: Bool, lists: Bool,
+                        storePassword: (String, UUID) throws -> Void = { try Keychain.setPassword($0, for: $1) }) -> SettingsMerge.Result {
+        let r = SettingsMerge.merge(t.payload.accounts, into: accounts, choices: choices,
+                                    fileDefault: t.payload.defaultAccount, currentActive: account?.id)
+        for (fileID, localID) in r.idMap {
+            if let pw = t.password(for: fileID) { try? storePassword(pw, localID) }
+        }
+        accounts = r.accounts
+        if let shown = account, r.replaced.contains(shown.id) { importReactivate = true }
+        importActivation = r.active
+        persistAccounts(active: .some(account?.id ?? r.active))
+        if preferences { applyPreferences(t.payload.preferences, idMap: r.idMap) }
+        if lists { addLists(t.payload.local) }
+        return r
+    }
+
+    /// Imported preferences; values out of range are clamped or skipped. Hidden calendar accounts only for imported ids.
+    func applyPreferences(_ p: SettingsTransfer.Preferences, idMap: [UUID: UUID]) {
+        if let v = p.threaded { threaded = v }
+        if let v = p.bodyZoom, v.isFinite { bodyZoom = min(max(v, Self.zoomSteps[0]), Self.zoomSteps[Self.zoomSteps.count - 1]) }
+        if let v = p.blueReplies { blueReplies = v }
+        if let v = p.replyColor, Color.isHex(v) { replyColorHex = v }
+        if let v = p.autoSave { autoSave = v }
+        if let v = p.sendDelay { sendDelay = min(max(v, 0), 600) }
+        if let v = p.notifyNewMail { UserDefaults.standard.set(v, forKey: "notifyNewMail") }
+        if let ids = p.hiddenCalendarAccounts {
+            let mapped = SettingsMerge.remap(ids, with: idMap)
+            if !mapped.isEmpty { hiddenCalendarAccounts.formUnion(mapped) }
+        }
+    }
+
+    /// Imported local lists join the ones here (union).
+    func addLists(_ l: SettingsTransfer.LocalLists) {
+        let images = Set(l.imageSenders.map { $0.lowercased() }), notJunk = Set(l.notJunkSenders.map { $0.lowercased() })
+        if !images.isSubset(of: imageSenders) { imageSenders.formUnion(images) }
+        if !notJunk.isSubset(of: notJunkSenders) { notJunkSenders.formUnion(notJunk) }
+        if !l.recentRecipients.isEmpty { contacts.add(l.recentRecipients) }
+    }
+
+    /// The import sheet closed ("Done"): the account chosen by the import is shown and syncs (on a device without
+    /// accounts the file's default; a replaced shown account restarts with its new settings). Once per import.
+    func finishImport() async {
+        guard let target = importActivation else { return }
+        importActivation = nil
+        let reactivate = importReactivate
+        importReactivate = false
+        guard account == nil || reactivate || target != account?.id else { return }
+        guard let launch = launchAccount(preferred: target) else { return }
+        if account != nil, launch.account.id != account?.id { await flushPendingSends() }
+        persistAccounts(active: launch.account.id)
+        await activate(launch.account, password: launch.password)
+    }
+
+    /// "Fix" in the connection checklist: shows that account (its forms are under "For …") and asks Settings to open
+    /// on the section. Without a password on this device the password prompt opens instead.
+    func fix(_ id: UUID, section: SettingsSection) async {
+        await finishImport() // Fix from the import sheet: the import's account first, then the one to fix
+        if id != account?.id {
+            let hasPassword = Keychain.password(for: id) != nil
+            await switchAccount(id)
+            guard hasPassword else { return }
+        }
+        settingsRequest = section
     }
 
     /// Before the shown account changes or an account is removed: mails waiting for their send delay (all, or those

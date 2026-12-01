@@ -24,7 +24,14 @@ struct SlyyMailApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .onOpenURL { url in if url.scheme?.lowercased() == "mailto" { model.compose(.mailto(url)) } }
+                .onOpenURL { url in
+                    if url.scheme?.lowercased() == "mailto" {
+                        model.compose(.mailto(url))
+                    } else if SettingsFile.isSettingsFile(url) {
+                        // A .slyysettings file (double-click, AirDrop, Files): the import sheet.
+                        model.openSettingsFile(url)
+                    }
+                }
                 #if os(iOS)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { BackgroundRefresh.schedule() }
@@ -55,6 +62,14 @@ struct SlyyMailApp: App {
                 Button("Meet Now") { model.meetNow() }
                     .keyboardShortcut("j", modifiers: [.command, .option]) // ⇧⌘J is Move to Junk
             }
+            #if os(macOS)
+            // File ▸ Import Settings… / Export Settings… (#200): one file to set up another Mac, iPhone or iPad.
+            CommandGroup(after: .importExport) {
+                Button("Import Settings\u{2026}") { model.pickSettingsFile = true }
+                Button("Export Settings\u{2026}") { model.showExport = true }
+                    .disabled(model.accounts.isEmpty)
+            }
+            #endif
             CommandGroup(after: .toolbar) {
                 Button("Agenda") { model.toggleAgenda() } // what needs you now (#195); Esc closes it
                     .keyboardShortcut("a", modifiers: [.command, .shift])

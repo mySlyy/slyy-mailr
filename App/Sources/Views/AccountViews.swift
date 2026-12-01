@@ -196,6 +196,19 @@ struct AccountSetupView: View {
             .foregroundStyle(Slyy.accent)
             .disabled(!emailValid)
             if let error, !showAdvanced { errorBox(error) }
+            if !adding {
+                // A new device: the accounts and settings exported on another one (#200).
+                Divider()
+                VStack(alignment: .leading, spacing: 4) {
+                    Button { model.pickSettingsFile = true } label: {
+                        Label("Import settings\u{2026}", systemImage: "square.and.arrow.down").contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Slyy.accent)
+                    .disabled(working)
+                    Text("Moving from another device? Open the settings file exported there.").hint()
+                }
+            }
         }
         .textFieldStyle(SlyyFieldStyle())
         .padding(28)
@@ -704,6 +717,8 @@ struct AccountsForm: View {
     @Environment(AppModel.self) private var model
     @State private var selectedID: UUID?
     @State private var adding = false
+    @State private var testing = false
+    @State private var exporting = false
 
     /// The account selected in the list (the shown one until another is picked).
     var selected: AccountSettings? { model.accounts.first { $0.id == selectedID } ?? model.account }
@@ -717,8 +732,10 @@ struct AccountsForm: View {
                 }
             }
             .hairlineBorder()
-            Button { adding = true } label: { Label("Add account…", systemImage: "plus") }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { actions }
+                VStack(alignment: .leading, spacing: 8) { actions }
+            }
             #if os(macOS)
             Text("The mail window shows one account at a time: switch at the bottom of the sidebar or with \u{2303}\u{2318}1, \u{2303}\u{2318}2 … in this order. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.").hint()
             #else
@@ -733,6 +750,26 @@ struct AccountsForm: View {
         .sheet(isPresented: $adding) {
             AccountSetupView(adding: true).environment(model)
         }
+        .sheet(isPresented: $testing) {
+            ConnectionTestSheet().environment(model)
+        }
+        #if os(macOS)
+        .sheet(isPresented: $exporting) {
+            ExportSettingsView().environment(model)
+        }
+        #endif
+    }
+
+    /// Add account…, Test connections and (Mac) Export settings… (#200).
+    @ViewBuilder var actions: some View {
+        Button { adding = true } label: { Label("Add account…", systemImage: "plus") }
+            .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+        Button { testing = true } label: { Label("Test connections", systemImage: "checkmark.circle") }
+            .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+        #if os(macOS)
+        Button { exporting = true } label: { Label("Export settings\u{2026}", systemImage: "square.and.arrow.up") }
+            .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+        #endif
     }
 
     func row(_ a: AccountSettings) -> some View {

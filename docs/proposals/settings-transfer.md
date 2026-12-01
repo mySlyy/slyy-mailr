@@ -1,6 +1,6 @@
 # Settings transfer: export on one device, import on another
 
-Status: proposal (Mailr 0.12.15, backlog #200). Spec only, no app code yet. Mac and iPhone/iPad.
+Status: v1 built in Mailr 0.12.18 (backlog #200: done on the Mac, built on iPhone/iPad, import only). See "Built in v1" below.
 
 > **Owner decisions (1 Dec 2026), these override the recommendations below where they differ:**
 > 1. **Passwords are included, for now in clear text.** Light encryption comes later. The file is therefore sensitive: the export screen and the file name say "contains passwords", the file is written with owner-only permissions (0600), and the import offers to move the file to the Trash after a successful import. The section 3 design (passphrase, AES-GCM) is kept as the future step.
@@ -8,6 +8,37 @@ Status: proposal (Mailr 0.12.15, backlog #200). Spec only, no app code yet. Mac 
 > 3. **iCloud Keychain sync for passwords: yes, but not in v1.**
 > 4. **Accounts whose connection test failed are kept**, shown red with a Fix link.
 > 5. **Export on iPhone/iPad: later.** v1 exports on the Mac only; iPhone/iPad can import.
+
+## Built in v1 (0.12.18) and deferred
+
+**Built.**
+- SlyyMailKit `SettingsTransfer` (Account/SettingsTransfer.swift): `format` "slyy-mailr-settings" (the draft name
+  "ai.slyy.mailr.settings" is accepted when reading), integer `version` 1, `exportedAt`, `appVersion`, `platform`, and the
+  unsealed `payload` of §4 (`accounts`, `defaultAccount`, `preferences`, `local`, `secrets.passwords` in clear text).
+  Unknown keys are ignored; unknown or mistyped `preferences` keys are counted ("n settings from a newer version were
+  skipped"); a newer `version` is refused with the update hint; files over 5 MB are refused; `migrate` is the hook for
+  older versions (none yet). `SettingsMerge.merge` is the pure merge of §6 (match by address, case-insensitive; Keep mine
+  by default, Replace keeps the local id; an id clash gets a new id; a missing colour becomes the one shown on the other
+  device; empty device: file order and default account).
+- SlyyMailKit `AccountCheck` (Account/AccountCheck.swift): IMAP login + capabilities (amber without IDLE), SMTP AUTH +
+  QUIT (no mail), CalDAV calendars, CardDAV address books; 15 s per check, all accounts at once; replaceable probes for
+  tests. Contacts that cannot be found are amber, not red (CardDAV is only guessed on the calendar host); a refused
+  password is red.
+- App: UTType `ai.slyy.mailr.settings` / `.slyysettings` exported and declared as a document type on both platforms
+  (project.yml); `.onOpenURL` opens the import sheet for such files. Mac: File ▸ Import Settings… / Export Settings…,
+  Settings → Accounts → Export settings… (sheet with the accounts, preferences, list counts, a recent-recipients
+  checkbox and the password warning; Save panel, default name "Slyy Mailr settings <date> (contains passwords)",
+  written 0600). Mac and iOS: "Import settings…" on the first-run screen, the import preview (checkbox per account,
+  Keep mine / Replace), Import and test, the checklist with Fix (switches to the account and opens Settings on
+  Account, Servers or Calendar Server), "Move the file to the Trash" (iOS: "Delete the file"), Done shows the
+  account and starts its sync. Settings → Accounts → Test connections shows the same checklist.
+- `switchAccount` on an account without a password opens the password prompt ("Password needed") instead of the
+  "remove and add again" error.
+
+**Deferred (owner decisions, or later).** Passphrase sealing (§3 stays the plan), iCloud Keychain, export on
+iPhone/iPad, snoozes, the Slyy Haven row of the checklist, "Test again" for the red rows only (it reruns all),
+a separate password step for files without passwords (the prompt opens when the account is shown), and an Import
+button in Settings → Accounts (import starts from the file, the setup screen or the File menu).
 
 ## 1. Goal and non-goals
 
