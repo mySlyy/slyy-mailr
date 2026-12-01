@@ -823,6 +823,14 @@ final class AppLogicTests: XCTestCase {
         await m.stopSend(m.pendingSends[0].id)
     }
 
+    /// Add to Calendar needs a calendar; an event already loaded counts as in the calendar.
+    func testAddToCalendarWithoutCalendarDoesNothing() async {
+        let m = AppModel.sample()
+        let e = CalendarEvent(uid: "webinar-1", summary: "Webinar", start: Date(), end: Date().addingTimeInterval(1800))
+        XCTAssertFalse(m.isInCalendar(e))
+        if m.calendarService == nil { let added = await m.addToCalendar(e); XCTAssertFalse(added, "no calendar: nothing added, no crash") }
+    }
+
     /// An edited quote (a gaudy signature removed) is what goes out, also when the original was HTML;
     /// a pasted snippet in a coloured reply keeps the normal colour.
     func testEditedQuoteAndPastedSnippet() {

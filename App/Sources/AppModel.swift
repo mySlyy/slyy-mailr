@@ -2329,6 +2329,18 @@ final class AppModel {
         return true
     }
 
+    /// Add to Calendar: an event that came in a mail without asking for an answer (a webinar, a published .ics)
+    /// goes into my calendar as it is, in one click; no one is notified.
+    func addToCalendar(_ event: CalendarEvent) async -> Bool {
+        var e = event
+        e.objectURL = nil
+        e.etag = nil
+        return await save(event: e, notify: false)
+    }
+
+    /// The event is in a loaded calendar already (same UID).
+    func isInCalendar(_ event: CalendarEvent) -> Bool { events.contains { $0.uid == event.uid } }
+
     func delete(event: CalendarEvent) async {
         guard await withCalendar(event.accountID, { try await $0.delete(event) }) else { return }
         selectedEvent = nil

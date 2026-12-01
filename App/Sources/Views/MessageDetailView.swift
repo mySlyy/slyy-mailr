@@ -194,6 +194,20 @@ struct InviteCard: View {
     let method: String
     var phone = false
     @State private var answered: ParticipationStatus?
+    @State private var added = false
+
+    /// An event to keep, not to answer (no request, reply or cancellation): one click adds it to my calendar.
+    var addable: Bool { !["REQUEST", "CANCEL", "REPLY"].contains(method) && model.calendarService != nil }
+
+    @ViewBuilder
+    var addButton: some View {
+        if added || model.isInCalendar(invite) {
+            Label("In your calendar", systemImage: "checkmark").font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+        } else {
+            Button { Task { added = await model.addToCalendar(invite) } } label: { Label("Add to Calendar", systemImage: "calendar.badge.plus") }
+                .buttonStyle(.slyyAccent(fullWidth: phone, height: phone ? 44 : 40))
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -213,6 +227,7 @@ struct InviteCard: View {
                         .padding(.horizontal, 14)
                         .padding(.bottom, 14)
                 }
+                if addable { addButton.padding(.horizontal, 14).padding(.bottom, 14) }
             } else {
                 HStack(spacing: 16) {
                     dateBadge
@@ -227,6 +242,7 @@ struct InviteCard: View {
                         Button { model.join(v) } label: { Label("Join", systemImage: SlyyIcon.video) }
                             .buttonStyle(.slyyAccent())
                     }
+                    if addable { addButton }
                 }
                 .padding(16)
             }
