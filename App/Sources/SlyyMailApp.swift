@@ -56,6 +56,8 @@ struct SlyyMailApp: App {
                     .keyboardShortcut("j", modifiers: [.command, .option]) // ⇧⌘J is Move to Junk
             }
             CommandGroup(after: .toolbar) {
+                Button("Agenda") { model.toggleAgenda() } // what needs you now (#195); Esc closes it
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
                 Button("Fetch Mail") { Task { await model.refresh() } }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                 Divider()

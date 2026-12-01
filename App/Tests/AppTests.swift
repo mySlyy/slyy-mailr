@@ -1307,6 +1307,62 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.renderedCountForTesting, 0)
         XCTAssertTrue(m.conversationBodies.isEmpty && m.openConversation.isEmpty && m.expandedMessages.isEmpty)
     }
+
+    // MARK: Agenda (#195); the rules themselves are tested in the library (AgendaTests)
+
+    /// The model feeds AgendaBuilder what it has loaded (Inbox, tasks, events) and builds once per refresh;
+    /// the lines read as in the wireframe.
+    func testAgendaFromTheLoadedInboxCalendarAndTasks() {
+        let me = AccountSettings(email: "anna@slyy.ai", imap: ServerEndpoint(host: "mail.slyy.ai", port: 993, security: .tls),
+                                 smtp: ServerEndpoint(host: "mail.slyy.ai", port: 465, security: .tls))
+        let now = Date()
+        let juergen = EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")
+        let unread = MessageSummary(uid: 1, folder: "INBOX", flags: [], date: now.addingTimeInterval(-600), size: 1, from: [juergen],
+                                    to: [EmailAddress(address: "anna@slyy.ai")], cc: [], subject: "AW: Angebot Wärmepumpe", messageID: "<w@x>",
+                                    hasAttachments: false, isInvite: false)
+        let meeting = CalendarEvent(summary: "Planung Q1", start: now.addingTimeInterval(600), end: now.addingTimeInterval(2400),
+                                    organizer: EmailAddress(name: "Bob Krause", address: "bob@krause.de"),
+                                    attendees: [Attendee(email: "anna@slyy.ai", status: .accepted)], videoURL: URL(string: "https://vid.example/slyy-q1"))
+        let overdue = CalendarTask(summary: "Montage-Angebot", due: Calendar.current.date(byAdding: .day, value: -2, to: now)!,
+                                   mailSender: "Jürgen Schott <j.schott@schott-haustechnik.de>")
+        let m = AppModel.offline(account: me, messages: [unread], events: [meeting], tasks: [overdue])
+        XCTAssertTrue(m.agenda.isEmpty, "nothing is built before the Agenda opens")
+        m.refreshAgenda(now: now)
+        XCTAssertEqual(m.agenda.map(\.action), [.finish, .meet, .reply])
+        XCTAssertEqual(m.agenda.map(\.group), [.now, .now, .today])
+
+        let lines = m.agenda.map(AgendaFormat.sentence)
+        XCTAssertEqual(lines, ["Finish Montage-Angebot for Jürgen", "Meet Bob about Planung Q1", "Reply to Jürgen about Angebot Wärmepumpe"])
+        XCTAssertEqual(m.agenda.map(AgendaFormat.button), ["Send Jürgen", "Meet Bob", "Reply Jürgen"])
+        XCTAssertEqual(AgendaFormat.tag(m.agenda[0].highlight), "OVERDUE")
+        XCTAssertEqual(AgendaFormat.tag(m.agenda[1].highlight), "IN 10 MIN")
+        XCTAssertNil(AgendaFormat.tag(m.agenda[2].highlight))
+        XCTAssertTrue(AgendaFormat.time(m.agenda[2].time, now: now).hasPrefix("since "))
+
+        // The person is the bold part of the sentence.
+        let bold = AgendaFormat.attributed(m.agenda[2]).runs.filter { run in run.inlinePresentationIntent == .stronglyEmphasized }
+        XCTAssertEqual(bold.count, 1)
+
+        // Opening the Agenda builds its lines; closing keeps them until the next opening.
+        m.agendaShown = true
+        XCTAssertEqual(m.agenda.count, 3)
+        m.agendaShown = false
+        XCTAssertEqual(m.agenda.count, 3)
+    }
+
+    /// The time column: today's clock, a weekday within the week, "open N days".
+    func testAgendaTimeWording() {
+        let cal = Calendar.current
+        let now = cal.date(bySettingHour: 9, minute: 50, second: 0, of: Date())!
+        let later = cal.date(bySettingHour: 14, minute: 0, second: 0, of: now)!
+        let inThreeDays = cal.date(byAdding: .day, value: 3, to: later)!
+        XCTAssertEqual(AgendaFormat.time(.back(later), now: now), "back " + later.formatted(date: .omitted, time: .shortened))
+        XCTAssertEqual(AgendaFormat.time(.at(inThreeDays), now: now),
+                       inThreeDays.formatted(.dateTime.weekday(.abbreviated)) + " " + inThreeDays.formatted(date: .omitted, time: .shortened))
+        XCTAssertEqual(AgendaFormat.time(.due(cal.startOfDay(for: now), allDay: true), now: now), "due today")
+        XCTAssertEqual(AgendaFormat.time(.open(days: 8), now: now), "open 8 days")
+        XCTAssertTrue(AgendaFormat.time(.sends(inThreeDays), now: now).hasPrefix("sends "))
+    }
 }
 
 #if os(macOS)
