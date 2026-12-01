@@ -1,5 +1,6 @@
 import SwiftUI
 import SlyyMailKit
+import UniformTypeIdentifiers
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
@@ -30,9 +31,21 @@ struct RootView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
-        .sheet(isPresented: $model.askPassword) {
+        .sheet(isPresented: $model.askPassword, onDismiss: { model.passwordFor = nil }) {
             NewPasswordView().environment(model)
         }
+        // A settings file (#200): opened, AirDropped or picked. Closing the sheet shows the imported account.
+        .sheet(item: $model.importRequest, onDismiss: { Task { await model.finishImport() } }) { request in
+            ImportSettingsView(request: request).environment(model)
+        }
+        .fileImporter(isPresented: $model.pickSettingsFile, allowedContentTypes: [.slyySettings]) { result in
+            if case .success(let url) = result { model.openSettingsFile(url) }
+        }
+        #if os(macOS)
+        .sheet(isPresented: $model.showExport) {
+            ExportSettingsView().environment(model)
+        }
+        #endif
         .sheet(item: $model.composeDraft, onDismiss: { model.openNextRecovered() }) { draft in
             ComposeView(draft: draft)
                 .environment(model)
@@ -174,6 +187,8 @@ struct PhoneShell: View {
         .sheet(item: $model.selectedTask) { detailSheet(TaskDetailView(task: $0)) }
         // "Open mail" on a task: the mail opens in the Mail tab.
         .onChange(of: model.phonePath) { _, path in if !path.isEmpty && tab != 0 { tab = 0 } }
+        // "Fix" in the connection checklist: Settings, where the section asked for is taken.
+        .onChange(of: model.settingsRequest) { _, request in if request != nil && tab != 2 { tab = 2 } }
     }
 
     /// Event or task details in a sheet, with their own navigation bar.
@@ -253,13 +268,24 @@ struct NewPasswordView: View {
     @State private var checking = false
     @State private var problem: String?
 
+    /// An account without a password on this device (`AppModel.passwordFor`), else nil (the shown one was rejected).
+    var missing: AccountSettings? { model.passwordFor.flatMap { id in model.accounts.first { a in a.id == id } } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Password rejected").font(Slyy.font(18, .semibold))
-            Text("The mail server refused the password for \(model.account?.email ?? ""). If you changed it elsewhere, enter the new one.")
-                .foregroundStyle(Slyy.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-            SecureField("New password", text: $password)
+            if let missing {
+                Text("Password needed").font(Slyy.font(18, .semibold))
+                Text("There is no password for \(missing.email) on this device yet. Enter it to show this account.")
+                    .foregroundStyle(Slyy.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let p = KnownProvider.forSettings(missing) { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(missing.email)) }
+            } else {
+                Text("Password rejected").font(Slyy.font(18, .semibold))
+                Text("The mail server refused the password for \(model.account?.email ?? ""). If you changed it elsewhere, enter the new one.")
+                    .foregroundStyle(Slyy.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            SecureField(missing == nil ? LocalizedStringKey("New password") : LocalizedStringKey("Password"), text: $password)
                 .textFieldStyle(SlyyFieldStyle(padding: 8))
                 .onSubmit { Task { await save() } }
             if let problem { Text(problem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }

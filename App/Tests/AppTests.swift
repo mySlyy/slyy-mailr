@@ -6,6 +6,7 @@ import AppKit
 import UIKit
 #endif
 import SlyyMailKit
+import UniformTypeIdentifiers
 @testable import SlyyMailr
 
 @MainActor
@@ -243,6 +244,103 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.accounts.map(\.id), [work.id])
         XCTAssertNil(m.otherUnread[privat.id])
         XCTAssertEqual(m.messages.count, shownMessages, "the shown account's state is untouched")
+    }
+
+    // MARK: Settings export and import (#200)
+
+    func testSettingsFileImportsIntoAnotherDevice() throws {
+        let m = AppModel.sample()
+        let other = AppModel.sample()
+        let oldDelay = other.sendDelay, oldImages = other.imageSenders, oldNotJunk = other.notJunkSenders
+        defer {
+            other.sendDelay = oldDelay
+            other.imageSenders = oldImages
+            other.notJunkSenders = oldNotJunk
+            UserDefaults.standard.removeObject(forKey: "accounts.v1")
+            UserDefaults.standard.removeObject(forKey: "activeAccount")
+        }
+        let work = try XCTUnwrap(m.account)
+        let privat = secondAccount()
+        m.setSampleAccounts([work, privat])
+        var t = m.exportTransfer(recentRecipients: false)
+        XCTAssertEqual(t.payload.accounts.map(\.id), [work.id, privat.id], "all accounts in their order")
+        XCTAssertEqual(t.payload.defaultAccount, work.id)
+        XCTAssertEqual(t.payload.preferences.threaded, m.threaded)
+        XCTAssertTrue(t.payload.local.recentRecipients.isEmpty, "recent recipients only when chosen")
+        t.payload.secrets = SettingsTransfer.Secrets(passwords: [work.id.uuidString: "pw-work", privat.id.uuidString: "pw-privat"])
+        t.payload.preferences.sendDelay = 30
+        t.payload.local.imageSenders = ["News@Shop.de"]
+        let decoded = try SettingsTransfer.decode(t.encoded())
+
+        // The other device already has the work address (under its own id): kept by default, Privat is added.
+        var mine = work
+        mine.id = UUID()
+        mine.label = "Mine"
+        other.setSampleAccounts([mine])
+        var stored: [UUID: String] = [:]
+        let r = other.importSettings(decoded, choices: [:], preferences: true, lists: true, storePassword: { pw, id in stored[id] = pw })
+        XCTAssertEqual(r.kept, [mine.id])
+        XCTAssertEqual(other.accounts.map(\.id), [mine.id, privat.id], "imported accounts go to the end")
+        XCTAssertEqual(other.accounts[0].label, "Mine", "kept as it was")
+        XCTAssertEqual(stored, [privat.id: "pw-privat"], "only imported accounts get the file's password")
+        XCTAssertEqual(other.account?.id, mine.id, "the shown account stays")
+        XCTAssertEqual(other.sendDelay, 30)
+        XCTAssertTrue(other.imageSenders.contains("news@shop.de"), "lists are lower-cased and joined")
+
+        // Replace: the file's settings under the local id, so its password lands there.
+        stored = [:]
+        let replaced = other.importSettings(decoded, choices: [work.id: .replace, privat.id: .skip], preferences: false, lists: false,
+                                            storePassword: { pw, id in stored[id] = pw })
+        XCTAssertEqual(replaced.replaced, [mine.id])
+        XCTAssertEqual(other.accounts.first { a in a.id == mine.id }?.label, work.label)
+        XCTAssertEqual(stored, [mine.id: "pw-work"])
+    }
+
+    func testImportedPreferencesAreCheckedAndRemapped() {
+        let m = AppModel.sample()
+        let old = (m.bodyZoom, m.replyColorHex, m.sendDelay, m.hiddenCalendarAccounts)
+        defer { m.bodyZoom = old.0; m.replyColorHex = old.1; m.sendDelay = old.2; m.hiddenCalendarAccounts = old.3 }
+        let fileID = UUID(), localID = UUID(), unknown = UUID()
+        m.applyPreferences(SettingsTransfer.Preferences(bodyZoom: 9, replyColor: "blue", sendDelay: -5, hiddenCalendarAccounts: [fileID, unknown]),
+                           idMap: [fileID: localID])
+        XCTAssertEqual(m.bodyZoom, 2, "clamped to the largest text step")
+        XCTAssertEqual(m.replyColorHex, old.1, "not a colour: skipped")
+        XCTAssertEqual(m.sendDelay, 0)
+        XCTAssertTrue(m.hiddenCalendarAccounts.contains(localID), "hidden calendar accounts follow the new ids")
+        XCTAssertFalse(m.hiddenCalendarAccounts.contains(unknown))
+        let line = TransferText.preferences(SettingsTransfer.Preferences(threaded: true, bodyZoom: 1.15, sendDelay: 10))
+        XCTAssertEqual(line, "Conversation view, text size 115 %, send after 10 s")
+    }
+
+    func testSettingsFileIsOwnerOnlyAndNamedForItsPasswords() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let name = SettingsFile.defaultName(date: Date(timeIntervalSince1970: 1_796_000_000))
+        XCTAssertTrue(name.hasPrefix("Slyy Mailr settings 2026-"))
+        XCTAssertTrue(name.hasSuffix("(contains passwords).slyysettings"))
+        let url = dir.appendingPathComponent(name)
+        XCTAssertTrue(SettingsFile.isSettingsFile(url))
+        XCTAssertFalse(SettingsFile.isSettingsFile(URL(string: "mailto:anna@slyy.ai")!))
+        let t = SettingsTransfer(payload: .init(accounts: [secondAccount()]), appVersion: "test", platform: "macOS")
+        try SettingsFile.write(t, to: url)
+        try SettingsFile.write(t, to: url) // replacing an existing file keeps the mode
+        let mode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber)
+        XCTAssertEqual(mode.intValue & 0o777, 0o600)
+        XCTAssertEqual(try SettingsFile.read(url).payload.accounts.map(\.email), ["anna.weber@posteo.de"])
+        XCTAssertEqual(UTType.slyySettings.identifier, "ai.slyy.mailr.settings")
+    }
+
+    func testSwitchingToAnAccountWithoutPasswordAsksForIt() async throws {
+        let m = AppModel.sample()
+        let work = try XCTUnwrap(m.account)
+        let imported = secondAccount() // no Keychain item for its fresh id
+        m.setSampleAccounts([work, imported])
+        await m.switchAccount(imported.id)
+        XCTAssertEqual(m.account?.id, work.id, "not shown without a password")
+        XCTAssertTrue(m.askPassword, "the password prompt opens instead of an error")
+        XCTAssertEqual(m.passwordFor, imported.id)
+        XCTAssertNil(m.errorMessage)
     }
 
     /// A mail written in one account keeps that account after switching: it goes out through it, not through the

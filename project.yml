@@ -63,6 +63,19 @@ targets:
           - CFBundleURLName: Email Address URL
             CFBundleURLSchemes: [mailto]
             LSHandlerRank: Owner
+        # Settings files (#200): exported type and document type, so double-click, AirDrop and Files open them in Mailr.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: ai.slyy.mailr.settings
+            UTTypeDescription: Slyy Mailr Settings
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [slyysettings]
+              public.mime-type: [application/vnd.slyy.mailr-settings+json]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Slyy Mailr Settings
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [ai.slyy.mailr.settings]
     entitlements:
       path: App/Generated/SlyyMail-macOS.entitlements
       properties:
@@ -122,6 +135,21 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: Email Address URL
             CFBundleURLSchemes: [mailto]
+        # Settings files (#200): exported type and document type, so double-click, AirDrop and Files open them in Mailr.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: ai.slyy.mailr.settings
+            UTTypeDescription: Slyy Mailr Settings
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [slyysettings]
+              public.mime-type: [application/vnd.slyy.mailr-settings+json]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Slyy Mailr Settings
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [ai.slyy.mailr.settings]
+        # Opened settings files are copied into the app (and deleted after the import).
+        LSSupportsOpeningDocumentsInPlace: false
         UIBackgroundModes: [audio, fetch]
         BGTaskSchedulerPermittedIdentifiers: [ai.slyy.mailr.refresh]
         # Only standard TLS (exempt): skips the export-compliance question for every TestFlight build.

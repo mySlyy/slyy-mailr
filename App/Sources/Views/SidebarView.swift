@@ -171,6 +171,8 @@ struct SidebarView: View {
             NavigationStack { SettingsView() }
                 .environment(model)
         }
+        // iPad: "Fix" in the connection checklist opens Settings on the section asked for.
+        .onChange(of: model.settingsRequest) { _, request in if request != nil && !showSettings { showSettings = true } }
         #endif
         .sheet(isPresented: $addingAccount) {
             AccountSetupView(adding: true).environment(model)
