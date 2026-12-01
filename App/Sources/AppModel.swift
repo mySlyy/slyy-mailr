@@ -1905,6 +1905,13 @@ final class AppModel {
         /// Whole seconds until it goes out, as the countdown shows them.
         func secondsLeft(at now: Date) -> Int { max(0, Int(due.timeIntervalSince(now).rounded(.up))) }
     }
+    /// Mails waiting to go out (send delay, Send Later) that answer a message of this conversation: shown in it with a clock.
+    func queuedSends(for t: MessageThread) -> [PendingSend] {
+        guard !pendingSends.isEmpty else { return [] }
+        let ids = Set(t.messages.compactMap(\.threadKey))
+        return pendingSends.filter { p in ([p.draft.inReplyTo].compactMap { $0 } + p.draft.references).contains { MessageID.key($0).map(ids.contains) ?? false } }
+    }
+
     /// Mails waiting for their send delay, oldest first (`PendingSendBar`: one row each with Stop send).
     private(set) var pendingSends: [PendingSend] = []
     @ObservationIgnored private var sendTasks: [UUID: Task<Void, Never>] = [:]

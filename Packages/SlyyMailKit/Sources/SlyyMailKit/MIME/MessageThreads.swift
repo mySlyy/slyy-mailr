@@ -5,6 +5,11 @@ public struct MessageThread: Identifiable, Hashable, Sendable {
     public var id: String
     public var messages: [MessageSummary]
 
+    public init(id: String, messages: [MessageSummary]) {
+        self.id = id
+        self.messages = messages
+    }
+
     public var latest: MessageSummary { messages.last! }
     public var count: Int { messages.count }
     public var subject: String { MessageThreads.baseSubject(messages.first?.subject ?? "") }

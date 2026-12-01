@@ -823,6 +823,21 @@ final class AppLogicTests: XCTestCase {
         await m.stopSend(m.pendingSends[0].id)
     }
 
+    /// A scheduled reply shows in its conversation (matched by In-Reply-To / References), not in others.
+    func testScheduledReplyShowsInItsThread() async {
+        let m = AppModel.sample()
+        let orig = MessageSummary(uid: 7, folder: "INBOX", flags: [], date: Date(), size: 1, from: [], to: [], cc: [],
+                                  subject: "CloudFest", messageID: "<cf-1@cloudfest.com>", hasAttachments: false, isInvite: false)
+        let other = MessageSummary(uid: 8, folder: "INBOX", flags: [], date: Date(), size: 1, from: [], to: [], cc: [],
+                                   subject: "Other", messageID: "<x@y>", hasAttachments: false, isInvite: false)
+        var d = ComposeDraft()
+        d.to = "walid@cloudfest.com"; d.inReplyTo = "<CF-1@cloudfest.com>"
+        m.queueSend(d, at: Date().addingTimeInterval(3600))
+        XCTAssertEqual(m.queuedSends(for: MessageThread(id: "a", messages: [orig])).count, 1)
+        XCTAssertTrue(m.queuedSends(for: MessageThread(id: "b", messages: [other])).isEmpty)
+        await m.stopSend(m.pendingSends[0].id)
+    }
+
     /// Add to Calendar needs a calendar; an event already loaded counts as in the calendar.
     func testAddToCalendarWithoutCalendarDoesNothing() async {
         let m = AppModel.sample()

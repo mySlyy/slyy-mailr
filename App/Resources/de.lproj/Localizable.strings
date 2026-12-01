@@ -510,3 +510,6 @@
 "Add to Calendar" = "Zum Kalender hinzufügen";
 "In your calendar" = "In Ihrem Kalender";
 "Archive (Y)" = "Archivieren (Y)";
+"· %lld scheduled" = "· %lld geplant";
+"A reply waits to be sent (Send later)" = "Eine Antwort wartet auf den Versand (Später senden)";
+"Waits to be sent; Stop send keeps it in Drafts" = "Wartet auf den Versand; „Senden stoppen“ legt sie in Entwürfe";

@@ -78,11 +78,13 @@ struct MessageListView: View {
                     if model.showsThreads {
                         ForEach(model.threads) { t in
                             let list = targets(t)
+                            let queued = model.queuedSends(for: t)
                             listRow(ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
                                               selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
-                                              expanded: model.expandedThreads.contains(t.id), onToggle: { model.toggleThread(t.id) }),
+                                              expanded: model.expandedThreads.contains(t.id), queued: queued.count, onToggle: { model.toggleThread(t.id) }),
                                     open: t.latest, list: list)
-                            if t.count > 1 && model.expandedThreads.contains(t.id) {
+                            if t.count + queued.count > 1 && model.expandedThreads.contains(t.id) {
+                                ForEach(queued) { p in QueuedChildRow(pending: p) }
                                 ForEach(t.messages.reversed()) { m in
                                     listRow(ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id)),
                                             open: m, list: [m])
@@ -589,10 +591,12 @@ struct ThreadRow: View {
     var selected = false
     var phone = false
     var expanded = false
+    /// Replies waiting to go out (Send later, send delay): a clock in the row, a row each when unfolded.
+    var queued = 0
     var onToggle: (() -> Void)? = nil
 
     var body: some View {
-        if thread.count == 1 {
+        if thread.count + queued == 1 {
             MessageRow(message: thread.latest, showRecipients: showRecipients, selected: selected, phone: phone)
         } else {
             VStack(alignment: .leading, spacing: 2) {
@@ -611,7 +615,7 @@ struct ThreadRow: View {
                     Text(thread.participants(mine: mine).map { $0 == "Me" ? String(localized: "Me") : $0 }.joined(separator: ", "))
                         .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
                         .lineLimit(1)
-                    Text("\(thread.count)")
+                    Text("\(thread.count + queued)")
                         .font(Slyy.mono(10))
                         .foregroundStyle(Slyy.ink2)
                         .padding(.horizontal, 5)
@@ -632,6 +636,11 @@ struct ThreadRow: View {
                 HStack(spacing: 6) {
                     StatusIcons(attachment: thread.hasAttachments, replied: thread.messages.contains(where: \.isAnswered), flagged: thread.isFlagged)
                     Text(thread.unreadCount > 0 ? String(localized: "\(thread.unreadCount) unread · \(thread.count) messages") : String(localized: "\(thread.count) messages"))
+                    if queued > 0 {
+                        Label { Text("· \(queued) scheduled") } icon: { Image(systemName: "clock") }
+                            .labelStyle(.titleAndIcon)
+                            .help("A reply waits to be sent (Send later)")
+                    }
                 }
                 .font(Slyy.font(13))
                 .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
@@ -653,6 +662,35 @@ extension View {
         .background(selected ? Slyy.tint : Color.white)
         .bottomHairline()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A reply of this conversation still waiting to go out: a subtle clock, when it goes, Stop send (keeps it in Drafts).
+struct QueuedChildRow: View {
+    @Environment(AppModel.self) private var model
+    let pending: AppModel.PendingSend
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            HStack(spacing: 8) {
+                Image(systemName: "clock").font(.system(size: 11))
+                Text("Me").font(Slyy.font(13))
+                Spacer(minLength: 6)
+                Text(pending.draft.sendAt == nil ? LocalizedStringKey("Sending in \(pending.secondsLeft(at: ctx.date)) s") : "Sends \(SnoozeFormat.dayTime(pending.due))")
+                    .font(Slyy.font(12))
+                Button("Stop send") { Task { await model.stopSend(pending.id) } }
+                    .buttonStyle(.plain)
+                    .font(Slyy.font(12, .semibold))
+                    .foregroundStyle(Slyy.accent)
+            }
+        }
+        .foregroundStyle(Slyy.muted)
+        .padding(.leading, 44)
+        .padding(.trailing, 16)
+        .padding(.vertical, 8)
+        .background(Slyy.sidebar)
+        .bottomHairline()
+        .help("Waits to be sent; Stop send keeps it in Drafts")
     }
 }
 
