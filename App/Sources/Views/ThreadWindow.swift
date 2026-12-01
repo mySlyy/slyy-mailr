@@ -6,8 +6,9 @@ struct SingleMessage: Codable, Hashable {
     let summary: MessageSummary
 }
 
-/// A conversation in its own window (double-click a message in the list): every message open, oldest first,
-/// each with Reply / Reply all / Forward. ⌘R, ⇧⌘R (Reply all), ⌘F answer the newest message; ⌘+ / ⌘− change the text size.
+/// A conversation in its own window (double-click a message in the list), oldest first: the newest message and the
+/// newest unread ones open, older ones folded (a click unfolds them), each open one with Reply / Reply all / Forward.
+/// ⌘R, ⇧⌘R (Reply all), ⌘F answer the newest message; ⌘+ / ⌘− change the text size.
 /// With `single`, just that one message.
 struct ThreadWindow: View {
     @Environment(AppModel.self) private var model
@@ -16,6 +17,8 @@ struct ThreadWindow: View {
     var single = false
     @State private var messages: [MessageSummary] = []
     @State private var bodies: [String: ParsedMessage] = [:]
+    /// Messages shown open; the others are one folded line each (every open one is a web view).
+    @State private var unfolded: Set<String> = []
     @State private var loading = true
     /// The reply is written in a sheet on this window, not on the main window behind it.
     @State private var draft: ComposeDraft?
@@ -59,7 +62,7 @@ struct ThreadWindow: View {
     var conversation: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                LazyVStack(alignment: .leading, spacing: 14) {
                     // Subject left, Reply · Reply all · Forward (newest message) right of it.
                     HStack(alignment: .center, spacing: 6) {
                         Text(MessageBody.displaySubject(summary.subject))
@@ -90,7 +93,8 @@ struct ThreadWindow: View {
                         ProgressView().controlSize(.small)
                     }
                     ForEach(messages) { m in
-                        ThreadMessage(summary: m, parsed: bodies[m.id], onCompose: compose, single: single)
+                        ThreadMessage(summary: m, parsed: bodies[m.id], onCompose: compose, single: single,
+                                      open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id) })
                     }
                 }
                 .padding(24)
@@ -111,29 +115,36 @@ struct ThreadWindow: View {
             let r = await model.conversationForWindow(summary, single: single)
             messages = r.messages
             bodies = r.bodies
+            unfolded = r.unfolded
             loading = false
         }
     }
 }
 
 /// One message in the thread window: header (a click on the sender line shows the mail's headers), then the body.
+/// Folded: just the header line with the first words; a click on it unfolds the message.
 struct ThreadMessage: View {
     let summary: MessageSummary
     let parsed: ParsedMessage?
     var onCompose: (ComposeKind) -> Void = { _ in }
     /// Shown in a window of its own already (no "Open in New Window", no double-click).
     var single = false
+    var open = true
+    var onUnfold: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            MessageHeaderRow(summary: summary, parsed: parsed, single: single, onCompose: onCompose)
-            if let p = parsed {
-                MessageBodyBlock(summary: summary, parsed: p, spacing: 10, onCompose: onCompose)
-            } else {
-                ProgressView().controlSize(.small)
+            // Folded: a click on the line unfolds it (the same header view either way, so shown details stay).
+            MessageHeaderRow(summary: summary, parsed: parsed, open: open, onFold: open ? nil : onUnfold, single: single, onCompose: onCompose)
+            if open {
+                if let p = parsed {
+                    MessageBodyBlock(summary: summary, parsed: p, spacing: 10, onCompose: onCompose)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
             }
         }
-        .padding(14)
+        .padding(open ? 14 : 0)
         .hairlineBorder()
     }
 }

@@ -397,8 +397,11 @@ final class AppModel {
     @ObservationIgnored private var snoozeWake: Task<Void, Never>?
     /// Dates found in a message's text, by MessageSummary.id (cheap, but the reader asks on every redraw).
     @ObservationIgnored private var mentionCache: [String: [DateMention]] = [:]
-    /// A shown message's HTML, invite, remote-content flag and chips, by MessageSummary.id; emptied with the conversation.
-    @ObservationIgnored private var renderedCache: [String: RenderedMessage] = [:]
+    /// A shown message's HTML, invite, remote-content flag and chips, by MessageSummary.id; emptied with the conversation,
+    /// and at most the 30 most recently shown (it holds inline images and attachments).
+    @ObservationIgnored private var renderedCache = RecentCache<RenderedMessage>(limit: 30)
+    /// Conversations unfold at most this many unread messages by themselves (each unfolded one is a web view).
+    static let autoUnfoldLimit = 3
     /// Conversations of the list, regrouped only when messages or companions change (the list reads them per row).
     private(set) var threads: [MessageThread] = []
     /// Message id → index in `threads`.
@@ -797,7 +800,7 @@ final class AppModel {
         clearOpenAndSearch()
         openConversation = []
         conversationBodies = [:]
-        renderedCache = [:]
+        renderedCache.removeAll()
         expandedMessages = []
         expandedThreads = []
         quoteSelection = [:]
@@ -942,21 +945,35 @@ final class AppModel {
 
     /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main
     /// reader is not touched. Opening the window reads it: its unread mail is marked read in one command per folder.
-    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage]) {
-        guard let mail else { return ([s], [:]) }
+    /// `unfolded`: the messages the window shows open (the rest folded): the newest and the newest unread ones.
+    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage], unfolded: Set<String>) {
+        guard let mail else { return ([s], [:], [s.id]) }
         var list = [s]
         if !single, let c = try? await mail.conversation(of: s) { list = c }
         var bodies: [String: ParsedMessage] = [:]
         for m in list {
             if let p = try? await mail.message(m, markSeen: false) { bodies[m.id] = p }
         }
+        let unfolded = Self.windowUnfolded(list)
         let unread = list.filter { !$0.isSeen }
         if !unread.isEmpty {
             setLocalFlag("\\Seen", on: true, ids: Set(unread.map(\.id))) // the list shows them read too
             do { try await mail.setFlag("\\Seen", on: true, for: unread) } catch { report(error) }
             for i in list.indices { list[i].flags.insert("\\Seen") } // and so does the window
         }
-        return (list, bodies)
+        return (list, bodies, unfolded)
+    }
+
+    /// The unread messages a conversation unfolds by itself: the newest `autoUnfoldLimit` (oldest first, as listed).
+    static func autoUnfolded(_ conversation: [MessageSummary]) -> [MessageSummary] {
+        Array(conversation.filter { !$0.isSeen }.suffix(autoUnfoldLimit))
+    }
+
+    /// A conversation window opens the newest message and the newest unread ones; older ones start folded.
+    static func windowUnfolded(_ conversation: [MessageSummary]) -> Set<String> {
+        var ids = Set(autoUnfolded(conversation).map(\.id))
+        if let newest = conversation.last { ids.insert(newest.id) }
+        return ids
     }
 
     /// Background refresh (iOS): checks the Inbox, announces new mail and updates the badge.
@@ -1017,6 +1034,11 @@ final class AppModel {
     private func clearOpenAndSearch() {
         openSummary = nil
         openMessage = nil
+        // Nothing is shown any more: let go of the conversation's bodies and renderings (inline images, attachments).
+        openConversation = []
+        conversationBodies = [:]
+        renderedCache.removeAll()
+        expandedMessages = []
         selectedMessageIDs = []
         searchText = ""
         endSearch()
@@ -1292,11 +1314,14 @@ final class AppModel {
 
     /// What the reader shows of a message (inlined images, invite, …), computed once per message, not on every redraw.
     func rendered(_ id: String, _ p: ParsedMessage) -> RenderedMessage {
-        if let known = renderedCache[id] { return known }
+        if let known = renderedCache.value(for: id) { return known }
         let r = RenderedMessage(p)
-        renderedCache[id] = r
+        renderedCache.insert(r, for: id)
         return r
     }
+
+    /// Tests: how many renderings are kept.
+    var renderedCountForTesting: Int { renderedCache.count }
 
     /// The best date suggestion for a message, loading its text (without marking it read) when not shown yet.
     func dateSuggestion(for s: MessageSummary) async -> DateMention? {
@@ -1311,8 +1336,13 @@ final class AppModel {
         snoozeRequest = SnoozeRequest(messages: list, suggestion: suggestion)
     }
 
+    /// The "Load more" button and the row that appears at the end both ask; one page at a time.
+    @ObservationIgnored private var loadingMore = false
+
     func loadMore() async {
-        guard canLoadMore else { return }
+        guard canLoadMore, !loadingMore else { return }
+        loadingMore = true
+        defer { loadingMore = false }
         page += 1
         await loadMessages(reset: false)
     }
@@ -1375,7 +1405,7 @@ final class AppModel {
         if !sameConversation {
             openConversation = []
             conversationBodies = [:]
-            renderedCache = [:]
+            renderedCache.removeAll()
             expandedMessages = [s.id]
         }
         isLoadingMessage = true
@@ -1390,8 +1420,8 @@ final class AppModel {
                     let convo = (try? await mail.conversation(of: s)) ?? [s]
                     guard openSummary?.id == s.id else { return }
                     openConversation = convo
-                    // Unread messages start unfolded, like the one just opened.
-                    for u in convo where !u.isSeen { await unfold(u, focusing: false) }
+                    // The newest unread messages start unfolded, like the one just opened (not all: each is a web view).
+                    for u in Self.autoUnfolded(convo) { await unfold(u, focusing: false) }
                 }
             }
             contacts.add(m.from + m.to + m.cc)
@@ -2719,4 +2749,40 @@ extension AppModel {
 
     /// Tests: the list shows search results for `query` (nil: the folder again).
     func setSearchForTesting(_ query: String?) { activeSearch = query }
+}
+
+/// A small cache that keeps the `limit` most recently used values and forgets the least recently used one beyond that.
+struct RecentCache<Value> {
+    let limit: Int
+    private var values: [String: Value] = [:]
+    /// Keys, least recently used first.
+    private var order: [String] = []
+
+    init(limit: Int) {
+        self.limit = limit
+    }
+
+    var count: Int { values.count }
+
+    mutating func value(for key: String) -> Value? {
+        guard let v = values[key] else { return nil }
+        touch(key)
+        return v
+    }
+
+    mutating func insert(_ value: Value, for key: String) {
+        values[key] = value
+        touch(key)
+        while order.count > limit { values[order.removeFirst()] = nil }
+    }
+
+    mutating func removeAll() {
+        values = [:]
+        order = []
+    }
+
+    private mutating func touch(_ key: String) {
+        if let i = order.firstIndex(of: key) { order.remove(at: i) }
+        order.append(key)
+    }
 }

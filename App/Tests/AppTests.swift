@@ -1206,6 +1206,53 @@ final class AppLogicTests: XCTestCase {
         guard case .reply = ComposeKind.answer(.reply, p), case .replyAll = ComposeKind.answer(.replyAll, p),
               case .forward = ComposeKind.answer(.forward, p) else { return XCTFail("wrong compose kind") }
     }
+
+    /// Each unfolded message is a web view: a long unread conversation must not open all of them.
+    func testConversationsUnfoldOnlyTheNewestUnread() {
+        func msg(_ uid: UInt32, seen: Bool) -> MessageSummary {
+            MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date().addingTimeInterval(Double(uid)), size: 1,
+                           from: [EmailAddress(name: "K", address: "k@x.de")], to: [], cc: [], subject: "S", messageID: nil, hasAttachments: false, isInvite: false)
+        }
+        let unread = (1...8).map { msg($0, seen: $0 == 3) }
+        XCTAssertEqual(AppModel.autoUnfolded(unread).map(\.uid), [6, 7, 8], "the newest 3 unread, oldest first")
+        XCTAssertEqual(AppModel.autoUnfolded([msg(1, seen: false), msg(2, seen: true)]).map(\.uid), [1])
+        XCTAssertTrue(AppModel.autoUnfolded([msg(1, seen: true)]).isEmpty)
+
+        let window = [msg(1, seen: false), msg(2, seen: false), msg(3, seen: true), msg(4, seen: true)]
+        XCTAssertEqual(AppModel.windowUnfolded(window), Set([window[0].id, window[1].id, window[3].id]),
+                       "a window opens the newest message and the newest unread ones; the rest start folded")
+        XCTAssertEqual(AppModel.windowUnfolded(window.map { m in var r = m; r.flags.insert("\\Seen"); return r }), [window[3].id])
+        XCTAssertEqual(AppModel.windowUnfolded(unread), Set(unread.suffix(3).map(\.id)))
+    }
+
+    func testRecentCacheForgetsTheLeastRecentlyUsed() {
+        var c = RecentCache<Int>(limit: 3)
+        c.insert(1, for: "a")
+        c.insert(2, for: "b")
+        c.insert(3, for: "c")
+        XCTAssertEqual(c.value(for: "a"), 1) // a is now the most recent
+        c.insert(4, for: "d")
+        XCTAssertNil(c.value(for: "b"), "the least recently used goes")
+        XCTAssertEqual(c.count, 3)
+        c.insert(5, for: "a") // replacing does not grow it
+        XCTAssertEqual(c.count, 3)
+        XCTAssertEqual(c.value(for: "a"), 5)
+        c.removeAll()
+        XCTAssertEqual(c.count, 0)
+        XCTAssertNil(c.value(for: "c"))
+    }
+
+    /// Renderings hold inline images and attachments: at most 30 are kept, and leaving the reader drops them.
+    func testRenderingsAreCappedAndDroppedWithTheReader() {
+        let m = AppModel.sample(conversation: true)
+        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
+        for i in 0..<45 { _ = m.rendered("m\(i)", p) }
+        XCTAssertEqual(m.renderedCountForTesting, 30)
+        XCTAssertFalse(m.conversationBodies.isEmpty)
+        m.select(.folder("INBOX"))
+        XCTAssertEqual(m.renderedCountForTesting, 0)
+        XCTAssertTrue(m.conversationBodies.isEmpty && m.openConversation.isEmpty && m.expandedMessages.isEmpty)
+    }
 }
 
 #if os(macOS)

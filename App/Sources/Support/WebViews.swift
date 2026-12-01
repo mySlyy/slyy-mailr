@@ -16,7 +16,7 @@ func openExternally(_ url: URL) {
     #endif
 }
 
-/// Renders mail HTML with JavaScript off, a throwaway data store, and a CSP that blocks
+/// Renders mail HTML with JavaScript off, a throwaway (in-memory, app-wide) data store, and a CSP that blocks
 /// every remote load (tracking pixels, CSS url(), fonts) until the user allows images.
 struct MailHTMLView: PlatformViewRepresentable {
     let html: String
@@ -67,11 +67,15 @@ struct MailHTMLView: PlatformViewRepresentable {
     static let defaultTextSize: CGFloat? = nil
     #endif
 
+    /// One in-memory data store for every mail view (nothing reaches the disk): a store per view cost each mail
+    /// its own WebKit storage and network state. (WKProcessPool is shared by WebKit on macOS 12+ / iOS 15+ anyway.)
+    @MainActor static let dataStore = WKWebsiteDataStore.nonPersistent()
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     private func makeWebView(_ context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
+        config.websiteDataStore = Self.dataStore
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         if onSelection != nil {
             let scripts = config.userContentController
@@ -114,15 +118,24 @@ struct MailHTMLView: PlatformViewRepresentable {
             web.pageZoom = zoom
             context.coordinator.measure(web) // the same mail at another size needs another height
         }
-        let doc = Self.document(html, allowRemote: allowRemoteContent, textSize: textSize)
-        guard context.coordinator.loaded != doc else { return }
-        context.coordinator.loaded = doc
-        web.loadHTMLString(doc, baseURL: nil)
+        // Runs on every redraw: compare the inputs, not the built document (multi-MB with inline images). The html
+        // is usually the same cached string, so the comparison is cheap and no second copy is kept.
+        let key = LoadedKey(html: html, allowRemote: allowRemoteContent, textSize: textSize)
+        guard context.coordinator.loaded != key else { return }
+        context.coordinator.loaded = key
+        web.loadHTMLString(Self.document(html, allowRemote: allowRemoteContent, textSize: textSize), baseURL: nil)
+    }
+
+    /// What the loaded document was built from (zoom is applied with pageZoom, not in the document).
+    struct LoadedKey: Equatable {
+        let html: String
+        let allowRemote: Bool
+        let textSize: CGFloat?
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: MailHTMLView
-        var loaded: String?
+        var loaded: LoadedKey?
 
         init(_ parent: MailHTMLView) {
             self.parent = parent
