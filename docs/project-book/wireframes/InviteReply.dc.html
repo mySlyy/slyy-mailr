@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: invitation reply at the organizer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+
+ <div aria-label="Wireframe controls" style="box-sizing: border-box; border-bottom: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">TRY · ANSWER</span>
+   <button type="button" onClick="{{ pickAccepted }}" style="{{ segAccepted }}">Accept</button>
+   <button type="button" onClick="{{ pickTentative }}" style="{{ segTentative }}">Maybe</button>
+   <button type="button" onClick="{{ pickDeclined }}" style="{{ segDeclined }}">Decline</button>
+   <span style="width: 14px;"></span>
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">ORGANIZER USES</span>
+   <button type="button" onClick="{{ viewMailr }}" style="{{ segMailr }}">Slyy Mailr</button>
+   <button type="button" onClick="{{ viewOutlook }}" style="{{ segOutlook }}">Outlook-style client</button>
+   <button type="button" onClick="{{ viewGmail }}" style="{{ segGmail }}">Apple Mail / Gmail-style</button>
+   <button type="button" onClick="{{ viewPlain }}" style="{{ segPlain }}">Plain client (no calendar)</button>
+   <span style="width: 14px;"></span>
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">BODY</span>
+   <button type="button" onClick="{{ bodyToday }}" style="{{ segToday }}">Today: empty</button>
+   <button type="button" onClick="{{ bodyProposed }}" style="{{ segProposed }}">Proposal P1: one line</button>
+ </div>
+
+ <div style="flex: 1 1 auto; display: flex; flex-wrap: wrap; min-height: 0;">
+
+  <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; border-right: 1px solid #e2e2e2;">
+   <div style="padding: 8px 16px; font-size: 12px; color: #5c5c5c; border-bottom: 1px solid #e2e2e2; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;">
+     <strong style="color: #0a0a0a; font-size: 13px;">{{ viewTitle }}</strong><span style="flex: 1 1 260px;">{{ viewSub }}</span>
+   </div>
+
+   <sc-if value="{{ isMailr }}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1; display: flex; min-height: 560px;">
+     <section aria-label="Messages" style="flex: 0 0 280px; border-right: 1px solid #e2e2e2; display: flex; flex-direction: column;">
+       <div style="padding: 12px 16px; border-bottom: 1px solid #e2e2e2;"><h1 style="margin: 0; font-size: 20px; font-weight: 600;">Inbox <span style="font-size: 14px; font-weight: 400; color: #5c5c5c;">· Slyy</span></h1></div>
+       <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; background: #e6e8ff; color: #0a0a0a; text-decoration: none;">
+         <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff; margin-top: 6px; flex: none;"></span>
+         <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+           <span style="display: flex; justify-content: space-between;"><strong>Ashant Chalasani</strong><span style="font-size: 12px; color: #3d3d3d;">10:02</span></span>
+           <strong style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ subject }}</strong>
+           <span style="font-size: 13px; color: #3d3d3d; display: flex; gap: 6px; align-items: center;"><svg aria-label="Attachment" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #b54708;">no tag (P5)</span></span>
+         </span>
+       </a>
+       <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;">
+         <span aria-hidden="true" style="width: 8px; flex: none;"></span>
+         <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><span>Jürgen Schott</span><span style="font-size: 12px; color: #5c5c5c;">09:12</span></span><span style="color: #3d3d3d;">Angebot Wärmepumpe</span></span>
+       </a>
+       <a href="#" style="display: flex; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;">
+         <span aria-hidden="true" style="width: 8px; flex: none;"></span>
+         <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; justify-content: space-between;"><span>Bob Krause</span><span style="font-size: 12px; color: #5c5c5c;">Monday</span></span><span style="color: #3d3d3d;">Accepted: Planung Q1</span></span>
+       </a>
+     </section>
+     <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px;">
+       <div style="display: flex; flex-direction: column; gap: 4px;">
+         <h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em;">{{ subject }}</h2>
+         <div style="display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap;"><strong>Ashant Chalasani</strong><span style="color: #5c5c5c;">&lt;ashant@slyy.ai&gt;</span><span style="flex: 1;"></span><span style="font-size: 13px; color: #5c5c5c;">1 Dec 2026, 10:02</span></div>
+         <span style="font-size: 13px; color: #5c5c5c;">To Heiko Meier</span>
+       </div>
+       <section aria-label="Reply to your invitation" style="border: 1px solid #0a0a0a; display: flex; flex-direction: column;">
+         <div style="display: flex; gap: 16px; padding: 16px; align-items: center;">
+           <div style="width: 56px; flex: none; display: flex; flex-direction: column; align-items: center; border: 1px solid #e2e2e2;"><span style="width: 100%; text-align: center; background: #2b3bff; color: #ffffff; font-size: 11px; letter-spacing: 0.06em; padding: 2px 0;">TUE</span><span style="font-size: 22px; font-weight: 700; padding: 4px 0;">1</span></div>
+           <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 16px;">So skalierst du dein Team</strong><span style="color: #3d3d3d;">Tuesday 1 Dec · 18:30 – 19:45</span><span style="font-size: 13px; color: #5c5c5c;">Organizer Heiko Meier · 1 people <span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #b54708;">P6</span></span></div>
+         </div>
+         <div style="padding: 12px 16px; background: #f9f9f7; border-top: 1px solid #e2e2e2; font-size: 13px;">Ashant Chalasani: {{ cardStatus }} · applied to your calendar <span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #b54708;">P7</span></div>
+       </section>
+       <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+         <span style="display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; background: #f4f4f2; font-size: 13px;"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/></svg>invite.ics · 1 KB</span>
+         <span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #b54708;">same ICS as the card (P4)</span>
+       </div>
+       <sc-if value="{{ hasBody }}" hint-placeholder-val="{{ false }}">
+         <p style="margin: 0; line-height: 1.55;">{{ bodyLine }}</p>
+       </sc-if>
+       <sc-if value="{{ noBody }}" hint-placeholder-val="{{ true }}">
+         <p style="margin: 0; color: #a3a3a3; font-size: 13px;">(text part is empty: nothing below the card)</p>
+       </sc-if>
+     </main>
+    </div>
+   </sc-if>
+
+   <sc-if value="{{ isOutlook }}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; min-height: 560px; background: #f3f2f1;">
+     <section aria-label="Messages" style="flex: 0 0 270px; background: #ffffff; border-right: 1px solid #e1dfdd; display: flex; flex-direction: column;">
+       <div style="padding: 10px 14px; font-size: 13px; font-weight: 600; border-bottom: 1px solid #e1dfdd;">Focused <span style="font-weight: 400; color: #605e5c;">· Other</span></div>
+       <div style="display: flex; gap: 10px; padding: 10px 14px; border-left: 3px solid #0a0a0a; background: #edebe9;">
+         <svg aria-label="Meeting response" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="2" style="flex: none; margin-top: 2px;"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18"/><path d="{{ olIconPath }}"/></svg>
+         <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px;"><span style="display: flex; justify-content: space-between;"><strong>Ashant Chalasani</strong><span style="color: #605e5c;">10:02</span></span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ subject }}</span><span style="color: #605e5c;">{{ olPreview }}</span></span>
+       </div>
+     </section>
+     <main style="flex: 1; min-width: 0; margin: 12px; background: #ffffff; box-sizing: border-box; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px;">
+       <h2 style="margin: 0; font-size: 20px; font-weight: 600;">{{ subject }}</h2>
+       <div style="display: flex; gap: 10px; align-items: center;">
+         <span style="width: 36px; height: 36px; border-radius: 50%; background: #d0d0d0; display: inline-flex; align-items: center; justify-content: center; font-weight: 600;">AC</span>
+         <span style="display: flex; flex-direction: column; font-size: 13px;"><strong>Ashant Chalasani &lt;ashant@slyy.ai&gt;</strong><span style="color: #605e5c;">To: Heiko Meier · Tue 01/12/2026 10:02</span></span>
+       </div>
+       <div style="border: 1px solid #e1dfdd; display: flex; flex-direction: column;">
+         <div style="display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: {{ olBannerBg }};">
+           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" stroke-width="2.2"><path d="{{ olIconPath }}"/></svg>
+           <strong style="font-size: 14px;">{{ olBanner }}</strong>
+         </div>
+         <div style="padding: 10px 14px; display: grid; grid-template-columns: 70px 1fr; gap: 4px 10px; font-size: 13px;">
+           <span style="color: #605e5c;">When</span><span>Tuesday, 1 December 2026 18:30–19:45</span>
+           <span style="color: #605e5c;">Tracking</span><span>{{ olTracking }} · <span style="color: #2b3bff;">View tracking</span></span>
+         </div>
+       </div>
+       <sc-if value="{{ hasBody }}" hint-placeholder-val="{{ false }}">
+         <p style="margin: 0; line-height: 1.55;">{{ bodyLine }}</p>
+       </sc-if>
+       <sc-if value="{{ noBody }}" hint-placeholder-val="{{ true }}">
+         <p style="margin: 0; color: #a3a3a3; font-size: 13px;">(no message text: the banner is all there is)</p>
+       </sc-if>
+       <div style="font-size: 12px; color: #605e5c; border-top: 1px dashed #c8c6c4; padding-top: 8px;">Typical behaviour, not tested against a specific Outlook version: Outlook reads the text/calendar; method=REPLY part, matches UID with the meeting in the organizer's calendar and updates that attendee's response. Depending on version the duplicate invite.ics may also be listed as an attachment (P4).</div>
+     </main>
+    </div>
+   </sc-if>
+
+   <sc-if value="{{ isGmail }}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; min-height: 560px;">
+     <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 18px 24px; display: flex; flex-direction: column; gap: 14px;">
+       <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;"><h2 style="margin: 0; font-size: 22px; font-weight: 400;">{{ subject }}</h2><span style="font-size: 12px; padding: 1px 6px; background: #f1f3f4; color: #5f6368;">Inbox</span></div>
+       <div style="display: flex; gap: 10px; align-items: center;">
+         <span style="width: 36px; height: 36px; border-radius: 50%; background: #c7d2fe; display: inline-flex; align-items: center; justify-content: center; font-weight: 600;">A</span>
+         <span style="display: flex; flex-direction: column; font-size: 13px;"><span><strong>Ashant Chalasani</strong> <span style="color: #5f6368;">&lt;ashant@slyy.ai&gt;</span></span><span style="color: #5f6368;">to me · 10:02</span></span>
+       </div>
+       <div style="border: 1px solid #dadce0; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; max-width: 560px;">
+         <div style="display: flex; gap: 10px; align-items: center;"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="2"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><strong>{{ gBanner }}</strong></div>
+         <div style="font-size: 13px; color: #3c4043;">So skalierst du dein Team<br>Tuesday 1 Dec 2026 · 6:30pm – 7:45pm (CET)</div>
+         <div style="font-size: 13px; color: #1a73e8;">View in Calendar · guest list updated</div>
+       </div>
+       <sc-if value="{{ hasBody }}" hint-placeholder-val="{{ false }}">
+         <p style="margin: 0; line-height: 1.55;">{{ bodyLine }}</p>
+       </sc-if>
+       <div style="display: flex; gap: 8px; align-items: center;">
+         <span style="display: inline-flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid #dadce0; border-radius: 6px; font-size: 13px;"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v15H6z"/></svg>invite.ics</span>
+         <span style="font-size: 12px; color: #5f6368;">attachment shown too (P4)</span>
+       </div>
+       <div style="font-size: 12px; color: #5f6368; border-top: 1px dashed #dadce0; padding-top: 8px;">Typical behaviour: Gmail shows this card and updates the guest's answer when the meeting (same UID) is in the organizer's Google Calendar; otherwise it falls back to the plain view. Apple Mail shows the subject, the (empty) text and an invite.ics icon; Calendar on the Mac picks up the reply when the account's calendar handles iTIP (iCloud, Exchange) and updates the attendee.</div>
+     </main>
+    </div>
+   </sc-if>
+
+   <sc-if value="{{ isPlain }}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; min-height: 560px; font-family: 'Martian Mono', monospace; font-size: 12px;">
+     <main style="flex: 1; min-width: 0; box-sizing: border-box; padding: 18px 24px; display: flex; flex-direction: column; gap: 10px;">
+       <div style="display: grid; grid-template-columns: 70px 1fr; gap: 2px 10px; border-bottom: 1px solid #e2e2e2; padding-bottom: 10px;">
+         <span style="color: #5c5c5c;">From:</span><span>Ashant Chalasani &lt;ashant@slyy.ai&gt;</span>
+         <span style="color: #5c5c5c;">To:</span><span>Heiko Meier &lt;heiko@slyy.ai&gt;</span>
+         <span style="color: #5c5c5c;">Subject:</span><strong>{{ subject }}</strong>
+         <span style="color: #5c5c5c;">Date:</span><span>Tue, 1 Dec 2026 10:02:00 +0100</span>
+       </div>
+       <sc-if value="{{ hasBody }}" hint-placeholder-val="{{ false }}">
+         <p style="margin: 0; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px; line-height: 1.55;">{{ bodyLine }}</p>
+       </sc-if>
+       <sc-if value="{{ noBody }}" hint-placeholder-val="{{ true }}">
+         <div style="min-height: 120px; border: 1px dashed #e4a5a0; background: #fdf3f2; color: #b42318; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 13px;">Empty message. The answer is only in the subject and in a file the client cannot read. This is the weak case (P1).</div>
+       </sc-if>
+       <div style="display: flex; flex-direction: column; gap: 4px; border-top: 1px solid #e2e2e2; padding-top: 10px;">
+         <span style="color: #5c5c5c;">Attachments (2)</span>
+         <span>▢ invite.ics · application/ics · 1 KB</span>
+         <span>▢ (unnamed) · text/calendar; method=REPLY · 1 KB</span>
+       </div>
+       <div style="font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 12px; color: #5c5c5c; border-top: 1px dashed #a3a3a3; padding-top: 8px;">A webmail or terminal client without calendar support (or a forwarding/ticket system) shows the text/plain alternative, which Mailr sends empty, and lists the calendar part and invite.ics as files. Whether the text/calendar alternative shows up as a second file depends on the client.</div>
+     </main>
+    </div>
+   </sc-if>
+  </div>
+
+  <aside aria-label="What Mailr sends" style="flex: 1 1 340px; max-width: 400px; min-width: 0; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: #f9f9f7; font-size: 12px;">
+    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">What goes out (from the code)</div>
+    <pre style="margin: 0; font-family: 'Martian Mono', monospace; font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all;">{{ mime }}</pre>
+    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">The ICS (both parts carry it)</div>
+    <pre style="margin: 0; font-family: 'Martian Mono', monospace; font-size: 10.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-all;">{{ ics }}</pre>
+    <div style="color: #5c5c5c;">CalendarService.respond → MailService.sendCalendarMail → OutgoingMessage.renderBody; ICalendarWriter.reply. Sender = the invited address (alias if the invite went there), only to the organizer.</div>
+  </aside>
+ </div>
+
+ <div aria-label="Wireframe note" style="box-sizing: border-box; border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #3d3d3d;">
+   <span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">NOTE</span> &nbsp;{{ note }}</span>
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c; padding-top: 4px;">FINDINGS · PROPOSALS ONLY, NO CODE CHANGED</span>
+   <ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 3px; line-height: 1.45;">
+     <li><strong>P1 · Empty body.</strong> Without a comment the text/plain part is empty (text: comment ?? ""), and no UI passes a comment. Proposal: always write one human line, e.g. “Ashant Chalasani has accepted: So skalierst du dein Team · Tue 1 Dec 18:30–19:45”, with a comment below it when there is one. Same for the “Declined:” sent when an attendee deletes an event (CalendarService line 130).</li>
+     <li><strong>P2 · Tentative vs Maybe.</strong> Button and Mailr’s card say “Maybe”, the subject says “Tentative:”. Proposal: keep “Tentative:” in the subject (what Outlook and Google send, recognised by organizers and filters) and say “Maybe” in the body line (“… may attend (Maybe)”), or decide on one word.</li>
+     <li><strong>P3 · English-only prefixes.</strong> “Accepted: / Declined: / Tentative:” are hard-coded, the app has no string catalog. Proposal: German prefixes like Outlook DE (e.g. “Zugesagt: / Abgelehnt: / Mit Vorbehalt:”) when the invitation or the app is German; the body line likewise.</li>
+     <li><strong>P4 · The ICS goes twice.</strong> Once as text/calendar; method=REPLY alternative, once as invite.ics attachment. Mailr’s own reader then shows an invite.ics chip under the reply card; other clients may list it as a file. Proposal: for REPLY send only the text/calendar part (or name it reply.ics), and hide the chip in Mailr when it repeats the calendar part.</li>
+     <li><strong>P5 · Not marked in the list.</strong> The top-level type is multipart/mixed without method=, and “Accepted:” is not among the recognised subject prefixes, so the row gets no INVITE tag, only a paperclip. Proposal: a tag with the answer (ACCEPTED / MAYBE / DECLINED).</li>
+     <li><strong>P6 · “1 people”.</strong> A REPLY carries only the replier as attendee, so the card says “Organizer Heiko Meier · 1 people”. Proposal: on a REPLY card drop the count, or show the meeting’s current tally from the calendar.</li>
+     <li><strong>P7 · “applied to your calendar” always.</strong> The footer is unconditional; apply(itip:) silently does nothing without CalDAV or when the UID is not in the organizer’s calendar. Proposal: say “not in your calendar” in that case.</li>
+     <li><strong>P8 · No threading.</strong> respond() sets no In-Reply-To/References, so the reply does not join the invitation’s conversation. Proposal: set them to the invitation’s Message-ID when answering from a mail.</li>
+   </ol>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { status: 'accepted', view: 'mailr', body: 'today' }; }
+  renderVals() {
+    const s = this.state;
+    const seg = (on) => 'height: 26px; padding: 0 9px; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;') + ' font-size: 12px; cursor: pointer;';
+    // As CalendarService.respond names them (subject verb) and as EventFormat.status shows them (card).
+    const verb = { accepted: 'Accepted', tentative: 'Tentative', declined: 'Declined' }[s.status];
+    const card = { accepted: 'Accepted', tentative: 'Maybe', declined: 'Declined' }[s.status];
+    const partstat = s.status.toUpperCase();
+    const subject = verb + ': So skalierst du dein Team';
+    const proposed = s.body === 'proposed';
+    const lineVerb = { accepted: 'has accepted', tentative: 'may attend (Maybe)', declined: 'has declined' }[s.status];
+    const bodyLine = 'Ashant Chalasani ' + lineVerb + ': So skalierst du dein Team · Tue 1 Dec 18:30–19:45';
+    const olBanner = { accepted: 'Ashant Chalasani accepted your meeting.', tentative: 'Ashant Chalasani tentatively accepted your meeting.', declined: 'Ashant Chalasani declined your meeting.' }[s.status];
+    const olTracking = { accepted: '2 accepted, 0 tentatively accepted, 0 declined', tentative: '1 accepted, 1 tentatively accepted, 0 declined', declined: '1 accepted, 0 tentatively accepted, 1 declined' }[s.status];
+    const olIconPath = { accepted: 'M8 15l3 3 5-6', tentative: 'M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 2.2M12 18.5h.01', declined: 'M9 13l6 6M15 13l-6 6' }[s.status];
+    const gBanner = { accepted: 'Ashant Chalasani has accepted this invitation.', tentative: 'Ashant Chalasani has replied “Maybe” to this invitation.', declined: 'Ashant Chalasani has declined this invitation.' }[s.status];
+    const text = proposed ? bodyLine : '';
+    const mime = [
+      'From: Ashant Chalasani <ashant@slyy.ai>',
+      'To: Heiko Meier <heiko@slyy.ai>',
+      'Subject: ' + subject,
+      '(no In-Reply-To / References)',
+      'User-Agent: Slyy Mailr',
+      '',
+      'multipart/mixed',
+      '├─ multipart/alternative',
+      '│  ├─ text/plain; charset=utf-8 (QP)',
+      '│  │    ' + (proposed ? '“' + text + '”  ← proposal' : '“” ← empty without a comment'),
+      '│  └─ text/calendar; method=REPLY (base64)',
+      '└─ application/ics; name="invite.ics"',
+      '     attachment, the same ICS again'
+    ].join('\n');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'PRODID:-//Slyy//Slyy Mail 0.1//EN',
+      'VERSION:2.0',
+      'CALSCALE:GREGORIAN',
+      'METHOD:REPLY',
+      'BEGIN:VTIMEZONE … Europe/Berlin … END:VTIMEZONE',
+      'BEGIN:VEVENT',
+      'UID:<the invitation’s UID>',
+      'DTSTAMP:20261201T090200Z',
+      'SEQUENCE:<the invitation’s>',
+      'SUMMARY:So skalierst du dein Team',
+      'DTSTART;TZID=Europe/Berlin:20261201T183000',
+      'DTEND;TZID=Europe/Berlin:20261201T194500',
+      '(RECURRENCE-ID only for one occurrence)',
+      'ORGANIZER;CN=Heiko Meier:mailto:heiko@slyy.ai',
+      'ATTENDEE;CN=Ashant Chalasani;PARTSTAT=' + partstat + ':mailto:ashant@slyy.ai',
+      '(COMMENT only with a comment; no UI sends one)',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\n');
+    const views = {
+      mailr: ['In Slyy Mailr', 'Heiko organized the meeting in Mailr. Opening the mail applies the REPLY to his calendar (only if From is the replying attendee); the card is InviteCard with method REPLY, as the code renders it.'],
+      outlook: ['Outlook-style client', 'Generic, not a specific product: how a classic Outlook-type client typically presents an iTIP REPLY it can match to the organizer’s meeting.'],
+      gmail: ['Apple Mail / Gmail-style client', 'Generic: a webmail with calendar integration shows a reply card; a client that leaves calendars to another app shows the mail and the file.'],
+      plain: ['Plain client without calendar support', 'What is left when nothing reads text/calendar: the subject, the text/plain part and the files.']
+    };
+    const notes = {
+      mailr: 'Mailr shows the answer well (card footer), but the row looks like any mail with an attachment, the count reads “1 people”, and invite.ics is shown as a chip below the card.',
+      outlook: 'Outlook-type clients rely on the text/calendar part; the banner and tracking come from PARTSTAT, so the empty body hardly matters here.',
+      gmail: 'Good when the event is in the organizer’s calendar; otherwise this falls back to the plain case below.',
+      plain: proposed ? 'With the proposed line the answer is readable in any client, also when forwarded or quoted.' : 'Today: subject plus an empty message plus invite.ics. Switch BODY to the proposal to compare.'
+    };
+    const v = {
+      pickAccepted: () => this.setState({ status: 'accepted' }),
+      pickTentative: () => this.setState({ status: 'tentative' }),
+      pickDeclined: () => this.setState({ status: 'declined' }),
+      segAccepted: seg(s.status === 'accepted'), segTentative: seg(s.status === 'tentative'), segDeclined: seg(s.status === 'declined'),
+      viewMailr: () => this.setState({ view: 'mailr' }),
+      viewOutlook: () => this.setState({ view: 'outlook' }),
+      viewGmail: () => this.setState({ view: 'gmail' }),
+      viewPlain: () => this.setState({ view: 'plain' }),
+      segMailr: seg(s.view === 'mailr'), segOutlook: seg(s.view === 'outlook'), segGmail: seg(s.view === 'gmail'), segPlain: seg(s.view === 'plain'),
+      bodyToday: () => this.setState({ body: 'today' }),
+      bodyProposed: () => this.setState({ body: 'proposed' }),
+      segToday: seg(!proposed), segProposed: seg(proposed),
+      isMailr: s.view === 'mailr', isOutlook: s.view === 'outlook', isGmail: s.view === 'gmail', isPlain: s.view === 'plain',
+      viewTitle: views[s.view][0], viewSub: views[s.view][1],
+      subject, cardStatus: card, bodyLine, hasBody: proposed, noBody: !proposed,
+      olBanner, olTracking, olIconPath, gBanner,
+      olBannerBg: s.status === 'declined' ? '#fde7e9' : s.status === 'tentative' ? '#fff4ce' : '#dff6dd',
+      olPreview: proposed ? bodyLine : '(no preview text)',
+      mime, ics,
+      note: notes[s.view] + ' “With comment” is not shown: CalendarService.respond accepts a comment (text body + COMMENT), but no screen passes one.'
+    };
+    return v;
+  }
+}
+</script>
+</body>
+</html>
