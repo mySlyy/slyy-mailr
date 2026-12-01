@@ -375,7 +375,8 @@ struct MessageRow: View {
     var people: String {
         let list = showRecipients ? message.to : message.from
         let s = list.map(\.display).joined(separator: ", ")
-        return s.isEmpty ? String(localized: "(unknown)") : s
+        // Drafts and Sent show recipients: a draft not addressed yet has none (its From is always set).
+        return s.isEmpty ? (showRecipients ? String(localized: "(no recipients)") : String(localized: "(unknown)")) : s
     }
 
     static func shortDate(_ d: Date) -> String {

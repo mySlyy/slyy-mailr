@@ -38,6 +38,7 @@
 "Video call with %@" = "Videoanruf mit %@";
 "(no subject)" = "(kein Betreff)";
 "(unknown)" = "(unbekannt)";
+"(no recipients)" = "(keine Empfänger)";
 "Yesterday" = "Gestern";
 "Remote images are blocked to protect your privacy." = "Externe Bilder werden zum Schutz Ihrer Privatsphäre blockiert.";
 "Load images" = "Bilder laden";

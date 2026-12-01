@@ -235,6 +235,19 @@ final class DraftTests: XCTestCase {
         await mail.disconnect()
     }
 
+    /// "Drafts don't delete": sending with a known draft UID also removes an older copy with the same Message-ID
+    /// (left by a failed expunge); before, it stayed and showed in Drafts in place of the sent draft.
+    func testSendRemovesEveryCopyOfTheDraft() async throws {
+        let store = FakeIMAPStore(uidplus: true)
+        setUp(store)
+        let mail = MailService(account: account, password: "secret")
+        let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
+        store.folders["Drafts"]?.insert(.init(uid: 99, messageID: "<draft-1@example.com>", subject: "Draft"), at: 0) // a stray older copy
+        try await mail.send(draft(text: "final"), replacingDraft: uid)
+        XCTAssertEqual(store.uids("Drafts"), [], "no copy of the sent draft is left")
+        await mail.disconnect()
+    }
+
     func testUIDPLUSUsesAppendUID() async throws {
         let store = FakeIMAPStore(uidplus: true)
         setUp(store)

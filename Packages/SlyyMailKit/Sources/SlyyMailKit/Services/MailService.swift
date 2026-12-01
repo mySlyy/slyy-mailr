@@ -288,11 +288,13 @@ public actor MailService {
         if !account.serverSavesSent, let sent = try? await folderPath(.sent) {
             _ = try? await withIMAP(retry: false) { try await $0.append(folder: sent, message: data, flags: ["\\Seen"]) }
         }
-        // The draft this came from: by UID if known, else by its Message-ID (drafts keep one across autosaves).
+        // The draft this came from: its UID if known and every copy with its Message-ID (drafts keep one across
+        // autosaves), so no older copy (a failed expunge, a lost UID) shows up in Drafts after sending.
         if let drafts = try? await folderPath(.drafts) {
             try? await withIMAP(retry: false) { c in
-                let uids = if let draftUID { [draftUID] } else { try await c.uids(withMessageIDs: [message.messageID], in: drafts) }
-                try await c.expunge(folder: drafts, uids: uids)
+                var uids = Set((try? await c.uids(withMessageIDs: [message.messageID], in: drafts)) ?? [])
+                if let draftUID { uids.insert(draftUID) }
+                try await c.expunge(folder: drafts, uids: uids.sorted())
             }
         }
     }

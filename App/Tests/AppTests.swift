@@ -1403,6 +1403,13 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.sidebarCount(m.folders[0]), 1)
     }
 
+    /// A draft not addressed yet shows "(no recipients)" in Drafts, not "(unknown)" (which read as a missing sender).
+    func testUnaddressedDraftRowSaysNoRecipients() {
+        let d = draftMessage(1, id: "<d@x>", subject: "Fwd: Thursday")
+        XCTAssertEqual(MessageRow(message: d, showRecipients: true).people, String(localized: "(no recipients)"))
+        XCTAssertEqual(MessageRow(message: d, showRecipients: false).people, String(localized: "(unknown)"))
+    }
+
     /// Contacts shows no number before the address book has loaded, none for an empty or missing one, and the
     /// contacts its list shows once loaded.
     func testContactsNumberHiddenUntilLoaded() {

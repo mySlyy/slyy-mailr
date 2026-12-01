@@ -1870,6 +1870,12 @@ final class AppModel {
             await loadMessages(reset: true)
             return
         }
+        if let drafts = folders.first(where: { $0.specialUse == .drafts })?.serverPath, list.contains(where: { $0.folder == drafts }) {
+            // A deleted draft's older copies (same Message-ID, hidden by the list) go too, or one would show in its
+            // place; then Drafts' number follows. The copy in the Trash stays for undo.
+            for id in Set(list.filter { $0.folder == drafts }.compactMap(\.messageID)) { try? await mail.deleteDraft(messageID: id, uid: nil) }
+            try? await reloadFolders()
+        }
         guard !undoable.isEmpty else { return }
         #if os(iOS)
         // iPhone/iPad: shake to undo (and ⌘Z on a keyboard) through the system's undo.
