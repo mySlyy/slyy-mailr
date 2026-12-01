@@ -59,7 +59,10 @@ struct SidebarView: View {
                             ForEach(customFolders) { folderRow($0) }
                         }
                     }
-                    section("Calendar") {
+                    // Calendar and Contacts under a hairline, no heading (#199).
+                    VStack(alignment: .leading, spacing: 1) {
+                        Rectangle().fill(Slyy.line).frame(height: 1)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
                         Button { model.select(.calendar) } label: {
                             HStack {
                                 Text("Calendar")

@@ -93,6 +93,7 @@ struct DesktopShell: View {
             } else if model.sidebarSelection == .contacts {
                 ContactListView()
                     .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
+                    .clipped() // nothing in the list may draw over the sidebar
                     .trailingHairline()
                 ContactDetailPane()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

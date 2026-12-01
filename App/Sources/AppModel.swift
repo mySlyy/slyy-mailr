@@ -2570,6 +2570,29 @@ final class AppModel {
         return addressBookContacts.first { $0.key == key }
     }
 
+    /// Contacts overview (#199): up to five contacts of the account filter met in the loaded mail, newest mail first,
+    /// each once: the senders, and the recipients of mail I sent. Drafts don't count.
+    var recentlyInTouch: [RecentContact] {
+        var byEmail: [String: Contact] = [:]
+        for c in AccountScope.only(addressBookContacts, account: shownContactsAccount) {
+            for e in c.emails where byEmail[e.value.lowercased()] == nil { byEmail[e.value.lowercased()] = c }
+        }
+        guard !byEmail.isEmpty else { return [] }
+        let mine = account?.myAddresses ?? []
+        var seen = Set<String>()
+        var out: [RecentContact] = []
+        for m in messages.sorted(by: { $0.date > $1.date }) where !m.isDraft {
+            let sentByMe = m.from.contains { mine.contains($0.address.lowercased()) }
+            for a in sentByMe ? m.to : m.from {
+                guard let c = byEmail[a.address.lowercased()], seen.insert(c.key).inserted else { continue }
+                let address = c.emailAddresses.first { $0.address.lowercased() == a.address.lowercased() } ?? a
+                out.append(RecentContact(contact: c, address: address, message: m))
+                if out.count == 5 { return out }
+            }
+        }
+        return out
+    }
+
     private func resetContacts() {
         setAddressBook([])
         contactsLoad = nil // a load for the account left must not hold up the next one
@@ -2642,6 +2665,14 @@ struct AccountCalendarLoad: Sendable {
         }
         return r
     }
+}
+
+/// A contact in the Contacts overview's "Recently in touch": the address it was met with and the newest such mail.
+struct RecentContact: Identifiable {
+    let contact: Contact
+    let address: EmailAddress
+    let message: MessageSummary
+    var id: String { contact.key }
 }
 
 // MARK: - Test seam (sample data lives in App/Tests)

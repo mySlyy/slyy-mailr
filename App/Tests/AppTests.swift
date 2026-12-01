@@ -646,6 +646,59 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.editingEvent?.organizer?.address, work.email)
     }
 
+    /// Contacts overview (#199): contacts met in the loaded mail, newest mail first, each once; for mail I sent its
+    /// recipients; drafts and unknown senders left out; the account filter applies; at most five.
+    func testRecentlyInTouch() throws {
+        let keys = ["contactsAccountFilter", "accounts.v1", "activeAccount"]
+        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        let work = try XCTUnwrap(AppModel.sample().account)
+        var privat = secondAccount()
+        privat.caldavURL = "https://posteo.de/dav/"
+        func mail(_ uid: UInt32, _ minutesAgo: Double, from: String, to: [String] = ["anna@slyy.ai"], draft: Bool = false) -> MessageSummary {
+            MessageSummary(uid: uid, folder: "INBOX", flags: draft ? ["\\Draft"] : [], date: Date().addingTimeInterval(-60 * minutesAgo), size: 1,
+                           from: [EmailAddress(name: "", address: from)], to: to.map { EmailAddress(name: "", address: $0) }, cc: [],
+                           subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)
+        }
+        func contact(_ name: String, _ email: String, _ a: AccountSettings) -> Contact {
+            var c = Contact(id: "https://dav.example.org/anna/book/\(name).vcf")
+            c.fullName = name
+            c.emails = [Contact.Value(value: email)]
+            c.accountID = a.id
+            return c
+        }
+        let list = [
+            mail(7, 7, from: "mara@ilic-fliesen.de"),
+            mail(3, 3, from: "heiko@slyy.ai"),
+            mail(1, 1, from: "heiko@slyy.ai"),
+            mail(9, 0, from: "anna@slyy.ai", to: ["elif@kaya-elektro.de"], draft: true),
+            mail(2, 2, from: "anna@slyy.ai", to: ["bob@slyy.ai"]),
+            mail(4, 4, from: "unknown@example.com"),
+            mail(5, 5, from: "lena.weber@posteo.de"),
+            mail(6, 6, from: "j.schott@schott-haustechnik.de"),
+            mail(8, 8, from: "elif@kaya-elektro.de"),
+        ]
+        let m = AppModel.offline(account: work, messages: list)
+        XCTAssertTrue(m.recentlyInTouch.isEmpty, "no address book, nobody")
+        m.setSampleContacts([
+            contact("Heiko Meier", "Heiko@Slyy.ai", work), contact("Bob Krause", "bob@slyy.ai", privat),
+            contact("Lena Weber", "lena.weber@posteo.de", work), contact("Jürgen Schott", "j.schott@schott-haustechnik.de", work),
+            contact("Mara Ilić", "mara@ilic-fliesen.de", work), contact("Elif Kaya", "elif@kaya-elektro.de", work),
+        ])
+        let recent = m.recentlyInTouch
+        XCTAssertEqual(recent.map(\.contact.displayName), ["Heiko Meier", "Bob Krause", "Lena Weber", "Jürgen Schott", "Mara Ilić"],
+                       "newest first, each once, my sent mail by its recipient, no draft, at most five")
+        XCTAssertEqual(recent.first?.message.uid, 1, "the newest mail with the contact")
+        XCTAssertEqual(recent.first?.address.address, "Heiko@Slyy.ai", "written to the address-book address")
+        XCTAssertEqual(recent.first?.address.name, "Heiko Meier")
+
+        // Several accounts: the account filter applies.
+        m.setSampleAccounts([work, privat])
+        m.contactsAccountFilter = privat.id
+        XCTAssertEqual(m.recentlyInTouch.map(\.contact.displayName), ["Bob Krause"])
+        m.contactsAccountFilter = work.id
+        XCTAssertEqual(m.recentlyInTouch.map(\.contact.displayName), ["Heiko Meier", "Lena Weber", "Jürgen Schott", "Mara Ilić", "Elif Kaya"])
+    }
+
     func testHavenDraftReplacesMyTextButKeepsSignatureAndQuote() {
         var d = ComposeDraft()
         d.body = "Hallo,\n\n-- \nAnna Weber · Slyy"

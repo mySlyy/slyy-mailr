@@ -513,3 +513,12 @@
 "· %lld scheduled" = "· %lld geplant";
 "A reply waits to be sent (Send later)" = "Eine Antwort wartet auf den Versand (Später senden)";
 "Waits to be sent; Stop send keeps it in Drafts" = "Wartet auf den Versand; „Senden stoppen“ legt sie in Entwürfe";
+"Recently in touch" = "Zuletzt in Kontakt";
+"Recently added" = "Zuletzt hinzugefügt";
+"Contacts in your latest mail, newest first. A click shows the contact." = "Kontakte aus Ihren neuesten E-Mails, die neuesten zuerst. Ein Klick zeigt den Kontakt.";
+"The first five of the list (newest first). New people come from a mail: click the sender ▸ Add to address book. Cards are edited on the server." = "Die ersten fünf der Liste (die neuesten zuerst). Neue Personen kommen aus einer E-Mail: auf den Absender klicken ▸ Zum Adressbuch hinzufügen. Karten werden auf dem Server bearbeitet.";
+"Show this contact" = "Diesen Kontakt anzeigen";
+"Write mail to %@" = "E-Mail an %@ schreiben";
+"Back to overview" = "Zurück zur Übersicht";
+"Close contact" = "Kontakt schließen";
+"Which account’s contacts to list" = "Welches Konto die Liste zeigt";
