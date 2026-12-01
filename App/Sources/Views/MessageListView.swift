@@ -116,6 +116,14 @@ struct MessageListView: View {
         .background {
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
+            // Y: the open mail (or the selection) is archived, like # (not while typing; a text field gets its "y").
+            hiddenShortcut("Archive", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("y", modifiers: [])) {
+                if AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView {
+                    tv.insertText("y", replacementRange: tv.selectedRange())
+                    return
+                }
+                Task { await model.archive(model.actionTargets(for: model.openSummary)) }
+            }
             // ⇧⌘J: the open mail (or the selection) is junk, like #.
             hiddenShortcut("Move to Junk", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("j", modifiers: [.command, .shift])) {
                 Task { await model.junk(model.actionTargets(for: model.openSummary)) }

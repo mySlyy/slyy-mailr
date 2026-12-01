@@ -876,6 +876,7 @@ struct MessageListActions: View {
         }
         Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { toggle("\\Flagged") }
         Button("Archive") { Task { await model.archive(list); gone() } }
+            .help("Archive (Y)")
         Button {
             Task {
                 if let trash { await trash() } else { await model.delete(list, undo: undoManager) }
