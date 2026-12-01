@@ -419,7 +419,8 @@ struct ConversationAccordion: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            // Lazy: only the sections on screen are built (an unfolded one holds a web view).
+            LazyVStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(MessageBody.displaySubject(model.openConversation.last?.subject ?? ""))
                         .font(Slyy.font(phone ? 21 : 22, .semibold))
@@ -527,7 +528,8 @@ struct MessageHeaderRow: View {
 
     func toggleHeaders() {
         withAnimation(.easeOut(duration: 0.15)) { showHeaders.toggle() }
-        if showHeaders && !open { Task { await model.unfold(summary) } }
+        // Folded: showing the details unfolds the message too (onFold, so a thread window's row stays out of the reader).
+        if showHeaders && !open, let onFold { onFold() }
     }
 
     var body: some View {
