@@ -178,7 +178,7 @@
    "y": 0,
    "w": 1280,
    "h": 800,
-   "title": "1b · Agenda overlay (⇧⌘A): what needs you now, today and in the next 7 days from Mail, Calendar, Contacts and Tasks; overdue and within-the-hour highlighted; Meet now moves to File ▸ Meet Now ⇧⌘J",
+   "title": "1b · Agenda overlay (⇧⌘A): what needs you now, today and in the next 7 days from Mail, Calendar, Contacts and Tasks; overdue and within-the-hour highlighted; Meet now moves to File ▸ Meet Now ⌥⌘J",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"

@@ -53,7 +53,7 @@ struct SlyyMailApp: App {
                 Button("New Event") { model.newEvent(at: nil) }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Meet Now") { model.meetNow() }
-                    .keyboardShortcut("j", modifiers: [.command, .shift])
+                    .keyboardShortcut("j", modifiers: [.command, .option]) // ⇧⌘J is Move to Junk
             }
             CommandGroup(after: .toolbar) {
                 Button("Fetch Mail") { Task { await model.refresh() } }

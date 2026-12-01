@@ -116,6 +116,10 @@ struct MessageListView: View {
         .background {
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
+            // ⇧⌘J: the open mail (or the selection) is junk, like #.
+            hiddenShortcut("Move to Junk", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("j", modifiers: [.command, .shift])) {
+                Task { await model.junk(model.actionTargets(for: model.openSummary)) }
+            }
             // # (the only owner on the Mac, also with a message open): the open message, not its conversation, or the
             // selection when several are selected (⌘A), as ⌫ and the reader's Move to Trash. Not while typing.
             // "#" is its own key on German keyboards and ⇧3 on US ones, so both are listened to.
@@ -267,6 +271,8 @@ struct MessageActions: View {
         if list.contains(where: model.isInJunk) {
             Button("Not Junk") { Task { await model.notJunk(list) } }
             Divider()
+        } else if model.junkFolder != nil {
+            Button("Move to Junk") { Task { await model.junk(list) } }
         }
         Button(list.allSatisfy(\.isSeen) ? LocalizedStringKey("Mark as Unread") : "Mark as Read") { Task { await model.toggleFlag("\\Seen", for: list) } }
         Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }

@@ -314,6 +314,17 @@ final class AppModel {
         await move(junk, to: inbox)
     }
 
+    /// Junk (⇧⌘J): into the Junk folder, the sender no longer trusted, and the server told ($Junk instead of $NotJunk;
+    /// moving into Junk also trains mailcow's spam filter).
+    func junk(_ list: [MessageSummary]) async {
+        guard let mail, let junk = junkFolder else { return }
+        let mails = list.filter { !isInJunk($0) }
+        guard !mails.isEmpty else { return }
+        notJunkSenders.subtract(mails.flatMap { Self.senderKeys($0) })
+        try? await mail.setFlags(add: ["$Junk"], remove: ["$NotJunk"], for: mails)
+        await move(mails, to: junk)
+    }
+
     /// A message's sender addresses as `notJunkSenders` keeps them (lower-cased).
     private static func senderKeys(_ m: MessageSummary) -> [String] { m.from.map { $0.address.lowercased() } }
 

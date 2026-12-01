@@ -173,7 +173,7 @@ const ITEMS = [
   [30, "org", "Swipe actions: archive, delete, flag, read / unread", "", N, B, 1],
   [31, "org", "Select several messages and act on all of them", "Mac: Cmd-click and Shift-click. iPhone: Select, then the action bar.", D, B, 1],
   [32, "org", "Undo archive, delete and move", "Move to Trash is undoable: ⌘Z on the Mac (every window since 0.12.7), shake or ⌘Z on iPhone and iPad. Archive and Move to are not.", P, P, 2],
-  [33, "org", "Mark as junk / not junk", "Not Junk is done (0.8.3): in Junk it moves the mail to the Inbox and trusts the sender, whose later junk is rescued. Marking mail as junk is missing.", P, P, 2],
+  [33, "org", "Mark as junk / not junk", "Not Junk (0.8.3): back to the Inbox, the sender trusted. Move to Junk (⇧⌘J, menu, 0.12.10): into Junk, $Junk set, the sender no longer trusted.", D, B, 2],
   [34, "org", "Unsubscribe button for mailing lists", "From the List-Unsubscribe header.", T, T, 3],
   [35, "org", "Server filters and out-of-office reply (Sieve)", "", T, T, 3],
   [131, "org", "Delete one message of a conversation; the rest stays open", "Delete in the reader, the Delete key and Move to Trash in the … menu act on the current message.", D, B, null, "0.8.0"],
@@ -182,7 +182,7 @@ const ITEMS = [
   [152, "org", "Folder and unread numbers match the list", "Deleted-flagged and duplicate copies hidden; Drafts counts rows (0.9.1). “n unread”, the sidebar and the app badge count exactly what “Unread only” lists, relearnt when the server count changes (0.11.8, was #169); mail moved in counts at once (0.12.8).", D, B, null, "0.9.1"],
   [155, "org", "⌘A selects all mail in the list, # deletes the selection; Reply all on ⇧⌘R", "As in Apple Mail; ⌘Z brings deleted mail back. iPad: ⇧⌘R and # with a keyboard, no ⌘A.", D, P, null, "0.9.1"],
   [193, "org", "A folder renamed or deleted in another mail app: the folder list updates and the Inbox opens", "Instead of a server error.", D, B, null, "0.8.1"],
-  [195, "org", "Agenda: one overlay with what needs you now (⇧⌘A)", "Short sentences over the whole window, grouped Now / Today / Next 7 days: Reply to, Get back to, Meet, Answer invitation from, Call, Finish, Follow up with, Check mail to. Reads Mail (unread awaiting reply, flagged, snoozed coming back, Send Later), Calendar (events, open invitations), Contacts (open threads) and Tasks (due, overdue). Overdue and within-the-hour highlighted; a click opens the mail, event or task, Call offers the video call. Replaces Meet now in the sidebar (still File ▸ Meet Now ⇧⌘J). Haven words the lines later. Wireframe: Agenda.", T, T, 3],
+  [195, "org", "Agenda: one overlay with what needs you now (⇧⌘A)", "Short sentences over the whole window, grouped Now / Today / Next 7 days: Reply to, Get back to, Meet, Answer invitation from, Call, Finish, Follow up with, Check mail to. Reads Mail (unread awaiting reply, flagged, snoozed coming back, Send Later), Calendar (events, open invitations), Contacts (open threads) and Tasks (due, overdue). Overdue and within-the-hour highlighted; a click opens the mail, event or task, Call offers the video call. Replaces Meet now in the sidebar (still File ▸ Meet Now ⌥⌘J). Haven words the lines later. Wireframe: Agenda.", T, T, 3],
 
   [36, "write", "New mail, reply, reply all, forward with correct threading", "", D, B],
   [37, "write", "Recipient chips with address suggestions", "", D, B],
