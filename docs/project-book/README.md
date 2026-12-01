@@ -44,3 +44,14 @@ The book shows them under Code analytics → CRIE, with a per-check table comput
 
 So far: check 1 (29 Nov 2026) 44 findings, fixed in 0.11.0; check 2 (29 Nov) 36 findings, fixed in 0.11.10–0.12.6;
 check 3 (30 Nov, redundancy scan) 9 findings, fixed the same day (net −362 lines, 0.12.8).
+
+## Performance checklist (memory & CPU)
+
+Part of every #CRIE check since check 4 (2 Dec 2026, when Mailr slowed a Mac down). Look for:
+
+- **Web views:** one WKWebView per message means one WebContent process (30–100 MB each). Lists of web views must be lazy, share one data store, and unfold only a few messages automatically. Never rebuild or compare a whole HTML document per SwiftUI update.
+- **Push (IDLE):** an event must not trigger a full resync; coalesce, and treat flag-only changes (including echoes of our own STOREs) lightly. Exactly one watcher per shown account; a reconnect loop needs a real backoff that resets only after IDLE works.
+- **Lifetimes:** anything that holds a delegate or closure (URLSession, WKUserContentController, NSEvent monitors, stored Tasks) is invalidated or weak; services replaced on account switch or settings save are closed.
+- **Growth:** every cache, store and dictionary has a cap or is cleared when its view goes away (message bodies, rendered HTML, contacts, Haven events, read buffers).
+- **Redraws and timers:** no per-second timelines unless a countdown is shown; no heavy computed properties evaluated several times per redraw.
+- **Measure on the Mac when in doubt:** Activity Monitor (Slyy Mailr and its Web Content processes), `footprint -p PID`, `lsof -nP -iTCP -a -p PID | grep :993` (about 2 connections per account), `sample PID 5`, `heap PID | grep -E "MailWatcher|CalDAVClient|WKWebView"`.

@@ -1,6 +1,6 @@
 {
   "checked": "2026-11-30",
-  "lead": "Three checks so far; every finding is fixed. Check 1 (29 Nov, morning): 44 findings, 12 high, all fixed in 0.11.0. Check 2 (29 Nov, evening), over the code added since (send delay, read timer, unread counting, contacts, preview, drafts, launch): 36 findings, 8 high; CR45 fixed in 0.11.10, the highs in 0.12.4, the mediums in 0.12.5, the lows in 0.12.6. Check 3 (30 Nov), a redundancy scan: 9 groups of duplicated or dead code (CR81–CR89), removed the same day with no behaviour change (net −362 production lines, released in 0.12.8); 13 more candidates were skipped as no saving or a behaviour change. Spot-checked against the code.",
+  "lead": "Three checks so far; every finding is fixed. Check 1 (29 Nov, morning): 44 findings, 12 high, all fixed in 0.11.0. Check 2 (29 Nov, evening), over the code added since (send delay, read timer, unread counting, contacts, preview, drafts, launch): 36 findings, 8 high; CR45 fixed in 0.11.10, the highs in 0.12.4, the mediums in 0.12.5, the lows in 0.12.6. Check 3 (30 Nov), a redundancy scan: 9 groups of duplicated or dead code (CR81–CR89), removed the same day with no behaviour change (net −362 production lines, released in 0.12.8); 13 more candidates were skipped as no saving or a behaviour change. Spot-checked against the code. Check 4 (2 Dec, memory/CPU after the Mac slowed down): 11 findings (2 high) on web views, IDLE resyncs, orphan watchers, backoff, URLSession cycles, unbounded stores, timers; see the Performance checklist in the README.",
   "items": [
     {
       "kind": "C",
@@ -1158,6 +1158,149 @@
       "id": "CR89",
       "status": "fixed 30 Nov (clean-up: net −362 lines; 13 items skipped as no saving or behaviour change)",
       "check": "3 · 30 Nov"
+    },
+    {
+      "kind": "E",
+      "area": "App · web views",
+      "summary": "One WKWebView (own WebContent process, own data store) per expanded message; conversations auto-unfolded every unread message, conversation windows expanded all, lists not lazy",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Shared data store, LazyVStack, auto-unfold newest 3, older messages folded in windows",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "high",
+      "id": "CR90",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "App · sync",
+      "summary": "Every IDLE event (incl. flag changes and echoes of the app's own STOREs) ran a full resync: folder LIST/STATUS, 50 headers, UNSEEN search up to 300, thread regroup, contacts update; no debounce",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Coalesce mailChanged; lighter path for flag-only changes",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "high",
+      "id": "CR91",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "C",
+      "area": "App · push",
+      "summary": "Overlapping activate() could leave an orphan MailWatcher (extra IDLE connection + reconnect loop forever)",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Generation token; stop the old watcher right before assigning",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "medium",
+      "id": "CR92",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "Library · push",
+      "summary": "Watcher reconnect backoff reset right after login: a failing SELECT/IDLE reconnected every ~2 s forever",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Reset only after IDLE accepted; cap",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "medium",
+      "id": "CR93",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "R",
+      "area": "Library · CalDAV",
+      "summary": "CalDAVClient's URLSession(delegate: self) retained its client, never invalidated; new clients per activation/settings save",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "close() → finishTasksAndInvalidate when services are replaced",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "medium",
+      "id": "CR94",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "App · contacts store",
+      "summary": "ContactsStore grew forever, linear lookups with string allocations on every list load, whole JSON rewritten each time; suggestions scanned all per keystroke, ~3× per redraw",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Index map, cap 5000, debounced write, suggestions once per text change",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "medium",
+      "id": "CR95",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "App · reader",
+      "summary": "MailHTMLView rebuilt and compared the whole (multi-MB) HTML document on every SwiftUI update and kept a second copy",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Compare a cheap key",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "medium",
+      "id": "CR96",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "App · caches",
+      "summary": "Message bodies and rendered HTML (incl. attachment data) kept in memory until another conversation opened",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Clear on leaving; cap the render cache",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "medium",
+      "id": "CR97",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "Library · transport",
+      "summary": "IMAP read buffer never shrank (kept the capacity of the largest message)",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Drop capacity above 1 MB",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "low",
+      "id": "CR98",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "E",
+      "area": "App · timers",
+      "summary": "1 Hz TimelineViews ticked while any send waited, also Send Later days ahead",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Tick per second only during a countdown",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "low",
+      "id": "CR99",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
+    },
+    {
+      "kind": "R",
+      "area": "Library · Haven",
+      "summary": "HavenClient kept events for finished runs forever",
+      "detail": "Memory/CPU audit 2 Dec 2026 (owner: the Mac slowed down).",
+      "fix": "Drop after the run closes",
+      "saving_lines": 0,
+      "risk": "low",
+      "priority": "low",
+      "id": "CR100",
+      "status": "fixing for 0.12.15",
+      "check": "4 · 2 Dec (memory/CPU)"
     }
   ]
 }
