@@ -20,7 +20,7 @@ enum TaskFormat {
     }
 }
 
-/// Picks when to follow up on a mail: the title, quick choices, a day (all-day) or a day and time, an optional note.
+/// Picks when to follow up on a mail: the title, the date picker (WhenPicker, with All day), an optional note.
 /// The task goes into the account's calendar (SOGo: as a task of the personal calendar).
 struct FollowUpPicker: View {
     @Environment(AppModel.self) private var model
@@ -44,17 +44,10 @@ struct FollowUpPicker: View {
     var best: DateMention? { request.suggestion ?? found }
 
     var body: some View {
-        ReminderSheet(title: "Follow up", subtitle: "A task in your calendar on that day, linked to this mail.", width: 360,
+        ReminderSheet(title: "Follow up", hint: "A task in your calendar, linked to this mail.",
                       primary: "Add follow-up", disabled: saving, onCancel: onDone, onPrimary: { Task { await save() } }) {
             TextField("Title", text: $title)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { choices }
-                VStack(alignment: .leading, spacing: 6) { choices }
-            }
-            Toggle("All day", isOn: $allDay)
-                .toggleStyle(SlyyCheckboxStyle())
-                .font(Slyy.font(13))
-            ReminderDatePicker(when: $when, touched: $touched, allDay: allDay, iOSLabel: "Due")
+            WhenPicker(when: $when, touched: $touched, allDay: $allDay, verb: "Due", suggestion: best)
             TextField("Note (optional)", text: $note, axis: .vertical)
                 .lineLimit(2...5)
         }
@@ -71,32 +64,6 @@ struct FollowUpPicker: View {
         let ok = await model.addFollowUp(for: request.summary, parsed: request.parsed, title: title, due: when, allDay: allDay, note: note)
         saving = false
         if ok { onDone() }
-    }
-
-    @ViewBuilder
-    var choices: some View {
-        if let b = best {
-            choice(String(localized: "Suggested"), allDay ? b.date : SnoozeFormat.defaultTime(b))
-                .help(SnoozeFormat.label(b))
-        }
-        choice(allDay ? String(localized: "Tomorrow") : String(localized: "Tomorrow 9:00"), SnoozeFormat.tomorrowMorning())
-        choice(allDay ? String(localized: "Next Monday") : String(localized: "Next Monday 9:00"), SnoozeFormat.nextMondayMorning())
-    }
-
-    func choice(_ title: String, _ date: Date) -> some View {
-        let selected = allDay ? Calendar.current.isDate(when, inSameDayAs: date) : abs(when.timeIntervalSince(date)) < 30
-        return Button(title) {
-            // A day keeps the time already chosen (it only matters when "All day" is turned off again).
-            when = allDay ? Self.day(of: date, keepingTimeOf: when) : date
-            touched = true
-        }
-        .buttonStyle(SlyyOutlineButtonStyle(height: 28, selected: selected))
-    }
-
-    static func day(of day: Date, keepingTimeOf time: Date) -> Date {
-        let cal = Calendar.current
-        let t = cal.dateComponents([.hour, .minute], from: time)
-        return cal.date(bySettingHour: t.hour ?? 9, minute: t.minute ?? 0, second: 0, of: day) ?? day
     }
 }
 

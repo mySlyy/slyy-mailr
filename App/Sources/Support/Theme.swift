@@ -122,6 +122,8 @@ struct SlyyOutlineButtonStyle: ButtonStyle {
     var selected = false
     /// Red text and border: Delete, Discard.
     var danger = false
+    /// Side padding (9–10 for the narrow time chips of the date picker).
+    var padding: CGFloat = 12
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -129,7 +131,7 @@ struct SlyyOutlineButtonStyle: ButtonStyle {
             .fixedSize(horizontal: true, vertical: false)
             .font(Slyy.font(14, selected ? .semibold : .regular))
             .foregroundStyle(selected ? Color.white : (danger ? Slyy.danger : Slyy.ink))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, padding)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(selected ? Slyy.ink : (configuration.isPressed ? Slyy.panel : Color.white))
             .overlay(Rectangle().stroke(selected ? Slyy.ink : danger ? Slyy.danger : (strong ? Slyy.lineStrong : Slyy.line), lineWidth: 1))

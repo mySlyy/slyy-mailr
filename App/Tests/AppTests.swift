@@ -914,6 +914,48 @@ final class AppLogicTests: XCTestCase {
         XCTAssertFalse(d.html.contains("BIG SIGNATURE"), "edited: the edited text is sent")
     }
 
+    /// The date picker's quick choices (Calendar.current, as the picker): later today only before 16:00, the next working
+    /// day's morning and afternoon, then Monday morning, or on Friday and Saturday tomorrow morning, dimmer.
+    func testDatePickerQuickChoices() {
+        let cal = Calendar.current
+        func at(_ d: Int, _ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: d, hour: h, minute: m))! }
+        func check(_ now: Date, _ expected: [(String, Date, Bool)], file: StaticString = #filePath, line: UInt = #line) {
+            let got = SnoozeFormat.quickChoices(now: now)
+            XCTAssertEqual(got.map(\.title), expected.map { $0.0 }, file: file, line: line)
+            XCTAssertEqual(got.map(\.date), expected.map { $0.1 }, file: file, line: line)
+            XCTAssertEqual(got.map(\.weekend), expected.map { $0.2 }, file: file, line: line)
+        }
+        // Tuesday 1 Dec 2026
+        check(at(1, 8, 30), [("Later today", at(1, 17), false), ("Tomorrow morning", at(2, 9), false),
+                             ("Tomorrow afternoon", at(2, 14), false), ("Monday morning", at(7, 9), false)])
+        check(at(1, 16, 30), [("Tomorrow morning", at(2, 9), false), ("Tomorrow afternoon", at(2, 14), false),
+                              ("Monday morning", at(7, 9), false)])
+        // Friday 4 Dec: Monday next, Saturday dimmer
+        check(at(4, 11, 20), [("Later today", at(4, 17), false), ("Monday morning", at(7, 9), false),
+                              ("Monday afternoon", at(7, 14), false), ("Tomorrow morning", at(5, 9), true)])
+        // Saturday 5 Dec
+        check(at(5, 17), [("Monday morning", at(7, 9), false), ("Monday afternoon", at(7, 14), false),
+                          ("Tomorrow morning", at(6, 9), true)])
+        XCTAssertEqual(SnoozeFormat.nextWorkingMorning(now: at(4, 11, 20)), at(7, 9))
+        XCTAssertEqual(SnoozeFormat.defaultTime(nil, now: at(4, 11, 20)), at(7, 9), "no suggestion: the next working morning")
+        XCTAssertEqual(SnoozeFormat.day(of: at(10, 0), keepingTimeOf: at(1, 14, 45)), at(10, 14, 45))
+        XCTAssertEqual(SnoozeFormat.typedDay("Friday", now: at(1, 14, 57)), at(4, 0))
+        XCTAssertNil(SnoozeFormat.typedDay("Fri 10:00", now: at(1, 14, 57)))
+    }
+
+    func testDatePickerRelativeTime() {
+        let cal = Calendar.current
+        func at(_ d: Int, _ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: d, hour: h, minute: m))! }
+        let now = at(1, 14, 57) // Tuesday
+        XCTAssertEqual(SnoozeFormat.relative(at(1, 15, 32), now: now), "in 35 min")
+        XCTAssertEqual(SnoozeFormat.relative(at(2, 9), now: now), "in 18 h")
+        XCTAssertEqual(SnoozeFormat.relative(at(2, 17), now: now), "tomorrow")
+        XCTAssertEqual(SnoozeFormat.relative(at(7, 9), now: now), "in 6 days")
+        XCTAssertEqual(SnoozeFormat.relative(at(1, 0), now: now, allDay: true), "today")
+        XCTAssertEqual(SnoozeFormat.relative(at(2, 0), now: now, allDay: true), "tomorrow")
+        XCTAssertEqual(SnoozeFormat.relative(at(4, 0), now: now, allDay: true), "in 3 days")
+    }
+
     /// Send Later: the mail waits (also with no send delay), is journalled with its time even with autosave off,
     /// and comes back into the queue at launch instead of reopening in the writer.
     func testSendLaterWaitsAndSurvivesARestart() async {

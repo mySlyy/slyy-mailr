@@ -172,4 +172,21 @@ final class DateMentionsTests: XCTestCase {
         XCTAssertEqual(find(filler + "Back on December 7th."), [])
         XCTAssertEqual(find("Back on December 7th. " + filler).first?.date, day(2026, 12, 7))
     }
+
+    /// The picker's typed day: the app runs find(in: "on " + text) and takes the first date (days only).
+    func testTypedDayForPicker() {
+        let now = day(2026, 12, 4, 11, 20) // Friday
+        func typed(_ text: String) -> Date? { find("on " + text, sentAt: now).first?.date }
+        XCTAssertEqual(typed("Friday"), day(2026, 12, 11)) // the next one, not today
+        XCTAssertEqual(typed("Freitag"), day(2026, 12, 11))
+        XCTAssertEqual(typed("Monday"), day(2026, 12, 7))
+        XCTAssertEqual(typed("7.12."), day(2026, 12, 7))
+        XCTAssertEqual(typed("7 Dec"), day(2026, 12, 7))
+        XCTAssertEqual(typed("morgen"), day(2026, 12, 5))
+        XCTAssertEqual(typed("tomorrow"), day(2026, 12, 5))
+        XCTAssertEqual(typed("Morgen"), nil) // capitalised only counts at a sentence start: the app also tries lowercased
+        XCTAssertEqual(typed("Morgen".lowercased()), day(2026, 12, 5))
+        XCTAssertEqual(typed("Fri 10:00"), nil) // days only
+        XCTAssertEqual(typed("soon"), nil)
+    }
 }

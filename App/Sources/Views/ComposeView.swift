@@ -899,14 +899,15 @@ extension View {
     }
 }
 
-/// Left-to-right flow that wraps; the last item (the typing field) takes the rest of its line.
+/// Left-to-right flow that wraps; the last item (the typing field) takes the rest of its line unless `lastFills` is off.
 struct AddressFlow: Layout {
     var spacing: CGFloat = 6
+    var lastFills = true
 
     /// The line breaking itself is ChipFlow.lines (unit-tested in the library); here only sizes and heights.
     private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(range: Range<Int>, height: CGFloat)] {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
-        return ChipFlow.lines(widths: sizes.map { Double($0.width) }, available: Double(width), spacing: Double(spacing))
+        return ChipFlow.lines(widths: sizes.map { Double($0.width) }, available: Double(width), spacing: Double(spacing), lastMinWidth: lastFills ? 140 : 0)
             .map { r in (r, r.map { sizes[$0].height }.max() ?? 0) }
     }
 
@@ -922,7 +923,7 @@ struct AddressFlow: Layout {
             var x = bounds.minX
             for i in row.range {
                 let s = subviews[i].sizeThatFits(.unspecified)
-                let isLast = i == subviews.count - 1
+                let isLast = lastFills && i == subviews.count - 1
                 let w = isLast ? max(140, bounds.maxX - x) : min(s.width, bounds.width)
                 subviews[i].place(at: CGPoint(x: x, y: y + (row.height - s.height) / 2), proposal: ProposedViewSize(width: w, height: s.height))
                 x += w + spacing
