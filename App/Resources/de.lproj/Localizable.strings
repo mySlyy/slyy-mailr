@@ -664,3 +664,8 @@
 "The file could not be removed (%@). Delete it yourself." = "Die Datei konnte nicht entfernt werden (%@). Löschen Sie sie selbst.";
 "Password needed" = "Passwort benötigt";
 "There is no password for %@ on this device yet. Enter it to show this account." = "Für %@ ist auf diesem Gerät noch kein Passwort gespeichert. Geben Sie es ein, um dieses Konto zu zeigen.";
+"Pasted image" = "Eingefügtes Bild";
+"Attached: %@" = "Angehängt: %@";
+"The image could not be read." = "Das Bild konnte nicht gelesen werden.";
+"No image on the clipboard." = "Kein Bild in der Zwischenablage.";
+"Paste Image" = "Bild einsetzen";

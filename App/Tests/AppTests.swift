@@ -1492,6 +1492,67 @@ final class AppLogicTests: XCTestCase {
     }
 }
 
+/// ⌘V and drops of images in the writer (bug: a screenshot on the clipboard could not be pasted into a mail).
+final class ClipboardAttachmentTests: XCTestCase {
+    func testWhatPasteDoesWithTheClipboard() {
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.png"]), .image, "screenshot to the clipboard (⌃⇧⌘4)")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.tiff", "com.adobe.pdf"]), .image, "copied in Preview")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.png", "public.html"]), .image, "Copy Image in Chrome")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.tiff", "public.url", "public.utf8-plain-text"]), .image,
+                       "Copy Image in Safari: the image, not its address")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.file-url", "public.utf8-plain-text", "public.tiff"]), .files,
+                       "a file copied in the Finder: the file, not its name or icon")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.utf8-plain-text"]), .text)
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.utf8-plain-text", "public.url"]), .text, "a copied link")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["public.rtf", "public.utf8-plain-text", "public.png"]), .text,
+                       "text from Word or Pages comes with a picture of itself: it stays text")
+        XCTAssertEqual(ClipboardAttachment.kind(of: ["com.adobe.pdf"]), .text, "nothing to attach: the text view decides")
+        XCTAssertEqual(ClipboardAttachment.kind(of: []), .text)
+    }
+
+    func testImageTypeAndConversion() {
+        XCTAssertEqual(ClipboardAttachment.pick(["public.tiff", "public.png"])?.type, "public.png")
+        XCTAssertEqual(ClipboardAttachment.pick(["public.tiff", "public.png"])?.convert, false)
+        XCTAssertEqual(ClipboardAttachment.pick(["public.jpeg"])?.convert, false, "a photo stays JPEG")
+        XCTAssertEqual(ClipboardAttachment.pick(["com.compuserve.gif"])?.convert, false)
+        XCTAssertEqual(ClipboardAttachment.pick(["public.tiff"])?.type, "public.tiff")
+        XCTAssertEqual(ClipboardAttachment.pick(["public.tiff"])?.convert, true, "TIFF becomes PNG")
+        XCTAssertEqual(ClipboardAttachment.pick(["public.heic"])?.convert, true)
+        XCTAssertNil(ClipboardAttachment.pick(["public.html", "public.utf8-plain-text"]))
+        XCTAssertEqual(ClipboardAttachment.fileExtension(.jpeg), "jpg")
+        XCTAssertEqual(ClipboardAttachment.fileExtension(.png), "png")
+    }
+
+    func testTIFFBecomesPNG() throws {
+        #if os(macOS)
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                                 hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        let source = try XCTUnwrap(rep.tiffRepresentation)
+        #else
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { _ in }
+        let source = try XCTUnwrap(image.jpegData(compressionQuality: 0.9))
+        #endif
+        let png = try XCTUnwrap(ClipboardAttachment.image(source, type: "public.tiff", convert: true))
+        XCTAssertEqual(png.type, .png)
+        XCTAssertEqual(Array(png.data.prefix(4)), [0x89, 0x50, 0x4E, 0x47], "PNG signature")
+        XCTAssertEqual(ClipboardAttachment.image(source, type: "public.png", convert: false)?.data, source, "kept as it is")
+        XCTAssertNil(ClipboardAttachment.image(Data("no image".utf8), type: "public.tiff", convert: true))
+    }
+
+    func testPastedImagesGetTheirOwnNames() {
+        func name(_ existing: [String], suggested: String? = nil, ext: String = "png") -> String {
+            ClipboardAttachment.filename(base: "Pasted image", suggested: suggested, ext: ext, existing: existing)
+        }
+        XCTAssertEqual(name([]), "Pasted image 1.png")
+        XCTAssertEqual(name(["Pasted image 1.png", "Offer.pdf"]), "Pasted image 2.png")
+        XCTAssertEqual(name(["Pasted image 2.png"]), "Pasted image 1.png", "the first free number, never a name twice")
+        XCTAssertEqual(name(["Pasted image 1.png"], ext: "jpg"), "Pasted image 1.jpg")
+        XCTAssertEqual(name([], suggested: "kitten.jpeg", ext: "jpg"), "kitten.jpg", "a dragged image keeps its name")
+        XCTAssertEqual(name([], suggested: "Screenshot.tiff"), "Screenshot.png", "with the extension of the data sent")
+        XCTAssertEqual(name([], suggested: " "), "Pasted image 1.png")
+    }
+}
+
 #if os(macOS)
 @MainActor
 final class CleanupTests: XCTestCase {

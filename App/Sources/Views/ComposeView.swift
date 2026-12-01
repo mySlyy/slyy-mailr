@@ -43,6 +43,8 @@ struct ComposeView: View {
     @State private var openedKey: String?
     /// `!untouched`, kept up to date when the content changes (not worked out again on every redraw).
     @State private var dirty = false
+    /// "Attached: Pasted image 1.png" for a few seconds in the attachment strip, after ⌘V, a drop or the attach button.
+    @State private var attachNotice: String?
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
@@ -78,7 +80,7 @@ struct ComposeView: View {
             .padding(.vertical, 10)
             .bottomHairline()
 
-            if !draft.attachments.isEmpty { attachmentStrip }
+            if !draft.attachments.isEmpty || attachNotice != nil { attachmentStrip }
 
             // No scrolling page around the text: each text area scrolls itself, so the wheel works wherever the
             // pointer is (a text area inside a scroll view kept the wheel). My text takes the free space.
@@ -150,8 +152,8 @@ struct ComposeView: View {
         // Sheet: opens at the ideal size. Own window: resizable from the minimum up, no maximum.
         .frame(minWidth: 680, idealWidth: 860, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity, alignment: .top) // too tall: cut at the bottom, never the header
         .navigationTitle(title)
-        // Esc also while the cursor is in the text (the text view would keep Esc for word completion).
-        .background(EscapeKeyCatcher { cancelTapped() })
+        // Esc also while the cursor is in the text (the text view would keep Esc for word completion); ⌘V of an image.
+        .background(WriterKeyCatcher(onEscape: { cancelTapped() }, onPaste: { pasteAttachments() }))
         .onDisappear {
             // Window closed with its close button: the text is kept in Drafts instead of being lost.
             guard !closed, !untouched else { return }
@@ -175,13 +177,26 @@ struct ComposeView: View {
             guard case .success(let urls) = result else { return }
             for url in urls { addAttachment(url) }
         }
-        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+        // Files, and images dragged from a browser, Preview or Slack (image data, no file).
+        .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
             for p in providers {
-                _ = p.loadObject(ofClass: URL.self) { url, _ in
-                    if let url { Task { @MainActor in addAttachment(url) } }
+                if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                    _ = p.loadObject(ofClass: URL.self) { url, _ in
+                        if let url { Task { @MainActor in addAttachment(url) } }
+                    }
+                } else if let pick = ClipboardAttachment.pick(p.registeredTypeIdentifiers) {
+                    let name = p.suggestedName
+                    _ = p.loadDataRepresentation(forTypeIdentifier: pick.type) { data, _ in
+                        if let data { Task { @MainActor in addImage(data, type: pick.type, convert: pick.convert, suggested: name) } }
+                    }
                 }
             }
             return true
+        }
+        .task(id: attachNotice) {
+            guard attachNotice != nil else { return }
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled { attachNotice = nil }
         }
         #if os(iOS)
         .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
@@ -233,6 +248,17 @@ struct ComposeView: View {
         draft.attachments.append(OutgoingAttachment(filename: "Photo \(n).jpg", mimeType: "image/jpeg", data: jpeg))
     }
 
+    /// "Paste Image" in the attach menu: an image on the clipboard (a screenshot, an image copied in Safari or Slack)
+    /// is attached; the plain text view would paste nothing. ⌘V on an iPad keyboard stays the text view's own.
+    @discardableResult
+    func pasteAttachments() -> Bool {
+        let pb = UIPasteboard.general
+        guard ClipboardAttachment.kind(of: pb.types) == .image, let pick = ClipboardAttachment.pick(pb.types),
+              let data = pb.data(forPasteboardType: pick.type) else { return false }
+        addImage(data, type: pick.type, convert: pick.convert)
+        return true
+    }
+
     var compact: Bool { sizeClass == .compact }
     /// Shortcut hints (⇧⌘P) only with a keyboard: on iPhone and iPad only while one is attached.
     var hasKeyboard: Bool { GCKeyboard.coalesced != nil }
@@ -244,6 +270,28 @@ struct ComposeView: View {
     var title: String { draft.subject.isEmpty ? String(localized: "New Message") : draft.subject }
 
     #if os(macOS)
+    /// ⌘V in my text or the quote (see `WriterKeyCatcher`): images and Finder files on the clipboard are attached
+    /// (the plain text views would paste nothing, or only the file's name). False: the text view pastes as usual,
+    /// so text, and text with a picture of it (Word, Pages), still pastes as text.
+    func pasteAttachments() -> Bool {
+        guard !previewing else { return false }
+        let pb = NSPasteboard.general
+        let types = (pb.types ?? []).map(\.rawValue)
+        switch ClipboardAttachment.kind(of: types) {
+        case .text:
+            return false
+        case .files:
+            let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+            guard !urls.isEmpty else { return false }
+            for url in urls { addAttachment(url) }
+            return true
+        case .image:
+            guard let pick = ClipboardAttachment.pick(types), let data = pb.data(forType: NSPasteboard.PasteboardType(pick.type)) else { return false }
+            addImage(data, type: pick.type, convert: pick.convert)
+            return true
+        }
+    }
+
     /// My own text's editor while it has the cursor: not the quote below (a text box too), not a field editor.
     func bodyTextView() -> NSTextView? {
         guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor, tv.string == draft.body else { return nil }
@@ -320,6 +368,9 @@ struct ComposeView: View {
                 Button { takingPhoto = true } label: { Label("Take Photo", systemImage: "camera") }
             }
             Button { importing = true } label: { Label("Files", systemImage: "folder") }
+            Button {
+                if !pasteAttachments() { attachNotice = String(localized: "No image on the clipboard.") }
+            } label: { Label("Paste Image", systemImage: "doc.on.clipboard") }
         } label: {
             IconOutlineButton.outline(SlyyIcon.attach)
         }
@@ -604,7 +655,11 @@ struct ComposeView: View {
                     .padding(.vertical, 5)
                     .background(Slyy.panel)
                 }
-                Text("Drop files anywhere to attach").hint()
+                if let attachNotice {
+                    Text(attachNotice).font(Slyy.font(12)).foregroundStyle(Slyy.accent).lineLimit(1)
+                } else {
+                    Text("Drop files anywhere to attach").hint()
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -684,6 +739,24 @@ struct ComposeView: View {
         }
         let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         draft.attachments.append(OutgoingAttachment(filename: url.lastPathComponent, mimeType: type, data: data))
+        attachNotice = String(localized: "Attached: \(url.lastPathComponent)")
+    }
+
+    /// Image data from the clipboard or a drop, attached as "Pasted image 1.png" (or under the name it came with);
+    /// TIFF and other image types become PNG, off the main thread (see `ClipboardAttachment`).
+    func addImage(_ data: Data, type: String, convert: Bool, suggested: String? = nil) {
+        Task { @MainActor in
+            let image = await Task.detached(priority: .userInitiated) { ClipboardAttachment.image(data, type: type, convert: convert) }.value
+            guard let image else {
+                attachNotice = String(localized: "The image could not be read.")
+                return
+            }
+            let name = ClipboardAttachment.filename(base: String(localized: "Pasted image"), suggested: suggested,
+                                                    ext: ClipboardAttachment.fileExtension(image.type),
+                                                    existing: draft.attachments.map(\.filename))
+            draft.attachments.append(OutgoingAttachment(filename: name, mimeType: image.type.preferredMIMEType ?? "image/png", data: image.data))
+            attachNotice = String(localized: "Attached: \(name)")
+        }
     }
 
     /// Saves to the Drafts folder every 10 s while there are unsaved changes.
@@ -1104,9 +1177,12 @@ struct MeetingEditor: View {
 #if os(macOS)
 /// Esc anywhere in the editor's window calls `onEscape`, also while the cursor is in the text
 /// (an NSTextView keeps Esc for word completion, so the Cancel button's shortcut wouldn't fire).
-/// Popovers and sheets are other windows and keep their own Esc; so does text being composed in an input method.
-struct EscapeKeyCatcher: NSViewRepresentable {
+/// ⌘V in the mail text asks `onPaste` first: true means it attached what is on the clipboard (an image); false leaves
+/// the key to the text view, so text pastes as always (the Edit menu's Paste, ⇧⌘V and ⌘K are not touched).
+/// Popovers and sheets are other windows and keep their own keys; so does text being composed in an input method.
+struct WriterKeyCatcher: NSViewRepresentable {
     var onEscape: () -> Void
+    var onPaste: () -> Bool
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
@@ -1117,31 +1193,43 @@ struct EscapeKeyCatcher: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         context.coordinator.onEscape = onEscape
+        context.coordinator.onPaste = onPaste
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         coordinator.stop()
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onEscape: onEscape) }
+    func makeCoordinator() -> Coordinator { Coordinator(onEscape: onEscape, onPaste: onPaste) }
 
     final class Coordinator {
         weak var view: NSView?
         var onEscape: () -> Void
+        var onPaste: () -> Bool
         private var monitor: Any?
 
-        init(onEscape: @escaping () -> Void) { self.onEscape = onEscape }
+        init(onEscape: @escaping () -> Void, onPaste: @escaping () -> Bool) {
+            self.onEscape = onEscape
+            self.onPaste = onPaste
+        }
 
         func start() {
             guard monitor == nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, event.keyCode == 53,
-                      event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function]).isEmpty,
-                      let window = self.view?.window, event.window === window, window.attachedSheet == nil
-                else { return event }
-                if let text = window.firstResponder as? NSTextView, text.hasMarkedText() { return event }
-                self.onEscape()
-                return nil
+                guard let self, let window = self.view?.window, event.window === window, window.attachedSheet == nil else { return event }
+                let text = window.firstResponder as? NSTextView
+                if text?.hasMarkedText() == true { return event }
+                let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
+                if event.keyCode == 53, mods.isEmpty {
+                    self.onEscape()
+                    return nil
+                }
+                // ⌘V in my text or the quote, not in a field (To, Subject: there a copied file's name is wanted).
+                if mods == .command, event.charactersIgnoringModifiers == "v", let text, text.isEditable, !text.isFieldEditor,
+                   self.onPaste() {
+                    return nil
+                }
+                return event
             }
         }
 
