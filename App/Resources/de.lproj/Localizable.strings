@@ -670,3 +670,8 @@
 "The image could not be read." = "Das Bild konnte nicht gelesen werden.";
 "No image on the clipboard." = "Kein Bild in der Zwischenablage.";
 "Paste Image" = "Bild einsetzen";
+"Couldn't load this mail" = "Diese E-Mail konnte nicht geladen werden";
+"Try again" = "Erneut versuchen";
+"The server did not answer in time." = "Der Server hat nicht rechtzeitig geantwortet.";
+"Attached Mail" = "Angehängte E-Mail";
+"This attached mail is no longer open. Open it again from its message." = "Diese angehängte E-Mail ist nicht mehr geöffnet. Öffnen Sie sie erneut aus ihrer E-Mail.";

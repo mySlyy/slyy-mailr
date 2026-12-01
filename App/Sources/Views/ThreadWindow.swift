@@ -17,6 +17,8 @@ struct ThreadWindow: View {
     var single = false
     @State private var messages: [MessageSummary] = []
     @State private var bodies: [String: ParsedMessage] = [:]
+    /// Messages whose body could not be loaded: "Couldn't load this mail · Try again" instead of a spinner.
+    @State private var failed: Set<String> = []
     /// Messages shown open; the others are one folded line each (every open one is a web view).
     @State private var unfolded: Set<String> = []
     @State private var loading = true
@@ -94,7 +96,8 @@ struct ThreadWindow: View {
                     }
                     ForEach(messages) { m in
                         ThreadMessage(summary: m, parsed: bodies[m.id], onCompose: compose, single: single,
-                                      open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id) })
+                                      open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id) },
+                                      failed: failed.contains(m.id), onRetry: { Task { await retry(m) } })
                     }
                 }
                 .padding(Slyy.mailColumnPadding)
@@ -115,8 +118,14 @@ struct ThreadWindow: View {
             messages = r.messages
             bodies = r.bodies
             unfolded = r.unfolded
+            failed = r.failed
             loading = false
         }
+    }
+
+    func retry(_ m: MessageSummary) async {
+        failed.remove(m.id)
+        if let p = await model.windowBody(m) { bodies[m.id] = p } else { failed.insert(m.id) }
     }
 }
 
@@ -130,6 +139,9 @@ struct ThreadMessage: View {
     var single = false
     var open = true
     var onUnfold: () -> Void = {}
+    /// Its body could not be loaded.
+    var failed = false
+    var onRetry: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -138,6 +150,8 @@ struct ThreadMessage: View {
             if open {
                 if let p = parsed {
                     MessageBodyBlock(summary: summary, parsed: p, spacing: 10, onCompose: onCompose)
+                } else if failed {
+                    BodyLoadFailed(retry: onRetry)
                 } else {
                     ProgressView().controlSize(.small)
                 }

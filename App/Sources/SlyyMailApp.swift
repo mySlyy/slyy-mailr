@@ -127,6 +127,16 @@ struct SlyyMailApp: App {
         }
         .defaultSize(width: 860, height: 760)
 
+        // A mail attached to a mail (its chip): read in Mailr, not in Quick Look (which can't show it).
+        WindowGroup("Attached Mail", for: AttachedMailRef.self) { $ref in
+            if let ref {
+                AttachedMailView(attachment: model.attachedMail(ref), title: ref.filename)
+                    .environment(model)
+                    .frame(minWidth: 560, minHeight: 480)
+            }
+        }
+        .defaultSize(width: 860, height: 760)
+
         // A message being written: its own resizable window (iOS writes in a sheet).
         WindowGroup("New Message", id: "compose", for: UUID.self) { $id in
             ComposeWindow(id: id)

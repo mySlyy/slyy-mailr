@@ -239,6 +239,12 @@ public struct Attachment: Identifiable, Sendable, Hashable {
 
     /// The file to attach again (forward, send again, reopened draft).
     public var outgoing: OutgoingAttachment { OutgoingAttachment(filename: filename, mimeType: mimeType, data: data) }
+
+    /// An attached mail (message/rfc822, or a .eml file sent as something else): the reader opens it itself
+    /// (`ParsedMessage(data:)`) instead of handing it to Quick Look.
+    public var isMessage: Bool {
+        mimeType.lowercased() == "message/rfc822" || filename.lowercased().hasSuffix(".eml")
+    }
 }
 
 /// A message reduced to what the reader needs.
@@ -310,7 +316,7 @@ public struct ParsedMessage: Sendable {
             return
         }
         if part.contentType == "message/rfc822" {
-            attachments.append(Attachment(id: attachments.count, filename: part.filename ?? "message.eml", mimeType: part.contentType, data: part.body))
+            attachments.append(Attachment(id: attachments.count, filename: part.filename ?? messageFilename(part), mimeType: part.contentType, data: part.body))
             return
         }
         let isAttachment = part.disposition?.value == "attachment"
@@ -335,6 +341,14 @@ public struct ParsedMessage: Sendable {
             contentID: part.contentID,
             isInline: part.disposition?.value == "inline" || (part.contentID != nil && !isAttachment)
         ))
+    }
+
+    /// An attached mail without a file name (Outlook sends none): its subject + ".eml", else "message.eml".
+    static func messageFilename(_ part: MIMEPart) -> String {
+        let subject = EncodedWord.decode(part.children.first?.headers["Subject"] ?? "")
+            .components(separatedBy: CharacterSet(charactersIn: "/\\:").union(.controlCharacters)).joined(separator: "-")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return subject.isEmpty ? "message.eml" : String(subject.prefix(80)) + ".eml"
     }
 
     static func defaultName(_ type: String, index: Int) -> String {
