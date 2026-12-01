@@ -95,16 +95,18 @@ struct ComposeView: View {
                     .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
                     .focused($focus, equals: .body)
                     .scrollContentBackground(.hidden)
-                    // With a quote: only as tall as my text (it grows while I write), the quote gets the rest.
-                    .frame(minHeight: draft.quoted.isEmpty ? 120 : textHeight, maxHeight: draft.quoted.isEmpty ? .infinity : textHeight)
-                    .layoutPriority(draft.quoted.isEmpty ? 1 : 0)
+                    // With a quote: as tall as my text (it grows while I write), the quote gets the rest. Both give way
+                    // when the window is short (many recipients, a long quote): the header must never be pushed
+                    // up under the title bar; the texts scroll inside themselves instead.
+                    .frame(minHeight: draft.quoted.isEmpty ? 80 : 44, maxHeight: draft.quoted.isEmpty ? .infinity : textHeight)
+                    .layoutPriority(2)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
                         .font(Slyy.font(Slyy.mailTextSize))
                         .lineSpacing(4)
                         .foregroundStyle(Slyy.ink2)
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 120, maxHeight: .infinity)
+                        .frame(minHeight: 60, maxHeight: .infinity)
                         .layoutPriority(1)
                         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
                         .accessibilityLabel("Quoted message")
@@ -135,7 +137,7 @@ struct ComposeView: View {
         .overlay { if confirmClose { closePrompt } }
         #if os(macOS)
         // Sheet: opens at the ideal size. Own window: resizable from the minimum up, no maximum.
-        .frame(minWidth: 680, idealWidth: 860, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity)
+        .frame(minWidth: 680, idealWidth: 860, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity, alignment: .top) // too tall: cut at the bottom, never the header
         .navigationTitle(title)
         // Esc also while the cursor is in the text (the text view would keep Esc for word completion).
         .background(EscapeKeyCatcher { cancelTapped() })
