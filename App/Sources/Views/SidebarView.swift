@@ -403,7 +403,8 @@ struct PendingSendBar: View {
 
     var body: some View {
         if !model.pendingSends.isEmpty {
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            // Each second only while a send-delay countdown shows; Send Later rows show a fixed day and time.
+            TimelineView(.periodic(from: .now, by: model.pendingSends.contains { $0.draft.sendAt == nil } ? 1 : 60)) { ctx in
                 VStack(spacing: phone ? 6 : 2) {
                     ForEach(model.pendingSends) { p in row(p, now: ctx.date) }
                 }

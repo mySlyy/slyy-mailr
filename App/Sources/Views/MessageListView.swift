@@ -671,7 +671,8 @@ struct QueuedChildRow: View {
     let pending: AppModel.PendingSend
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+        // Each second only for the send-delay countdown; Send Later shows a fixed day and time.
+        TimelineView(.periodic(from: .now, by: pending.draft.sendAt == nil ? 1 : 60)) { ctx in
             HStack(spacing: 8) {
                 Image(systemName: "clock").font(.system(size: 11))
                 Text("Me").font(Slyy.font(13))

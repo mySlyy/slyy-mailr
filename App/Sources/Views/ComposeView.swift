@@ -754,11 +754,13 @@ struct AddressField<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
     /// The suggestion ↑/↓ move to; Return or Tab takes it.
     @State private var highlighted = 0
+    /// The body reads `suggestions` several times per redraw: the contacts are searched once per text typed.
+    @State private var memo = SuggestionMemo()
 
     /// Contacts matching what is being typed (none once it is exactly one of them).
     var suggestions: [EmailAddress] {
         guard editing, !current.isEmpty else { return [] }
-        return AddressEntry.offered(model.contacts.suggestions(for: current), current: current)
+        return memo.value(for: current) { AddressEntry.offered(model.contacts.suggestions(for: $0), current: $0) }
     }
 
     var editing: Bool { focus.wrappedValue == field }
@@ -840,6 +842,17 @@ struct AddressField<Trailing: View>: View {
 
     func pick(_ a: EmailAddress) {
         text = AddressEntry.join(chipTexts + [a.headerValue], current: "")
+    }
+}
+
+/// The suggestions of the last query, kept until the query changes (`AddressField`).
+final class SuggestionMemo {
+    private var query: String?
+    private var result: [EmailAddress] = []
+
+    func value(for query: String, _ compute: (String) -> [EmailAddress]) -> [EmailAddress] {
+        if query != self.query { self.query = query; result = compute(query) }
+        return result
     }
 }
 

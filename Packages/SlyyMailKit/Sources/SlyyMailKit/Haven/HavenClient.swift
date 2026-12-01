@@ -68,8 +68,15 @@ public actor HavenClient {
     private var pending: [Int: CheckedContinuation<JSONValue, Error>] = [:]
     /// Open runs: their `assist/event` params, and who answers their `app_tools/call`.
     private var runs: [String: (events: AsyncThrowingStream<JSONValue, Error>.Continuation, tools: AppToolHandler)] = [:]
-    /// Messages for a run that arrive before `assist/run` has returned its run id.
+    /// Messages for a run that arrive before `assist/run` has returned its run id; at most `earlyRunLimit` runs,
+    /// the oldest dropped first (a run id that never gets claimed must not grow it for the connection's lifetime).
     private var early: [String: [JSONValue]] = [:]
+    private var earlyOrder: [String] = []
+    static let earlyRunLimit = 16
+    /// Runs already finished, failed or cancelled: their late messages are dropped instead of kept in `early`.
+    private var closedRuns: Set<String> = []
+    /// Tests: how many runs have messages waiting in `early`.
+    var earlyRunCount: Int { early.count }
     private var readTask: Task<Void, Never>?
     private var isClosed = false
 
@@ -136,12 +143,14 @@ public actor HavenClient {
             guard case .cancelled = reason else { return }
             Task { await self?.cancel(id) }
         }
+        earlyOrder.removeAll { $0 == id }
         for msg in early.removeValue(forKey: id) ?? [] { handle(msg) }
         return (id, events)
     }
 
     public func cancel(_ runID: String) async {
         runs.removeValue(forKey: runID)?.events.finish()
+        closeRun(runID)
         _ = try? await call("assist/cancel", ["run_id": .string(runID)])
     }
 
@@ -188,13 +197,15 @@ public actor HavenClient {
         switch (method, msg["id"]) {
         case ("assist/event", nil):
             guard let runID = p["run_id"]?.string else { return }
-            guard let run = runs[runID] else { early[runID, default: []].append(msg); return }
+            guard let run = runs[runID] else { keepEarly(msg, runID); return }
             switch p["kind"]?.string {
             case "done":
                 runs.removeValue(forKey: runID)
+                closeRun(runID)
                 run.events.finish()
             case "error":
                 runs.removeValue(forKey: runID)
+                closeRun(runID)
                 let e = p["error"]
                 run.events.finish(throwing: Failure.from(code: Int(e?["code"]?.number ?? -32000), message: e?["message"]?.string ?? "agent error", data: e?["data"]))
             default:
@@ -202,7 +213,11 @@ public actor HavenClient {
             }
         case ("app_tools/call", let id?):
             guard let runID = p["run_id"]?.string else { return reply(id, error: (-32602, "run_id is required")) }
-            guard let run = runs[runID] else { early[runID, default: []].append(msg); return }
+            guard let run = runs[runID] else {
+                if closedRuns.contains(runID) { return reply(id, error: (-32602, "run \(runID) is closed")) }
+                keepEarly(msg, runID)
+                return
+            }
             let name = p["name"]?.string ?? ""
             let args = p["arguments"] ?? .object([:])
             Task {
@@ -213,6 +228,24 @@ public actor HavenClient {
         default:
             break
         }
+    }
+
+    /// Keeps a message for a run not registered yet; a closed run's late messages are dropped.
+    private func keepEarly(_ msg: JSONValue, _ runID: String) {
+        guard !closedRuns.contains(runID) else { return }
+        if early[runID] == nil {
+            earlyOrder.append(runID)
+            if earlyOrder.count > Self.earlyRunLimit { early.removeValue(forKey: earlyOrder.removeFirst()) }
+        }
+        early[runID, default: []].append(msg)
+    }
+
+    /// A run ended: forget what waited for it and drop its late messages (the set is bounded).
+    private func closeRun(_ runID: String) {
+        if closedRuns.count >= 256 { closedRuns.removeAll() }
+        closedRuns.insert(runID)
+        early.removeValue(forKey: runID)
+        earlyOrder.removeAll { $0 == runID }
     }
 
     /// Answers a request Haven sent to Mailr.
@@ -228,6 +261,8 @@ public actor HavenClient {
         pending.removeAll()
         for (_, r) in runs { r.events.finish(throwing: error) }
         runs.removeAll()
+        early.removeAll()
+        earlyOrder.removeAll()
     }
 
     private func call(_ method: String, _ params: JSONValue) async throws -> JSONValue {
