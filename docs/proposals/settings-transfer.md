@@ -2,6 +2,13 @@
 
 Status: proposal (Mailr 0.12.15, backlog #200). Spec only, no app code yet. Mac and iPhone/iPad.
 
+> **Owner decisions (1 Dec 2026), these override the recommendations below where they differ:**
+> 1. **Passwords are included, for now in clear text.** Light encryption comes later. The file is therefore sensitive: the export screen and the file name say "contains passwords", the file is written with owner-only permissions (0600), and the import offers to move the file to the Trash after a successful import. The section 3 design (passphrase, AES-GCM) is kept as the future step.
+> 2. **No snoozes and no mail payload in the file.** All mail comes from the server. Local lists that are not mail (image senders, not-junk senders, recent recipients) stay as described.
+> 3. **iCloud Keychain sync for passwords: yes, but not in v1.**
+> 4. **Accounts whose connection test failed are kept**, shown red with a Fix link.
+> 5. **Export on iPhone/iPad: later.** v1 exports on the Mac only; iPhone/iPad can import.
+
 ## 1. Goal and non-goals
 
 **Goal.** A user who has Mailr set up on one device gets the same accounts and settings on a new Mac, iPhone or iPad
