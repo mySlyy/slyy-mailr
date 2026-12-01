@@ -1351,6 +1351,72 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.inboxFolder?.serverPath, "INBOX")
     }
 
+    private func draftMessage(_ uid: UInt32, id: String, subject: String, replyTo: String? = nil, deleted: Bool = false) -> MessageSummary {
+        MessageSummary(uid: uid, folder: "Drafts", flags: deleted ? ["\\Draft", "\\Deleted"] : ["\\Draft"], date: Date(timeIntervalSince1970: Double(uid)), size: 1,
+                       from: [], to: [], cc: [], subject: subject, messageID: id, hasAttachments: false, isInvite: false, inReplyTo: replyTo)
+    }
+
+    private func draftsFolder(total: Int) -> IMAPFolder {
+        IMAPFolder(path: "Drafts", serverPath: "Drafts", name: "Drafts", delimiter: "/", flags: [], specialUse: .drafts, unseen: 0, total: total)
+    }
+
+    /// Bug report "Drafts 2" over an empty Drafts list: both drafts flagged \Deleted (a STORE whose EXPUNGE never came)
+    /// still count on the server (STATUS MESSAGES 2), the list hides them, so the number is 0.
+    func testDraftsNumberIsZeroWhenBothDraftsAreDeleted() {
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0), draftsFolder(total: 2)])
+        XCTAssertEqual(m.sidebarCount(m.folders[1]), 2, "before learning: the server's number")
+        m.learnTotal(folder: "Drafts", page: ([draftMessage(2, id: "<b@x>", subject: "B", deleted: true), draftMessage(1, id: "<a@x>", subject: "A", deleted: true)], 2))
+        XCTAssertEqual(m.sidebarCount(m.folders[1]), 0, "the list shows no draft, so neither does the sidebar")
+    }
+
+    /// The reported case: the folder list still says 2 (its STATUS was taken before both drafts were sent or discarded)
+    /// when Drafts opens empty (SELECT: 0 EXISTS). The number follows the page, not the older folder list.
+    func testDraftsNumberFollowsTheOpenedEmptyList() {
+        let m = AppModel.offline(account: nil, folders: [draftsFolder(total: 2)])
+        m.sidebarSelection = .folder("Drafts")
+        m.learnTotal(folder: "Drafts", loaded: [], shown: [], total: 0, complete: true) // what loadMessages learns from ([], 0)
+        XCTAssertEqual(m.sidebarCount(m.folders[0]), 0)
+    }
+
+    /// Drafts counts rows: drafts of one conversation are one row (threaded), a hidden older copy none. A learnt
+    /// adjustment applies only to the count it was learnt at, and is relearnt when the count changes.
+    func testDraftsNumberEqualsGroupedRows() {
+        let m = AppModel.offline(account: nil, folders: [draftsFolder(total: 4)])
+        let wasThreaded = m.threaded
+        defer { m.threaded = wasThreaded }
+        m.threaded = true
+        let reply1 = draftMessage(1, id: "<r1@x>", subject: "Re: Plan", replyTo: "<plan@x>")
+        let reply2 = draftMessage(2, id: "<r2@x>", subject: "Re: Plan", replyTo: "<r1@x>")
+        let other = draftMessage(3, id: "<o@x>", subject: "Other")
+        let olderCopy = draftMessage(0, id: "<o@x>", subject: "Other") // an autosave copy whose expunge failed
+        m.learnTotal(folder: "Drafts", page: ([other, reply2, reply1, olderCopy], 4))
+        XCTAssertEqual(m.sidebarCount(m.folders[0]), 2, "two rows: the conversation and the other draft")
+        m.threaded = false
+        m.learnTotal(folder: "Drafts", page: ([other, reply2, reply1, olderCopy], 4))
+        XCTAssertEqual(m.sidebarCount(m.folders[0]), 3, "flat: one row per draft, the older copy hidden")
+        m.threaded = true
+        m.learnTotal(folder: "Drafts", page: ([other, reply2, reply1, olderCopy], 4))
+        // Both replies sent elsewhere: the new folder list says 2. The old adjustment (2 hidden of 4) would show 0.
+        m.applyFolders([draftsFolder(total: 2)])
+        XCTAssertNotEqual(m.sidebarCount(m.folders[0]), 0, "an adjustment learnt at 4 does not apply to 2")
+        m.learnTotal(folder: "Drafts", page: ([other, olderCopy], 2))
+        XCTAssertEqual(m.sidebarCount(m.folders[0]), 1)
+    }
+
+    /// Contacts shows no number before the address book has loaded, none for an empty or missing one, and the
+    /// contacts its list shows once loaded.
+    func testContactsNumberHiddenUntilLoaded() {
+        let m = AppModel.offline(account: nil)
+        XCTAssertNil(m.contactsCount, "not loaded yet: no 0")
+        m.setSampleContacts([])
+        XCTAssertNil(m.contactsCount, "no contacts (or no address book on the server): no number")
+        var a = Contact(id: "https://dav.example.org/anna/book/1.vcf"), b = Contact(id: "https://dav.example.org/anna/book/2.vcf")
+        a.emails = [Contact.Value(value: "a@slyy.ai")]
+        b.emails = [Contact.Value(value: "b@slyy.ai")]
+        m.setSampleContacts([a, b])
+        XCTAssertEqual(m.contactsCount, 2)
+    }
+
     /// CR44: takeDue hands back what is due and what stays, and stores only what stays.
     func testTakeDueReturnsDueAndRest() {
         let store = UserDefaults(suiteName: "snooze-test")!

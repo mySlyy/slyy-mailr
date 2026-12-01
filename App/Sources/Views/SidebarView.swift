@@ -103,8 +103,8 @@ struct SidebarView: View {
                                 HStack {
                                     Text("Contacts")
                                     Spacer()
-                                    if model.contactsLoaded {
-                                        Text("\(model.addressBookContacts.count)")
+                                    if let count = model.contactsCount {
+                                        Text("\(count)")
                                             .font(Slyy.mono(11))
                                             .foregroundStyle(Slyy.muted)
                                     }

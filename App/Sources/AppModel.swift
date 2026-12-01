@@ -480,6 +480,13 @@ final class AppModel {
     @ObservationIgnored private var correspondenceCache: [[String]: [MessageThread]] = [:]
     private(set) var isLoadingContacts = false
     private(set) var contactsLoaded = false
+    /// Contacts' number in the sidebar: the contacts its list shows (account filter applied); none before the address
+    /// book has loaded or when it holds none (no address book on the server shows no "0" either).
+    var contactsCount: Int? {
+        guard contactsLoaded else { return nil }
+        let n = AccountScope.only(addressBookContacts, account: shownContactsAccount).count
+        return n > 0 ? n : nil
+    }
     /// Why the last load of an account's contacts failed, by account; emptied for an account once it loads.
     private(set) var contactsErrors: [UUID: String] = [:]
     /// Contacts shows only this account's contacts (nil: every account's); on this device.
@@ -1236,6 +1243,12 @@ final class AppModel {
         do {
             let r = try await mail.messages(in: folder, page: page)
             guard folder == currentFolder, mail === self.mail else { return } // not if the account was switched meanwhile
+            if reset, let f = currentFolderInfo, f.total != r.total {
+                // The folder list's numbers are older than this page (changed by a send or discard here, or in another
+                // app): fetched again, so the number beside the folder is learnt against the same state as the list.
+                try? await reloadFolders()
+                guard folder == currentFolder, mail === self.mail else { return }
+            }
             // Snoozed messages stay hidden; the total leaves them out too.
             let shown = listable(r.messages)
             hiddenLoaded = (reset ? 0 : hiddenLoaded) + (r.messages.count - shown.count)
@@ -1304,13 +1317,15 @@ final class AppModel {
     /// messages, and in Drafts the drafts grouped into one row. The numbers shown are the server's counts less
     /// this, so a folder's number matches its list and its "Unread only" view.
     private(set) var countAdjust: [String: CountAdjust] = [:]
-    /// `unseenAt`: the server's unread count the unread part was learnt against (relearnt when it changes).
-    struct CountAdjust: Equatable { var total = 0; var unseen = 0; var unseenAt: Int? }
+    /// `unseenAt` / `totalAt`: the server's unread / total count each part was learnt against (relearnt when it changes).
+    struct CountAdjust: Equatable { var total = 0; var unseen = 0; var unseenAt: Int?; var totalAt: Int? }
 
-    /// Sidebar / list numbers: the server's counts less what the list leaves out.
+    /// Sidebar / list numbers: the server's counts less what the list leaves out. The total part only applies to the
+    /// count it was learnt at: against another count it no longer says what the list hides (both drafts of a
+    /// conversation sent, or a page learnt after the folder list), so the server's number shows until relearnt.
     func shownCounts(_ f: IMAPFolder) -> (total: Int, unseen: Int) {
         let a = countAdjust[f.serverPath] ?? CountAdjust()
-        return (max(0, f.total - a.total), max(0, f.unseen - a.unseen))
+        return (max(0, a.totalAt == f.total ? f.total - a.total : f.total), max(0, f.unseen - a.unseen))
     }
 
     /// The open folder's unread number (list header, "n unread").
@@ -1349,29 +1364,42 @@ final class AppModel {
         if f.specialUse == .inbox { updateBadge() }
     }
 
-    /// Folders with a number in the sidebar other than the open one: their unread number is relearnt whenever
-    /// the server's count changed; Drafts' total once per launch from its newest page.
+    /// Folders with an unread number in the sidebar other than the open one: relearnt whenever the server's count
+    /// changed. (Drafts' number is relearnt with every new folder list, see `learnDraftsTotal`.)
     private func learnOtherFolderCounts() async {
         guard let mail else { return }
-        for f in folders where f.isSelectable && f.serverPath != currentFolder {
+        for f in folders where f.isSelectable && f.serverPath != currentFolder && f.specialUse != .drafts && !Self.numberless.contains(f.specialUse) {
             guard mail === self.mail else { return } // switched accounts meanwhile: these folders are not shown any more
-            if f.specialUse == .drafts {
-                guard countAdjust[f.serverPath] == nil, f.total > 0, let r = try? await mail.messages(in: f.serverPath, page: 0) else { continue }
-                guard mail === self.mail else { return } // the Drafts of the account left: same path, other folder
-                learnTotal(folder: f.serverPath, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
-            } else if !Self.numberless.contains(f.specialUse) {
-                await learnUnread(f.serverPath)
-            }
+            await learnUnread(f.serverPath)
         }
         updateBadge()
     }
 
-    /// The total part: hidden messages of the loaded page; in Drafts (whole folder loaded) one per row.
+    /// Drafts' number counts the rows its list would show (without \Deleted, hidden copies, conversations as one row):
+    /// learnt from its newest page whenever the server's count is not the one it was learnt at (a draft saved, sent or
+    /// discarded here or elsewhere), so it can't keep a number the list doesn't show.
+    private func learnDraftsTotal() async {
+        guard let mail, let f = folders.first(where: { $0.specialUse == .drafts }), countAdjust[f.serverPath]?.totalAt != f.total else { return }
+        guard f.total > 0 else { learnTotal(folder: f.serverPath, page: ([], 0)); return } // empty: nothing to fetch
+        guard let r = try? await mail.messages(in: f.serverPath, page: 0), mail === self.mail else { return } // not into another account's Drafts
+        learnTotal(folder: f.serverPath, page: r)
+    }
+
+    /// The total part from a folder's newest page as the server returned it.
+    func learnTotal(folder: String, page r: (messages: [MessageSummary], total: Int)) {
+        learnTotal(folder: folder, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
+    }
+
+    /// The total part: hidden messages of the loaded page; in Drafts (whole folder loaded) one per row. `total` is the
+    /// server's count with this page, newer than the folder list's: the folder takes it, so the number and the list
+    /// are counted from one state.
     func learnTotal(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
-        let drafts = folders.first { $0.serverPath == folder }?.specialUse == .drafts
-        let rows = drafts && threaded ? MessageThreads.group(shown).count : shown.count
+        guard let i = folders.firstIndex(where: { $0.serverPath == folder }) else { return }
+        if folders[i].total != total { folders[i].total = total }
+        let rows = folders[i].specialUse == .drafts && threaded ? MessageThreads.group(shown).count : shown.count
         var a = countAdjust[folder] ?? CountAdjust()
         a.total = max(0, complete ? total - rows : loaded.count - shown.count)
+        a.totalAt = total
         countAdjust[folder] = a
     }
 
@@ -1937,6 +1965,7 @@ final class AppModel {
         let list = try await service.folders()
         guard service === mail else { return }
         applyFolders(list)
+        await learnDraftsTotal()
     }
 
     /// New folder list: forgets the count adjustments of folders that are gone and updates the badge.
@@ -2204,6 +2233,7 @@ final class AppModel {
             companionsSentTotal = nil // the copy in Sent joins its conversation at the next list load
             if let meeting = draft.meeting { savedMeetings[meeting.uid] = nil }
             contacts.add(msg.to + msg.cc + msg.bcc)
+            if !c.temporary { draftsChanged() } // its draft left Drafts
             return true
         } catch {
             if c.temporary { await c.mail.disconnect() }
@@ -2244,7 +2274,20 @@ final class AppModel {
         } catch {
             if !c.temporary { report(error) }
         }
-        if c.temporary { await c.mail.disconnect() }
+        if c.temporary { await c.mail.disconnect() } else { draftsChanged() }
+    }
+
+    /// Drafts changed through this app (a draft sent, discarded or saved for the first time): its number follows, and
+    /// its list when open (which relearns the number from the same page). In the background: sending or closing the
+    /// writer doesn't wait for it.
+    private func draftsChanged() {
+        Task {
+            if currentFolderInfo?.specialUse == .drafts, !isSearchActive, !unreadOnly {
+                await loadMessages(reset: true)
+            } else {
+                try? await reloadFolders()
+            }
+        }
     }
 
     /// The one connection a mail is sent, saved or discarded through (`id`: its account; nil = the shown one): the
@@ -2288,7 +2331,7 @@ final class AppModel {
         } catch {
             saved = false // autosave failures are not worth an alert; the user can still send
         }
-        if c.temporary { await c.mail.disconnect() }
+        if c.temporary { await c.mail.disconnect() } else if saved, draft.draftUID == nil { draftsChanged() } // a new draft; a later save replaces its copy
         return saved ? d : nil
     }
 
