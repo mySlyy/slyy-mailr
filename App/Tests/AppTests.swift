@@ -1107,6 +1107,18 @@ final class AppLogicTests: XCTestCase {
         await m.stopSend(m.pendingSends[0].id)
     }
 
+    /// A draft saved by another app (no \\Draft flag, but in Drafts) is edited like Mailr's own; a mail elsewhere is not.
+    func testDraftsFromOtherAppsAreEditable() {
+        func msg(_ folder: String, _ flags: Set<String>) -> MessageSummary {
+            MessageSummary(uid: 1, folder: folder, flags: flags, date: Date(), size: 1, from: [], to: [], cc: [],
+                           subject: "S", messageID: "<d@x>", hasAttachments: false, isInvite: false)
+        }
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0), countsFolder("Entwürfe", .drafts, unseen: 0)])
+        XCTAssertTrue(m.isEditableDraft(msg("Entwürfe", [])), "Outlook/webmail draft without the flag")
+        XCTAssertTrue(m.isEditableDraft(msg("INBOX", ["\\Draft"])), "flagged draft anywhere")
+        XCTAssertFalse(m.isEditableDraft(msg("INBOX", [])))
+    }
+
     /// Add to Calendar needs a calendar; an event already loaded counts as in the calendar.
     func testAddToCalendarWithoutCalendarDoesNothing() async {
         let m = AppModel.sample()

@@ -1626,7 +1626,7 @@ final class AppModel {
             openMessage = nil
             return
         }
-        if s.isDraft {
+        if isEditableDraft(s) {
             compose(.draft(s))
             return
         }
@@ -1909,7 +1909,7 @@ final class AppModel {
         } else if let s = openSummary, ids.contains(s.id) {
             openSummary = nil
             openMessage = nil
-            if let next, !next.isDraft {
+            if let next, !isEditableDraft(next) {
                 selectedMessageIDs = [next.id]
                 Task { await open(next) }
             }
@@ -2139,6 +2139,12 @@ final class AppModel {
             d.messageID = m.messageID
         } // else a new message: new Message-ID, no draft to replace
         return d
+    }
+
+    /// A draft to edit in the writer: flagged \\Draft (Mailr, Apple Mail) or simply lying in the Drafts folder, as
+    /// drafts from Outlook, webmail and other apps often carry no flag. Both open, save and send the same way.
+    func isEditableDraft(_ s: MessageSummary) -> Bool {
+        s.isDraft || folders.contains { $0.specialUse == .drafts && $0.serverPath == s.folder }
     }
 
     /// The loaded message `m` is (by its Message-ID): in `among`, the open message, the open conversation or the list.
