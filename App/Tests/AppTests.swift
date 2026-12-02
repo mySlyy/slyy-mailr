@@ -1537,6 +1537,29 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(AppModel.windowUnfolded(unread), Set(unread.suffix(3).map(\.id)))
     }
 
+    /// A conversation window shows its list at once and loads only the open messages' bodies, newest first (the
+    /// newest mail, then the newest unread ones); folded ones wait for a click.
+    func testConversationWindowLoadsTheOpenMessagesNewestFirst() {
+        func msg(_ uid: UInt32, seen: Bool) -> MessageSummary {
+            MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date().addingTimeInterval(Double(uid)), size: 1,
+                           from: [EmailAddress(name: "K", address: "k@x.de")], to: [], cc: [], subject: "S", messageID: nil, hasAttachments: false, isInvite: false)
+        }
+        let window = [msg(1, seen: false), msg(2, seen: true), msg(3, seen: false), msg(4, seen: true), msg(5, seen: true)]
+        let order = AppModel.windowLoadOrder(window, unfolded: AppModel.windowUnfolded(window))
+        XCTAssertEqual(order.map(\.uid), [5, 3, 1], "the newest first, then the unread ones, newest first; folded ones not at all")
+        XCTAssertEqual(AppModel.windowLoadOrder(window, unfolded: []).map(\.uid), [])
+        XCTAssertEqual(AppModel.windowLoadOrder([window[0]], unfolded: [window[0].id]).map(\.uid), [1])
+    }
+
+    /// Opening another conversation cancels the body fetches of the one shown before (nobody will see them), but not
+    /// the fetch of the mail being opened (Try again waits for it) nor fetches the reader did not start for it.
+    func testOpeningAnotherConversationCancelsOnlyItsStaleBodyLoads() {
+        let stale = AppModel.staleBodyLoads(["a1", "a2", "b", "reply-original"], shown: ["a1", "a2", "a3"], keeping: "b")
+        XCTAssertEqual(stale, ["a1", "a2"])
+        XCTAssertEqual(AppModel.staleBodyLoads(["a1"], shown: ["a1"], keeping: "a1"), [], "Try again keeps its own fetch")
+        XCTAssertEqual(AppModel.staleBodyLoads(["a1", "x"], shown: ["a1"], keeping: nil), ["a1"], "leaving the folder: all shown ones")
+    }
+
     func testRecentCacheForgetsTheLeastRecentlyUsed() {
         var c = RecentCache<Int>(limit: 3)
         c.insert(1, for: "a")

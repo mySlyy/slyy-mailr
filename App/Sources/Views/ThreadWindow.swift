@@ -22,6 +22,10 @@ struct ThreadWindow: View {
     /// Messages shown open; the others are one folded line each (every open one is a web view).
     @State private var unfolded: Set<String> = []
     @State private var loading = true
+    /// Bodies being fetched (one fetch per message), and the fetches started by a click (unfold, Try again): the
+    /// window cancels them when it closes; those it started by itself end with its `.task`.
+    @State private var fetching: Set<String> = []
+    @State private var clickLoads: [String: Task<Void, Never>] = [:]
     /// The reply is written in a sheet on this window, not on the main window behind it.
     @State private var draft: ComposeDraft?
     /// The account shown when the window opened. After switching accounts its messages are not shown: their UIDs
@@ -96,8 +100,8 @@ struct ThreadWindow: View {
                     }
                     ForEach(messages) { m in
                         ThreadMessage(summary: m, parsed: bodies[m.id], onCompose: compose, single: single,
-                                      open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id) },
-                                      failed: failed.contains(m.id), onRetry: { Task { await retry(m) } })
+                                      open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id); loadOnClick(m) },
+                                      failed: failed.contains(m.id), onRetry: { loadOnClick(m) })
                     }
                 }
                 .padding(Slyy.mailColumnPadding)
@@ -116,16 +120,37 @@ struct ThreadWindow: View {
             loading = true
             let r = await model.conversationForWindow(summary, single: single)
             messages = r.messages
-            bodies = r.bodies
             unfolded = r.unfolded
-            failed = r.failed
             loading = false
+            // Shown at once; the open messages' bodies follow one by one, newest first, each as soon as it is there.
+            for m in AppModel.windowLoadOrder(messages, unfolded: unfolded) {
+                if Task.isCancelled { return }
+                await load(m)
+            }
+        }
+        .onDisappear {
+            for t in clickLoads.values { t.cancel() }
+            clickLoads = [:]
         }
     }
 
-    func retry(_ m: MessageSummary) async {
+    /// A message unfolded by a click, or Try again: its body loads now, beside what the window loads by itself.
+    func loadOnClick(_ m: MessageSummary) {
+        clickLoads[m.id] = Task {
+            await load(m)
+            clickLoads[m.id] = nil
+        }
+    }
+
+    /// Loads one body unless it is there or on its way; a failure (or `bodyTimeout`) shows Try again.
+    func load(_ m: MessageSummary) async {
+        guard bodies[m.id] == nil, !fetching.contains(m.id) else { return }
+        fetching.insert(m.id)
         failed.remove(m.id)
-        if let p = await model.windowBody(m) { bodies[m.id] = p } else { failed.insert(m.id) }
+        let p = await model.windowBody(m)
+        fetching.remove(m.id)
+        if Task.isCancelled { return } // the window closed
+        if let p { bodies[m.id] = p } else { failed.insert(m.id) }
     }
 }
 
