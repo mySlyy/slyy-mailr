@@ -1,5 +1,6 @@
-Slyy Mailr 0.12.21 — Markdown formatting
+Slyy Mailr 0.13.0 — opening mail no longer waits
 
-- Write **bold**, *italic*, `code`, lists ("- " or "1. ") and headings ("# ") in your text: the recipient sees them formatted, Preview (⇧⌘P) shows it, the text version keeps the Markdown.
-- Shortcuts (Mac): ⌘B bold, ⌘I italic, ⌘K link, ⇧⌘8 bulleted list, ⇧⌘7 numbered list.
-- Only your own text is formatted; quoted originals and received plain-text mails look as before.
+- Opening a mail has its own server connection: it no longer waits behind searches, syncs or the previous conversation. Clicking on cancels work nobody needs.
+- Text first: the mail's text shows at once; attachments download when you click them (a small spinner on the chip). Large inline images follow a moment later.
+- Conversation windows open at once and fill in message by message.
+- Forward of a mail whose attachments aren't loaded yet fetches them first, so nothing is left out. Try again after a stall reconnects immediately.
