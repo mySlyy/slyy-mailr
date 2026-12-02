@@ -1,6 +1,5 @@
-Slyy Mailr 0.13.0 — opening mail no longer waits
+Slyy Mailr 0.13.1 — sent mail lands in Sent
 
-- Opening a mail has its own server connection: it no longer waits behind searches, syncs or the previous conversation. Clicking on cancels work nobody needs.
-- Text first: the mail's text shows at once; attachments download when you click them (a small spinner on the chip). Large inline images follow a moment later.
-- Conversation windows open at once and fill in message by message.
-- Forward of a mail whose attachments aren't loaded yet fetches them first, so nothing is left out. Try again after a stall reconnects immediately.
+- Sent mails (also sent drafts) are filed in the right Sent folder. On servers with several "sent" folders (mailcow: Sent, Gesendet, Gesendete Objekte, Sent Items) Mailr picked the alphabetically first one; it now uses "Sent", the one webmail and other apps use.
+- If the copy can't be saved (mailbox full, folder missing), Mailr now says so instead of failing silently; the mail itself still goes out.
+- The Sent list refreshes right after a mail goes out.
