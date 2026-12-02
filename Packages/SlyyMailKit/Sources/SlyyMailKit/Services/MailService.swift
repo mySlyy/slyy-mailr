@@ -144,10 +144,11 @@ public actor MailService {
         return folderCache.first { $0.specialUse == use }
     }
 
-    /// Server path of a special folder, creating it if missing.
+    /// Server path of a special folder, creating it if missing (under "INBOX." where every folder lives below the
+    /// Inbox, as on Courier and Dovecot with an INBOX. namespace prefix, which refuse folders beside it).
     public func folderPath(_ use: SpecialUse) async throws -> String {
         if let f = try await folder(use) { return f.serverPath }
-        let name: String
+        var name: String
         switch use {
         case .sent: name = "Sent"
         case .drafts: name = "Drafts"
@@ -157,9 +158,14 @@ public actor MailService {
         case .inbox: return "INBOX"
         case .all, .flagged: name = use.rawValue.capitalized
         }
+        let others = folderCache.filter { $0.specialUse != .inbox }
+        if let d = folderCache.first(where: { $0.specialUse == .inbox })?.delimiter, !d.isEmpty, !others.isEmpty,
+           others.allSatisfy({ $0.path.uppercased().hasPrefix("INBOX" + d) }) {
+            name = "INBOX" + d + name
+        }
         try await withIMAP(retry: false) { try await $0.createFolder(name) }
         _ = try await folders()
-        return ModifiedUTF7.encode(name)
+        return try await folder(use)?.serverPath ?? ModifiedUTF7.encode(name)
     }
 
     public func messages(in folder: String, page: Int) async throws -> (messages: [MessageSummary], total: Int) {
@@ -394,10 +400,26 @@ public actor MailService {
     // MARK: Sending
 
     /// Sends via SMTP, then files a copy in Sent and removes the draft it came from.
-    public func send(_ message: OutgoingMessage, replacingDraft draftUID: UInt32? = nil) async throws {
+    /// Throws only when the mail did not go out. Returns why the copy could not be filed in Sent (the folder could
+    /// not be found or created, the server refused the APPEND, e.g. over quota), nil when it was filed (or the
+    /// server files it itself): the mail is out either way, but the user should know the copy is missing.
+    @discardableResult
+    public func send(_ message: OutgoingMessage, replacingDraft draftUID: UInt32? = nil) async throws -> (any Error)? {
         let data = try await deliver(message)
-        if !account.serverSavesSent, let sent = try? await folderPath(.sent) {
-            _ = try? await withIMAP(retry: false) { try await $0.append(folder: sent, message: data, flags: ["\\Seen"]) }
+        var copyError: (any Error)?
+        if !account.serverSavesSent {
+            func fileCopy() async throws {
+                let sent = try await folderPath(.sent)
+                _ = try await withIMAP(retry: false) { try await $0.append(folder: sent, message: data, flags: ["\\Seen"]) }
+            }
+            do {
+                do { try await fileCopy() } catch let e as IMAPError where e.isMissingMailbox {
+                    folderCache = [] // Sent renamed or deleted in another app since the folder list: find or create it anew
+                    try await fileCopy()
+                }
+            } catch {
+                copyError = error
+            }
         }
         // The draft this came from: its UID if known and every copy with its Message-ID (drafts keep one across
         // autosaves), so no older copy (a failed expunge, a lost UID) shows up in Drafts after sending.
@@ -408,6 +430,7 @@ public actor MailService {
                 try await c.expunge(folder: drafts, uids: uids.sorted())
             }
         }
+        return copyError
     }
 
     /// Saves a draft (replacing the previous version); returns the new UID.

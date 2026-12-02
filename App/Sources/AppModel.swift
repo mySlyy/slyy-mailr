@@ -2452,13 +2452,17 @@ final class AppModel {
         // Through the account of the From address: its SMTP server, its Sent, the draft removed from its Drafts.
         guard let c = connection(account: draft.accountID) else { return fail(notConnected) }
         do {
-            try await c.mail.send(msg, replacingDraft: draft.draftUID)
+            let copyProblem = try await c.mail.send(msg, replacingDraft: draft.draftUID)
+            if let copyProblem {
+                // The mail is out (no failed send, no second try); only its copy in Sent is missing.
+                errorMessage = String(localized: "Sent, but the copy could not be saved in Sent: \(copyProblem.userText)")
+            }
             if let original = draft.repliedTo { await markAnswered(original, sentThrough: c) }
             if c.temporary { await c.mail.disconnect() }
             companionsSentTotal = nil // the copy in Sent joins its conversation at the next list load
             if let meeting = draft.meeting { savedMeetings[meeting.uid] = nil }
             contacts.add(msg.to + msg.cc + msg.bcc)
-            if !c.temporary { draftsChanged() } // its draft left Drafts
+            if !c.temporary { draftsChanged(sent: true) } // its draft left Drafts, its copy joined Sent
             return true
         } catch {
             if c.temporary { await c.mail.disconnect() }
@@ -2503,11 +2507,13 @@ final class AppModel {
     }
 
     /// Drafts changed through this app (a draft sent, discarded or saved for the first time): its number follows, and
-    /// its list when open (which relearns the number from the same page). In the background: sending or closing the
-    /// writer doesn't wait for it.
-    private func draftsChanged() {
+    /// its list when open (which relearns the number from the same page); after a send (`sent`) also Sent's list when
+    /// open, as no push watches Sent (a mail sent after its delay showed up there only when Sent was opened again).
+    /// In the background: sending or closing the writer doesn't wait for it.
+    private func draftsChanged(sent: Bool = false) {
         Task {
-            if currentFolderInfo?.specialUse == .drafts, !isSearchActive, !unreadOnly {
+            let use = currentFolderInfo?.specialUse
+            if use == .drafts || (sent && use == .sent), !isSearchActive, !unreadOnly {
                 await loadMessages(reset: true)
             } else {
                 try? await reloadFolders()

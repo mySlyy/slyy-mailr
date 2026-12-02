@@ -9,6 +9,13 @@ final class FakeIMAPStore: @unchecked Sendable {
     var folders: [String: [Mail]] = ["INBOX": [], "Drafts": [], "Sent": [], "Trash": []]
     var nextUID: UInt32 = 1
     var selected: String?
+    /// The folder list (LIST replies without the tag line).
+    var list = [#"* LIST (\HasNoChildren) "/" "INBOX""#, #"* LIST (\HasNoChildren \Drafts) "/" "Drafts""#,
+                #"* LIST (\HasNoChildren \Sent) "/" "Sent""#, #"* LIST (\HasNoChildren \Trash) "/" "Trash""#]
+    /// An APPEND refused with this text (e.g. "[OVERQUOTA] Quota exceeded").
+    var refuseAppend: String?
+    /// CREATE refused unless the name starts with this (Courier: only below "INBOX.").
+    var createPrefix = ""
     private(set) var log: [String] = []
     // APPEND in progress (LITERAL+: the message lines follow the command line)
     private var appendTag: String?
@@ -70,6 +77,8 @@ final class FakeIMAPStore: @unchecked Sendable {
                 if appendRemaining >= 0 { return [] }
             }
             appendTag = nil
+            if let refuseAppend { return ["\(tag) NO \(refuseAppend)"] }
+            guard folders[appendFolder] != nil else { return ["\(tag) NO [TRYCREATE] Mailbox doesn't exist: \(appendFolder)"] }
             let uid = nextUID
             nextUID += 1
             folders[appendFolder, default: []].append(Mail(uid: uid, messageID: appendMessageID))
@@ -82,12 +91,12 @@ final class FakeIMAPStore: @unchecked Sendable {
         case "CAPABILITY":
             return ["* CAPABILITY IMAP4rev1 LITERAL+ IDLE\(uidplus ? " UIDPLUS" : "")", "\(tag) OK"]
         case "LOGIN": return ["\(tag) OK logged in"]
-        case "LIST": return [
-            #"* LIST (\HasNoChildren) "/" "INBOX""#,
-            #"* LIST (\HasNoChildren \Drafts) "/" "Drafts""#,
-            #"* LIST (\HasNoChildren \Sent) "/" "Sent""#,
-            #"* LIST (\HasNoChildren \Trash) "/" "Trash""#,
-            "\(tag) OK"]
+        case "LIST": return list + ["\(tag) OK"]
+        case "CREATE":
+            let name = FakeIMAPStore.quoted(Substring(rest)) ?? rest
+            guard name.hasPrefix(createPrefix) else { return ["\(tag) NO Invalid mailbox name"] }
+            folders[name] = folders[name] ?? []
+            return ["\(tag) OK"]
         case "SELECT", "EXAMINE":
             selected = FakeIMAPStore.quoted(Substring(rest)) ?? rest
             return ["* \(folders[selected!]?.count ?? 0) EXISTS", "* OK [UIDVALIDITY \(uidValidity)] ok", "* OK [UIDNEXT \(nextUID)] ok", "\(tag) OK [READ-WRITE] selected"]

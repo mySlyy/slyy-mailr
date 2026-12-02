@@ -49,17 +49,27 @@ public enum SpecialUse: String, Codable, Sendable, CaseIterable {
         return nil
     }
 
-    /// Fallback by well-known names (English, German, common Outlook/Exchange names).
+    /// Well-known names (English, German, common Outlook/Exchange and other localized names), lowercased,
+    /// the server default first: the order is the preference when several folders have one use.
+    static let names: [SpecialUse: [String]] = [
+        .inbox: ["inbox"],
+        .sent: ["sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete elemente", "gesendete objekte",
+                "envoyés", "éléments envoyés", "enviados", "elementos enviados", "itens enviados", "posta inviata", "verzonden", "verzonden items"],
+        .drafts: ["drafts", "draft", "entwürfe", "entwurf", "brouillons", "borradores", "rascunhos", "bozze", "concepten"],
+        .trash: ["trash", "deleted items", "deleted messages", "papierkorb", "gelöschte elemente", "gelöschte objekte"],
+        .junk: ["junk", "spam", "junk e-mail", "junk-e-mail", "junk email"],
+        .archive: ["archive", "archiv", "archives"],
+    ]
+
+    /// Fallback by well-known names.
     static func from(name: String) -> SpecialUse? {
-        switch name.lowercased() {
-        case "inbox": return .inbox
-        case "sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete elemente", "gesendete objekte": return .sent
-        case "drafts", "draft", "entwürfe", "entwurf": return .drafts
-        case "trash", "deleted items", "deleted messages", "papierkorb", "gelöschte elemente", "gelöschte objekte": return .trash
-        case "junk", "spam", "junk e-mail", "junk-e-mail", "junk email": return .junk
-        case "archive", "archiv", "archives": return .archive
-        default: return nil
-        }
+        let n = name.lowercased()
+        return allCases.first { names[$0]?.contains(n) ?? false }
+    }
+
+    /// Rank of a folder name among the well-known names of `use` (lower is preferred; unknown names last).
+    static func preference(_ name: String, for use: SpecialUse) -> Int {
+        names[use]?.firstIndex(of: name.lowercased()) ?? Int.max
     }
 }
 
@@ -443,9 +453,15 @@ public actor IMAPClient {
                 }
             }
         }
+        // Several folders with one use (mailcow marks "Sent", "Sent Items", "Gesendete Objekte" … all \Sent): the
+        // well-known default name first, so every `first { $0.specialUse == use }` picks the one other clients use.
         return folders.sorted { a, b in
             let ao = a.specialUse?.order ?? 50, bo = b.specialUse?.order ?? 50
             if ao != bo { return ao < bo }
+            if let use = a.specialUse {
+                let ap = SpecialUse.preference(a.name, for: use), bp = SpecialUse.preference(b.name, for: use)
+                if ap != bp { return ap < bp }
+            }
             return a.path.localizedStandardCompare(b.path) == .orderedAscending
         }
     }
