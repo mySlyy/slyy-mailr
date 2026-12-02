@@ -253,7 +253,10 @@ public struct Attachment: Identifiable, Sendable, Hashable {
 
     /// An attached mail (message/rfc822, or a .eml file sent as something else): the reader opens it itself
     /// (`ParsedMessage(data:)`) instead of handing it to Quick Look.
-    public var isMessage: Bool {
+    public var isMessage: Bool { Self.isMessage(mimeType: mimeType, filename: filename) }
+
+    /// One rule for received and outgoing attachments.
+    public static func isMessage(mimeType: String, filename: String) -> Bool {
         mimeType.lowercased() == "message/rfc822" || filename.lowercased().hasSuffix(".eml")
     }
 }
