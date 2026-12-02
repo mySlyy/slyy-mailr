@@ -246,6 +246,14 @@ final class AppModel {
     @ObservationIgnored private var bodyLoads: [String: Task<ParsedMessage, Error>] = [:]
     /// The newest open(): only it ends the reader's spinner (an older, slower one must not end it early).
     @ObservationIgnored private var openToken = 0
+    /// Which conversation the reader shows: bumped whenever it shows another one (or none), so work started for the
+    /// previous one (its search, auto-unfold, body loads) never writes into the new one.
+    @ObservationIgnored private var conversationToken = 0
+    /// open()'s follow-up for its conversation (search, then auto-unfold); cancelled when another conversation opens.
+    @ObservationIgnored private var conversationWork: Task<Void, Never>?
+    /// open() waits this long after the click before it searches the conversation: clicking (or arrowing) on through
+    /// the list cancels the search before it queues up on the one IMAP connection. The clicked mail never waits for it.
+    static let conversationDelay: Duration = .milliseconds(200)
     /// Attached mails opened in a window of their own (Mac), by AttachedMailRef.id; only while the app runs.
     @ObservationIgnored private var attachedMails = RecentCache<Attachment>(limit: 5)
     var searchText = ""
@@ -1128,32 +1136,48 @@ final class AppModel {
     #endif
 
     /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main
-    /// reader is not touched. Opening the window reads it: its unread mail is marked read in one command per folder.
+    /// reader is not touched. Returns as soon as the list is known, without bodies: the window loads them itself
+    /// (`windowLoadOrder`, `windowBody`), so its first message never waits for the others.
+    /// Opening the window reads it: its unread mail is marked read in one command per folder.
     /// `unfolded`: the messages the window shows open (the rest folded): the newest and the newest unread ones.
-    /// `failed`: the messages whose body could not be loaded (the window offers Try again for them).
-    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], bodies: [String: ParsedMessage], unfolded: Set<String>, failed: Set<String>) {
-        guard let mail else { return ([s], [:], [s.id], [s.id]) }
+    func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], unfolded: Set<String>) {
+        guard let mail else { return ([s], [s.id]) }
         var list = [s]
         if !single, let c = try? await mail.conversation(of: s) { list = c }
-        var bodies: [String: ParsedMessage] = [:]
-        var failed: Set<String> = []
-        for m in list {
-            if let p = await windowBody(m) { bodies[m.id] = p } else { failed.insert(m.id) }
-        }
         let unfolded = Self.windowUnfolded(list)
         let unread = list.filter { !$0.isSeen }
         if !unread.isEmpty {
             setLocalFlag("\\Seen", on: true, ids: Set(unread.map(\.id))) // the list shows them read too
-            do { try await mail.setFlag("\\Seen", on: true, for: unread) } catch { report(error) }
+            // Not awaited: the window's bodies need not wait for the STORE.
+            Task { do { try await mail.setFlag("\\Seen", on: true, for: unread) } catch { report(error) } }
             for i in list.indices { list[i].flags.insert("\\Seen") } // and so does the window
         }
-        return (list, bodies, unfolded, failed)
+        return (list, unfolded)
+    }
+
+    /// The bodies a conversation window loads by itself, in this order: its unfolded messages (the newest and the
+    /// newest unread ones), newest first. Folded ones load when unfolded.
+    static func windowLoadOrder(_ conversation: [MessageSummary], unfolded: Set<String>) -> [MessageSummary] {
+        conversation.reversed().filter { unfolded.contains($0.id) }
     }
 
     /// One message's body for a window (not kept for the reader): nil when it fails or takes longer than `bodyTimeout`.
+    /// Cancelling the caller (the window closes) cancels the fetch too; so does giving up after `bodyTimeout`.
     func windowBody(_ s: MessageSummary) async -> ParsedMessage? {
         guard let mail else { return nil }
-        return try? await Deadline.run(seconds: Self.bodyTimeout) { try await mail.message(s, markSeen: false) }
+        let load = Task<ParsedMessage, Error> { try await fetchBody(s, mail) }
+        defer { load.cancel() } // no-op once it finished
+        return await withTaskCancellationHandler {
+            try? await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
+        } onCancel: {
+            load.cancel()
+        }
+    }
+
+    /// SEAM (slow thread): the one place the reader and conversation windows fetch a mail's body. The integrator
+    /// switches this line to MailService's interactive-priority / text-first read once the library has it.
+    private func fetchBody(_ s: MessageSummary, _ mail: MailService) async throws -> ParsedMessage {
+        try await mail.message(s, markSeen: false)
     }
 
     /// An attached mail to show in its own window (Mac): kept here, the window gets just a reference.
@@ -1236,13 +1260,13 @@ final class AppModel {
     }
 
     private func clearOpenAndSearch() {
+        dropReaderWork()
         openSummary = nil
         openMessage = nil
         // Nothing is shown any more: let go of the conversation's bodies and renderings (inline images, attachments).
         openConversation = []
         conversationBodies = [:]
         bodyErrors = [:]
-        bodyLoads = [:]
         renderedCache.removeAll()
         expandedMessages = []
         selectedMessageIDs = []
@@ -1631,14 +1655,15 @@ final class AppModel {
             compose(.draft(s))
             return
         }
+        let clicked = ContinuousClock.now
         let sameConversation = openConversation.contains { $0.id == s.id }
+        if !sameConversation { dropReaderWork(keeping: s.id) } // Try again: wait for the fetch still running
         openSummary = s
         openMessage = nil
         if !sameConversation {
             openConversation = []
             conversationBodies = [:]
             bodyErrors = [:]
-            bodyLoads = bodyLoads.filter { $0.key == s.id } // Try again: wait for the fetch still running
             renderedCache.removeAll()
             expandedMessages = [s.id]
         }
@@ -1657,12 +1682,21 @@ final class AppModel {
             markReadLater(s)
             expandedMessages.insert(s.id)
             if threaded && !sameConversation {
-                Task {
+                // After the clicked mail: the conversation, then its newest unread bodies, newest first. All of it is
+                // cancelled (and checked) when another conversation opens, so it never writes into that one.
+                let token = conversationToken
+                conversationWork?.cancel()
+                conversationWork = Task {
+                    try? await Task.sleep(until: clicked + Self.conversationDelay, clock: .continuous)
+                    guard !Task.isCancelled, conversationToken == token else { return }
                     let convo = (try? await mail.conversation(of: s)) ?? [s]
-                    guard openSummary?.id == s.id else { return }
+                    guard !Task.isCancelled, conversationToken == token, openSummary?.id == s.id else { return }
                     openConversation = convo
                     // The newest unread messages start unfolded, like the one just opened (not all: each is a web view).
-                    for u in Self.autoUnfolded(convo) { await unfold(u, focusing: false) }
+                    for u in Self.autoUnfolded(convo).reversed() {
+                        guard !Task.isCancelled, conversationToken == token else { return }
+                        await unfold(u, focusing: false)
+                    }
                 }
             }
             contacts.add(m.from + m.to + m.cc)
@@ -1676,8 +1710,26 @@ final class AppModel {
                 } catch {}
             }
         } catch {
-            if openSummary?.id == s.id { bodyFailed(s.id, error) } else if !(error is Deadline.Exceeded) { report(error) }
+            if error is CancellationError, openToken != token { return } // its fetch was dropped; a newer open() is in charge
+            if openSummary?.id == s.id { bodyFailed(s.id, error) } else if !(error is Deadline.Exceeded || error is CancellationError) { report(error) }
         }
+    }
+
+    /// Stops the reader's work for the conversation shown so far: open()'s follow-up and the body fetches nobody
+    /// will show any more (all but `keeping`, whose Try again may still wait for its fetch).
+    private func dropReaderWork(keeping: String? = nil) {
+        conversationToken += 1
+        conversationWork?.cancel()
+        conversationWork = nil
+        let shown = Set(openConversation.map(\.id) + (openSummary.map { [$0.id] } ?? []))
+        for id in Self.staleBodyLoads(Set(bodyLoads.keys), shown: shown, keeping: keeping) { bodyLoads[id]?.cancel() }
+        bodyLoads = bodyLoads.filter { $0.key == keeping }
+    }
+
+    /// The body fetches to cancel when the reader leaves a conversation: those for the messages it showed, except
+    /// `keeping` (the one being opened). Others (e.g. a reply's original fetched via `body(of:)`) just run out.
+    static func staleBodyLoads(_ loading: Set<String>, shown: Set<String>, keeping: String?) -> Set<String> {
+        loading.intersection(shown).subtracting(keeping.map { [$0] } ?? [])
     }
 
     /// A body that could not be loaded: the reader says so with Try again instead of an alert. A rejected password
@@ -1702,13 +1754,20 @@ final class AppModel {
     }
 
     func unfold(_ m: MessageSummary, focusing: Bool = true) async {
+        // Only the open conversation's messages (e.g. not those of "Unfold all" still going after another mail opened).
+        guard openSummary?.id == m.id || openConversation.contains(where: { $0.id == m.id }) else { return }
+        let token = conversationToken
         expandedMessages.insert(m.id)
         if focusing { focus(m) }
         bodyErrors[m.id] = nil
         do {
-            guard let parsed = try await loadBody(m) else { return bodyFailed(m.id, nil) }
+            let parsed = try await loadBody(m)
+            guard conversationToken == token else { return } // another conversation opened meanwhile
+            guard let parsed else { return bodyFailed(m.id, nil) }
             if openSummary?.id == m.id { openMessage = parsed }
-        } catch { bodyFailed(m.id, error) }
+        } catch {
+            if conversationToken == token, !(error is CancellationError) { bodyFailed(m.id, error) }
+        }
     }
 
     /// Makes a message of the open conversation the target of Reply/Archive/Delete.
@@ -1768,10 +1827,13 @@ final class AppModel {
     /// A message's body: the one already shown or kept for the conversation, else loaded from the server (without
     /// marking it read) and kept for the conversation.
     /// Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message, also across Try again.
+    /// A timed-out fetch is kept for Try again: with one FIFO connection, a fresh fetch would only queue up behind it
+    /// (or behind what it waits for) and download the same mail twice.
     private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage? {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
         guard let mail else { return nil }
-        let load = bodyLoads[s.id] ?? Task<ParsedMessage, Error> { try await mail.message(s, markSeen: false) }
+        let token = conversationToken
+        let load = bodyLoads[s.id] ?? Task<ParsedMessage, Error> { try await fetchBody(s, mail) }
         bodyLoads[s.id] = load
         let p: ParsedMessage
         do {
@@ -1782,7 +1844,7 @@ final class AppModel {
             throw error
         }
         if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
-        conversationBodies[s.id] = p
+        if conversationToken == token { conversationBodies[s.id] = p } // not kept for a conversation no longer shown
         return p
     }
 
