@@ -114,8 +114,24 @@ public struct AttachmentInfo: Sendable, Hashable, Identifiable {
     public var isInline: Bool
 
     public var id: String { part }
+
+    public init(part: String, filename: String, mimeType: String, size: Int, contentID: String? = nil, isInline: Bool = false) {
+        self.part = part
+        self.filename = filename
+        self.mimeType = mimeType
+        self.size = size
+        self.contentID = contentID
+        self.isInline = isInline
+    }
+
     /// An attached mail: open it with `ParsedMessage(data:)` once loaded.
     public var isMessage: Bool { mimeType == "message/rfc822" || filename.lowercased().hasSuffix(".eml") }
+
+    /// The attachment once its content is loaded (`MailService.attachmentData`): previewed, saved, shared and opened
+    /// like any other. `id` must not clash with the message's loaded attachments (chips are keyed by it).
+    public func attachment(_ data: Data, id: Int) -> Attachment {
+        Attachment(id: id, filename: filename, mimeType: mimeType, data: data, contentID: contentID, isInline: isInline)
+    }
 }
 
 /// Which parts a text-first fetch loads, and how the result is put together.

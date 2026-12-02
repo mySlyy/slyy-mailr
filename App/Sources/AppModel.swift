@@ -239,10 +239,10 @@ final class AppModel {
     /// Messages whose body could not be loaded (an error, or no answer within `bodyTimeout`), with what went wrong:
     /// the reader shows "Couldn't load this mail · Try again" for them, never a spinner without end.
     private(set) var bodyErrors: [String: String] = [:]
-    /// Longest wait for one mail's body. A big mail on a slow line goes on loading in the background; Try again then
-    /// waits for that same fetch (`bodyLoads`) instead of starting another one behind it.
+    /// Longest wait for one mail's body (its text: `MailService.messageText`). Then the fetch is cancelled, which closes
+    /// its reader connection, and Try again starts a fresh one on a new connection.
     static let bodyTimeout: Double = 45
-    /// Body fetches still running, by MessageSummary.id (only timed-out ones stay; emptied with the folder).
+    /// Body fetches still running, by MessageSummary.id (one per message; emptied with the conversation).
     @ObservationIgnored private var bodyLoads: [String: Task<ParsedMessage, Error>] = [:]
     /// The newest open(): only it ends the reader's spinner (an older, slower one must not end it early).
     @ObservationIgnored private var openToken = 0
@@ -251,6 +251,9 @@ final class AppModel {
     @ObservationIgnored private var conversationToken = 0
     /// open()'s follow-up for its conversation (search, then auto-unfold); cancelled when another conversation opens.
     @ObservationIgnored private var conversationWork: Task<Void, Never>?
+    /// Background fetches of whole messages for their large inline images (`bodyWithInlineImages`), for the shown
+    /// conversation; cancelled with it.
+    @ObservationIgnored private var inlineImageLoads: [Task<Void, Never>] = []
     /// open() waits this long after the click before it searches the conversation: clicking (or arrowing) on through
     /// the list cancels the search before it queues up on the one IMAP connection. The clicked mail never waits for it.
     static let conversationDelay: Duration = .milliseconds(200)
@@ -309,9 +312,10 @@ final class AppModel {
     /// A question about the whole mailbox ("Ask Haven" from the search field): its answer replaces the reader.
     var havenQuestion: String?
 
-    /// A message's content without marking it as read (sources, follow-ups).
+    /// A message's text without marking it as read (a reply to a mail Haven cited), on the reader connection.
+    /// Text first: attachments may be left out (`isComplete`); a forward or reopen uses `completeMessage` instead.
     func parsedMessage(_ s: MessageSummary) async -> ParsedMessage? {
-        try? await mail?.message(s, markSeen: false)
+        try? await mail?.messageText(s, priority: .interactive)
     }
 
     /// A text field has the keyboard: shortcuts like ⌘A (select all mail) and U step aside for the field's own.
@@ -551,6 +555,8 @@ final class AppModel {
     }
 
     func report(_ error: Error) {
+        // Work cancelled because it is no longer wanted (another mail opened, a search typed over, a window closed).
+        if error is CancellationError { return }
         if let e = error as? IMAPError, e.isMissingMailbox {
             Task { await folderVanished() }
             return
@@ -1174,10 +1180,72 @@ final class AppModel {
         }
     }
 
-    /// SEAM (slow thread): the one place the reader and conversation windows fetch a mail's body. The integrator
-    /// switches this line to MailService's interactive-priority / text-first read once the library has it.
+    /// The one place the reader and conversation windows fetch a mail's body: its text first (attachments and large
+    /// inline images come as `pendingAttachments`), on the reader's own connection, never behind list loads or syncs.
     private func fetchBody(_ s: MessageSummary, _ mail: MailService) async throws -> ParsedMessage {
-        try await mail.message(s, markSeen: false)
+        try await mail.messageText(s, priority: .interactive)
+    }
+
+    /// The whole message for a text-first body whose HTML shows inline images too large to come with the text
+    /// (`pendingInlineImages`): fetched right after the text in the background (main connection; cached), so the
+    /// images show a moment later. nil when none are needed or the fetch failed (the text stays, as does the chip-less gap).
+    func bodyWithInlineImages(_ s: MessageSummary, _ p: ParsedMessage) async -> ParsedMessage? {
+        guard !p.pendingInlineImages.isEmpty, let mail else { return nil }
+        return try? await mail.message(s, markSeen: false, priority: .background)
+    }
+
+    /// Messages whose whole source is being fetched for a forward, reopen or edit (`completeMessage`): their Forward
+    /// button shows a spinner meanwhile.
+    private(set) var completing: Set<String> = []
+
+    /// The whole message, every attachment loaded, for whatever sends it on or edits it (forward, reopen a draft, edit
+    /// as new message): the body the reader keeps when it is complete, else fetched now on the reader connection
+    /// (cached; it then replaces the text-first body the reader keeps). No overall deadline (a mail with big files may
+    /// take a while); a stalled read ends after the connection's read timeout. Without an account: `CancellationError`.
+    func completeMessage(_ s: MessageSummary) async throws -> ParsedMessage {
+        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil), p.isComplete { return p }
+        guard let mail else { throw CancellationError() }
+        completing.insert(s.id)
+        defer { completing.remove(s.id) }
+        let full = try await mail.message(s, markSeen: false, priority: .interactive)
+        useComplete(full, for: s)
+        return full
+    }
+
+    /// A complete body in place of the text-first one the reader keeps for `s` (its chips then hold the files).
+    private func useComplete(_ full: ParsedMessage, for s: MessageSummary) {
+        if conversationBodies[s.id] != nil { conversationBodies[s.id] = full }
+        if openSummary?.id == s.id, openMessage != nil { openMessage = full }
+    }
+
+    /// Reply / Reply all / Forward of message `s` (body `p`; just the selected text when some is selected in it),
+    /// written via `present` (a conversation window's sheet; nil: the main writer). A forward takes the attachments
+    /// along, so a text-first body is completed first (`completeMessage`).
+    func answer(_ kind: ReplyKind, _ p: ParsedMessage, of s: MessageSummary, present: ((ComposeKind) -> Void)? = nil) {
+        let write: (ComposeKind) -> Void = present ?? { [weak self] k in self?.compose(k) }
+        let m = quoted(p, id: s.id)
+        guard Self.needsCompleteMessage(kind, m) else { return write(.answer(kind, m)) }
+        Task {
+            do {
+                let full = try await completeMessage(s)
+                write(.forward(full))
+            } catch {
+                report(error)
+            }
+        }
+    }
+
+    /// Whether answering `m` this way needs the whole message first: only a forward (it takes the files along) of a
+    /// text-first body; a reply quotes just the text, and a selection (`quoting`) carries no attachments.
+    static func needsCompleteMessage(_ kind: ReplyKind, _ m: ParsedMessage) -> Bool {
+        kind == .forward && !m.isComplete
+    }
+
+    /// A part a text-first fetch left out (its attachment chip was clicked), loaded now on the reader connection.
+    func pendingAttachment(_ p: AttachmentInfo, of s: MessageSummary) async throws -> Attachment {
+        guard let mail else { throw CancellationError() }
+        let data = try await mail.attachmentData(s, part: p.part, priority: .interactive)
+        return p.attachment(data, id: p.part.hashValue) // chips key it by its part, not by this id
     }
 
     /// An attached mail to show in its own window (Mac): kept here, the window gets just a reference.
@@ -1569,10 +1637,12 @@ final class AppModel {
     }
 
     /// What the reader shows of a message (inlined images, invite, …), computed once per message, not on every redraw.
+    /// A text-first body and the whole message are rendered apart (chips, inline images), keyed by completeness.
     func rendered(_ id: String, _ p: ParsedMessage) -> RenderedMessage {
-        if let known = renderedCache.value(for: id) { return known }
+        let key = p.isComplete ? id : id + "#text"
+        if let known = renderedCache.value(for: key) { return known }
         let r = RenderedMessage(p)
-        renderedCache.insert(r, for: id)
+        renderedCache.insert(r, for: key)
         return r
     }
 
@@ -1657,7 +1727,7 @@ final class AppModel {
         }
         let clicked = ContinuousClock.now
         let sameConversation = openConversation.contains { $0.id == s.id }
-        if !sameConversation { dropReaderWork(keeping: s.id) } // Try again: wait for the fetch still running
+        if !sameConversation { dropReaderWork(keeping: s.id) } // clicked again while loading: wait for that fetch
         openSummary = s
         openMessage = nil
         if !sameConversation {
@@ -1715,12 +1785,14 @@ final class AppModel {
         }
     }
 
-    /// Stops the reader's work for the conversation shown so far: open()'s follow-up and the body fetches nobody
-    /// will show any more (all but `keeping`, whose Try again may still wait for its fetch).
+    /// Stops the reader's work for the conversation shown so far: open()'s follow-up, the inline-image fetches and
+    /// the body fetches nobody will show any more (all but `keeping`'s, the mail being opened again).
     private func dropReaderWork(keeping: String? = nil) {
         conversationToken += 1
         conversationWork?.cancel()
         conversationWork = nil
+        for t in inlineImageLoads { t.cancel() }
+        inlineImageLoads = []
         let shown = Set(openConversation.map(\.id) + (openSummary.map { [$0.id] } ?? []))
         for id in Self.staleBodyLoads(Set(bodyLoads.keys), shown: shown, keeping: keeping) { bodyLoads[id]?.cancel() }
         bodyLoads = bodyLoads.filter { $0.key == keeping }
@@ -1735,7 +1807,8 @@ final class AppModel {
     /// A body that could not be loaded: the reader says so with Try again instead of an alert. A rejected password
     /// or a vanished folder still goes to `report`, which handles those.
     private func bodyFailed(_ id: String, _ error: Error?) {
-        guard let error else { bodyErrors[id] = ""; return }
+        // A cancelled fetch (never shown as an error) still offers Try again.
+        guard let error, !(error is CancellationError) else { bodyErrors[id] = ""; return }
         if error is Deadline.Exceeded {
             bodyErrors[id] = String(localized: "The server did not answer in time.")
             return
@@ -1766,7 +1839,7 @@ final class AppModel {
             guard let parsed else { return bodyFailed(m.id, nil) }
             if openSummary?.id == m.id { openMessage = parsed }
         } catch {
-            if conversationToken == token, !(error is CancellationError) { bodyFailed(m.id, error) }
+            if conversationToken == token { bodyFailed(m.id, error) } // cancelled: just Try again, no message
         }
     }
 
@@ -1826,9 +1899,10 @@ final class AppModel {
 
     /// A message's body: the one already shown or kept for the conversation, else loaded from the server (without
     /// marking it read) and kept for the conversation.
-    /// Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message, also across Try again.
-    /// A timed-out fetch is kept for Try again: with one FIFO connection, a fresh fetch would only queue up behind it
-    /// (or behind what it waits for) and download the same mail twice.
+    /// Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message at a time. A fetch that timed out
+    /// or failed is dropped: a timed-out one is cancelled, which closes its stalled reader connection (MailService), so
+    /// Try again starts afresh on a new connection instead of waiting behind it.
+    /// A text-first body whose HTML shows large inline images is replaced by the whole message once that is loaded.
     private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage? {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
         guard let mail else { return nil }
@@ -1838,13 +1912,22 @@ final class AppModel {
         let p: ParsedMessage
         do {
             p = try await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
+        } catch is CancellationError where !load.isCancelled {
+            throw CancellationError() // only this caller gave up (e.g. its conversation was left): the fetch goes on
         } catch {
-            // Timed out: the fetch goes on and stays for Try again. Failed: the next try fetches anew.
-            if !(error is Deadline.Exceeded), bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
+            if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
+            if error is Deadline.Exceeded { load.cancel() }
             throw error
         }
         if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
-        if conversationToken == token { conversationBodies[s.id] = p } // not kept for a conversation no longer shown
+        guard conversationToken == token else { return p } // not kept for a conversation no longer shown
+        conversationBodies[s.id] = p
+        if !p.pendingInlineImages.isEmpty {
+            inlineImageLoads.append(Task {
+                guard let full = await bodyWithInlineImages(s, p), !Task.isCancelled, conversationToken == token else { return }
+                useComplete(full, for: s)
+            })
+        }
         return p
     }
 
@@ -2166,9 +2249,8 @@ final class AppModel {
             let asDraft: Bool
             if case .draft = kind { asDraft = true } else { asDraft = false }
             Task {
-                guard let mail else { return }
                 do {
-                    let m = try await mail.message(s, markSeen: false)
+                    let m = try await completeMessage(s) // its attachments go into the writer too
                     present(Self.reopened(m, uid: s.uid, asDraft: asDraft, account: a))
                 } catch { report(error) }
             }

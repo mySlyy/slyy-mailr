@@ -493,7 +493,9 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(m.errorMessage, "no alert on top of it")
         XCTAssertFalse(m.isLoadingMessage)
         let window = await m.conversationForWindow(other, single: true)
-        XCTAssertEqual(window.failed, [other.id], "the window offers Try again too")
+        XCTAssertEqual(window.messages.map(\.id), [other.id])
+        let windowBody = await m.windowBody(other)
+        XCTAssertNil(windowBody, "the window offers Try again too")
         XCTAssertGreaterThan(AppModel.bodyTimeout, 10)
         XCTAssertLessThanOrEqual(AppModel.bodyTimeout, 60)
     }
@@ -1558,6 +1560,67 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(stale, ["a1", "a2"])
         XCTAssertEqual(AppModel.staleBodyLoads(["a1"], shown: ["a1"], keeping: "a1"), [], "Try again keeps its own fetch")
         XCTAssertEqual(AppModel.staleBodyLoads(["a1", "x"], shown: ["a1"], keeping: nil), ["a1"], "leaving the folder: all shown ones")
+    }
+
+    /// Text first: chips for the files that came with the text, then the parts left out (loaded when clicked); a part
+    /// loaded meanwhile keeps its chip and place.
+    func testAttachmentChipsShowFilesThenPendingParts() throws {
+        let full = ParsedMessage(data: Data("Subject: x\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHi\r\n--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\nContent-Disposition: attachment; filename=\"a.pdf\"\r\n\r\nPDF\r\n--b--\r\n".utf8))
+        let pdf = try XCTUnwrap(full.files.first)
+        let pending = [AttachmentInfo(part: "3", filename: "b.zip", mimeType: "application/zip", size: 3000),
+                       AttachmentInfo(part: "4", filename: "Termin.eml", mimeType: "message/rfc822", size: 900)]
+        let chips = AttachmentChip.list(files: [pdf], pending: pending)
+        XCTAssertEqual(chips.map(\.id), ["file-\(pdf.id)", "part-3", "part-4"])
+        XCTAssertEqual(chips.map { $0.file != nil }, [true, false, false], "pending chips load when clicked")
+        XCTAssertEqual(chips.map { $0.part?.part }, [nil, "3", "4"])
+        XCTAssertEqual(chips.map(\.isMessage), [false, false, true], "an attached mail opens in Mailr once loaded")
+        XCTAssertEqual(chips[1].size, 3000)
+        let zip = pending[0].attachment(Data("ZIP".utf8), id: 99)
+        let after = AttachmentChip.list(files: [pdf], pending: pending, loaded: ["3": zip])
+        XCTAssertEqual(after.map(\.id), chips.map(\.id), "a loaded part keeps its chip")
+        XCTAssertEqual(after[1].file?.data, Data("ZIP".utf8))
+        XCTAssertEqual(after[1].size, 3)
+        XCTAssertNil(after[2].file)
+    }
+
+    /// Only a forward of a text-first body waits for the whole message (it takes the files along); a reply quotes the
+    /// text, a complete message has its files, a selection carries none.
+    func testOnlyAForwardOfATextFirstBodyNeedsTheWholeMessage() {
+        let complete = ParsedMessage(data: Data("Subject: x\r\n\r\nHallo Welt\r\n".utf8))
+        var partial = complete
+        partial.pendingAttachments = [AttachmentInfo(part: "2", filename: "a.pdf", mimeType: "application/pdf", size: 10)]
+        XCTAssertFalse(partial.isComplete)
+        XCTAssertTrue(AppModel.needsCompleteMessage(.forward, partial))
+        XCTAssertFalse(AppModel.needsCompleteMessage(.reply, partial))
+        XCTAssertFalse(AppModel.needsCompleteMessage(.replyAll, partial))
+        XCTAssertFalse(AppModel.needsCompleteMessage(.forward, complete))
+        XCTAssertFalse(AppModel.needsCompleteMessage(.forward, partial.quoting("Hallo")), "a selection carries no attachments")
+    }
+
+    /// A reply of a text-first body is written at once; completeMessage serves a complete body the reader keeps without
+    /// a server; a text-first body and the whole message are rendered apart (chips, inline images).
+    func testRepliesDoNotWaitAndCompleteBodiesAreReused() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first)
+        let full = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHallo\r\n--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\nContent-Disposition: attachment; filename=\"a.pdf\"\r\n\r\nPDF\r\n--b--\r\n".utf8))
+        var partial = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
+        partial.pendingAttachments = [AttachmentInfo(part: "2", filename: "a.pdf", mimeType: "application/pdf", size: 3)]
+        m.showForTesting(s, message: partial, conversation: [s], bodies: [s.id: partial])
+
+        m.answer(.reply, partial, of: s)
+        XCTAssertEqual(m.composeDraft?.subject, "Re: Termin", "written at once, no fetch")
+        XCTAssertTrue(m.completing.isEmpty)
+        m.composeDraft = nil
+
+        XCTAssertEqual(m.rendered(s.id, partial).pendingFiles.map(\.filename), ["a.pdf"])
+        XCTAssertEqual(m.rendered(s.id, full).files.map(\.filename), ["a.pdf"])
+        XCTAssertEqual(m.renderedCountForTesting, 2, "rendered apart, by completeness")
+
+        m.showForTesting(s, message: full, conversation: [s], bodies: [s.id: full])
+        let complete = try await m.completeMessage(s)
+        XCTAssertEqual(complete.files.map(\.filename), ["a.pdf"], "the kept complete body, no server needed")
+        m.answer(.forward, full, of: s)
+        XCTAssertEqual(m.composeDraft?.attachments.map(\.filename), ["a.pdf"], "a forward takes the files along")
     }
 
     func testRecentCacheForgetsTheLeastRecentlyUsed() {

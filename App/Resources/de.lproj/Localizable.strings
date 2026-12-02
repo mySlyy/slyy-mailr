@@ -676,3 +676,4 @@
 "Attached Mail" = "Angehängte E-Mail";
 "This attached mail is no longer open. Open it again from its message." = "Diese angehängte E-Mail ist nicht mehr geöffnet. Öffnen Sie sie erneut aus ihrer E-Mail.";
 "Bold ⌘B, italic ⌘I, link ⌘K, bulleted list ⇧⌘8, numbered list ⇧⌘7; shown formatted in the Preview" = "Fett ⌘B, kursiv ⌘I, Link ⌘K, Aufzählung ⇧⌘8, nummerierte Liste ⇧⌘7; formatiert zu sehen in der Vorschau";
+"Couldn't load %@: %@" = "%@ konnte nicht geladen werden: %@";

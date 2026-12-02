@@ -288,6 +288,21 @@ public struct ParsedMessage: Sendable {
     /// Everything is loaded: `attachments` holds every part. False after a text-first fetch that left parts out;
     /// reply-with-attachments, forward, reopen as draft and save need the full `MailService.message` then.
     public var isComplete: Bool { pendingAttachments.isEmpty }
+    /// Pending inline images the HTML shows (`cid:`, over the text-first budget): no chips (like `files`), the reader
+    /// loads the full message for them right after the text.
+    public var pendingInlineImages: [AttachmentInfo] {
+        guard let htmlBody, !pendingAttachments.isEmpty else { return [] }
+        let stand = pendingAttachments.enumerated().map { i, p in
+            Attachment(id: i, filename: p.filename, mimeType: p.mimeType, data: Data(), contentID: p.contentID, isInline: p.isInline)
+        }
+        let shown = InlineImages.referenced(in: htmlBody, attachments: stand)
+        return pendingAttachments.enumerated().filter { $0.element.isInline && shown.contains($0.offset) }.map(\.element)
+    }
+    /// Pending parts shown as chips (loaded when clicked): all but `pendingInlineImages`.
+    public var pendingFiles: [AttachmentInfo] {
+        let inline = Set(pendingInlineImages.map(\.part))
+        return pendingAttachments.filter { !inline.contains($0.part) }
+    }
 
     public init(data: Data) {
         self.init(root: MIMEParser.parse(data))

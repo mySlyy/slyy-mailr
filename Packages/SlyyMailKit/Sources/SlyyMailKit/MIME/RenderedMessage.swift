@@ -12,6 +12,8 @@ public struct RenderedMessage: Sendable {
     public let hasRemoteContent: Bool
     /// Real attachments (`ParsedMessage.files`).
     public let files: [Attachment]
+    /// Attachments a text-first fetch left out, shown as chips that load when clicked (`ParsedMessage.pendingFiles`).
+    public let pendingFiles: [AttachmentInfo]
 
     public init(_ m: ParsedMessage) {
         html = m.htmlBody.map { InlineImages.resolve($0, attachments: m.attachments) } ?? HTMLText.fromPlain(m.textBody ?? "")
@@ -22,6 +24,7 @@ public struct RenderedMessage: Sendable {
         }.first
         hasRemoteContent = Self.hasRemoteContent(m)
         files = m.files
+        pendingFiles = m.pendingFiles
     }
 
     static func hasRemoteContent(_ m: ParsedMessage) -> Bool {

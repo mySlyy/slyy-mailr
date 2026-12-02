@@ -151,6 +151,8 @@ final class ReaderTestServer: @unchecked Sendable {
     /// Section fetches (BODY.PEEK[1.1] …) fail with NO.
     var refuseSections = false
     var readTimeout: TimeInterval = 5
+    /// Reads ignore task cancellation, like the real transports (they end only on data, close or the read timeout).
+    var uncancellableReads = false
 
     var structure: String
     var header = "From: Anna <anna@example.com>\r\nTo: r7@example.com\r\nCc: c@example.com\r\nSubject: Rechnung\r\nDate: Tue, 1 Dec 2026 10:00:00 +0100\r\nMessage-ID: <m1@example.com>\r\nIn-Reply-To: <m0@example.com>\r\nReferences: <m0@example.com>\r\n\r\n"
@@ -248,7 +250,7 @@ final class ScriptedReaderConnection: ByteStream, @unchecked Sendable {
                 return nil
             }
             if let chunk { return chunk }
-            try await Task.sleep(nanoseconds: 2_000_000)
+            if server.uncancellableReads { usleep(2000) } else { try await Task.sleep(nanoseconds: 2_000_000) }
         }
         throw TransportError.timeout
     }
@@ -530,5 +532,104 @@ final class TextFirstTests: XCTestCase {
         XCTAssertTrue(server.lines("BODY.PEEK[]").isEmpty)
         server.releaseSearch()
         _ = try await search.value
+    }
+}
+
+// MARK: - Integration with the reader (app side)
+
+extension TextFirstTests {
+    /// Try again after a timeout, a stale body load, a closed window: cancelling an interactive read that is waiting
+    /// for a stalled server ends it at once and frees the reader, instead of holding it until the read timeout.
+    func testCancelledInteractiveReadClosesTheReaderAtOnce() async throws {
+        for uncancellable in [false, true] { try await cancelStalledRead(uncancellableReads: uncancellable) }
+    }
+
+    func cancelStalledRead(uncancellableReads: Bool) async throws {
+        let server = outlookServer()
+        server.silentFetch = true
+        server.readTimeout = 5
+        server.uncancellableReads = uncancellableReads
+        let mail = service(server)
+        let stalled = Task { try await mail.messageText(summary) }
+        for _ in 0..<2500 where server.lines("UID FETCH").isEmpty { try await Task.sleep(nanoseconds: 2_000_000) }
+        XCTAssertEqual(server.lines("UID FETCH").count, 1)
+        let start = Date()
+        stalled.cancel()
+        do { _ = try await stalled.value; XCTFail("expected CancellationError") } catch is CancellationError {}
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2, "ended at once, not after the 5 s read timeout")
+        XCTAssertEqual(server.lines("UID FETCH").count, 1, "a cancelled read is not retried")
+
+        server.silentFetch = false
+        let m = try await mail.messageText(summary)
+        XCTAssertEqual(m.textBody, "Hallo Welt!\r\n")
+        XCTAssertEqual(server.connections, 2, "the fresh read runs on a new reader connection")
+        await mail.disconnect()
+    }
+
+    /// A finished interactive read leaves the connection open for the next one, also when its task is cancelled later.
+    func testCancellingAfterTheReadKeepsTheConnection() async throws {
+        let server = outlookServer()
+        let mail = service(server)
+        let done = Task { try await mail.messageText(summary) }
+        _ = try await done.value
+        done.cancel()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        _ = try await mail.attachmentData(summary, part: "2")
+        XCTAssertEqual(server.connections, 1)
+        await mail.disconnect()
+    }
+
+    /// Inline images over the budget: no chips while pending (the reader loads the full message for them); the PDF is a
+    /// chip and becomes an Attachment once its data is loaded.
+    func testLargeInlineImagesArePendingWithoutChips() async throws {
+        let big = Self.inlineHTML.replacingOccurrences(of: #""base64" 8 NIL ("inline""#, with: #""base64" 600000 NIL ("inline""#)
+        XCTAssertNotEqual(big, Self.inlineHTML)
+        let server = ReaderTestServer(structure: big, source: "", sections: ["1.1": "Hallo", "1.2.1": "<p><img src=\"cid:logo@x\"></p>"])
+        let mail = service(server)
+        let m = try await mail.messageText(summary)
+        XCTAssertEqual(m.pendingAttachments.map(\.filename), ["logo.png", "a.pdf"])
+        XCTAssertEqual(m.pendingInlineImages.map(\.filename), ["logo.png"])
+        XCTAssertEqual(m.pendingFiles.map(\.filename), ["a.pdf"])
+        XCTAssertEqual(RenderedMessage(m).pendingFiles, m.pendingFiles, "the reader's chips, computed once per message")
+        let a = try XCTUnwrap(m.pendingFiles.first).attachment(Data("x".utf8), id: 9)
+        XCTAssertEqual(a.filename, "a.pdf")
+        XCTAssertEqual(a.mimeType, "application/pdf")
+        XCTAssertEqual(a.id, 9)
+        XCTAssertEqual(a.data, Data("x".utf8))
+
+        // Not referenced by the HTML: an inline image is a chip like `files` makes it.
+        var unreferenced = m
+        unreferenced.htmlBody = "<p>no image</p>"
+        XCTAssertTrue(unreferenced.pendingInlineImages.isEmpty)
+        XCTAssertEqual(unreferenced.pendingFiles.count, 2)
+        await mail.disconnect()
+    }
+
+    /// Reply or forward of a selection carries no attachments, so a text-first message needs no full fetch for it.
+    func testQuotingASelectionIsComplete() async throws {
+        let mail = service(outlookServer())
+        let m = try await mail.messageText(summary)
+        XCTAssertFalse(m.isComplete)
+        XCTAssertTrue(m.quoting("Hallo").isComplete)
+        XCTAssertFalse(m.quoting("  ").isComplete, "no selection: the whole message, still partial")
+        await mail.disconnect()
+    }
+}
+
+extension TextFirstTests {
+    /// An invitation with a PDF: the text/calendar part comes with the text (Add to Calendar, Accept, REPLY/CANCEL
+    /// handling work at once); only the PDF is left for later.
+    func testInvitationComesWithTheText() async throws {
+        let structure = #"((("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 5 1 NIL NIL NIL NIL)("text" "calendar" ("charset" "utf-8" "method" "REQUEST") NIL NIL "7bit" 120 4 NIL NIL NIL NIL) "alternative" ("boundary" "a") NIL NIL NIL)("application" "pdf" ("name" "Agenda.pdf") NIL NIL "base64" 400000 NIL ("attachment" ("filename" "Agenda.pdf")) NIL NIL) "mixed" ("boundary" "m") NIL NIL NIL)"#
+        let ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:x1\r\nDTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\nSUMMARY:Planung\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        let server = ReaderTestServer(structure: structure, source: "", sections: ["1.1": "Hallo", "1.2": ics])
+        let mail = service(server)
+        let m = try await mail.messageText(summary)
+        XCTAssertEqual(server.lines("UID FETCH").last?.line.contains("(UID BODY.PEEK[1.1] BODY.PEEK[1.2])"), true)
+        XCTAssertEqual(m.calendarParts.count, 1)
+        XCTAssertEqual(RenderedMessage(m).invite?.event.summary, "Planung")
+        XCTAssertEqual(RenderedMessage(m).invite?.method, "REQUEST")
+        XCTAssertEqual(m.pendingFiles.map(\.filename), ["Agenda.pdf"])
+        await mail.disconnect()
     }
 }

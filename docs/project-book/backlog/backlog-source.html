@@ -166,6 +166,7 @@ const ITEMS = [
   [181, "read", "Right-click any header address: write, call, copy, add to address book; readable names", "One AddressActions for sender menu and headers; displayValue instead of encoded header form.", D, B, null, "0.12.2"],
   [182, "read", "Trash icon in reader and conversation window", "", D, B, null, "0.12.2"],
   [191, "read", "Remote images: “Always from this sender”", "Next to Load images; kept on this device.", D, B, null, "0.8.3"],
+  [201, "read", "Opening a mail no longer waits: reader connection, text first, attachments on demand", "A second IMAP connection for what I open (main, reader, push: 3 per account), never behind list loads, searches or syncs; stale work of the previous conversation is cancelled. Text, invitations and small inline images first (BODYSTRUCTURE), large inline images right after; attachment chips load when clicked (spinner, failure shown in place). Forward, reopen and Edit as New Message load the whole mail first (spinner on Forward). Try again after 45 s starts afresh on a new connection. Thread windows load the newest open message first.", D, B, null, "0.12.22"],
 
   [26, "org", "Flag and unflag", "", D, B],
   [27, "org", "Archive, delete, move to folder", "", D, B],

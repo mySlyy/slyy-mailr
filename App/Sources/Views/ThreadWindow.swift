@@ -26,6 +26,8 @@ struct ThreadWindow: View {
     /// window cancels them when it closes; those it started by itself end with its `.task`.
     @State private var fetching: Set<String> = []
     @State private var clickLoads: [String: Task<Void, Never>] = [:]
+    /// Whole messages fetched for their large inline images (`AppModel.bodyWithInlineImages`); cancelled on close.
+    @State private var imageLoads: [Task<Void, Never>] = []
     /// The reply is written in a sheet on this window, not on the main window behind it.
     @State private var draft: ComposeDraft?
     /// The account shown when the window opened. After switching accounts its messages are not shown: their UIDs
@@ -46,8 +48,6 @@ struct ThreadWindow: View {
     }
 
     var latest: ParsedMessage? { messages.last.flatMap { bodies[$0.id] } }
-    /// The newest message, or just the text selected in it.
-    var latestQuoted: ParsedMessage? { latest.map { model.quoted($0, id: messages.last?.id) } }
 
     var body: some View {
         if let accountID, accountID != model.account?.id {
@@ -83,7 +83,10 @@ struct ThreadWindow: View {
                     // Flag, Archive, Move to Trash for the whole conversation, as on its row in the list (by click only: # deletes
                     // one mail, never a whole conversation).
                     HStack(spacing: 4) {
-                        ReplyButtons(shortcuts: true) { k in if let m = latestQuoted { compose(.answer(k, m)) } }
+                        ReplyButtons(shortcuts: true, forwarding: messages.last.map { model.completing.contains($0.id) } ?? false) { k in
+                            // The newest message, or just the text selected in it; a forward loads its attachments first.
+                            if let m = latest, let s = messages.last { model.answer(k, m, of: s, present: compose) }
+                        }
                             .disabled(latest == nil)
                         Spacer(minLength: 16)
                         MessageListActions(list: targets, trashShortcut: nil,
@@ -131,6 +134,8 @@ struct ThreadWindow: View {
         .onDisappear {
             for t in clickLoads.values { t.cancel() }
             clickLoads = [:]
+            for t in imageLoads { t.cancel() }
+            imageLoads = []
         }
     }
 
@@ -150,7 +155,16 @@ struct ThreadWindow: View {
         let p = await model.windowBody(m)
         fetching.remove(m.id)
         if Task.isCancelled { return } // the window closed
-        if let p { bodies[m.id] = p } else { failed.insert(m.id) }
+        guard let p else {
+            failed.insert(m.id)
+            return
+        }
+        bodies[m.id] = p
+        if !p.pendingInlineImages.isEmpty { // the text is shown; its large inline images follow
+            imageLoads.append(Task {
+                if let full = await model.bodyWithInlineImages(m, p), !Task.isCancelled { bodies[m.id] = full }
+            })
+        }
     }
 }
 

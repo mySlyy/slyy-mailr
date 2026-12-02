@@ -33,7 +33,9 @@ struct MessageDetailView: View {
                             if let invite = r.invite {
                                 InviteCard(invite: invite.event, method: invite.method, phone: phone)
                             }
-                            if !r.files.isEmpty { AttachmentChips(attachments: r.files) }
+                            if !r.files.isEmpty || !r.pendingFiles.isEmpty {
+                                AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: s)
+                            }
                             if r.hasRemoteContent && !(allowImages || model.loadsImages(from: m)) {
                                 HStack(spacing: 8) {
                                     Image(systemName: "photo")
@@ -110,7 +112,7 @@ struct MessageDetailView: View {
         let list = model.actionTargets(for: s)
         return HStack(spacing: 4) {
             // Selected text in the mail: only that is quoted / forwarded. ⌘R, ⇧⌘R, ⌘F.
-            ReplyButtons(shortcuts: true) { model.compose(.answer($0, model.quoted(m, id: s.id))) }
+            ReplyButtons(shortcuts: true, forwarding: model.completing.contains(s.id)) { model.answer($0, m, of: s) }
             Spacer()
             MessageListActions(list: list, trashShortcut: trashShortcut) { await model.deleteSelection(fallback: s, undo: undoManager) }
         }
@@ -133,7 +135,9 @@ struct MessageDetailView: View {
 
     func phoneReplyBar(_ m: ParsedMessage) -> some View {
         HStack(spacing: 8) {
-            ReplyButtons { model.compose(.answer($0, model.quoted(m, id: model.openSummary?.id))) }
+            ReplyButtons(forwarding: model.openSummary.map { model.completing.contains($0.id) } ?? false) { kind in
+                if let s = model.openSummary { model.answer(kind, m, of: s) }
+            }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 44))
             if model.havenState == .connected {
                 Button { askSheet = true } label: {
@@ -368,12 +372,53 @@ struct AttachmentFile: Transferable {
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .data) { item in
-            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let url = dir.appendingPathComponent(item.attachment.filename.replacingOccurrences(of: "/", with: "_"))
-            try item.attachment.data.write(to: url)
-            return SentTransferredFile(url)
+            SentTransferredFile(try write(item.attachment.data, named: item.attachment.filename))
         }
+    }
+
+    /// The file in a temporary folder of its own, under its real name.
+    static func write(_ data: Data, named filename: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent(filename.replacingOccurrences(of: "/", with: "_"))
+        try data.write(to: url)
+        return url
+    }
+}
+
+/// Shares an attachment a text-first fetch left out: it is loaded (reader connection) when the share target asks for it.
+struct PendingAttachmentFile: Transferable {
+    let info: AttachmentInfo
+    let summary: MessageSummary
+    let mail: MailService
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .data) { item in
+            let data = try await item.mail.attachmentData(item.summary, part: item.info.part, priority: .interactive)
+            return SentTransferredFile(try AttachmentFile.write(data, named: item.info.filename))
+        }
+    }
+}
+
+/// One attachment chip: a loaded file, or a part a text-first fetch left out, loaded when it is clicked.
+struct AttachmentChip: Identifiable, Equatable {
+    var id: String
+    var filename: String
+    /// Bytes (a pending part: about its decoded size).
+    var size: Int
+    var isMessage: Bool
+    /// The content; nil while a pending part is not loaded yet.
+    var file: Attachment?
+    /// The part to load (`AppModel.pendingAttachment`) for a pending chip; nil for a file of the message.
+    var part: AttachmentInfo?
+
+    /// The message's files, then its pending parts (`RenderedMessage.pendingFiles`), those loaded meanwhile by part.
+    static func list(files: [Attachment], pending: [AttachmentInfo], loaded: [String: Attachment] = [:]) -> [AttachmentChip] {
+        files.map { AttachmentChip(id: "file-\($0.id)", filename: $0.filename, size: $0.data.count, isMessage: $0.isMessage, file: $0, part: nil) }
+            + pending.map { p in
+                AttachmentChip(id: "part-\(p.part)", filename: p.filename, size: loaded[p.part]?.data.count ?? p.size,
+                               isMessage: p.isMessage, file: loaded[p.part], part: p)
+            }
     }
 }
 
@@ -622,7 +667,9 @@ struct MessageBodyBlock: View {
             if let inv = r.invite {
                 InviteCard(invite: inv.event, method: inv.method, phone: phone)
             }
-            if !r.files.isEmpty { AttachmentChips(attachments: r.files) }
+            if !r.files.isEmpty || !r.pendingFiles.isEmpty {
+                AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: summary)
+            }
             if r.hasRemoteContent && !remote {
                 HStack(spacing: 6) {
                     Button("Load images") { allowImages = true }
@@ -636,7 +683,7 @@ struct MessageBodyBlock: View {
             onSelection: { text in model.setQuoteSelection(text, for: summary.id) })
             .frame(height: height ?? initialHeight)
             HStack(spacing: 6) {
-                ReplyButtons { onCompose(.answer($0, model.quoted(parsed, id: summary.id))) }
+                ReplyButtons(forwarding: model.completing.contains(summary.id)) { model.answer($0, parsed, of: summary, present: onCompose) }
             }
             .buttonStyle(SlyyOutlineButtonStyle(height: 30))
         }
@@ -658,7 +705,7 @@ struct MessageMoreMenu: View {
 
     var body: some View {
         Menu {
-            ReplyButtons(answer: answer)
+            ReplyButtons(forwarding: model.completing.contains(summary.id), answer: answer)
             // The other actions in the main window only (the snooze picker is shown there).
             if onCompose == nil {
                 Divider()
@@ -687,26 +734,34 @@ struct MessageMoreMenu: View {
             var loaded = parsed
             if loaded == nil { loaded = await model.body(of: summary) }
             guard let p = loaded else { return }
-            let k = ComposeKind.answer(kind, model.quoted(p, id: summary.id))
             if let onCompose {
-                onCompose(k)
+                model.answer(kind, p, of: summary, present: onCompose)
             } else {
                 model.focus(summary)
-                model.compose(k)
+                model.answer(kind, p, of: summary)
             }
         }
     }
 }
 
 /// Reply · Reply all · Forward. `shortcuts` (⌘R, ⇧⌘R as in Apple Mail, ⌘F): only the main window's action bar and the thread window.
+/// `forwarding`: the mail's attachments are being loaded for a forward (`AppModel.completeMessage`): Forward spins.
 struct ReplyButtons: View {
     var shortcuts = false
+    var forwarding = false
     let answer: (ReplyKind) -> Void
 
     var body: some View {
         Button("Reply") { answer(.reply) }.keyboardShortcut(key("r", .command))
         Button("Reply all") { answer(.replyAll) }.keyboardShortcut(key("r", [.command, .shift]))
-        Button("Forward") { answer(.forward) }.keyboardShortcut(key("f", .command))
+        Button { answer(.forward) } label: {
+            HStack(spacing: 6) {
+                if forwarding { ProgressView().controlSize(.small) }
+                Text("Forward")
+            }
+        }
+        .keyboardShortcut(key("f", .command))
+        .disabled(forwarding)
     }
 
     func key(_ k: KeyEquivalent, _ m: EventModifiers) -> KeyboardShortcut? { shortcuts ? KeyboardShortcut(k, modifiers: m) : nil }
@@ -720,53 +775,41 @@ extension ComposeKind {
 
 /// Attachment chips with save/share/open. An attached mail (message/rfc822, .eml) opens in Mailr itself, in a window
 /// on the Mac and a sheet on iPhone and iPad: Quick Look can't show one and would load without end.
+/// Parts a text-first fetch left out (`pending`) load when clicked (a small spinner on the chip, a failure below the
+/// chips), then go on as any other; leaving the message cancels a load still running.
 struct AttachmentChips: View {
     @Environment(AppModel.self) private var model
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
     let attachments: [Attachment]
+    /// Parts not loaded yet, of `summary` (the reader and conversation windows; attached mails have none).
+    var pending: [AttachmentInfo] = []
+    var summary: MessageSummary? = nil
     @State private var exporting: Attachment?
     /// File shown in Quick Look (tap a chip).
     @State private var previewURL: URL?
     /// iPhone and iPad: the attached mail shown in a sheet.
     @State private var openedMail: Attachment?
+    /// Pending parts loaded meanwhile, being loaded, or not loaded (why), by part.
+    @State private var loaded: [String: Attachment] = [:]
+    @State private var loads: [String: Task<Void, Never>] = [:]
+    @State private var failures: [String: String] = [:]
+
+    var chips: [AttachmentChip] { AttachmentChip.list(files: attachments, pending: pending, loaded: loaded) }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(attachments) { a in
-                    Menu {
-                        if a.isMessage {
-                            Button("Open") { open(a) }
-                        } else {
-                            Button("Quick Look") { preview(a) }
-                        }
-                        Button("Save…") { exporting = a }
-                        ShareLink(item: AttachmentFile(attachment: a), preview: SharePreview(a.filename))
-                        #if os(macOS)
-                        if !a.isMessage {
-                            Button("Open") { if let url = Self.temporaryFile(a) { NSWorkspace.shared.open(url) } }
-                        }
-                        #endif
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: a.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small)
-                            Text("\(a.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(a.data.count), countStyle: .file))").lineLimit(1)
-                        }
-                        .font(Slyy.font(13))
-                        .foregroundStyle(Slyy.ink)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Slyy.panel)
-                    } primaryAction: {
-                        if a.isMessage { open(a) } else { preview(a) }
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .fixedSize()
-                    .accessibilityHint("Opens a preview. Touch and hold for more.")
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(chips) { c in chip(c) }
                 }
+            }
+            ForEach(chips.filter { failure($0) != nil }) { c in
+                Text("Couldn't load \(c.filename): \(failure(c) ?? "")")
+                    .font(Slyy.font(12))
+                    .foregroundStyle(Slyy.danger)
+                    .lineLimit(2)
             }
         }
         .quickLookPreview($previewURL)
@@ -780,6 +823,75 @@ struct AttachmentChips: View {
                       document: exporting.map { AttachmentDocument(data: $0.data) },
                       contentType: .data,
                       defaultFilename: exporting?.filename) { _ in exporting = nil }
+        .onDisappear {
+            for t in loads.values { t.cancel() } // frees the reader connection for the next mail
+            loads = [:]
+        }
+    }
+
+    func chip(_ c: AttachmentChip) -> some View {
+        Menu {
+            if c.isMessage {
+                Button("Open") { use(c) { open($0) } }
+            } else {
+                Button("Quick Look") { use(c) { preview($0) } }
+            }
+            Button("Save…") { use(c) { exporting = $0 } }
+            if let a = c.file {
+                ShareLink(item: AttachmentFile(attachment: a), preview: SharePreview(a.filename))
+            } else if let p = c.part, let summary, let mail = model.mail {
+                ShareLink(item: PendingAttachmentFile(info: p, summary: summary, mail: mail), preview: SharePreview(p.filename))
+            }
+            #if os(macOS)
+            if !c.isMessage {
+                Button("Open") { use(c) { a in if let url = Self.temporaryFile(a) { NSWorkspace.shared.open(url) } } }
+            }
+            #endif
+        } label: {
+            HStack(spacing: 6) {
+                if c.part.map({ loads[$0.part] != nil }) == true {
+                    ProgressView().controlSize(.mini)
+                } else {
+                    Image(systemName: c.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small)
+                }
+                Text("\(c.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(c.size), countStyle: .file))").lineLimit(1)
+            }
+            .font(Slyy.font(13))
+            .foregroundStyle(Slyy.ink)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Slyy.panel)
+        } primaryAction: {
+            if c.isMessage { use(c) { open($0) } } else { use(c) { preview($0) } }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityHint("Opens a preview. Touch and hold for more.")
+    }
+
+    /// Why the chip's part could not be loaded (shown below the chips until it is clicked again).
+    func failure(_ c: AttachmentChip) -> String? {
+        guard let p = c.part else { return nil }
+        return failures[p.part]
+    }
+
+    /// Goes on with the chip's file: at once when it is loaded, else once its part is (one load per part at a time).
+    func use(_ c: AttachmentChip, _ action: @escaping (Attachment) -> Void) {
+        if let a = c.file { return action(a) }
+        guard let p = c.part, let summary, loads[p.part] == nil else { return }
+        failures[p.part] = nil
+        loads[p.part] = Task {
+            do {
+                let a = try await model.pendingAttachment(p, of: summary)
+                loads[p.part] = nil
+                loaded[p.part] = a
+                action(a)
+            } catch {
+                loads[p.part] = nil
+                if !(error is CancellationError) { failures[p.part] = error.userText }
+            }
+        }
     }
 
     func preview(_ a: Attachment) {

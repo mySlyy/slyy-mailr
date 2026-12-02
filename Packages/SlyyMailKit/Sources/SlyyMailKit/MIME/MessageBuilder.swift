@@ -218,6 +218,7 @@ public extension ParsedMessage {
         copy.textBody = trimmed
         copy.htmlBody = nil
         copy.attachments = []
+        copy.pendingAttachments = [] // nothing of the rest goes out: no full fetch needed
         copy.calendarParts = []
         return copy
     }

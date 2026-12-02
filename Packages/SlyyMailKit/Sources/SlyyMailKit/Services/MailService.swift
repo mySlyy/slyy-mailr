@@ -78,17 +78,49 @@ public actor MailService {
     /// Those surface the error instead; the dropped connection is still discarded so the next call reconnects.
     /// `.interactive` does not retry after a timeout (the reader offers Try again instead of waiting twice as long);
     /// a connection found closed (e.g. the server's idle logout) is still reopened once.
-    /// Throws `CancellationError` when the calling task is cancelled while waiting for the connection.
+    /// Throws `CancellationError` when the calling task is cancelled while waiting for the connection, and (interactive)
+    /// while the operation runs: see `run(_:on:_:)`. A cancelled operation is never retried.
     func withIMAP<T>(retry: Bool = true, priority: ReadPriority = .background, _ op: (IMAPClient) async throws -> T) async throws -> T {
         try await (priority == .interactive ? readerLock : lock).run {
             do {
-                return try await op(try await imap(priority))
+                return try await run(op, on: try await imap(priority), priority)
             } catch let e as TransportError {
                 if priority == .interactive { readerClient = nil } else { client = nil }
+                try Task.checkCancellation()
                 guard retry, !(priority == .interactive && e == .timeout) else { throw e }
-                return try await op(try await imap(priority))
+                return try await run(op, on: try await imap(priority), priority)
             }
         }
+    }
+
+    /// The interactive operation running on the reader connection (`run`), so a late cancellation closes only that one.
+    private var readerOp = 0
+    private var readerRunning: Int?
+
+    /// Runs `op` on `c`. An interactive operation cancelled while it runs (a stale body load, Try again after a timeout,
+    /// a closed window, an attachment no longer wanted) closes the reader connection: its read ends at once instead of
+    /// holding the reader until the read timeout, and the next interactive read reconnects. It throws `CancellationError`.
+    private func run<T>(_ op: (IMAPClient) async throws -> T, on c: IMAPClient, _ priority: ReadPriority) async throws -> T {
+        guard priority == .interactive else { return try await op(c) }
+        readerOp &+= 1
+        let id = readerOp
+        readerRunning = id
+        defer { if readerRunning == id { readerRunning = nil } }
+        do {
+            return try await withTaskCancellationHandler {
+                try await op(c)
+            } onCancel: {
+                Task { await self.closeReader(c, op: id) }
+            }
+        } catch where Task.isCancelled {
+            await c.disconnect() // a command may be half done (its answer still coming): never reuse the connection
+            throw CancellationError()
+        }
+    }
+
+    private func closeReader(_ c: IMAPClient, op id: Int) async {
+        guard readerRunning == id else { return } // finished meanwhile: the connection serves the next read
+        await c.disconnect()
     }
 
     /// Closes both command connections (main and reader).
