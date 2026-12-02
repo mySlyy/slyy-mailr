@@ -678,3 +678,7 @@
 "Bold ⌘B, italic ⌘I, link ⌘K, bulleted list ⇧⌘8, numbered list ⇧⌘7; shown formatted in the Preview" = "Fett ⌘B, kursiv ⌘I, Link ⌘K, Aufzählung ⇧⌘8, nummerierte Liste ⇧⌘7; formatiert zu sehen in der Vorschau";
 "Couldn't load %@: %@" = "%@ konnte nicht geladen werden: %@";
 "Sent, but the copy could not be saved in Sent: %@" = "Die E-Mail wurde gesendet, aber ihre Kopie konnte nicht im Ordner für gesendete E-Mails gespeichert werden: %@";
+"Show Calendar and Contacts" = "Kalender und Kontakte zeigen";
+"Hide Calendar and Contacts" = "Kalender und Kontakte ausblenden";
+"Unfold" = "Aufklappen";
+"Fold" = "Zuklappen";

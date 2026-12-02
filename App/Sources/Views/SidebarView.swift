@@ -5,6 +5,10 @@ struct SidebarView: View {
     @Environment(AppModel.self) private var model
     @State private var newFolderName = ""
     @State private var showNewFolder = false
+    /// Folded sidebar sections (click the heading or the chevron), remembered on this device.
+    @AppStorage("sidebar.fold.mail") private var foldMail = false
+    @AppStorage("sidebar.fold.folders") private var foldFolders = false
+    @AppStorage("sidebar.fold.calendar") private var foldCalendar = false
     @State private var renaming: IMAPFolder?
     /// The folder under the pointer while mail is dragged (highlighted, so the drop is precise).
     @State private var dropTarget: String?
@@ -65,18 +69,27 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    section("Mail") {
+                    section("Mail", folded: $foldMail) {
                         ForEach(specialFolders) { folderRow($0) }
                     }
                     if !customFolders.isEmpty {
-                        section("Folders") {
+                        section("Folders", folded: $foldFolders) {
                             ForEach(customFolders) { folderRow($0) }
                         }
                     }
-                    // Calendar and Contacts under a hairline, no heading (#199).
+                    // Calendar and Contacts under a hairline, no heading (#199); its chevron folds them.
                     VStack(alignment: .leading, spacing: 1) {
-                        Rectangle().fill(Slyy.line).frame(height: 1)
+                        Button { foldCalendar.toggle() } label: {
+                            HStack(spacing: 6) {
+                                Rectangle().fill(Slyy.line).frame(height: 1)
+                                foldChevron(foldCalendar)
+                            }
                             .padding(.horizontal, 8).padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(foldCalendar ? LocalizedStringKey("Show Calendar and Contacts") : "Hide Calendar and Contacts")
+                        if !foldCalendar {
                         Button { model.select(.calendar) } label: {
                             HStack {
                                 Text("Calendar")
@@ -111,6 +124,7 @@ struct SidebarView: View {
                                 }
                             }
                             .buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .contacts))
+                        }
                         }
                     }
                 }
@@ -237,12 +251,29 @@ struct SidebarView: View {
         }
     }
 
+    /// A sidebar section; a click on its heading folds or unfolds it (remembered on this device).
     @ViewBuilder
-    func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+    func section<Content: View>(_ title: LocalizedStringKey, folded: Binding<Bool>, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            SectionLabel(title).padding(.horizontal, 8).padding(.vertical, 4)
-            content()
+            Button { folded.wrappedValue.toggle() } label: {
+                HStack {
+                    SectionLabel(title)
+                    Spacer()
+                    foldChevron(folded.wrappedValue)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if !folded.wrappedValue { content() }
         }
+    }
+
+    func foldChevron(_ folded: Bool) -> some View {
+        Image(systemName: folded ? "chevron.right" : "chevron.down")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(Slyy.muted)
+            .accessibilityLabel(folded ? LocalizedStringKey("Unfold") : "Fold")
     }
 
     func folderRow(_ f: IMAPFolder) -> some View {
