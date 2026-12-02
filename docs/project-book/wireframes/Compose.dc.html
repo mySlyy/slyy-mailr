@@ -131,7 +131,8 @@ Anna Weber · Slyy</p>
     </div>
     <div style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
       <span>Draft saved 09:52</span>
-      <button type="button" onClick="{{ toggleMode }}" title="{{ modeHelp }}" style="border: none; background: none; padding: 0; font: inherit; font-size: 12px; color: #3d3d3d; cursor: pointer;"><span style="text-decoration: underline;">{{ modeLabel }}</span><span style="color: #5c5c5c;">&nbsp;&nbsp;⇧⌘P</span></button>
+      <span style="display: flex; gap: 12px;"><sc-if value="{{ writing }}" hint-placeholder-val="{{ true }}"><span title="Bold ⌘B, italic ⌘I, link ⌘K, bulleted list ⇧⌘8, numbered list ⇧⌘7; shown formatted in the Preview">Markdown&nbsp;&nbsp;⌘B ⌘I ⌘K</span></sc-if>
+      <button type="button" onClick="{{ toggleMode }}" title="{{ modeHelp }}" style="border: none; background: none; padding: 0; font: inherit; font-size: 12px; color: #3d3d3d; cursor: pointer;"><span style="text-decoration: underline;">{{ modeLabel }}</span><span style="color: #5c5c5c;">&nbsp;&nbsp;⇧⌘P</span></button></span>
     </div>
   </div>
   <div aria-label="Wireframe note" style="width: 100%; max-width: 860px; box-sizing: border-box; border: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
@@ -172,6 +173,7 @@ class Component extends DCLogic {
       fromDot: s.from === 'C' ? '#1f9d55' : '#2b3bff',
       fromNote: s.from === 'C' ? 'sent via Privat' : 'sent via Slyy',
       toggleMode: () => this.setState({ preview: !s.preview }),
+      writing: !s.preview,
       modeLabel: s.preview ? 'Write' : 'Preview',
       modeHelp: s.preview ? 'Back to writing (⇧⌘P)' : 'Preview: the mail as the recipient sees it (⇧⌘P)',
       // A draft opened from Drafts: Delete instead of Cancel; Esc keeps the changes in Drafts and closes.

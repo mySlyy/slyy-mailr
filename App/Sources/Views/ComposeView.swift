@@ -153,7 +153,7 @@ struct ComposeView: View {
         .frame(minWidth: 680, idealWidth: 860, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity, alignment: .top) // too tall: cut at the bottom, never the header
         .navigationTitle(title)
         // Esc also while the cursor is in the text (the text view would keep Esc for word completion); ⌘V of an image.
-        .background(WriterKeyCatcher(onEscape: { cancelTapped() }, onPaste: { pasteAttachments() }))
+        .background(WriterKeyCatcher(onEscape: { cancelTapped() }, onPaste: { pasteAttachments() }, onMarkdown: { applyMarkdown($0) }))
         .onDisappear {
             // Window closed with its close button: the text is kept in Drafts instead of being lost.
             guard !closed, !untouched else { return }
@@ -296,6 +296,18 @@ struct ComposeView: View {
     func bodyTextView() -> NSTextView? {
         guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView, tv.isEditable, !tv.isFieldEditor, tv.string == draft.body else { return nil }
         return tv
+    }
+
+    /// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 (see `WriterKeyCatcher`): Markdown for the selection in my text, one undo step
+    /// (insertText registers it). False outside my text: the key goes on as usual.
+    func applyMarkdown(_ action: MarkdownEdit.Action) -> Bool {
+        guard !previewing, let tv = bodyTextView() else { return false }
+        let c = MarkdownEdit.apply(action, to: tv.string, selection: tv.selectedRange())
+        tv.insertText(c.text, replacementRange: c.range)
+        tv.setSelectedRange(c.selection)
+        // The text box re-reads its text right after; put the selection back once that has happened (as ⌘K).
+        DispatchQueue.main.async { if NSMaxRange(c.selection) <= (tv.string as NSString).length { tv.setSelectedRange(c.selection) } }
+        return true
     }
     #endif
 
@@ -694,6 +706,12 @@ struct ComposeView: View {
                         .foregroundStyle(Slyy.danger)
                         .lineLimit(1)
                 }
+                #if os(macOS)
+                if !previewing { // the shortcuts of `applyMarkdown` and ⌘K; the rest in the tooltip
+                    Text(verbatim: "Markdown  ⌘B ⌘I ⌘K")
+                        .help("Bold ⌘B, italic ⌘I, link ⌘K, bulleted list ⇧⌘8, numbered list ⇧⌘7; shown formatted in the Preview")
+                }
+                #endif
                 Button { previewHTML = previewing ? nil : draft.html } label: {
                     Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: hasKeyboard ? "  ⇧⌘P" : "").foregroundColor(Slyy.muted)
                 }
@@ -1179,10 +1197,13 @@ struct MeetingEditor: View {
 /// (an NSTextView keeps Esc for word completion, so the Cancel button's shortcut wouldn't fire).
 /// ⌘V in the mail text asks `onPaste` first: true means it attached what is on the clipboard (an image); false leaves
 /// the key to the text view, so text pastes as always (the Edit menu's Paste, ⇧⌘V and ⌘K are not touched).
+/// ⌘B, ⌘I, ⇧⌘8 and ⇧⌘7 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on.
+/// ⇧⌘7 / ⇧⌘8 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German).
 /// Popovers and sheets are other windows and keep their own keys; so does text being composed in an input method.
 struct WriterKeyCatcher: NSViewRepresentable {
     var onEscape: () -> Void
     var onPaste: () -> Bool
+    var onMarkdown: (MarkdownEdit.Action) -> Bool
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
@@ -1194,23 +1215,26 @@ struct WriterKeyCatcher: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         context.coordinator.onEscape = onEscape
         context.coordinator.onPaste = onPaste
+        context.coordinator.onMarkdown = onMarkdown
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         coordinator.stop()
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onEscape: onEscape, onPaste: onPaste) }
+    func makeCoordinator() -> Coordinator { Coordinator(onEscape: onEscape, onPaste: onPaste, onMarkdown: onMarkdown) }
 
     final class Coordinator {
         weak var view: NSView?
         var onEscape: () -> Void
         var onPaste: () -> Bool
+        var onMarkdown: (MarkdownEdit.Action) -> Bool
         private var monitor: Any?
 
-        init(onEscape: @escaping () -> Void, onPaste: @escaping () -> Bool) {
+        init(onEscape: @escaping () -> Void, onPaste: @escaping () -> Bool, onMarkdown: @escaping (MarkdownEdit.Action) -> Bool) {
             self.onEscape = onEscape
             self.onPaste = onPaste
+            self.onMarkdown = onMarkdown
         }
 
         func start() {
@@ -1229,6 +1253,10 @@ struct WriterKeyCatcher: NSViewRepresentable {
                    self.onPaste() {
                     return nil
                 }
+                let key = event.charactersIgnoringModifiers?.lowercased()
+                let action: MarkdownEdit.Action? = mods == .command ? (key == "b" ? .bold : key == "i" ? .italic : nil)
+                    : mods == [.command, .shift] ? (event.keyCode == 28 ? .bullets : event.keyCode == 26 ? .numbers : nil) : nil // 8, 7
+                if let action, self.onMarkdown(action) { return nil }
                 return event
             }
         }

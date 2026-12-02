@@ -1,0 +1,105 @@
+import Foundation
+
+/// ⌘B, ⌘I, ⇧⌘8 and ⇧⌘7 in the writer: the Markdown for my selection, as one replacement (one undo step).
+/// Ranges are UTF-16, like NSTextView's. Pressing the same key again takes the markers away.
+public enum MarkdownEdit {
+    public enum Action: Sendable { case bold, italic, bullets, numbers }
+
+    public struct Change: Equatable, Sendable {
+        /// Replace this part of the text …
+        public var range: NSRange
+        /// … with this, then select `selection`.
+        public var text: String
+        public var selection: NSRange
+    }
+
+    public static func apply(_ action: Action, to text: String, selection: NSRange) -> Change {
+        let ns = text as NSString
+        let at = min(max(selection.location, 0), ns.length)
+        let sel = NSRange(location: at, length: min(max(selection.length, 0), ns.length - at))
+        switch action {
+        case .bold: return emphasis(2, ns, sel)
+        case .italic: return emphasis(1, ns, sel)
+        case .bullets: return list(numbered: false, ns, sel)
+        case .numbers: return list(numbered: true, ns, sel)
+        }
+    }
+
+    /// A run of `r` equal markers carries italics when odd (*x*, ***x***), bold when two or more.
+    private static func carries(_ n: Int, _ r: Int) -> Bool { n == 1 ? r % 2 == 1 : r >= 2 }
+
+    private static func emphasis(_ n: Int, _ ns: NSString, _ sel: NSRange) -> Change {
+        let marker = String(repeating: "*", count: n), selected = ns.substring(with: sel)
+        // Markers right outside the selection (or around the cursor): take them away.
+        for c: unichar in [42, 95] { // * _
+            var before = 0, after = 0
+            while sel.location - before > 0, ns.character(at: sel.location - before - 1) == c { before += 1 }
+            while NSMaxRange(sel) + after < ns.length, ns.character(at: NSMaxRange(sel) + after) == c { after += 1 }
+            if carries(n, min(before, after)) {
+                return Change(range: NSRange(location: sel.location - n, length: sel.length + 2 * n), text: selected,
+                              selection: NSRange(location: sel.location - n, length: sel.length))
+            }
+        }
+        guard !selected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            let at = NSMaxRange(sel)
+            return Change(range: NSRange(location: at, length: 0), text: marker + marker, selection: NSRange(location: at + n, length: 0))
+        }
+        // Each line on its own (emphasis never spans lines), list and quote markers and spaces outside.
+        let atLineStart = sel.location == 0 || ns.character(at: sel.location - 1) == 10
+        let lines = selected.components(separatedBy: "\n").enumerated().map { i, line -> (head: String, core: String, tail: String) in
+            let p = i > 0 || atLineStart ? (linePrefix.groups(line)?[0] ?? "") : ""
+            let rest = String(line.dropFirst(p.count))
+            let core = rest.trimmingCharacters(in: .whitespaces)
+            guard !core.isEmpty, let r = rest.range(of: core) else { return (line, "", "") }
+            return (p + rest[..<r.lowerBound], core, String(rest[r.upperBound...]))
+        }
+        let cores = lines.map(\.core).filter { !$0.isEmpty }
+        let unwrap = cores.allSatisfy { core in
+            guard let c = core.first, c == "*" || c == "_" else { return false }
+            let r = min(core.prefix(while: { $0 == c }).count, core.reversed().prefix(while: { $0 == c }).count)
+            return core.count > 2 * r && carries(n, r)
+        }
+        var out = "", first: NSRange?
+        for (i, l) in lines.enumerated() {
+            if i > 0 { out += "\n" }
+            out += l.head
+            guard !l.core.isEmpty else { continue }
+            let core = unwrap ? String(l.core.dropFirst(n).dropLast(n)) : l.core
+            let start = (out as NSString).length + (unwrap ? 0 : n)
+            out += unwrap ? core : marker + core + marker
+            if first == nil { first = NSRange(location: sel.location + start, length: (core as NSString).length) }
+            out += l.tail
+        }
+        let whole = NSRange(location: sel.location, length: (out as NSString).length)
+        return Change(range: sel, text: out, selection: cores.count == 1 ? first ?? whole : whole)
+    }
+
+    /// Indentation, quote markers and a list or heading marker at the start of a line.
+    private static let linePrefix = NSRegularExpression(constant: "^[ \\t]*(?:>[ \\t]?)*(?:[-*+] +|[0-9]{1,3}[.)] +|#{1,3} +)?")
+    private static let listMarker = NSRegularExpression(constant: "^(?:([-*+])|[0-9]{1,3}[.)]) +")
+
+    /// "- " or "1. ", "2. " … on the selected lines (blank lines left alone); off again when all have that kind.
+    /// A bullet becomes a number and back.
+    private static func list(numbered: Bool, _ ns: NSString, _ sel: NSRange) -> Change {
+        // Whole lines selected with their line break: not the next line too.
+        let ends = sel.length > 0 && ns.character(at: NSMaxRange(sel) - 1) == 10
+        var range = ns.lineRange(for: NSRange(location: sel.location, length: sel.length - (ends ? 1 : 0)))
+        if range.length > 0, ns.character(at: NSMaxRange(range) - 1) == 10 { range.length -= 1 }
+        let lines = ns.substring(with: range).components(separatedBy: "\n")
+        let filled = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let off = !filled.isEmpty && filled.allSatisfy { listMarker.groups($0).map { $0[1].isEmpty == numbered } ?? false }
+        var number = 0
+        let out = lines.map { line -> String in
+            if !filled.isEmpty && line.trimmingCharacters(in: .whitespaces).isEmpty { return line }
+            let bare = String(line.dropFirst(listMarker.groups(line)?[0].count ?? 0))
+            if off { return bare }
+            number += 1
+            return (numbered ? "\(number). " : "- ") + bare
+        }.joined(separator: "\n")
+        let delta = ((out.components(separatedBy: "\n").first ?? "") as NSString).length - ((lines.first ?? "") as NSString).length
+        let selection = sel.length == 0
+            ? NSRange(location: max(range.location, sel.location + delta), length: 0)
+            : NSRange(location: range.location, length: (out as NSString).length)
+        return Change(range: range, text: out, selection: selection)
+    }
+}

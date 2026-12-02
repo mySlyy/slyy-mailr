@@ -99,7 +99,8 @@ struct ComposeDraft: Identifiable, Codable {
 
     /// HTML part: my text (blue for replies), then the quote in the default colour.
     var html: String {
-        let mine = HTMLText.fromPlain(fullBody, quoteColor: blueReply ? "#1a1a1a" : "inherit") // pasted snippets: normal colour
+        // Markdown (bold, italic, code, lists, headings) only in my text; pasted snippets in the normal colour.
+        let mine = HTMLText.fromPlain(fullBody, quoteColor: blueReply ? "#1a1a1a" : "inherit", markdown: true)
         let colour = Color.isHex(replyColor) ? replyColor : Slyy.replyDefaultHex // never raw text in the CSS
         let top = blueReply ? "<div style=\"color:\(colour)\">\(mine)</div>" : mine
         if let quotedHTML, quoted == quotedSource { return top + quotedHTML }

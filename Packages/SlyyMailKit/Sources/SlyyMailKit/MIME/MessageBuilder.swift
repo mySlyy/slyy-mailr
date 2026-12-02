@@ -382,28 +382,74 @@ public enum HTMLText {
     /// Plain text → simple HTML with clickable links (used for display of text-only mail).
     /// "[text](https://…)" (inserted with ⌘K in the writer) becomes a link labelled "text".
     /// `quoteColor`: the colour of "> " blocks (a pasted snippet of the original stays in the normal colour
-    /// inside a coloured reply).
-    public static func fromPlain(_ text: String, quoteColor: String = "inherit") -> String {
-        let escaped = escape(text)
-        var links: [String] = []
-        // Named links first, parked as placeholders so the bare-URL rule below doesn't touch them.
-        let named = LinkMarkup.regex.replacing(in: escaped, with: "\u{1}$0\u{1}")
-            .components(separatedBy: "\u{1}").enumerated().map { i, part -> String in
-                guard i % 2 == 1, let m = LinkMarkup.parse(part) else { return part }
-                links.append("<a href=\"\(m.url)\">\(m.text)</a>")
-                return "\u{2}\(links.count - 1)\u{2}"
-            }.joined()
-        var linked = bareURL.replacing(in: named, with: "<a href=\"$1\">$1</a>")
-        for (i, link) in links.enumerated() { linked = linked.replacingOccurrences(of: "\u{2}\(i)\u{2}", with: link) }
+    /// inside a coloured reply). `markdown` (my text in the writer): also **bold**, *italic*, `code`, lists and
+    /// # headings (see `markdownInline`, `markdownBlocks`); mail received as text is shown as it was written.
+    public static func fromPlain(_ text: String, quoteColor: String = "inherit", markdown: Bool = false) -> String {
+        var parked: [String] = []
+        // Code, links and addresses are parked as placeholders, so later rules (bare URLs, emphasis) don't touch them.
+        func park(_ html: String) -> String { parked.append(html); return "\u{2}\(parked.count - 1)\u{2}" }
+        var s = escape(text)
+        if markdown { s = codeSpan.replacing(in: s) { park("<code>\($0[1])</code>") } }
+        s = LinkMarkup.regex.replacing(in: s) { park("<a href=\"\($0[2])\">\($0[1])</a>") }
+        s = bareURL.replacing(in: s) { park("<a href=\"\($0[1])\">\($0[1])</a>") }
+        if markdown { for (rx, tag) in emphasis { s = rx.replacing(in: s) { "<\(tag)>\($0[1])</\(tag)>" } } }
         // Line breaks as <br>, not only through white-space:pre-wrap: Outlook and others drop that style when they
         // quote or forward a mail, and all lines then ran into one paragraph. pre-wrap stays for runs of spaces.
-        let html = quoteBlocks(linked, color: quoteColor).replacingOccurrences(of: "\n", with: "<br>")
-        return "<div style=\"white-space:pre-wrap\">\(html)</div>"
+        s = quoteBlocks(s, color: quoteColor, render: markdown ? markdownBlocks : { $0.joined(separator: "\n") })
+            .replacingOccurrences(of: "\n", with: "<br>")
+        func unpark(_ t: String) -> String { placeholder.replacing(in: t) { unpark(parked[Int($0[1])!]) } }
+        return "<div style=\"white-space:pre-wrap\">\(unpark(s))</div>"
+    }
+
+    private static let placeholder = NSRegularExpression(constant: "\u{2}([0-9]+)\u{2}")
+    private static let codeSpan = NSRegularExpression(constant: "`([^`\n]+)`")
+    /// On escaped text, within one line. A marker opens only after a non-letter and closes only before one, so
+    /// snake_case, file_name and 2*3*4 stay as they are; "* " (a bullet, or a lone asterisk) is never emphasis.
+    private static let emphasis: [(NSRegularExpression, String)] = [
+        ("(?<![\\p{L}\\p{N}*])\\*\\*(?![\\s*])([^\\n]*?[^\\s*])\\*\\*(?![\\p{L}\\p{N}*])", "strong"),
+        ("(?<![\\p{L}\\p{N}_])__(?![\\s_])([^\\n]*?[^\\s_])__(?![\\p{L}\\p{N}_])", "strong"),
+        ("(?<![\\p{L}\\p{N}*])\\*(?![\\s*])([^\\n*]*?[^\\s*])\\*(?![\\p{L}\\p{N}*])", "em"),
+        ("(?<![\\p{L}\\p{N}_])_(?![\\s_])([^\\n_]*?[^\\s_])_(?![\\p{L}\\p{N}_])", "em"),
+    ].map { (NSRegularExpression(constant: $0.0), $0.1) }
+    private static let heading = NSRegularExpression(constant: "^(#{1,3}) +(\\S.*)$")
+    private static let listItem = NSRegularExpression(constant: "^(?:([-*+])|([0-9]{1,3})[.)]) +(\\S.*)$")
+
+    /// Lines → HTML: "# " … "### " headings (small, inline-styled for mail programs; the blank line next to one is
+    /// its margin), "- " / "* " / "+ " and "1. " / "1) " lines as lists (consecutive lines; anything else ends one).
+    /// Lists have no margins, so the lines around them keep their spacing; other lines stay lines.
+    static func markdownBlocks(_ lines: [String]) -> String {
+        var out = "", run: [String] = [], list: (tag: String, start: String, items: String)?, afterHeading = false
+        func block(_ html: String) {
+            if let l = list { list = nil; block("<\(l.tag)\(l.start) style=\"margin:0;padding-left:1.5em\">\(l.items)</\(l.tag)>") }
+            if !run.isEmpty { out += run.joined(separator: "\n") + "\n"; run = [] } // the line before ends with a break
+            out += html
+        }
+        for line in lines {
+            let g = heading.groups(line), item = listItem.groups(line)
+            if let g {
+                if run.last == "" { run.removeLast() }
+                let n = g[1].count, size = [20, 17, 15][n - 1]
+                block("<h\(n) style=\"font-size:\(size)px;margin:0.6em 0 0.3em\">\(g[2])</h\(n)>")
+                afterHeading = true
+                continue
+            }
+            defer { afterHeading = false }
+            if let item {
+                let tag = item[1].isEmpty ? "ol" : "ul", start = Int(item[2]) ?? 1
+                if list?.tag != tag { block(""); list = (tag, start > 1 ? " start=\"\(start)\"" : "", "") }
+                list!.items += "<li>\(item[3])</li>"
+            } else if !(afterHeading && line.isEmpty) {
+                if list != nil { block("") }
+                run.append(line)
+            }
+        }
+        if list != nil { block("") }
+        return out + run.joined(separator: "\n")
     }
 
     /// "> " quote lines (already escaped as "&gt;") as quote blocks with a line on the left; ">>" nests.
     /// Mail programs show the blocks; the plain-text part keeps its "> ".
-    static func quoteBlocks(_ escaped: String, color: String = "inherit") -> String {
+    static func quoteBlocks(_ escaped: String, color: String = "inherit", render: ([String]) -> String = { $0.joined(separator: "\n") }) -> String {
         let open = "<blockquote style=\"margin:0 0 0 2px;border-left:2px solid #c8c8c8;padding-left:10px;color:\(color)\">"
         var groups: [(depth: Int, lines: [String])] = []
         for raw in escaped.components(separatedBy: "\n") {
@@ -423,14 +469,14 @@ public enum HTMLText {
                 groups.append((depth, [text]))
             }
         }
-        guard groups.contains(where: { $0.depth > 0 }) else { return escaped }
+        guard groups.contains(where: { $0.depth > 0 }) else { return render(groups.flatMap(\.lines)) }
         var out = ""
         var current = 0
         for g in groups {
             if g.depth > current { out += String(repeating: open, count: g.depth - current) }
             if g.depth < current { out += String(repeating: "</blockquote>", count: current - g.depth) }
             current = g.depth
-            out += g.lines.joined(separator: "\n")
+            out += render(g.lines)
         }
         out += String(repeating: "</blockquote>", count: current)
         return out
@@ -446,5 +492,24 @@ extension NSRegularExpression {
     /// Every match replaced by `template` ($0, $1 … for the groups), like String.replacingOccurrences(options: .regularExpression).
     func replacing(in s: String, with template: String) -> String {
         stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
+    }
+
+    /// Every match replaced by what `f` makes of its groups ([0] the whole match; "" for a group that didn't take part).
+    func replacing(in s: String, using f: ([String]) -> String) -> String {
+        let ns = s as NSString
+        var out = "", last = 0
+        for m in matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            out += f((0..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? "" : ns.substring(with: m.range(at: $0)) })
+            last = NSMaxRange(m.range)
+        }
+        return out + ns.substring(from: last)
+    }
+
+    /// The groups of a match of the whole string, or nil.
+    func groups(_ s: String) -> [String]? {
+        let ns = s as NSString
+        guard let m = firstMatch(in: s, range: NSRange(location: 0, length: ns.length)) else { return nil }
+        return (0..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? "" : ns.substring(with: m.range(at: $0)) }
     }
 }

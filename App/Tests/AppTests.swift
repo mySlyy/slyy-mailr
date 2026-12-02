@@ -1142,6 +1142,17 @@ final class AppLogicTests: XCTestCase {
         XCTAssertFalse(d.html.contains("BIG SIGNATURE"), "edited: the edited text is sent")
     }
 
+    /// Markdown in my text is formatted in the HTML part only; the text part and the quoted original stay as typed.
+    func testMarkdownInMyTextOnly() {
+        var d = ComposeDraft()
+        d.body = "**Wichtig**\n- eins\n- [Plan](https://x.de/a_b)"
+        d.quoted = "\n\nOn 1 Dec, K wrote:\n> **nicht** formatieren"
+        XCTAssertTrue(d.html.contains("<strong>Wichtig</strong>"), d.html)
+        XCTAssertTrue(d.html.contains("<li><a href=\"https://x.de/a_b\">Plan</a></li></ul>"), d.html)
+        XCTAssertTrue(d.html.contains("**nicht**"), "the original is not mine")
+        XCTAssertEqual(d.plainText, "**Wichtig**\n- eins\n- Plan (https://x.de/a_b)" + d.quoted)
+    }
+
     /// The date picker's quick choices (Calendar.current, as the picker): later today only before 16:00, the next working
     /// day's morning and afternoon, then Monday morning, or on Friday and Saturday tomorrow morning, dimmer.
     func testDatePickerQuickChoices() {
