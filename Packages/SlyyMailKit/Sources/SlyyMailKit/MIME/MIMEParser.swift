@@ -145,6 +145,17 @@ public struct MIMEPart: Sendable {
     public var text: String {
         Charset.decode(body, charset: params["charset"])
     }
+
+    /// The part at an IMAP section number ("2", "1.3") below this multipart; nil if there is none
+    /// (sections inside an attached message are not followed).
+    func section(_ section: String) -> MIMEPart? {
+        var p = self
+        for n in section.split(separator: ".") {
+            guard p.isMultipart, let i = Int(n), i >= 1, i <= p.children.count else { return nil }
+            p = p.children[i - 1]
+        }
+        return p
+    }
 }
 
 public enum MIMEParser {
@@ -271,9 +282,18 @@ public struct ParsedMessage: Sendable {
     }
     /// The text body, else the HTML body as text, else "".
     public var plainText: String { textBody ?? htmlBody.map(HTMLText.toPlain) ?? "" }
+    /// Text-first fetch (`MailService.messageText`): parts not loaded yet (files, large inline images), metadata only.
+    /// Load one with `MailService.attachmentData`, or the whole message with `MailService.message`. Empty for a full message.
+    public var pendingAttachments: [AttachmentInfo] = []
+    /// Everything is loaded: `attachments` holds every part. False after a text-first fetch that left parts out;
+    /// reply-with-attachments, forward, reopen as draft and save need the full `MailService.message` then.
+    public var isComplete: Bool { pendingAttachments.isEmpty }
 
     public init(data: Data) {
-        let root = MIMEParser.parse(data)
+        self.init(root: MIMEParser.parse(data))
+    }
+
+    init(root: MIMEPart) {
         headers = root.headers
         subject = EncodedWord.decode(root.headers["Subject"] ?? "")
         from = EmailAddress.parseList(root.headers["From"] ?? "")

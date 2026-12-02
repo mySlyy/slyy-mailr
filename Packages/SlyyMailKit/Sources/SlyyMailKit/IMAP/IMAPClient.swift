@@ -613,6 +613,41 @@ public actor IMAPClient {
         throw IMAPError.protocolError("message \(uid) not found")
     }
 
+    /// A message's BODYSTRUCTURE and header (BODY.PEEK[HEADER]); nil when the server sent no usable structure.
+    public func fetchStructure(folder serverPath: String, uid: UInt32) async throws -> (structure: BodyStructure, header: Data)? {
+        try await select(serverPath)
+        let map = try await fetchItems(uid: uid, "(UID BODYSTRUCTURE BODY.PEEK[HEADER])")
+        guard let s = map["BODYSTRUCTURE"].flatMap(BodyStructure.parse), let header = map["BODY[HEADER]"]?.data else { return nil }
+        return (s, header)
+    }
+
+    /// Raw (still transfer-encoded) content of some sections of one message, keyed by section as given
+    /// (e.g. "1.2", "2.MIME"); a section the server did not send is missing. Does not set \Seen.
+    public func fetchSections(folder serverPath: String, uid: UInt32, sections: [String]) async throws -> [String: Data] {
+        let sections = sections.map { $0.uppercased() }
+        guard !sections.isEmpty else { return [:] }
+        guard sections.allSatisfy({ s in !s.isEmpty && s.unicodeScalars.allSatisfy { ("0"..."9").contains($0) || ("A"..."Z").contains($0) || $0 == "." } }) else {
+            throw IMAPError.protocolError("invalid section")
+        }
+        try await select(serverPath)
+        let map = try await fetchItems(uid: uid, "(UID " + sections.map { "BODY.PEEK[\($0)]" }.joined(separator: " ") + ")")
+        var out: [String: Data] = [:]
+        for s in sections { if let d = map["BODY[\(s)]"]?.data { out[s] = d } }
+        return out
+    }
+
+    /// The items of the FETCH responses for this UID (merged if the server splits them over several lines).
+    private func fetchItems(uid: UInt32, _ items: String) async throws -> [String: IMAPValue] {
+        let r = try await command("UID FETCH \(uid) \(items)")
+        var map: [String: IMAPValue] = [:]
+        for line in r.untagged {
+            guard line.count >= 3, line[1].text?.uppercased() == "FETCH", let items = line[2].list else { continue }
+            let m = IMAPClient.fetchMap(items)
+            if m["UID"]?.int.map(UInt32.init) == uid { map.merge(m) { $1 } }
+        }
+        return map
+    }
+
     public func setFlags(folder serverPath: String, uids: [UInt32], add: [String] = [], remove: [String] = []) async throws {
         guard !uids.isEmpty else { return }
         try await select(serverPath)

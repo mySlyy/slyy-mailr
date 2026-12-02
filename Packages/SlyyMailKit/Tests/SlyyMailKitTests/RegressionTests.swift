@@ -117,7 +117,7 @@ final class SmallRegressionTests: XCTestCase {
         await withTaskGroup(of: Void.self) { g in
             for _ in 0..<20 {
                 g.addTask {
-                    await lock.run {
+                    _ = try? await lock.run {
                         await c.enter()
                         try? await Task.sleep(nanoseconds: 2_000_000)
                         await c.leave()

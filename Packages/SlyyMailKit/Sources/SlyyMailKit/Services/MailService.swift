@@ -1,6 +1,15 @@
 import Foundation
 
-/// High-level mail operations for one account. Keeps one command connection and reconnects on demand.
+/// Which connection an IMAP operation runs on.
+public enum ReadPriority: Sendable {
+    /// List loads, searches, syncs, prefetches: the main connection, in order.
+    case background
+    /// What the user is waiting for (opening a mail, an attachment): the reader's own connection, no retry after a timeout.
+    case interactive
+}
+
+/// High-level mail operations for one account. Keeps a main command connection and a reader connection
+/// (`ReadPriority.interactive`), both opened and reopened on demand.
 public actor MailService {
     public let account: AccountSettings
     private let password: String
@@ -42,35 +51,52 @@ public actor MailService {
         return c
     }
 
-    func imap() async throws -> IMAPClient {
+    func imap(_ priority: ReadPriority = .background) async throws -> IMAPClient {
+        if priority == .interactive {
+            if let readerClient, await readerClient.isConnected { return readerClient }
+            let c = try await Self.connectIMAP(account, password: password, tokenSource: tokenSource)
+            readerClient = c
+            return c
+        }
         if let client, await client.isConnected { return client }
         let c = try await Self.connectIMAP(account, password: password, tokenSource: tokenSource)
         client = c
         return c
     }
 
-    /// One IMAP operation at a time: an operation is several commands (SELECT + FETCH) that must not interleave.
+    /// One IMAP operation at a time per connection: an operation is several commands (SELECT + FETCH) that must not interleave.
     private let lock = AsyncLock()
+    /// The reader's connection (`.interactive`): opened on first use, so opening a mail never waits behind list loads,
+    /// searches or syncs on the main connection. With the watcher's IDLE connection that makes 3 per account
+    /// (Dovecot allows 10 per user and IP by default, mail_max_userip_connections).
+    private var readerClient: IMAPClient?
+    private let readerLock = AsyncLock()
 
-    /// Runs an IMAP operation exclusively, reconnecting once if the connection dropped.
+    /// Runs an IMAP operation exclusively on the connection for `priority`, reconnecting once if the connection dropped.
     /// `retry: false` for operations that are not safe to repeat (APPEND, MOVE/COPY, EXPUNGE, folder CREATE/RENAME/DELETE):
     /// the server may have carried them out before the connection dropped, so a replay could e.g. file a second Sent copy.
     /// Those surface the error instead; the dropped connection is still discarded so the next call reconnects.
-    func withIMAP<T>(retry: Bool = true, _ op: (IMAPClient) async throws -> T) async throws -> T {
-        try await lock.run {
+    /// `.interactive` does not retry after a timeout (the reader offers Try again instead of waiting twice as long);
+    /// a connection found closed (e.g. the server's idle logout) is still reopened once.
+    /// Throws `CancellationError` when the calling task is cancelled while waiting for the connection.
+    func withIMAP<T>(retry: Bool = true, priority: ReadPriority = .background, _ op: (IMAPClient) async throws -> T) async throws -> T {
+        try await (priority == .interactive ? readerLock : lock).run {
             do {
-                return try await op(try await imap())
+                return try await op(try await imap(priority))
             } catch let e as TransportError {
-                client = nil
-                guard retry else { throw e }
-                return try await op(try await imap())
+                if priority == .interactive { readerClient = nil } else { client = nil }
+                guard retry, !(priority == .interactive && e == .timeout) else { throw e }
+                return try await op(try await imap(priority))
             }
         }
     }
 
+    /// Closes both command connections (main and reader).
     public func disconnect() async {
         await client?.logout()
         client = nil
+        await readerClient?.logout()
+        readerClient = nil
     }
 
     // MARK: Folders & messages
@@ -139,23 +165,76 @@ public actor MailService {
         return MessageThreads.unique(all.sorted { $0.date > $1.date })
     }
 
-    /// Full message; served from cache when present. Marks it as read on the server.
-    public func message(_ s: MessageSummary, markSeen: Bool = true) async throws -> ParsedMessage {
+    /// Full message; served from cache when present (and cached when fetched). Marks it as read on the server.
+    /// `priority: .interactive` for the mail the user opened: it runs on the reader connection, not behind background work.
+    public func message(_ s: MessageSummary, markSeen: Bool = true, priority: ReadPriority = .background) async throws -> ParsedMessage {
         let data: Data
         if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id) {
             data = cached
         } else {
-            data = try await withIMAP { c in
+            data = try await withIMAP(priority: priority) { c in
                 let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
                 await checkValidity(c, folder: s.folder)
                 return data
             }
             cache?.storeBody(data, uid: s.uid, folder: s.folder, account: account.id)
         }
-        if markSeen && !s.isSeen {
-            try? await withIMAP { try await $0.setFlags(folder: s.folder, uids: [s.uid], add: ["\\Seen"]) }
-        }
+        if markSeen && !s.isSeen { await markRead(s, priority: priority) }
         return ParsedMessage(data: data)
+    }
+
+    /// The message's text first: headers, the text/plain, text/html and calendar parts, and inline cid images while
+    /// they are small (`TextFirst.inlineImageBudget`), without the attachments. Two FETCHes (BODYSTRUCTURE + header,
+    /// then only those sections). Parts left out are listed in `pendingAttachments` (metadata only; `isComplete` false);
+    /// load one with `attachmentData`, or everything with `message` (which caches the source).
+    /// A cached source, a single-part message, nothing to leave out, or anything unexpected (no usable BODYSTRUCTURE,
+    /// a section missing) gives the full message instead (cached like `message`; `isComplete` true).
+    /// Does not set \Seen unless `markSeen`.
+    public func messageText(_ s: MessageSummary, priority: ReadPriority = .interactive, markSeen: Bool = false) async throws -> ParsedMessage {
+        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id) {
+            if markSeen && !s.isSeen { await markRead(s, priority: priority) }
+            return ParsedMessage(data: cached)
+        }
+        let (m, source): (ParsedMessage, Data?) = try await withIMAP(priority: priority) { c in
+            if let partial = try await textFirst(c, s) { return (partial, nil) }
+            let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
+            await checkValidity(c, folder: s.folder)
+            return (ParsedMessage(data: data), data)
+        }
+        if let source { cache?.storeBody(source, uid: s.uid, folder: s.folder, account: account.id) }
+        if markSeen && !s.isSeen { await markRead(s, priority: priority) }
+        return m
+    }
+
+    /// The text-first message, or nil to fetch it whole. IMAP errors (a server refusing BODYSTRUCTURE or a section)
+    /// mean nil too; a missing folder and transport errors pass through to `withIMAP`.
+    private func textFirst(_ c: IMAPClient, _ s: MessageSummary) async throws -> ParsedMessage? {
+        do {
+            guard let (structure, header) = try await c.fetchStructure(folder: s.folder, uid: s.uid) else { return nil }
+            await checkValidity(c, folder: s.folder)
+            guard let plan = TextFirst.plan(structure) else { return nil }
+            let bodies = try await c.fetchSections(folder: s.folder, uid: s.uid, sections: plan.fetch.map(\.section))
+            return TextFirst.message(header: header, structure: structure, plan: plan, bodies: bodies)
+        } catch let e as IMAPError where !e.isMissingMailbox {
+            return nil
+        }
+    }
+
+    /// The decoded content of one part (`AttachmentInfo.part`) of a message: from the cached source when there is one,
+    /// else `UID FETCH (BODY.PEEK[part.MIME] BODY.PEEK[part])`. An attached mail (message/rfc822) comes as its source.
+    public func attachmentData(_ s: MessageSummary, part: String, priority: ReadPriority = .interactive) async throws -> Data {
+        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id),
+           let p = MIMEParser.parse(cached).section(part) {
+            return p.body
+        }
+        let sections = try await withIMAP(priority: priority) { try await $0.fetchSections(folder: s.folder, uid: s.uid, sections: [part + ".MIME", part]) }
+        guard let raw = sections[part.uppercased()] else { throw IMAPError.protocolError("part \(part) of message \(s.uid) not found") }
+        let encoding = sections[part.uppercased() + ".MIME"].flatMap { MessageHeaders(parsing: $0)["Content-Transfer-Encoding"] }
+        return MIMEParser.decodeTransfer(raw, encoding: encoding)
+    }
+
+    private func markRead(_ s: MessageSummary, priority: ReadPriority) async {
+        try? await withIMAP(priority: priority) { try await $0.setFlags(folder: s.folder, uids: [s.uid], add: ["\\Seen"]) }
     }
 
     /// Cached UIDs belong to one UIDVALIDITY of a folder: when the server reports another one
