@@ -1,6 +1,6 @@
 # haven.v1.1 — agent runs on Pi-Host, app tools in the app
 
-Status: proposal (Mailr, closes System Map I-14, decision C4). To be moved to the contracts in mySlyy/.github.
+Status: adopted 2026-12-03 as hub ADR 0008; the contract is now `mySlyy/.github` `contracts/haven/v1` (haven.v1.1), vendored here as `contracts/haven.v1.schema.json`. This page is history; the hub schema wins where they differ.
 
 ## Why
 

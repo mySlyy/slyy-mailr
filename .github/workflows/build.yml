@@ -42,6 +42,19 @@ jobs:
       - name: Register error matcher
         run: echo "::add-matcher::.github/swift-matcher.json"
 
+      - name: Haven contract matches the hub pin
+        # Vendored haven.v1 must hash to the hub pin; HavenV1.generated.swift must be exactly the
+        # generator output (hub B1). Public hub, pinned by commit SHA in contracts/hub_ref.
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/mySlyy/.github "$RUNNER_TEMP/hub"
+          git -C "$RUNNER_TEMP/hub" checkout -q "$(cat contracts/hub_ref)"
+          python3 "$RUNNER_TEMP/hub/scripts/gen_contracts.py" verify --hub "$RUNNER_TEMP/hub" --contract haven-v1 \
+            --schema contracts/haven.v1.schema.json --lang swift --namespace HavenV1 --swift-any JSONValue \
+            --out Packages/SlyyMailKit/Sources/SlyyMailKit/Haven/HavenV1.generated.swift \
+            --label contracts/haven/v1/haven.schema.json
+
       - name: Core library tests
         shell: bash
         env:
