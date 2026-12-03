@@ -202,6 +202,13 @@ final class AttachedMailTests: XCTestCase {
     }
 
     /// Broken or hostile nesting ends quickly with what can be shown.
+    /// The writer previews its chips with Quick Look, except an attached mail (same rule as the reader).
+    func testOutgoingAttachedMailIsNotPreviewed() {
+        XCTAssertTrue(OutgoingAttachment(filename: "x.dat", mimeType: "message/rfc822", data: Data()).isMessage)
+        XCTAssertTrue(OutgoingAttachment(filename: "Re Angebot.EML", mimeType: "application/octet-stream", data: Data()).isMessage)
+        XCTAssertFalse(OutgoingAttachment(filename: "RE_2026_00083.png", mimeType: "image/png", data: Data()).isMessage)
+    }
+
     func testBrokenAndDeepAttachedMails() {
         // Empty, headers only, no closing boundary.
         for part in ["", "Subject: leer\r\n", "garbage without headers"] {

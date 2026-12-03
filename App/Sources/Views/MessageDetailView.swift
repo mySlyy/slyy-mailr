@@ -908,14 +908,17 @@ struct AttachmentChips: View {
     }
 
     /// Writes the attachment to a private temporary folder under its own name (Quick Look and Open need a file).
-    static func temporaryFile(_ a: Attachment) -> URL? {
+    static func temporaryFile(_ a: Attachment) -> URL? { temporaryFile(name: a.filename, data: a.data) }
+
+    /// Same for any named data (the writer's chips preview the draft's attachments this way).
+    static func temporaryFile(name filename: String, data: Data) -> URL? {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("attachments", isDirectory: true)
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var name = a.filename.replacingOccurrences(of: "/", with: "_").trimmingCharacters(in: .whitespaces)
+        var name = filename.replacingOccurrences(of: "/", with: "_").trimmingCharacters(in: .whitespaces)
         if name.isEmpty { name = "attachment" }
         let url = dir.appendingPathComponent(name)
-        return (try? a.data.write(to: url, options: .atomic)) != nil ? url : nil
+        return (try? data.write(to: url, options: .atomic)) != nil ? url : nil
     }
 }
 

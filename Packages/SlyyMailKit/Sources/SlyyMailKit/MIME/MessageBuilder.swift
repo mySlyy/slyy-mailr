@@ -10,6 +10,9 @@ public struct OutgoingAttachment: Sendable, Hashable, Codable {
         self.mimeType = mimeType
         self.data = data
     }
+
+    /// An attached mail (message/rfc822 or .eml): Quick Look can't show it, so the writer doesn't preview it.
+    public var isMessage: Bool { Attachment.isMessage(mimeType: mimeType, filename: filename) }
 }
 
 /// An iMIP calendar part: sent both as text/calendar alternative and as invite.ics attachment (Outlook + Gmail + Apple read either).

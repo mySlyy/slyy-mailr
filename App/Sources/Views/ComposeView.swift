@@ -45,6 +45,8 @@ struct ComposeView: View {
     @State private var dirty = false
     /// "Attached: Pasted image 1.png" for a few seconds in the attachment strip, after ⌘V, a drop or the attach button.
     @State private var attachNotice: String?
+    /// The attachment shown in Quick Look (click its chip).
+    @State private var attachmentPreviewURL: URL?
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
@@ -656,8 +658,19 @@ struct ComposeView: View {
             HStack(spacing: 8) {
                 ForEach(Array(draft.attachments.enumerated()), id: \.offset) { i, a in
                     HStack(spacing: 6) {
-                        Image(systemName: SlyyIcon.doc).imageScale(.small)
-                        Text("\(a.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(a.data.count), countStyle: .file))").lineLimit(1)
+                        // Click the name: Quick Look, as in the reader. An attached mail (.eml) is not previewed:
+                        // Quick Look can't show one and would load without end.
+                        Button { previewAttachment(a) } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: a.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small)
+                                Text("\(a.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(a.data.count), countStyle: .file))").lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(a.isMessage)
+                        .help(a.isMessage ? "" : "Preview")
+                        .accessibilityHint(a.isMessage ? "" : "Opens a preview.")
                         Button { draft.attachments.remove(at: i) } label: { Image(systemName: "xmark").imageScale(.small) }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Remove attachment")
@@ -677,6 +690,13 @@ struct ComposeView: View {
             .padding(.vertical, 10)
         }
         .bottomHairline()
+        .quickLookPreview($attachmentPreviewURL)
+    }
+
+    /// Quick Look of an attachment of this draft (written to a private temporary file, like the reader's chips).
+    func previewAttachment(_ a: OutgoingAttachment) {
+        guard !a.isMessage else { return }
+        attachmentPreviewURL = AttachmentChips.temporaryFile(name: a.filename, data: a.data)
     }
 
     /// The mail as it will be sent (the same HTML), scrolling inside the writer.
