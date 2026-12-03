@@ -6,5 +6,9 @@
   login_user / pass_user on https://mail.mc1.simplify-erp.de/), which hands over to SOGo at /SOGo/so/<user>/Mail.
 - The password is never stored here: ask the owner.
 - Read only, and leave read/unread state as found.
-- Feedback to a reporter: save it as a reply to the original mail in that mailbox's Drafts folder (from
-  bugs@slyy.ai). Never send it; the owner sends.
+- Feedback to a reporter: save it as a reply to the original mail in that mailbox's Drafts folder, From
+  "Ashant Chalasani <bugs@slyy.ai>", signed "Ashant". Never send it; the owner sends.
+  SOGo: GET .../folderINBOX/<uid>/reply creates the draft, POST .../folderDrafts/<draftId>/save fills it.
+  Creating the reply marks the original read: mark it unread again (GET .../<uid>/markMessageUnread).
+- Owner's mail style: short, warm, plain. "Hi <first name>," then a thank-you with "!", a line or two of
+  substance, one practical tip; no corporate phrases; sign-off just "Ashant".
