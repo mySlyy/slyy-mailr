@@ -303,8 +303,11 @@ public actor MailService {
         // Root first, the message itself second, then its parent and the newer references (only 8 are searched).
         let ids = MessageID.unique([s.references?.first, s.messageID, s.inReplyTo].compactMap { $0 } + (s.references ?? []).reversed())
         guard !ids.isEmpty else { return [s] }
+        // The message's folder, Sent (my replies) and the Inbox (their replies, when a Sent message is opened).
         var folders = [s.folder]
-        if let sent = try? await folderPath(.sent), sent != s.folder { folders.append(sent) }
+        for use in [SpecialUse.sent, .inbox] {
+            if let f = try? await folderPath(use), !folders.contains(f) { folders.append(f) }
+        }
         func search(_ ids: [String]) async -> [MessageSummary] {
             var found: [MessageSummary] = []
             for f in folders { found += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: ids) }) ?? [] }

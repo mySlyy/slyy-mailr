@@ -1835,12 +1835,20 @@ final class AppModel {
         bodyErrors[m.id] = nil
         do {
             let parsed = try await loadBody(m)
-            guard conversationToken == token else { return } // another conversation opened meanwhile
+            guard conversationToken == token || isShown(m.id) else { return } // another conversation opened meanwhile
             guard let parsed else { return bodyFailed(m.id, nil) }
             if openSummary?.id == m.id { openMessage = parsed }
         } catch {
-            if conversationToken == token { bodyFailed(m.id, error) } // cancelled: just Try again, no message
+            if conversationToken == token || isShown(m.id) { bodyFailed(m.id, error) } // cancelled: just Try again, no message
         }
+        // An open card is never left without a body, an error or a fetch: it offers Try again instead of spinning.
+        if isShown(m.id), expandedMessages.contains(m.id), conversationBodies[m.id] == nil, bodyErrors[m.id] == nil,
+           bodyLoads[m.id] == nil { bodyErrors[m.id] = "" }
+    }
+
+    /// The message is shown in the reader: the open one or one of the open conversation.
+    func isShown(_ id: String) -> Bool {
+        openSummary?.id == id || openConversation.contains { $0.id == id }
     }
 
     /// Makes a message of the open conversation the target of Reply/Archive/Delete.
@@ -1920,7 +1928,9 @@ final class AppModel {
             throw error
         }
         if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
-        guard conversationToken == token else { return p } // not kept for a conversation no longer shown
+        // Not kept for a conversation no longer shown. A message still shown keeps it even if the reader's work was
+        // restarted meanwhile (the same mail opened again): its card reads `conversationBodies` and would spin forever.
+        guard conversationToken == token || isShown(s.id) else { return p }
         conversationBodies[s.id] = p
         if !p.pendingInlineImages.isEmpty {
             inlineImageLoads.append(Task {

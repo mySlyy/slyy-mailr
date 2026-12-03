@@ -44,4 +44,18 @@ final class ConversationSearchTests: XCTestCase {
         XCTAssertEqual(runs[0], runs[1])
         XCTAssertEqual(runs[1], runs[2], "the same ids every time")
     }
+
+    /// A conversation opened from a Sent message also searches the Inbox (their replies), not just Sent.
+    func testSentMessageAlsoSearchesInbox() async throws {
+        let s = MessageSummary(uid: 1, folder: "Sent", flags: ["\\Seen"], date: Date(), size: 0, from: [], to: [], cc: [], subject: "Bug",
+                               messageID: "<own@x>", hasAttachments: false, isInvite: false)
+        let store = FakeIMAPStore(uidplus: true)
+        Transport.factory = { _ in store.server() }
+        let mail = MailService(account: account, password: "secret")
+        _ = try await mail.conversation(of: s)
+        await mail.disconnect()
+        let selects = store.log.filter { $0.contains("SELECT") }.joined(separator: "\n")
+        XCTAssertTrue(selects.contains("INBOX"), "the Inbox is searched too")
+        XCTAssertEqual(searchedIDs(store).count, 2, "Sent and Inbox, each once")
+    }
 }

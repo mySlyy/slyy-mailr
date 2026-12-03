@@ -130,7 +130,8 @@ struct ComposeView: View {
             .padding(.vertical, 16)
             .padding(.horizontal, compact ? 16 : Slyy.mailViewInset)
             .frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), maxHeight: .infinity, alignment: .top)
-            .frame(maxWidth: .infinity)
+            // Left, under To and Subject (which span the window): centred, a wide window put the text far to their right.
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if model.havenState == .connected {
                 AskHavenBar(
