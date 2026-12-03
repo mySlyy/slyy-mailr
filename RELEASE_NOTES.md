@@ -1,4 +1,5 @@
-Slyy Mailr 0.13.2 — fold the sidebar
+Slyy Mailr 0.13.3 — reader and writer fixes
 
-- Mail, Folders and Calendar/Contacts in the sidebar fold in and out: click the heading (or the line above Calendar) to fold; the chevron shows the state.
-- Folded sections stay folded after a restart.
+- An older mail in a conversation no longer keeps loading forever: it shows, or offers Try again.
+- A conversation opened from one of your sent mails now shows the replies from your Inbox too.
+- The writer's text starts under To and Subject, not far to the right on wide windows.
