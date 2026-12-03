@@ -474,7 +474,8 @@ final class AppModel {
     /// Events of all calendar accounts, by start; each tagged with its account.
     private(set) var events: [CalendarEvent] = []
     var calendarDate = Date()
-    var calendarMode: CalendarMode = .week
+    /// Mac / iPad view; opens on the month (iPhone: agenda or day, CalendarView.phoneMode).
+    var calendarMode: CalendarMode = .month
     /// iPhone navigation stack (lets notifications open a message).
     var phonePath: [MessageSummary] = []
     /// The iPhone layout (compact width, set by RootView): the reader is pushed per message, so it does not move on by itself.
