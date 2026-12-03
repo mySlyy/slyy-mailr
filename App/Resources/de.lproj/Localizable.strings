@@ -685,3 +685,5 @@
 
 "Unfold Conversation" = "Unterhaltung aufklappen";
 "Fold Conversation" = "Unterhaltung zuklappen";
+"Not connected to the mail server." = "Keine Verbindung zum Mailserver.";
+"Loading was interrupted." = "Das Laden wurde unterbrochen.";

@@ -1733,8 +1733,12 @@ final class AppModel {
             return
         }
         let clicked = ContinuousClock.now
-        let sameConversation = openConversation.contains { $0.id == s.id }
-        if !sameConversation { dropReaderWork(keeping: s.id) } // clicked again while loading: wait for that fetch
+        // The same conversation: listed in it, or (while it is still being looked up) linked to the open mail.
+        // A related mail outside the loaded conversation (a copy from another folder) loads its own, but the fetches
+        // of the mails shown so far go on (cancelled, they showed "Couldn't load this mail").
+        let related = isInOpenConversation(s)
+        let sameConversation = openConversation.contains { $0.id == s.id } || (related && openConversation.isEmpty)
+        if !sameConversation { dropReaderWork(keeping: s.id, keepLoads: related) } // clicked again while loading: wait for that fetch
         openSummary = s
         openMessage = nil
         if !sameConversation {
@@ -1750,10 +1754,7 @@ final class AppModel {
         isLoadingMessage = true
         defer { if openToken == token { isLoadingMessage = false } }
         do {
-            guard let m = try await loadBody(s) else {
-                if openSummary?.id == s.id { bodyFailed(s.id, nil) }
-                return
-            }
+            let m = try await loadBody(s)
             guard openSummary?.id == s.id else { return }
             openMessage = m
             markReadLater(s)
@@ -1767,7 +1768,9 @@ final class AppModel {
                     try? await Task.sleep(until: clicked + Self.conversationDelay, clock: .continuous)
                     guard !Task.isCancelled, conversationToken == token else { return }
                     let convo = (try? await mail.conversation(of: s)) ?? [s]
-                    guard !Task.isCancelled, conversationToken == token, openSummary?.id == s.id else { return }
+                    // Another mail of this conversation opened meanwhile (same token) gets the conversation too.
+                    guard !Task.isCancelled, conversationToken == token,
+                          let shown = openSummary, shown.id == s.id || convo.contains(where: { $0.id == shown.id }) else { return }
                     openConversation = convo
                     // The newest unread messages start unfolded, like the one just opened (not all: each is a web view).
                     for u in Self.autoUnfolded(convo).reversed() {
@@ -1787,19 +1790,21 @@ final class AppModel {
                 } catch {}
             }
         } catch {
-            if error is CancellationError, openToken != token { return } // its fetch was dropped; a newer open() is in charge
-            if openSummary?.id == s.id { bodyFailed(s.id, error) } else if !(error is Deadline.Exceeded || error is CancellationError) { report(error) }
+            if error is CancellationError, openToken != token || bodyLoads[s.id] != nil { return } // a newer open() is in charge, or the fetch goes on and fills the card
+            if openSummary?.id == s.id { bodyFailed(s.id, error) } else if !(error is Deadline.Exceeded || error is CancellationError || error is ReaderError) { report(error) }
         }
     }
 
     /// Stops the reader's work for the conversation shown so far: open()'s follow-up, the inline-image fetches and
     /// the body fetches nobody will show any more (all but `keeping`'s, the mail being opened again).
-    private func dropReaderWork(keeping: String? = nil) {
+    /// `keepLoads`: the next mail belongs to the same conversation, so its body fetches go on (and fill its cards).
+    private func dropReaderWork(keeping: String? = nil, keepLoads: Bool = false) {
         conversationToken += 1
         conversationWork?.cancel()
         conversationWork = nil
         for t in inlineImageLoads { t.cancel() }
         inlineImageLoads = []
+        guard !keepLoads else { return }
         let shown = Set(openConversation.map(\.id) + (openSummary.map { [$0.id] } ?? []))
         for id in Self.staleBodyLoads(Set(bodyLoads.keys), shown: shown, keeping: keeping) { bodyLoads[id]?.cancel() }
         bodyLoads = bodyLoads.filter { $0.key == keeping }
@@ -1815,7 +1820,7 @@ final class AppModel {
     /// or a vanished folder still goes to `report`, which handles those.
     private func bodyFailed(_ id: String, _ error: Error?) {
         // A cancelled fetch (never shown as an error) still offers Try again.
-        guard let error, !(error is CancellationError) else { bodyErrors[id] = ""; return }
+        guard let error, !(error is CancellationError) else { bodyErrors[id] = ReaderError.interrupted.userText; return }
         if error is Deadline.Exceeded {
             bodyErrors[id] = String(localized: "The server did not answer in time.")
             return
@@ -1843,14 +1848,28 @@ final class AppModel {
         do {
             let parsed = try await loadBody(m)
             guard conversationToken == token || isShown(m.id) else { return } // another conversation opened meanwhile
-            guard let parsed else { return bodyFailed(m.id, nil) }
             if openSummary?.id == m.id { openMessage = parsed }
         } catch {
-            if conversationToken == token || isShown(m.id) { bodyFailed(m.id, error) } // cancelled: just Try again, no message
+            // Only this wait was cancelled while the fetch goes on: it fills the card when done, nothing failed.
+            if error is CancellationError, bodyLoads[m.id] != nil { return }
+            if conversationToken == token || isShown(m.id) { bodyFailed(m.id, error) }
         }
         // An open card is never left without a body, an error or a fetch: it offers Try again instead of spinning.
         if isShown(m.id), expandedMessages.contains(m.id), conversationBodies[m.id] == nil, bodyErrors[m.id] == nil,
-           bodyLoads[m.id] == nil { bodyErrors[m.id] = "" }
+           bodyLoads[m.id] == nil { bodyErrors[m.id] = ReaderError.interrupted.userText }
+    }
+
+    /// `s` belongs to the conversation the reader shows (or is still looking up): listed in it, grouped with the open
+    /// mail in the list, or linked to it by Message-ID / References. Then opening it keeps the conversation's fetches;
+    /// judged by the loaded conversation alone, a click in its first moments (still empty) or on a copy from another
+    /// folder counted as a new conversation and cancelled them all ("Couldn't load this mail").
+    func isInOpenConversation(_ s: MessageSummary) -> Bool {
+        guard let open = openSummary else { return false }
+        if open.id == s.id || openConversation.contains(where: { $0.id == s.id }) { return true }
+        if let i = threadIndex[s.id], i == threadIndex[open.id] { return true }
+        let shown = [open] + openConversation
+        let keys = Set(shown.flatMap { [$0.threadKey].compactMap { $0 } + $0.parentKeys })
+        return ([s.threadKey].compactMap { $0 } + s.parentKeys).contains(where: keys.contains)
     }
 
     /// The message is shown in the reader: the open one or one of the open conversation.
@@ -1907,7 +1926,7 @@ final class AppModel {
     /// the reader marks what stays in focus (`markReadLater`), a window what it shows (`conversationForWindow`).
     func body(of s: MessageSummary) async -> ParsedMessage? {
         do { return try await loadBody(s) } catch {
-            report(error)
+            if !(error is ReaderError) { report(error) } // not connected: no alert, the caller shows Try again
             return nil
         }
     }
@@ -1917,16 +1936,17 @@ final class AppModel {
     /// Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message at a time. A fetch that timed out
     /// or failed is dropped: a timed-out one is cancelled, which closes its stalled reader connection (MailService), so
     /// Try again starts afresh on a new connection instead of waiting behind it.
-    /// A text-first body whose HTML shows large inline images is replaced by the whole message once that is loaded.
-    private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage? {
+    /// The fetch keeps its body itself when it finishes (`keepBody`), also when every caller stopped waiting meanwhile
+    /// (a restarted follow-up, a click): a card still shown then fills instead of offering Try again for nothing.
+    private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
-        guard let mail else { return nil }
-        let token = conversationToken
-        let load = bodyLoads[s.id] ?? Task<ParsedMessage, Error> { try await fetchBody(s, mail) }
-        bodyLoads[s.id] = load
-        let p: ParsedMessage
+        let mail = try await connectedMail()
+        let load = bodyLoads[s.id] ?? startBodyLoad(s, mail)
         do {
-            p = try await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
+            let token = conversationToken
+            let p = try await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
+            if conversationToken == token || isShown(s.id) { keepBody(p, for: s, from: load) } else if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
+            return p
         } catch is CancellationError where !load.isCancelled {
             throw CancellationError() // only this caller gave up (e.g. its conversation was left): the fetch goes on
         } catch {
@@ -1934,18 +1954,55 @@ final class AppModel {
             if error is Deadline.Exceeded { load.cancel() }
             throw error
         }
-        if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
-        // Not kept for a conversation no longer shown. A message still shown keeps it even if the reader's work was
-        // restarted meanwhile (the same mail opened again): its card reads `conversationBodies` and would spin forever.
-        guard conversationToken == token || isShown(s.id) else { return p }
-        conversationBodies[s.id] = p
-        if !p.pendingInlineImages.isEmpty {
-            inlineImageLoads.append(Task {
-                guard let full = await bodyWithInlineImages(s, p), !Task.isCancelled, conversationToken == token else { return }
-                useComplete(full, for: s)
-            })
+    }
+
+    /// Starts the one fetch of `s`'s body; when it succeeds its body is kept even if nobody waits for it any more.
+    private func startBodyLoad(_ s: MessageSummary, _ mail: MailService) -> Task<ParsedMessage, Error> {
+        let load = Task<ParsedMessage, Error> { try await fetchBody(s, mail) }
+        bodyLoads[s.id] = load
+        let token = conversationToken
+        Task { [weak self] in
+            guard let p = try? await load.value, let self, self.conversationToken == token || self.isShown(s.id) else { return }
+            self.keepBody(p, for: s, from: load)
         }
-        return p
+        return load
+    }
+
+    /// A finished fetch: its body kept for the conversation (once; then its large inline images are fetched).
+    private func keepBody(_ p: ParsedMessage, for s: MessageSummary, from load: Task<ParsedMessage, Error>) {
+        if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
+        guard conversationBodies[s.id] == nil else { return }
+        conversationBodies[s.id] = p
+        bodyErrors[s.id] = nil
+        if openSummary?.id == s.id, openMessage == nil { openMessage = p }
+        guard !p.pendingInlineImages.isEmpty else { return }
+        let token = conversationToken
+        inlineImageLoads.append(Task {
+            guard let full = await bodyWithInlineImages(s, p), !Task.isCancelled, conversationToken == token else { return }
+            useComplete(full, for: s)
+        })
+    }
+
+    /// The account's mail service, waiting up to 3 s while it reconnects (after sleep, switching accounts):
+    /// a body asked for in that moment loads instead of failing. Then "not connected" says why it didn't.
+    private func connectedMail() async throws -> MailService {
+        for _ in 0..<12 {
+            if let mail { return mail }
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        if let mail { return mail }
+        throw ReaderError.notConnected
+    }
+
+    /// Why a body didn't load when no server error says it.
+    enum ReaderError: LocalizedError {
+        case notConnected, interrupted
+        var errorDescription: String? {
+            switch self {
+            case .notConnected: String(localized: "Not connected to the mail server.")
+            case .interrupted: String(localized: "Loading was interrupted.")
+            }
+        }
     }
 
     func toggleThread(_ id: String) {

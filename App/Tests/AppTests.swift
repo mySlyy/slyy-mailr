@@ -479,6 +479,33 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.messages.first { $0.id == s.id }?.isSeen, false, "only the reader's timer or a window marks read")
     }
 
+    /// Opening another mail of the same conversation (linked by References) keeps it: no new conversation, no
+    /// cancelled fetches; a mail of another conversation is not taken for it.
+    func testMailOfTheSameConversationIsRecognised() throws {
+        let m = AppModel.sample()
+        func mail(_ uid: UInt32, id: String, refs: [String]) -> MessageSummary {
+            MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 0, from: [], to: [], cc: [], subject: "Angebot",
+                           messageID: id, hasAttachments: false, isInvite: false, inReplyTo: refs.last, references: refs)
+        }
+        let first = mail(901, id: "<a@x>", refs: [])
+        let reply = mail(902, id: "<b@x>", refs: ["<a@x>"])
+        let other = mail(903, id: "<c@x>", refs: ["<z@x>"])
+        m.showForTesting(first, message: nil, conversation: [])
+        XCTAssertTrue(m.isInOpenConversation(reply), "linked by References while the conversation is still looked up")
+        XCTAssertFalse(m.isInOpenConversation(other))
+    }
+
+    /// Without a connection the reader says so instead of an empty "Couldn't load this mail".
+    func testUnloadableBodySaysWhy() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first)
+        let other = try XCTUnwrap(m.messages.dropFirst().first)
+        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
+        m.showForTesting(s, message: p, conversation: [s, other], bodies: [s.id: p])
+        await m.unfold(other, focusing: false)
+        XCTAssertEqual(m.bodyErrors[other.id]?.isEmpty, false, "a reason, not an empty line")
+    }
+
     /// A body that can't be loaded ends in "Couldn't load this mail · Try again", never in a spinner without end.
     func testUnloadableBodyShowsTryAgainInsteadOfASpinner() async throws {
         let m = AppModel.sample()

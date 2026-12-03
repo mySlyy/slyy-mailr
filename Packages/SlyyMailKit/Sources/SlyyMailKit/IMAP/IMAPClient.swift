@@ -146,7 +146,7 @@ public struct MessageSummary: Codable, Hashable, Sendable, Identifiable {
     /// Same message (e.g. found in two folders): its Message-ID, else folder and UID.
     public var identity: String { threadKey ?? "uid:\(id)" }
     /// Keys of In-Reply-To and References.
-    var parentKeys: [String] { ((references ?? []) + [inReplyTo].compactMap { $0 }).compactMap(MessageID.key) }
+    public var parentKeys: [String] { ((references ?? []) + [inReplyTo].compactMap { $0 }).compactMap(MessageID.key) }
 }
 
 public struct SelectedMailbox: Sendable, Equatable {
