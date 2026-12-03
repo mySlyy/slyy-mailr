@@ -1,5 +1,3 @@
-Slyy Mailr 0.13.5 — earlier messages load
+Slyy Mailr 0.13.6 — unread that adds up
 
-- Earlier messages in a conversation load reliably instead of showing "Couldn't load this mail".
-- Clicking another mail of the same conversation no longer interrupts the ones loading.
-- When Mailr is reconnecting, a mail waits a moment instead of failing; if it still can't load, the reason is shown.
+- A conversation shows as unread only for unread mail in the folder you look at. Your own replies from Sent no longer make an Inbox row bold, so bold rows, the unread number and the Unread filter agree.
