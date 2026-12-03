@@ -218,7 +218,8 @@ struct ComposeView: View {
         .onChange(of: journalKey) { dirty = !untouched }
         // Crash safety: written to disk a second after the last change.
         .task(id: journalKey) {
-            guard model.autoSave else { return }
+            // Untouched (as opened) there is nothing to lose: no crash copy, so none is left to "recover".
+            guard model.autoSave, !untouched else { return }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled else { return }
             DraftJournal.standard.save(draft)

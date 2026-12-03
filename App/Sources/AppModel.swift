@@ -878,6 +878,13 @@ final class AppModel {
         }
         if d.accountID == nil { d.accountID = account?.id }
         #if os(macOS)
+        // A saved draft opens once: opened again (a double-click on it is a click and a double-click) its writer comes
+        // to the front. Two writers of one draft left a crash copy behind when one of them sent it.
+        if let uid = d.draftUID, let open = openComposeWindow,
+           let id = composeWindows.first(where: { $0.value.draftUID == uid && $0.value.accountID == d.accountID })?.key {
+            open(id)
+            return
+        }
         if let open = openComposeWindow {
             composeWindows[d.id] = d
             lastComposeWindow = d.id
@@ -1945,6 +1952,14 @@ final class AppModel {
         if expandedThreads.contains(id) { expandedThreads.remove(id) } else { expandedThreads.insert(id) }
     }
 
+    /// → / ← in the list: the selected (or open) conversation unfolds or folds its messages.
+    func setSelectedThread(open: Bool) {
+        guard showsThreads, let t = threads.first(where: { t in
+            t.count > 1 && t.messages.contains { selectedMessageIDs.contains($0.id) || openSummary?.id == $0.id }
+        }) else { return }
+        if open { expandedThreads.insert(t.id) } else { expandedThreads.remove(t.id) }
+    }
+
     var selectedMessages: [MessageSummary] {
         messages.filter { selectedMessageIDs.contains($0.id) }
     }
@@ -2287,8 +2302,11 @@ final class AppModel {
         d.showCcBcc = !m.cc.isEmpty
         d.inReplyTo = m.inReplyTo
         d.references = m.references
-        // From my address it was written or sent from (an alias too), if any.
-        d.from = m.from.first.flatMap { f in a.identities.first { $0.email.caseInsensitiveCompare(f.address) == .orderedSame } } ?? a.defaultIdentity
+        // From my address it was written or sent from (an alias too); an address that is none of the account's
+        // identities (written in webmail as an alias) stays as it was, never silently replaced by the default.
+        d.from = m.from.first.map { f in
+            a.identities.first { $0.email.caseInsensitiveCompare(f.address) == .orderedSame } ?? SenderIdentity(name: f.name, email: f.address)
+        } ?? a.defaultIdentity
         if asDraft {
             d.draftUID = uid
             d.messageID = m.messageID

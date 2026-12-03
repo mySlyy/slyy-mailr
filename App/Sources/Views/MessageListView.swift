@@ -120,11 +120,15 @@ struct MessageListView: View {
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
             // Y: the open mail (or the selection) is archived, like # (not while typing; a text field gets its "y").
             hiddenShortcut("Archive", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("y", modifiers: [])) {
-                if AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView {
-                    tv.insertText("y", replacementRange: tv.selectedRange())
-                    return
-                }
+                if textFieldTakes({ $0.insertText("y", replacementRange: $0.selectedRange()) }) { return }
                 Task { await model.archive(model.actionTargets(for: model.openSummary)) }
+            }
+            // → / ←: the selected conversation unfolds / folds (a text field with the keyboard moves its cursor instead).
+            ForEach([(KeyEquivalent.rightArrow, true), (.leftArrow, false)], id: \.1) { key, open in
+                hiddenShortcut(open ? LocalizedStringKey("Unfold Conversation") : LocalizedStringKey("Fold Conversation"), model.typingInField ? nil : KeyboardShortcut(key, modifiers: [])) {
+                    if textFieldTakes({ tv in if open { tv.moveRight(nil) } else { tv.moveLeft(nil) } }) { return }
+                    model.setSelectedThread(open: open)
+                }
             }
             // ⇧⌘J: the open mail (or the selection) is junk, like #.
             hiddenShortcut("Move to Junk", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("j", modifiers: [.command, .shift])) {
@@ -136,10 +140,7 @@ struct MessageListView: View {
             ForEach([EventModifiers(), .shift], id: \.rawValue) { mods in
                 hiddenShortcut("Move to Trash", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("#", modifiers: mods)) {
                     // Any text field that has the keyboard (also ones that don't report typing) gets its "#".
-                    if AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView {
-                        tv.insertText("#", replacementRange: tv.selectedRange())
-                        return
-                    }
+                    if textFieldTakes({ $0.insertText("#", replacementRange: $0.selectedRange()) }) { return }
                     Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) }
                 }
             }
@@ -165,6 +166,16 @@ struct MessageListView: View {
             .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
             .contextMenu { MessageActions(list: list) }
     }
+
+    #if os(macOS)
+    /// A plain-key shortcut in a text field that has the keyboard (also one that doesn't report typing): the field
+    /// gets the key (`apply`), not the list. True when it did.
+    func textFieldTakes(_ apply: (NSTextView) -> Void) -> Bool {
+        guard AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
+        apply(tv)
+        return true
+    }
+    #endif
 
     /// Double-click: the conversation in its own window (Mac).
     func openThread(_ m: MessageSummary) {

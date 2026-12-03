@@ -12,3 +12,8 @@
   Creating the reply marks the original read: mark it unread again (GET .../<uid>/markMessageUnread).
 - Owner's mail style: short, warm, plain. "Hi <first name>," then a thank-you with "!", a line or two of
   substance, one practical tip; no corporate phrases; sign-off just "Ashant".
+
+## Checks on every defect
+- Always find the code-level root cause (file:line, the exact path that produces the symptom), not just the symptom.
+- Then ask: can the touched code be refactored to save lines without changing any existing behaviour? Do it if so,
+  and report the saving.
