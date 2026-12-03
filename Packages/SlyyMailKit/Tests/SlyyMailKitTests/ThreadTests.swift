@@ -172,4 +172,21 @@ final class SearchQueryTests: XCTestCase {
         XCTAssertEqual(phrase.mentions.map(\.uid), [2], "words present but not as the phrase")
         XCTAssertEqual(SearchResults(query: "cloud ai", hits: hits).direct.count, 3, "loose words: any order")
     }
+
+    /// An unread copy in Sent joins the conversation but does not make it unread in the Inbox list.
+    func testUnreadCompanionDoesNotCountInTheFolder() {
+        func m(_ uid: UInt32, _ folder: String, seen: Bool, id: String, reply: String? = nil) -> MessageSummary {
+            MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(timeIntervalSince1970: Double(uid)), size: 1,
+                           from: [], to: [], cc: [], subject: "Advisory", messageID: id, hasAttachments: false, isInvite: false,
+                           inReplyTo: reply, references: reply.map { [$0] })
+        }
+        let inbox = [m(1, "INBOX", seen: true, id: "<a@x>")]
+        let sent = [m(2, "Sent", seen: false, id: "<b@x>", reply: "<a@x>")]
+        let threads = MessageThreads.group(inbox, companions: sent)
+        XCTAssertEqual(threads.count, 1)
+        XCTAssertEqual(threads[0].count, 2, "my reply is shown in the conversation")
+        XCTAssertEqual(threads[0].unreadCount, 0, "but its unread flag in Sent does not count in the Inbox")
+        let unreadInbox = [m(3, "INBOX", seen: false, id: "<c@x>")]
+        XCTAssertEqual(MessageThreads.group(unreadInbox, companions: sent)[0].unreadCount, 1)
+    }
 }

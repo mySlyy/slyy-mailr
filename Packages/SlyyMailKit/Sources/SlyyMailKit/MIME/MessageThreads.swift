@@ -13,7 +13,11 @@ public struct MessageThread: Identifiable, Hashable, Sendable {
     public var latest: MessageSummary { messages.last! }
     public var count: Int { messages.count }
     public var subject: String { MessageThreads.baseSubject(messages.first?.subject ?? "") }
-    public var unreadCount: Int { messages.filter { !$0.isSeen }.count }
+    /// The folder whose list shows this conversation (set when it was completed with messages from elsewhere, e.g.
+    /// my replies from Sent): only its messages count as unread, like every unread number of that folder. An unread
+    /// copy in Sent (filed by another app) made the row bold and "1 unread" while no count or Unread filter had it.
+    public var listedFolder: String?
+    public var unreadCount: Int { messages.filter { !$0.isSeen && (listedFolder == nil || $0.folder == listedFolder) }.count }
     public var isFlagged: Bool { messages.contains(where: \.isFlagged) }
     public var hasAttachments: Bool { messages.contains(where: \.hasAttachments) }
     public var isInvite: Bool { messages.contains(where: \.isInvite) }
@@ -122,7 +126,9 @@ public enum MessageThreads {
         let own = Set(messages.compactMap(\.threadKey))
         let extra = companions.filter { c in c.threadKey.map { !own.contains($0) } ?? false }
         let primary = Set(messages.map(\.id))
+        let folder = Set(messages.map(\.folder)).count == 1 ? messages.first?.folder : nil
         return group(messages + extra).filter { t in t.messages.contains { primary.contains($0.id) } }
+            .map { var t = $0; t.listedFolder = folder; return t }
     }
 
     /// Each message once (first occurrence wins), by `identity`.
