@@ -12,6 +12,9 @@ struct MessageListView: View {
     @Environment(\.openWindow) private var openWindow
     #endif
     @FocusState private var searchFocused: Bool
+    /// The row ↓ / ↑ last moved to (a conversation's row and its newest message are the same mail), and where to scroll.
+    @State private var cursor: String?
+    @State private var scrollTarget: String?
 
     var body: some View {
         @Bindable var model = model
@@ -73,6 +76,7 @@ struct MessageListView: View {
             }
             .headerBar(iOSTop: 14, bottom: 10)
 
+            ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
                     if model.showsThreads {
@@ -83,11 +87,13 @@ struct MessageListView: View {
                                               selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
                                               expanded: model.expandedThreads.contains(t.id), queued: queued.count, onToggle: { model.toggleThread(t.id) }),
                                     open: t.latest, list: list)
+                            .id("t:" + t.id)
                             if t.count + queued.count > 1 && model.expandedThreads.contains(t.id) {
                                 ForEach(queued) { p in QueuedChildRow(pending: p) }
                                 ForEach(t.messages.reversed()) { m in
                                     listRow(ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id)),
                                             open: m, list: [m])
+                                    .id("m:" + m.id)
                                 }
                             }
                         }
@@ -98,6 +104,7 @@ struct MessageListView: View {
                             if m.id == mentionID { MentionsDivider() }
                             if !model.foldedMention(m) {
                             listRow(MessageRow(message: m, showRecipients: isSentLike, selected: model.selectedMessageIDs.contains(m.id)), open: m, list: list)
+                                .id("m:" + m.id)
                             }
                         }
                     }
@@ -111,6 +118,8 @@ struct MessageListView: View {
             }
             .overlay { EmptyListNote() }
             .refreshable { await model.refresh() }
+            .onChange(of: scrollTarget) { _, key in if let key { proxy.scrollTo(key) } }
+            }
         }
         .background(Color.white)
         #if os(macOS)
@@ -122,6 +131,13 @@ struct MessageListView: View {
             hiddenShortcut("Archive", model.typingInField || (model.openSummary == nil && model.selectedMessageIDs.isEmpty) ? nil : KeyboardShortcut("y", modifiers: [])) {
                 if textFieldTakes({ $0.insertText("y", replacementRange: $0.selectedRange()) }) { return }
                 Task { await model.archive(model.actionTargets(for: model.openSummary)) }
+            }
+            // ↓ / ↑: the next / previous row is selected and shown (a text field with the keyboard moves its cursor instead).
+            ForEach([(KeyEquivalent.downArrow, 1), (.upArrow, -1)], id: \.1) { key, by in
+                hiddenShortcut(by > 0 ? LocalizedStringKey("Next Message") : LocalizedStringKey("Previous Message"), model.typingInField ? nil : KeyboardShortcut(key, modifiers: [])) {
+                    if textFieldTakes({ tv in if by > 0 { tv.moveDown(nil) } else { tv.moveUp(nil) } }) { return }
+                    step(by)
+                }
             }
             // → / ←: the selected conversation unfolds / folds (a text field with the keyboard moves its cursor instead).
             ForEach([(KeyEquivalent.rightArrow, true), (.leftArrow, false)], id: \.1) { key, open in
@@ -165,6 +181,33 @@ struct MessageListView: View {
             .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
             .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
             .contextMenu { MessageActions(list: list) }
+    }
+
+    /// The rows ↓ / ↑ step through, top to bottom as shown: a conversation, then its unfolded messages.
+    typealias Stop = (key: String, message: MessageSummary)
+    var stops: [Stop] {
+        guard model.showsThreads else { return model.messages.filter { !model.foldedMention($0) }.map { (key: "m:" + $0.id, message: $0) } }
+        return model.threads.flatMap { t -> [Stop] in
+            let row: Stop = (key: "t:" + t.id, message: t.latest)
+            guard t.count > 1, model.expandedThreads.contains(t.id) else { return [row] }
+            return [row] + t.messages.reversed().map { (key: "m:" + $0.id, message: $0) }
+        }
+    }
+
+    /// ↓ / ↑: selects and shows the next / previous row (a draft is only selected, not opened in the writer).
+    /// Skimming this way marks nothing read: the reader's timer starts over with every step.
+    func step(_ by: Int) {
+        let rows = stops
+        guard !rows.isEmpty else { return }
+        let shown = model.selectedMessageIDs.count == 1 ? model.selectedMessageIDs.first : model.openSummary?.id
+        let current = rows.firstIndex { $0.key == cursor && $0.message.id == shown } ?? rows.lastIndex { $0.message.id == shown }
+        let next = current.map { min(max($0 + by, 0), rows.count - 1) } ?? 0
+        guard next != current else { return }
+        let row = rows[next]
+        cursor = row.key
+        scrollTarget = row.key
+        model.selectedMessageIDs = [row.message.id]
+        if !model.isEditableDraft(row.message) { Task { await model.open(row.message) } }
     }
 
     #if os(macOS)
