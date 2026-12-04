@@ -3,13 +3,13 @@ import Foundation
 /// Client for Slyy Haven (haven.v1 plus the haven.v1.1 `assist/*` methods): JSON-RPC 2.0 over the local socket that Haven owns.
 /// Haven holds model keys and data-source credentials; the agent loop runs on Pi-Host in the user's DART.
 /// Mailr starts a run with `assist/run`, answers `app_tools/call` requests with its own tools (read local mail)
-/// and receives the run as `assist/event` notifications (docs/proposals/haven-v1.1-app-tools.md).
+/// and receives the run as `assist/event` notifications (hub ADR 0008, haven.v1.1).
 ///
-/// Wire assumption until the haven.v1 JSON Schema exists (then the generated HavenKit replaces this file):
-/// one JSON object per line (newline-delimited JSON) in both directions.
+/// Wire types come from the hub contract: `HavenV1.generated.swift`, generated from the vendored
+/// `contracts/haven.v1.schema.json` (never edit it; CI checks it). One JSON object per line in both directions.
 public actor HavenClient {
     /// Announced in `haven/initialize`; a haven.v1.0 Haven answers `assist/run` with -32601 (`.notAvailable`).
-    public static let protocolVersion = "haven.v1"
+    public static let protocolVersion = "haven.v1.1"
 
     public enum Failure: Error, LocalizedError, Equatable {
         case notInstalled
@@ -35,29 +35,22 @@ public actor HavenClient {
             }
         }
 
+        /// haven.v1 error codes are numeric (`x-errors`); `error.data` carries only details (`ErrorData`).
         static func from(code: Int, message: String, data: JSONValue?) -> Failure {
-            if code == -32601 { return .notAvailable }
-            switch data?["code"]?.string ?? message {
-            case "PROTOCOL_MISMATCH": return .protocolMismatch(data?["required"]?.string ?? message)
-            case "GRANT_DENIED": return .grantDenied(message)
-            case "FORBIDDEN": return .forbidden(message)
-            case "BUDGET_EXCEEDED": return .budgetExceeded
+            typealias C = HavenV1.ErrorCode
+            switch code {
+            case C.methodNotFound: return .notAvailable
+            case C.protocolMismatch: return .protocolMismatch(data?["required"]?.string ?? message)
+            case C.grantDenied: return .grantDenied(message)
+            case C.forbidden: return .forbidden(message)
+            case C.budgetExceeded: return .budgetExceeded
             default: return .rpc(code: code, message: message)
             }
         }
     }
 
-    /// A tool Mailr offers to the agent for one run (`assist/run` `tools`).
-    public struct Tool: Codable, Hashable, Sendable {
-        public var name: String
-        public var description: String
-        public var inputSchema: JSONValue
-
-        enum CodingKeys: String, CodingKey {
-            case name, description
-            case inputSchema = "input_schema"
-        }
-    }
+    /// A tool Mailr offers to the agent for one run (`assist/run` `tools`): contract `AppTool`.
+    public typealias Tool = HavenV1.AppTool
 
     /// Answers one `app_tools/call` (tool name, arguments) with its result.
     public typealias AppToolHandler = @Sendable (String, JSONValue) async throws -> JSONValue
@@ -108,11 +101,11 @@ public actor HavenClient {
 
     public func initialize(app: String, version: String) async throws {
         start()
-        let r = try await call("haven/initialize", [
-            "protocol": .string(Self.protocolVersion),
-            "client": ["name": .string(app), "version": .string(version)],
-            "capabilities": ["app_tools": true, "streaming": true],
-        ])
+        let params = HavenV1.InitializeParams(
+            protocol: Self.protocolVersion,
+            app: .init(name: app, version: version),
+            capabilities: .init(appTools: true))
+        let r = try await call("haven/initialize", try JSONValue.from(params))
         // "haven.v1.3" is fine for a haven.v1 client (minor additions); "haven.v2" is not.
         if let p = r["protocol"]?.string, Self.major(p) != Self.major(Self.protocolVersion) {
             throw Failure.protocolMismatch(p)

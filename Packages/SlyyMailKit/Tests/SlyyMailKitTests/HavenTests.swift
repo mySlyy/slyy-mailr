@@ -111,8 +111,9 @@ final class HavenTests: XCTestCase {
         }
         let first = fake.requests.first
         XCTAssertEqual(first?["method"]?.string, "haven/initialize")
-        XCTAssertEqual(first?["params"]?["protocol"]?.string, "haven.v1")
-        XCTAssertEqual(first?["params"]?["client"]?["name"]?.string, "Slyy Mailr")
+        XCTAssertEqual(first?["params"]?["protocol"]?.string, "haven.v1.1")
+        XCTAssertEqual(first?["params"]?["app"]?["name"]?.string, "Slyy Mailr")
+        XCTAssertEqual(first?["params"]?["capabilities"]?["app_tools"], .bool(true))
     }
 
     func testErrorsMapToHavenCodes() async throws {
@@ -120,7 +121,7 @@ final class HavenTests: XCTestCase {
         defer { fake.stop() }
         fake.handler = { req in
             if req["method"]?.string == "haven/initialize" { return [FakeHaven.result(req, ["protocol": "haven.v1"])] }
-            return [["jsonrpc": "2.0", "id": req["id"]!, "error": ["code": -32001, "message": "FORBIDDEN", "data": ["code": "FORBIDDEN"]]]]
+            return [["jsonrpc": "2.0", "id": req["id"]!, "error": ["code": -32004, "message": "FORBIDDEN"]]]
         }
         let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.3.0")
         do {
@@ -208,6 +209,16 @@ final class HavenTests: XCTestCase {
         XCTAssertTrue(answer("t1")?["result"]?["content"]?.array?.first?["text"]?.string?.contains("[2]") == true)
         XCTAssertTrue(answer("t2")?["result"]?["content"]?.array?.first?["text"]?.string?.contains("2.480") == true, "the read mail's text goes back to the agent")
         XCTAssertEqual(answer("t3")?["result"]?["is_error"], true, "Mailr offers no other tools")
+        // Contract (hub haven.v1.1): what Mailr sent decodes as the generated types.
+        func decode<T: Decodable>(_ type: T.Type, _ v: JSONValue?) throws -> T {
+            try JSONDecoder().decode(T.self, from: JSONEncoder().encode(try XCTUnwrap(v)))
+        }
+        let typedRun = try decode(HavenV1.AssistRunParams.self, run)
+        XCTAssertEqual(typedRun.tools?.map(\.name), [MailAssistant.searchTool, MailAssistant.readTool])
+        XCTAssertTrue(typedRun.tools?.allSatisfy { $0.name.hasPrefix(typedRun.agent + "__") } == true, "tool names are <agent>__*")
+        for id in ["t1", "t2", "t3"] { _ = try decode(HavenV1.AppToolsCallResult.self, answer(id)?["result"]) }
+        let initParams = try decode(HavenV1.InitializeParams.self, fake.requests.first?["params"])
+        XCTAssertEqual(initParams.app?.name, "Slyy Mailr")
         XCTAssertFalse(fake.methods().contains("assist/confirm"), "nothing is written before the user confirms")
 
         // The user confirms: now (and only now) the write runs.
