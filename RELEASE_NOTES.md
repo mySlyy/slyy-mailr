@@ -1,3 +1,4 @@
-Slyy Mailr 0.13.6 — unread that adds up
+Slyy Mailr 0.13.7 — one-line subject, arrow keys in the list
 
-- A conversation shows as unread only for unread mail in the folder you look at. Your own replies from Sent no longer make an Inbox row bold, so bold rows, the unread number and the Unread filter agree.
+- The writer's Subject is one line: pasted line breaks become spaces, Return goes on to the text, and the sent subject never breaks.
+- Down / up arrow step through the mail list (a conversation, then its unfolded messages) and scroll the row into view.
