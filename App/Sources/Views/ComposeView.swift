@@ -72,9 +72,16 @@ struct ComposeView: View {
             }
             HStack(spacing: 10) {
                 Text("Subject").foregroundStyle(Slyy.muted).frame(width: 56, alignment: .leading)
+                // One line only: no wrapping, pasted line breaks become spaces, Return goes on to the text.
                 TextField("", text: $draft.subject)
                     .textFieldStyle(.plain)
+                    .lineLimit(1)
                     .focused($focus, equals: .subject)
+                    .onChange(of: draft.subject) { _, s in
+                        let one = OutgoingMessage.oneLine(s)
+                        if one != s { draft.subject = one }
+                    }
+                    .onSubmit { focus = .body }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)

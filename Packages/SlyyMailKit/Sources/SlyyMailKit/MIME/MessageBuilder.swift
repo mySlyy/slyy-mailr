@@ -30,6 +30,14 @@ public struct OutgoingMessage: Sendable {
     public var bcc: [EmailAddress]
     public var subject: String
     public var text: String
+
+    /// A subject is one line: line breaks (pasted, dropped, from a folded header) and tabs become one space each,
+    /// runs of them collapse. The writer's Subject field and the sent header use it.
+    public static func oneLine(_ s: String) -> String {
+        guard s.unicodeScalars.contains(where: { CharacterSet.newlines.contains($0) || $0 == "\t" }) else { return s }
+        return s.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: "\t")))
+            .filter { !$0.isEmpty }.joined(separator: " ")
+    }
     public var html: String?
     public var attachments: [OutgoingAttachment]
     public var calendar: CalendarAttachment?
@@ -74,7 +82,7 @@ public struct OutgoingMessage: Sendable {
         h.append("From: \(from.headerValue)")
         if !to.isEmpty { h.append("To: \(to.map(\.headerValue).joined(separator: ",\r\n "))") }
         if !cc.isEmpty { h.append("Cc: \(cc.map(\.headerValue).joined(separator: ",\r\n "))") }
-        h.append("Subject: \(EncodedWord.encodeIfNeeded(subject))")
+        h.append("Subject: \(EncodedWord.encodeIfNeeded(Self.oneLine(subject)))")
         h.append("Message-ID: \(messageID)")
         if let inReplyTo { h.append("In-Reply-To: \(inReplyTo)") }
         if !references.isEmpty { h.append("References: \(references.joined(separator: "\r\n "))") }
