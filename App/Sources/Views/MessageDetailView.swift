@@ -167,10 +167,14 @@ struct MessageDetailView: View {
 
     func header(_ m: ParsedMessage, _ s: MessageSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(MessageBody.subjectLine(m.subject))
-                .font(Slyy.font(phone ? 21 : 22, .semibold))
-                .tracking(-0.2)
-                .textSelection(.enabled)
+            HStack(alignment: .firstTextBaseline) {
+                Text(MessageBody.subjectLine(m.subject))
+                    .font(Slyy.font(phone ? 21 : 22, .semibold))
+                    .tracking(-0.2)
+                    .textSelection(.enabled)
+                Spacer()
+                FollowUpLink(summary: s, parsed: m)
+            }
             HStack(alignment: .firstTextBaseline) {
                 if let from = m.from.first {
                     Menu { AddressActions(address: from) } label: {
@@ -466,6 +470,24 @@ enum MessageBody {
     }
 }
 
+/// "Follow up…" right of the subject, left of "Fold all" in a conversation, styled like "Fold all" (plain blue text):
+/// a task in the calendar to chase the open (focused) mail later. Accounts with a calendar only.
+struct FollowUpLink: View {
+    @Environment(AppModel.self) private var model
+    let summary: MessageSummary
+    let parsed: ParsedMessage?
+
+    var body: some View {
+        if model.hasCalendar {
+            Button("Follow up…") { model.requestFollowUp(summary, parsed: parsed) }
+                .buttonStyle(.plain)
+                .font(Slyy.font(13))
+                .foregroundStyle(Slyy.accent)
+                .help("A task in your calendar, linked to this mail.")
+        }
+    }
+}
+
 /// A conversation as folded sections (oldest first): one line per message, unfolding in place.
 struct ConversationAccordion: View {
     @Environment(AppModel.self) private var model
@@ -481,6 +503,7 @@ struct ConversationAccordion: View {
                         .tracking(-0.2)
                         .textSelection(.enabled)
                     Spacer()
+                    if let s = model.openSummary { FollowUpLink(summary: s, parsed: model.openMessage).padding(.trailing, 14) }
                     Button(allOpen ? LocalizedStringKey("Fold all") : "Unfold all") {
                         if allOpen {
                             model.expandedMessages = model.openSummary.map { [$0.id] } ?? []
