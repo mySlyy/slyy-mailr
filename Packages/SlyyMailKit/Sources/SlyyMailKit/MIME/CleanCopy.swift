@@ -101,10 +101,10 @@ struct TextMap {
                     i = (find("-->", from: i + 4) ?? h.count) + 3
                     continue
                 }
-                let end = (i..<h.count).first { h[$0] == 0x3E } ?? h.count
+                let end = (i..<h.count).first(where: { h[$0] == 0x3E }) ?? h.count
                 let name = TextMap.tagName(h, i)
                 if !name.closing, TextMap.skipped.contains(name.name) {
-                    i = (find("</" + name.name, from: end).flatMap { e in (e..<h.count).first { h[$0] == 0x3E } } ?? h.count) + 1
+                    i = (find("</" + name.name, from: end).flatMap({ e in (e..<h.count).first(where: { h[$0] == 0x3E }) }) ?? h.count) + 1
                     continue
                 }
                 if TextMap.blocks.contains(name.name) { units.append(0x0A); offs.append(i) }
