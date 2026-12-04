@@ -34,6 +34,8 @@ struct MailHTMLView: PlatformViewRepresentable {
     /// Reports the selected text whenever the selection changes ("" when nothing is selected),
     /// so Reply / Forward can quote just that part.
     var onSelection: ((String) -> Void)? = nil
+    /// "••• Show quoted text" / "Hide quoted text" in a clean copy (CleanCopy.toggleURL).
+    var onToggleQuote: (() -> Void)? = nil
 
     /// Name of the script message handler that receives the selection.
     static let selectionHandler = "slyySelection"
@@ -181,7 +183,9 @@ struct MailHTMLView: PlatformViewRepresentable {
                 return decisionHandler(.allow)
             }
             if action.navigationType == .linkActivated {
-                if url.scheme?.lowercased() == "mailto" {
+                if url.absoluteString == CleanCopy.toggleURL {
+                    parent.onToggleQuote?()
+                } else if url.scheme?.lowercased() == "mailto" {
                     parent.onMailto(url)
                 } else if ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
                     openExternally(url)
@@ -290,4 +294,12 @@ final class MailWebView: WKWebView {
         }
     }
     #endif
+}
+
+extension CleanCopy.Labels {
+    /// The clean copy's pill in the app's language.
+    static var localized: Self {
+        .init(show: String(localized: "Show quoted text"), hide: String(localized: "Hide quoted text"),
+              echo: String(localized: "A repeat of the invitation is hidden"))
+    }
 }

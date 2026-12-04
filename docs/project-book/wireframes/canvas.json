@@ -183,7 +183,7 @@
    "is_interactive": true,
    "page": "desktop"
   },
-"DateTimePicker.dc.html": {
+  "DateTimePicker.dc.html": {
    "x": 5440,
    "y": 920,
    "w": 1280,
@@ -199,6 +199,16 @@
    "w": 1280,
    "h": 800,
    "title": "1c · Invitation reply at the organizer: what Accept / Maybe / Decline sends and how Mailr, an Outlook-style, an Apple Mail / Gmail-style and a plain client show it; findings P1–P8 (proposals)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "CleanReply.dc.html": {
+   "x": 4080,
+   "y": 1840,
+   "w": 1280,
+   "h": 800,
+   "title": "1d · Clean copy of a reply: the echoed invitation hidden, quoted history folded behind ••• Show quoted text; original one click away",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"

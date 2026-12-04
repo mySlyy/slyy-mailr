@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: clean copy of a reply</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+
+ <div aria-label="Wireframe controls" style="box-sizing: border-box; border-bottom: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">TRY · READER SHOWS</span>
+   <button type="button" onClick="{{ pickClean }}" style="{{ segClean }}">Clean copy (default)</button>
+   <button type="button" onClick="{{ pickOriginal }}" style="{{ segOriginal }}">After ••• Show quoted text</button>
+ </div>
+
+ <div style="flex: 1 1 auto; display: flex; flex-wrap: wrap; min-height: 0;">
+  <main style="flex: 999 1 640px; min-width: 0; box-sizing: border-box; padding: 20px 28px; display: flex; flex-direction: column; gap: 14px; border-right: 1px solid #e2e2e2;">
+   <div style="display: flex; flex-direction: column; gap: 4px;">
+     <strong style="font-size: 18px;">Zugesagt: Slyy Mailr · Review</strong>
+     <span style="color: #5c5c5c; font-size: 12px;">Heiko Wolf &lt;heiko.wolf@example.de&gt; · to Ashant Chalasani · Thu 3 Dec 16:12</span>
+   </div>
+   <div style="border: 1px solid #e2e2e2; border-left: 3px solid #2b3bff; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; background: #f9f9f7;">
+     <strong>✓ Heiko Wolf accepted</strong>
+     <span>Slyy Mailr · Review · Thu 14 Jan 2027, 11:00–12:00</span>
+     <span><a href="#">Join video call</a></span>
+   </div>
+
+   <sc-if value="{{ isClean }}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; flex-direction: column; gap: 10px; line-height: 1.5;">
+      <div>Ok, können wir gerne machen.</div>
+      <div style="color: #5c5c5c;">Gruß<br>Heiko</div>
+      <div style="display: flex; gap: 14px; align-items: center; font-size: 12px; color: #5c5c5c;">
+        <button type="button" onClick="{{ pickOriginal }}" style="border: 1px solid #e2e2e2; background: #ffffff; border-radius: 10px; padding: 1px 9px; cursor: pointer; font-size: 12px; color: #3d3d3d;">{{ quoteLabel }}</button>
+        <span>{{ echoNote }}</span>
+      </div>
+    </div>
+   </sc-if>
+
+   <sc-if value="{{ isOriginal }}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; flex-direction: column; gap: 10px; line-height: 1.5;">
+      <div>Ok, können wir gerne machen.</div>
+      <div>Gruß<br>Heiko</div>
+      <div style="outline: 2px dashed #e4a5a0; outline-offset: 4px; position: relative;">
+        <span style="position: absolute; left: -26px; top: 0; font-family: 'Martian Mono', monospace; font-size: 10px; color: #b42318;">1</span>
+        Re: Slyy Mailr · Review Thursday, 14. January 2027 at 11:00 – 12:00 Join video call / Videokonferenz beitreten: https://meet.slyy.ai/slyy-review-7f3a
+      </div>
+      <div style="outline: 2px dashed #e4a5a0; outline-offset: 4px; position: relative; color: #3d3d3d;">
+        <span style="position: absolute; left: -26px; top: 0; font-family: 'Martian Mono', monospace; font-size: 10px; color: #b42318;">2</span>
+        <hr style="border: 0; border-top: 1px solid #a3a3a3;">
+        Von: Ashant Chalasani &lt;ashant@slyy.ai&gt; Gesendet: Dienstag, 1. Dezember 2026 17:02 An: Heiko Wolf Betreff: Slyy Mailr · Review Hi Heiko, lass uns den Stand im Januar zusammen durchgehen. Ashant Slyy Mailr · Review Thursday, 14. January 2027 at 11:00 – 12:00 Join video call / Videokonferenz beitreten: https://meet.slyy.ai/slyy-review-7f3a
+      </div>
+      <div><button type="button" onClick="{{ pickClean }}" style="border: 1px solid #e2e2e2; background: #ffffff; border-radius: 10px; padding: 1px 9px; cursor: pointer; font-size: 12px; color: #3d3d3d;">Hide quoted text</button></div>
+    </div>
+   </sc-if>
+  </main>
+
+  <aside aria-label="Rules" style="flex: 1 1 340px; max-width: 400px; min-width: 0; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: #f9f9f7; font-size: 12px; line-height: 1.45;">
+    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Clean copy · rules</div>
+    <ol style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px;">
+      <li><strong>Box 1 · echoed invite.</strong> A paragraph that repeats the card (event title + date, or the meeting link) is hidden when the mail has a calendar card.</li>
+      <li><strong>Box 2 · quoted history.</strong> Folded from the first quote start: “On … wrote:”, “Am … schrieb …:”, an Outlook header block (Von:/From: … Gesendet:/Sent:), an Outlook divider, a blockquote, or “&gt;” lines.</li>
+      <li><strong>Pill “••• Show quoted text”</strong> shows the whole mail as received, with the invitation repeat; “Hide quoted text” folds it again. Per mail, reset when another mail opens.</li>
+      <li><strong>Never empties a mail.</strong> If nothing would be left, or the mail is a forward (Fwd:, WG:), it shows as received.</li>
+      <li>Interleaved answers (quote, answer, quote, answer) are not folded.</li>
+      <li>Flattened text from old Outlook quotes (sent before 0.12.17) cannot be restored; it is folded with the quote.</li>
+    </ol>
+  </aside>
+ </div>
+
+ <div aria-label="Wireframe note" style="box-sizing: border-box; border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 10px 16px; font-size: 12px; color: #3d3d3d;">
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">NOTE</span> &nbsp;{{ note }}
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { view: 'clean' }; }
+  renderVals() {
+    const s = this.state;
+    const seg = (on) => 'height: 26px; padding: 0 9px; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;') + ' font-size: 12px; cursor: pointer;';
+    return {
+      pickClean: () => this.setState({ view: 'clean' }),
+      pickOriginal: () => this.setState({ view: 'original' }),
+      segClean: seg(s.view === 'clean'), segOriginal: seg(s.view === 'original'),
+      isClean: s.view === 'clean', isOriginal: s.view === 'original',
+      quoteLabel: '••• Show quoted text',
+      echoNote: 'A repeat of the invitation is hidden',
+      note: s.view === 'clean'
+        ? 'Clean copy: only Heiko’s own words under the card. The echoed invitation (1) is hidden, the quoted history (2) folded.'
+        : 'The whole mail as received: Outlook quoted the invitation and flattened its line breaks (sent before 0.12.17). Boxes 1 and 2 are what the clean copy folds.'
+    };
+  }
+}
+</script>
+</body>
+</html>

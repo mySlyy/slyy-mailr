@@ -8,6 +8,7 @@ struct MessageDetailView: View {
     @Environment(\.undoManager) private var undoManager
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var allowImages = false
+    @State private var showQuoted = false
     /// iPhone: Ask Haven as a bottom sheet.
     @State private var askSheet = false
 
@@ -56,10 +57,10 @@ struct MessageDetailView: View {
                         .padding(.bottom, 8)
                         .mailColumn(zoom: model.bodyZoom)
                         // As wide as the pane (it scrolls wherever the pointer is); its text keeps the column, centred.
-                        MailHTMLView(html: r.html, allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
+                        MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
                                      measure: Slyy.mailMeasure, onMailto: { url in
                             model.compose(.mailto(url))
-                        }, onSelection: { text in model.setQuoteSelection(text, for: s.id) })
+                        }, onSelection: { text in model.setQuoteSelection(text, for: s.id) }, onToggleQuote: { showQuoted.toggle() })
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(.horizontal, phone ? 2 : Slyy.mailViewInset)
                     }
@@ -67,7 +68,7 @@ struct MessageDetailView: View {
                     if phone { phoneReplyBar(m) }
                 }
                 .id(s.id)
-                .onChange(of: s.id) { _, _ in allowImages = false }
+                .onChange(of: s.id) { _, _ in allowImages = false; showQuoted = false }
                 #if os(iOS)
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
@@ -658,6 +659,7 @@ struct MessageBodyBlock: View {
     /// Where Reply / Reply all / Forward and mailto: links are written.
     let onCompose: (ComposeKind) -> Void
     @State private var allowImages = false
+    @State private var showQuoted = false
     @State private var height: CGFloat?
 
     var body: some View {
@@ -677,10 +679,10 @@ struct MessageBodyBlock: View {
                 }
                 .buttonStyle(SlyyOutlineButtonStyle(height: 28))
             }
-            MailHTMLView(html: r.html, allowRemoteContent: remote, zoom: model.bodyZoom, onHeight: { h in
+            MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: remote, zoom: model.bodyZoom, onHeight: { h in
                 height = min(max(h, minHeight), 20000)
             }, onMailto: { url in onCompose(.mailto(url)) },
-            onSelection: { text in model.setQuoteSelection(text, for: summary.id) })
+            onSelection: { text in model.setQuoteSelection(text, for: summary.id) }, onToggleQuote: { showQuoted.toggle() })
             .frame(height: height ?? initialHeight)
             HStack(spacing: 6) {
                 ReplyButtons(forwarding: model.completing.contains(summary.id)) { model.answer($0, parsed, of: summary, present: onCompose) }

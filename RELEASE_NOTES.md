@@ -1,4 +1,5 @@
-Slyy Mailr 0.13.7 — one-line subject, arrow keys in the list
+Slyy Mailr 0.13.8 — clean copy of replies
 
-- The writer's Subject is one line: pasted line breaks become spaces, Return goes on to the text, and the sent subject never breaks.
-- Down / up arrow step through the mail list (a conversation, then its unfolded messages) and scroll the row into view.
+- The reader shows a reply's own words: the quoted history ("On … wrote:", "Am … schrieb", Outlook's Von:/Gesendet: block, Gmail and Thunderbird quotes, quote blocks at the end) is folded behind "••• Show quoted text".
+- An answer to an invitation no longer repeats the invitation below the card: Outlook's echoed "Re: <meeting> <date> Join video call" is folded with the quote.
+- "Show quoted text" shows the mail exactly as received; "Hide quoted text" folds it again. Forwards and interleaved answers are shown as they are.

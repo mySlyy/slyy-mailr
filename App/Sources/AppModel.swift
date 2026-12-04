@@ -1648,7 +1648,7 @@ final class AppModel {
     func rendered(_ id: String, _ p: ParsedMessage) -> RenderedMessage {
         let key = p.isComplete ? id : id + "#text"
         if let known = renderedCache.value(for: key) { return known }
-        let r = RenderedMessage(p)
+        let r = RenderedMessage(p, labels: .localized)
         renderedCache.insert(r, for: key)
         return r
     }

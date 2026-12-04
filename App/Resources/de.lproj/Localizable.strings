@@ -689,3 +689,6 @@
 "Loading was interrupted." = "Das Laden wurde unterbrochen.";
 "Next Message" = "Nächste E-Mail";
 "Previous Message" = "Vorherige E-Mail";
+"Show quoted text" = "Zitierten Text anzeigen";
+"Hide quoted text" = "Zitierten Text ausblenden";
+"A repeat of the invitation is hidden" = "Eine Wiederholung der Einladung ist ausgeblendet";
