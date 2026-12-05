@@ -1,5 +1,8 @@
-Slyy Mailr 0.13.8 — clean copy of replies
+Slyy Mailr 0.13.9 — safer sync, Slyy Haven ready
 
-- The reader shows a reply's own words: the quoted history ("On … wrote:", "Am … schrieb", Outlook's Von:/Gesendet: block, Gmail and Thunderbird quotes, quote blocks at the end) is folded behind "••• Show quoted text".
-- An answer to an invitation no longer repeats the invitation below the card: Outlook's echoed "Re: <meeting> <date> Join video call" is folded with the quote.
-- "Show quoted text" shows the mail exactly as received; "Hide quoted text" folds it again. Forwards and interleaved answers are shown as they are.
+- Slyy Haven: Mailr now asks Slyy Haven for permission before it uses AI, and waits for your OK there. If you said no, it does not ask again too soon.
+- Slyy Haven: the connection comes back by itself after Haven restarts. It no longer drops after 5 idle minutes. Settings shows when Slyy itself is not connected.
+- Calendar: if the mails to attendees could not be sent after a save or delete, Mailr says so and offers "Send Again".
+- Settings import: an account whose password cannot be stored in the Keychain is left out and listed, instead of being imported without its password.
+- Servers without UIDPLUS: moving a message or saving a draft no longer risks removing other deleted mails in that folder.
+- Calendars and contacts: your password is only sent to the server you set up (HTTPS, same host and port).
