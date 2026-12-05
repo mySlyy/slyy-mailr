@@ -1,5 +1,6 @@
-Slyy Mailr 0.13.9 — safer sync, Slyy Haven ready
+Slyy Mailr 0.14.0 — ready for Slyy Haven
 
+- New in the 0.14 line: Mailr speaks the Slyy Haven consumer contract (spec 003), the base for Ask Haven.
 - Slyy Haven: Mailr now asks Slyy Haven for permission before it uses AI, and waits for your OK there. If you said no, it does not ask again too soon.
 - Slyy Haven: the connection comes back by itself after Haven restarts. It no longer drops after 5 idle minutes. Settings shows when Slyy itself is not connected.
 - Calendar: if the mails to attendees could not be sent after a save or delete, Mailr says so and offers "Send Again".
