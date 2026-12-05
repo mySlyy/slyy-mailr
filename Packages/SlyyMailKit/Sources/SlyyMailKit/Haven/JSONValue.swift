@@ -9,15 +9,15 @@ public enum JSONValue: Codable, Hashable, Sendable, ExpressibleByStringLiteral, 
     case array([JSONValue])
     case object([String: JSONValue])
 
-    public init(stringLiteral value: String) { self = .string(value) }
-    public init(booleanLiteral value: Bool) { self = .bool(value) }
-    public init(integerLiteral value: Int) { self = .number(Double(value)) }
-    public init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
-    public init(dictionaryLiteral elements: (String, JSONValue)...) {
+    @inline(never) public init(stringLiteral value: String) { self = .string(value) }
+    @inline(never) public init(booleanLiteral value: Bool) { self = .bool(value) }
+    @inline(never) public init(integerLiteral value: Int) { self = .number(Double(value)) }
+    @inline(never) public init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
+    @inline(never) public init(dictionaryLiteral elements: (String, JSONValue)...) {
         self = .object(Dictionary(elements, uniquingKeysWith: { _, b in b }))
     }
 
-    public init(from decoder: Decoder) throws {
+    @inline(never) public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if c.decodeNil() { self = .null }
         else if let b = try? c.decode(Bool.self) { self = .bool(b) }
@@ -40,18 +40,18 @@ public enum JSONValue: Codable, Hashable, Sendable, ExpressibleByStringLiteral, 
         }
     }
 
-    public subscript(key: String) -> JSONValue? {
+    @inline(never) public subscript(key: String) -> JSONValue? {
         if case .object(let o) = self { return o[key] }
         return nil
     }
 
-    public var string: String? { if case .string(let s) = self { return s }; return nil }
-    public var number: Double? { if case .number(let n) = self { return n }; return nil }
-    public var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
-    public var array: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
+    @inline(never) public var string: String? { if case .string(let s) = self { return s }; return nil }
+    @inline(never) public var number: Double? { if case .number(let n) = self { return n }; return nil }
+    @inline(never) public var bool: Bool? { if case .bool(let b) = self { return b }; return nil }
+    @inline(never) public var array: [JSONValue]? { if case .array(let a) = self { return a }; return nil }
 
     /// Compact JSON text (sorted keys, so output is stable).
-    public var jsonText: String {
+    @inline(never) public var jsonText: String {
         let enc = JSONEncoder()
         enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return (try? enc.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"

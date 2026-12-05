@@ -9,8 +9,6 @@ public actor HavenClient {
     public static let protocolVersion = "haven.v1.1"
     /// S2: `x-transport.max_message_bytes`, each way.
     static let maxMessageBytes = 8 << 20
-    /// T2: Haven drops answers after 30 s; Mailr answers (or gives up) before that.
-    var toolSeconds = 25.0
     /// S8: reconnect backoff, seconds.
     static let backoff = (first: 1.0, max: 30.0)
     static let earlyRunLimit = 16
@@ -82,49 +80,31 @@ public actor HavenClient {
     /// What the app shows next to Haven: `ready`, Slyy (the DART link) not connected, or Haven lost (S8).
     public enum Status: Sendable, Equatable { case ready, slyyNotConnected, reconnecting }
 
-    /// A tool Mailr answers itself during one run (`AppTool`): `<agent>__<tool>`, read-only.
-    public struct Tool: Sendable {
-        public let name, description: String
-        public let inputSchema: JSONValue
-        public init(name: String, description: String, inputSchema: JSONValue) {
-            (self.name, self.description, self.inputSchema) = (name, description, inputSchema)
-        }
-        var json: JSONValue { ["name": .string(name), "description": .string(description), "input_schema": inputSchema] }
-    }
-
     /// Answers one `app_tools/call` (tool name, arguments) with `{content, is_error?}`.
     public typealias AppToolHandler = @Sendable (String, JSONValue) async throws -> JSONValue
     /// Told the grant `request_id` while Haven waits for the user (G2).
     public typealias GrantPending = @Sendable (String) -> Void
     public typealias Events = AsyncThrowingStream<JSONValue, Error>
 
-    private let connector: @Sendable () throws -> ByteStream
-    private let app: String, version: String
+    private let path: String, app: String, version: String
     private var reader: BufferedStream?
-    /// Connection generation: a read loop only reports the loss of its own connection.
-    private var conn = 0, nextID = 0
-    private var live = false, isClosed = false
+    private var live = false, isClosed = false, delay = backoff.first, nextID = 0
     private var link: String?
     private var statusHandler: (@Sendable (Status) -> Void)?
     /// Who waits for a response ("#<id>") or a `grants/decided` ("grant:<request_id>").
     private var waits: [String: CheckedContinuation<JSONValue, Error>] = [:]
-    /// G3: asks Haven refused until a time.
-    private var deniedUntil: [String: Date] = [:]
-    /// Open runs ("run:<id>") and chat streams ("chat:<id>"): their events, and who answers the run's tools.
+    /// Open runs ("run_id:<id>") and chat streams ("stream_id:<id>"): their events, and who answers the run's tools.
     private var streams: [String: (events: Events.Continuation, tools: AppToolHandler?)] = [:]
-    /// T3: messages for a key nobody waits for yet (a run or grant Mailr does not know yet); at most
-    /// `earlyRunLimit` keys, the oldest dropped.
-    private var early: [String: [JSONValue]] = [:], earlyOrder: [String] = []
-    /// Ended streams: their late messages are dropped.
-    private var ended: Set<String> = []
-    /// Tool calls not answered yet.
-    private var answering: Set<String> = []
-    var earlyRunCount: Int { early.count }
+    /// Notes by key: "early:<key>" messages nobody waits for yet (T3: a run, stream or grant Mailr does not know
+    /// yet), "end:<key>" ended streams (late messages dropped), "tool:<id>" tool calls not answered yet,
+    /// "deny:<ask>" G3 refusals (Unix time).
+    private var memo: [String: JSONValue] = [:]
+    /// T2: Haven drops answers after 30 s; Mailr answers (or gives up) before that.
+    var toolSeconds = 25.0
+    var earlyRunCount: Int { memo.keys.filter { $0.hasPrefix("early:") }.count }
     func setToolSeconds(_ s: Double) { toolSeconds = s }
 
-    init(app: String, version: String, connector: @escaping @Sendable () throws -> ByteStream) {
-        (self.app, self.version, self.connector) = (app, version, connector)
-    }
+    init(path: String, app: String, version: String) { (self.path, self.app, self.version) = (path, app, version) }
 
     /// S1: `HAVEN_SOCKET`, else `haven.sock` in the Slyy app-group container (`<Team ID>.ai.slyy`).
     public static func defaultSocketPath(teamID: String?) -> String? {
@@ -140,8 +120,10 @@ public actor HavenClient {
 
     /// Connects and initializes; afterwards the client reconnects by itself (S8). `.notInstalled`: nothing listens.
     public static func connect(path: String, app: String, version: String) async throws -> HavenClient {
-        let c = HavenClient(app: app, version: version) { try UnixSocketStream.connect(path: path) }
-        do { try await c.open() } catch { await c.close(); throw error }
+        let c = HavenClient(path: path, app: app, version: version)
+        guard let s = try? UnixSocketStream.connect(path: path) else { throw Failure.notInstalled }
+        await c.run(s)
+        do { try await c.initialize() } catch { await c.close(); throw error }
         return c
     }
 
@@ -155,24 +137,23 @@ public actor HavenClient {
 
     public func close() {
         isClosed = true
-        live = false
         reader?.stream.close()
         lost()
     }
 
     // MARK: Calls
 
-    /// An agent run on Pi-Host (G1: `agent` grant first). `tools` are Mailr's app tools, answered by `appTools`;
-    /// the stream yields each `assist/event` params object and ends after `done` (throws on `error`).
-    public func assist(prompt: String, context: JSONValue, tools: [Tool], appTools: @escaping AppToolHandler,
+    /// An agent run on Pi-Host (G1: `agent` grant first). `tools` are Mailr's app tools (`AppTool` objects:
+    /// name `<agent>__<tool>`, description, input_schema; read-only), answered by `appTools`.
+    /// The stream yields each `assist/event` params object and ends after `done` (throws on `error`).
+    public func assist(prompt: String, context: JSONValue, tools: [JSONValue], appTools: @escaping AppToolHandler,
                        grantPending: GrantPending? = nil) async throws -> (runID: String, events: Events) {
-        try await grant(["agent": true], grantPending)
-        return try await start(Method.assistRun, ["agent": "mailr", "prompt": .string(prompt), "context": context, "tools": .array(tools.map(\.json))],
-                               id: "run_id", key: "run:", cancel: Method.assistCancel, tools: appTools)
+        try await start(["agent": true], grantPending, Method.assistRun,
+                        ["agent": "mailr", "prompt": .string(prompt), "context": context, "tools": .array(tools)], "run_id", Method.assistCancel, appTools)
     }
 
     public func cancel(_ runID: String) async {
-        await end("run:" + runID, Method.assistCancel, ["run_id": .string(runID)])
+        await end("run_id:" + runID, Method.assistCancel, ["run_id": .string(runID)])
     }
 
     /// The user confirmed a proposed write (T4): Pi-Host runs it.
@@ -184,16 +165,33 @@ public actor HavenClient {
     /// The stream yields each `chat/delta` params object (`text`) and ends after `finish` (throws on `error`).
     public func chat(_ messages: [JSONValue], class cls: String = "smart", maxTokens: Int? = nil,
                      grantPending: GrantPending? = nil) async throws -> Events {
-        try await grant(["classes": [.string(cls)]], grantPending)
-        return try await start(Method.chatStream, ["class": .string(cls), "messages": .array(messages), "max_tokens": maxTokens.map { .number(Double($0)) } ?? .null],
-                               id: "stream_id", key: "chat:", cancel: Method.chatCancel, tools: nil).events
+        try await start(["classes": [.string(cls)]], grantPending, Method.chatStream,
+                        ["class": .string(cls), "messages": .array(messages), "max_tokens": maxTokens.map { .number(Double($0)) } ?? .null],
+                        "stream_id", Method.chatCancel, nil).events
     }
 
-    /// Starts a run or stream: its id from the result field `id`, events under `key` + id.
-    private func start(_ method: String, _ params: JSONValue, id field: String, key: String, cancel: String,
-                       tools: AppToolHandler?) async throws -> (runID: String, events: Events) {
+    /// G1–G3, then starts a run or stream: its id from the result field `field`, its events under "<field>:<id>".
+    /// The grant is asked on every user action, so a revoked grant (G4) is asked for again, never in a loop.
+    /// A pending request waits for `grants/decided` without a timeout; a lost connection ends it.
+    private func start(_ ask: JSONValue, _ onPending: GrantPending?, _ method: String, _ params: JSONValue, _ field: String,
+                       _ cancel: String, _ tools: AppToolHandler?) async throws -> (runID: String, events: Events) {
+        let deny = "deny:" + ask.jsonText
+        if let t = memo[deny]?.number, t > Date().timeIntervalSince1970 { throw Failure.grantDenied(until: Date(timeIntervalSince1970: t)) }
+        do {
+            let r = try await call(Method.grantsRequest, ask)
+            if r["status"]?.string == "pending", let id = r["request_id"]?.string {
+                onPending?(id)
+                let k = "grant:" + id
+                var d = claim(k).first?["params"]
+                if d == nil { d = try await withCheckedThrowingContinuation { waits[k] = $0 } }
+                if d?["allowed"]?.bool != true { throw Failure.grantDenied(until: nil) }
+            }
+        } catch Failure.grantDenied(let until?) {
+            memo[deny] = .number(until.timeIntervalSince1970)
+            throw Failure.grantDenied(until: until)
+        }
         guard let id = try await call(method, params)[field]?.string else { throw Failure.rpc(Code.internalError.rawValue, "\(method) returned no \(field)") }
-        let k = key + id, (s, c) = Events.makeStream()
+        let k = field + ":" + id, (s, c) = Events.makeStream()
         streams[k] = (c, tools)
         c.onTermination = { [weak self] reason in
             guard case .cancelled = reason, let self else { return }
@@ -203,39 +201,7 @@ public actor HavenClient {
         return (id, s)
     }
 
-    /// G1–G3. Asked on every user action, so a revoked grant (G4) is asked for again, never in a loop. A pending
-    /// request waits for `grants/decided` without a timeout; a lost connection ends it (asked again next time).
-    private func grant(_ ask: JSONValue, _ onPending: GrantPending?) async throws {
-        let key = ask.jsonText
-        if let until = deniedUntil[key], until > Date() { throw Failure.grantDenied(until: until) }
-        do {
-            let r = try await call(Method.grantsRequest, ask)
-            guard r["status"]?.string == "pending", let id = r["request_id"]?.string else { return }
-            onPending?(id)
-            let k = "grant:" + id
-            var d = claim(k).first?["params"]
-            if d == nil { d = try await withCheckedThrowingContinuation { waits[k] = $0 } }
-            if d?["allowed"]?.bool != true { throw Failure.grantDenied(until: nil) }
-        } catch Failure.grantDenied(let until?) {
-            deniedUntil[key] = until
-            throw Failure.grantDenied(until: until)
-        }
-    }
-
     // MARK: Connection
-
-    /// One connection: socket, read loop, S3.
-    private func open() async throws {
-        let s: ByteStream
-        do { s = try connector() } catch { throw Failure.notInstalled }
-        conn += 1
-        let r = BufferedStream(s), g = conn
-        reader = r
-        Task { await self.read(r, g) }
-        do { try await initialize() } catch { s.close(); throw error }
-        live = true
-        statusHandler?(status)
-    }
 
     /// S3/S4, then the link state (spec 003: "Slyy not connected").
     private func initialize() async throws {
@@ -244,42 +210,51 @@ public actor HavenClient {
                                                    "capabilities": ["app_tools": true]], retry: false)
         if let p = r["protocol"]?.string, Self.major(p) != Self.major(Self.protocolVersion) { throw Failure.protocolMismatch(p) }
         link = try? await call(Method.linkStatus, retry: false)["state"]?.string
+        (live, delay) = (true, Self.backoff.first)
+        statusHandler?(status)
     }
 
     static func major(_ version: String) -> String { version.split(separator: ".").prefix(2).joined(separator: ".") }
 
-    /// S5: reads until the connection ends (a quiet socket is not an end).
-    private func read(_ r: BufferedStream, _ g: Int) async {
-        while true {
+    /// Starts the connection's read loop.
+    private func run(_ s: ByteStream) {
+        reader = BufferedStream(s)
+        Task { await read() }
+    }
+
+    /// S5: reads continuously (a quiet socket is not an end). S8: when the connection ends, reconnects with
+    /// backoff 1 s → 30 s and initializes again.
+    private func read() async {
+        while !isClosed {
+            guard let r = reader else {
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1e9))
+                delay = min(delay * 2, Self.backoff.max)
+                if !isClosed, let s = try? UnixSocketStream.connect(path: path) {
+                    reader = BufferedStream(s)
+                    Task { if (try? await initialize()) == nil { s.close() } }
+                }
+                continue
+            }
             do {
                 let line = try await r.readLine(limit: Self.maxMessageBytes)
                 if let msg = try? JSONDecoder().decode(JSONValue.self, from: line) { handle(msg) }
             } catch TransportError.timeout {
-            } catch { break }
-        }
-        guard g == conn else { return }
-        lost()
-        guard live, !isClosed else { return }
-        live = false
-        statusHandler?(status)
-        Task {
-            // S8: backoff 1 s → 30 s, then S3 again.
-            var delay = Self.backoff.first
-            while await !self.isClosed {
-                try? await Task.sleep(nanoseconds: UInt64(delay * 1e9))
-                if await self.isClosed { return }
-                if (try? await self.open()) != nil { return }
-                delay = min(delay * 2, Self.backoff.max)
+            } catch {
+                lost()
             }
         }
     }
 
-    /// The connection is gone: so are its calls, runs and streams (S8, H3).
+    /// The connection is gone, and with it its calls, runs and streams (S8, H3).
     private func lost() {
         reader = nil
         for c in waits.values { c.resume(throwing: Failure.closed) }
         for s in streams.values { s.events.finish(throwing: Failure.closed) }
-        waits = [:]; streams = [:]; early = [:]; earlyOrder = []
+        waits = [:]
+        streams = [:]
+        guard live else { return }
+        live = false
+        statusHandler?(status)
     }
 
     // MARK: Messages
@@ -297,22 +272,22 @@ public actor HavenClient {
             link = p["state"]?.string
             statusHandler?(status)
         case "chat/delta":
-            event("chat:" + (p["stream_id"]?.string ?? ""), msg, end: p["finish"]?.string.map { $0 == "error" })
+            event("stream_id:" + (p["stream_id"]?.string ?? ""), msg, end: p["finish"]?.string.map { $0 == "error" })
         case "assist/event":
             let kind = p["kind"]?.string
-            event("run:" + (p["run_id"]?.string ?? ""), msg, end: kind == "done" ? false : kind == "error" ? true : nil)
+            event("run_id:" + (p["run_id"]?.string ?? ""), msg, end: kind == "done" ? false : kind == "error" ? true : nil)
         case "app_tools/call" where id != nil:
-            let k = "run:" + (p["run_id"]?.string ?? "")
+            let k = "run_id:" + (p["run_id"]?.string ?? "")
             if let tools = streams[k]?.tools {
                 answer(id!, p, tools)
-            } else if ended.contains(k) || p["run_id"] == nil {
-                reply(id!, error: .invalidParams, "unknown or ended run")
+            } else if memo["end:" + k] != nil || p["run_id"] == nil {
+                reply(id!, ["error": ["code": .number(Double(Code.invalidParams.rawValue)), "message": "unknown or ended run"]])
             } else {
                 keep(msg, k)
             }
         default:
             // S7: an unknown request is answered, an unknown notification ignored.
-            if let id { reply(id, error: .methodNotFound, "method not found") }
+            if let id { reply(id, ["error": ["code": .number(Double(Code.methodNotFound.rawValue)), "message": "method not found"]]) }
         }
     }
 
@@ -323,70 +298,66 @@ public actor HavenClient {
         s.events.yield(p)
         guard let end else { return }
         streams[key] = nil
-        if ended.count >= 256 { ended = [] }
-        ended.insert(key)
+        memo["end:" + key] = .null
         s.events.finish(throwing: end ? Failure.from(p["error"] ?? ["message": "failed"]) : nil)
     }
 
     /// T2: runs a tool and answers within `toolSeconds` (then "took too long") and `maxMessageBytes`;
     /// a failing tool is an `is_error` result.
     private func answer(_ id: JSONValue, _ p: JSONValue, _ tools: @escaping AppToolHandler) {
-        let name = p["name"]?.string ?? "", args = p["arguments"] ?? [:], key = id.jsonText
-        answering.insert(key)
+        let key = "tool:" + id.jsonText
+        memo[key] = id
         let work = Task {
             var text = "", result = JSONValue.null
-            do { result = try await tools(name, args) } catch { text = error.localizedDescription }
+            do { result = try await tools(p["name"]?.string ?? "", p["arguments"] ?? [:]) } catch { text = error.localizedDescription }
             if text.isEmpty, result.jsonText.utf8.count > Self.maxMessageBytes - 1024 { text = "The result is too large." }
-            await self.answered(key, id, result, text)
+            answered(key, result, text)
         }
         Task {
             try? await Task.sleep(nanoseconds: UInt64(toolSeconds * 1e9))
             work.cancel()
-            await self.answered(key, id, .null, "The tool took too long.")
+            answered(key, .null, "The tool took too long.")
         }
     }
 
     /// The first answer to a tool call wins.
-    private func answered(_ key: String, _ id: JSONValue, _ result: JSONValue, _ error: String) {
-        guard answering.remove(key) != nil else { return }
-        send(["jsonrpc": "2.0", "id": id, "result": error.isEmpty ? result : ["content": [["type": "text", "text": .string(error)]], "is_error": true]])
+    private func answered(_ key: String, _ result: JSONValue, _ error: String) {
+        guard let id = memo.removeValue(forKey: key) else { return }
+        reply(id, ["result": error.isEmpty ? result : ["content": [["type": "text", "text": .string(error)]], "is_error": true]])
     }
 
     private func end(_ key: String, _ method: String, _ params: JSONValue) async {
         streams.removeValue(forKey: key)?.events.finish()
-        ended.insert(key)
+        memo["end:" + key] = .null
         _ = claim(key)
         _ = try? await call(method, params)
     }
 
-    /// Keeps a message for a key nobody waits for yet; an ended stream's late messages are dropped.
+    /// Keeps a message for a key nobody waits for yet (an ended stream's are dropped). Too many such keys
+    /// (`earlyRunLimit`, e.g. ids that are never claimed): the oldest notes are dropped, so this stays small.
     private func keep(_ msg: JSONValue, _ key: String) {
-        guard !ended.contains(key) else { return }
-        if early[key] == nil {
-            earlyOrder.append(key)
-            if earlyOrder.count > Self.earlyRunLimit { early[earlyOrder.removeFirst()] = nil }
-        }
-        early[key, default: []].append(msg)
+        guard memo["end:" + key] == nil else { return }
+        let k = "early:" + key
+        if memo[k] == nil, earlyRunCount >= Self.earlyRunLimit || memo.count > 256 { memo = memo.filter { $0.key.hasPrefix("tool:") } }
+        memo[k] = .array((memo[k]?.array ?? []) + [msg])
     }
 
     /// Takes what waited for `key`.
-    private func claim(_ key: String) -> [JSONValue] {
-        earlyOrder.removeAll { $0 == key }
-        return early.removeValue(forKey: key) ?? []
-    }
+    private func claim(_ key: String) -> [JSONValue] { memo.removeValue(forKey: "early:" + key)?.array ?? [] }
 
     // MARK: JSON-RPC
 
     /// A call (S6: ids "m<n>", unique per client); re-initializes once if Haven says the connection is not
     /// initialized (-32002).
     private func call(_ method: String, _ params: JSONValue = [:], retry: Bool = true) async throws -> JSONValue {
-        guard reader != nil else { throw Failure.closed }
+        guard let r = reader else { throw Failure.closed }
         nextID += 1
-        let id = "m\(nextID)"
+        let id = "m\(nextID)", line = JSONValue.object(["jsonrpc": "2.0", "id": .string(id), "method": .string(method), "params": params]).jsonText + "\n"
+        guard line.utf8.count <= Self.maxMessageBytes else { throw Failure.bug(Code.invalidParams.rawValue, "message too large") }
         do {
             return try await withCheckedThrowingContinuation { c in
                 waits["#" + id] = c
-                send(["jsonrpc": "2.0", "id": .string(id), "method": .string(method), "params": params])
+                write(r, line)
             }
         } catch Failure.bug(Code.notInitialized.rawValue, _) where retry {
             try await initialize()
@@ -394,18 +365,14 @@ public actor HavenClient {
         }
     }
 
-    private func reply(_ id: JSONValue, error code: Code, _ message: String) {
-        send(["jsonrpc": "2.0", "id": id, "error": ["code": .number(Double(code.rawValue)), "message": .string(message)]])
+    /// Answers a request Haven sent (S6: its id echoed).
+    private func reply(_ id: JSONValue, _ fields: [String: JSONValue]) {
+        guard let r = reader else { return }
+        write(r, JSONValue.object(fields.merging(["jsonrpc": "2.0", "id": id]) { a, _ in a }).jsonText + "\n")
     }
 
-    /// Writes one message (S2: at most `maxMessageBytes`); a failed write ends the connection.
-    private func send(_ msg: JSONValue) {
-        guard let r = reader else { return }
-        let line = msg.jsonText + "\n", id = msg["method"] == nil ? nil : msg["id"]?.string
-        guard line.utf8.count <= Self.maxMessageBytes else {
-            if let id { waits.removeValue(forKey: "#" + id)?.resume(throwing: Failure.bug(Code.invalidParams.rawValue, "message too large")) }
-            return
-        }
+    /// A failed write ends the connection (the read loop then reconnects).
+    private func write(_ r: BufferedStream, _ line: String) {
         Task { do { try await r.write(line) } catch { r.stream.close() } }
     }
 }

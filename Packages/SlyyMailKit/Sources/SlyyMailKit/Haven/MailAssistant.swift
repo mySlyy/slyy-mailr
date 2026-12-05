@@ -190,15 +190,14 @@ public struct MailAssistant: Sendable {
         self.mailbox = mailbox
     }
 
-    static let tools = [
-        HavenClient.Tool(
-            name: searchTool,
-            description: "Search the user's mail (Inbox, Sent, Archive) by words in sender, subject or text. Returns numbered results; cite them as [n].",
-            inputSchema: ["type": "object", "properties": ["query": ["type": "string", "description": "A few words, e.g. a name and a topic."]], "required": ["query"]]),
-        HavenClient.Tool(
-            name: readTool,
-            description: "Read one mail from the search results by its number.",
-            inputSchema: ["type": "object", "properties": ["ref": ["type": "integer"]], "required": ["ref"]]),
+    /// Mailr's app tools (`AppTool`), read-only.
+    static let tools: [JSONValue] = [
+        ["name": .string(searchTool),
+         "description": "Search the user's mail (Inbox, Sent, Archive) by words in sender, subject or text. Returns numbered results; cite them as [n].",
+         "input_schema": ["type": "object", "properties": ["query": ["type": "string", "description": "A few words, e.g. a name and a topic."]], "required": ["query"]]],
+        ["name": .string(readTool),
+         "description": "Read one mail from the search results by its number.",
+         "input_schema": ["type": "object", "properties": ["ref": ["type": "integer"]], "required": ["ref"]]],
     ]
 
     /// Runs one request. The stream ends with `.done` (or an error; `HavenClient.Failure.notAvailable` when

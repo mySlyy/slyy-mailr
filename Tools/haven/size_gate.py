@@ -17,6 +17,8 @@ total = 0
 for n in CLIENT:
     total += size(n)
     print(f"{n:28} {size(n):>8}")
+if sys.platform == "darwin":  # sections, for the record
+    for n in CLIENT: print(subprocess.run(["size", "-m", str(obj / n)], capture_output=True, text=True).stdout)
 for n in REPORT: print(f"{n:28} {size(n):>8}  (not gated)")
 print(f"{'Haven client':28} {total:>8} / {limit}")
 if total > limit:
