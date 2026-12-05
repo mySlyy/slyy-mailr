@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hub spec 003 step 2: Mailr's Haven client is at most LIMIT bytes compiled (90 KB agreed for Mailr; spec 003 says 50 KB) (release, arm64): code and data
+"""Hub spec 003 step 2: Mailr's Haven client is at most LIMIT bytes compiled (80 KB agreed for Mailr; spec 003 says 50 KB) (release, arm64): code and data
 (__TEXT + __DATA) of its object files. Usage: size_gate.py OBJ_DIR LIMIT"""
 import pathlib, subprocess, sys
 
