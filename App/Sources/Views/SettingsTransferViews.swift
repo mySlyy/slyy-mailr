@@ -158,17 +158,8 @@ struct ConnectionChecklist: View {
             return String(localized: "No password on this device; Fix asks for it.")
         }
         switch kind {
-        case .incoming:
-            return SignInError.explain(e, settings: a)
-        case .outgoing:
-            switch e {
-            case TransportError.timeout:
-                return String(localized: "No answer from \(host). Check the server name and port.")
-            case TransportError.connectionFailed, TransportError.closed:
-                return String(localized: "Cannot reach \(host):\(a.smtp.port). Check the server name, port and your network.")
-            default:
-                return SignInError.explain(e, settings: a)
-            }
+        case .incoming, .outgoing:
+            return SignInError.explain(e, settings: a, server: kind == .outgoing ? a.smtp : nil)
         case .calendar, .contacts:
             if AccountCheck.isAuthFailure(e) { return String(localized: "\(host) refused the password.") }
             if case TransportError.timeout = e { return String(localized: "No answer from \(host).") }

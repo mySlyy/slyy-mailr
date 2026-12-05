@@ -38,18 +38,7 @@ struct MessageDetailView: View {
                                 AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: s)
                             }
                             if r.hasRemoteContent && !(allowImages || model.loadsImages(from: m)) {
-                                HStack(spacing: 8) {
-                                    Image(systemName: "photo")
-                                    Text("Remote images are blocked to protect your privacy.")
-                                    Spacer()
-                                    Button("Load images") { allowImages = true }
-                                        .buttonStyle(SlyyOutlineButtonStyle(height: 28))
-                                    Button("Always from this sender") { model.alwaysLoadImages(from: m) }
-                                        .buttonStyle(SlyyOutlineButtonStyle(height: 28))
-                                }
-                                .font(Slyy.font(13))
-                                .padding(10)
-                                .background(Slyy.panel)
+                                RemoteImagesBanner(always: { model.alwaysLoadImages(from: m) }) { allowImages = true }
                             }
                         }
                         .padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding)
@@ -689,6 +678,26 @@ struct MessageBodyBlock: View {
             }
             .buttonStyle(SlyyOutlineButtonStyle(height: 30))
         }
+    }
+}
+
+/// "Remote images are blocked": Load images (this view only), and in the main reader Always from this sender.
+struct RemoteImagesBanner: View {
+    var always: (() -> Void)? = nil
+    let load: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "photo")
+            Text("Remote images are blocked to protect your privacy.")
+            Spacer()
+            Button("Load images", action: load)
+            if let always { Button("Always from this sender", action: always) }
+        }
+        .buttonStyle(SlyyOutlineButtonStyle(height: 28))
+        .font(Slyy.font(13))
+        .padding(10)
+        .background(Slyy.panel)
     }
 }
 

@@ -192,18 +192,10 @@ enum TextFirst {
         var m = ParsedMessage(root: root)
         m.pendingAttachments = plan.pending.enumerated().map { i, p in
             let name = p.filename
-                ?? (p.type == "message/rfc822" ? messageName(p.subject) : ParsedMessage.defaultName(p.type, index: m.attachments.count + i))
+                ?? (p.type == "message/rfc822" ? ParsedMessage.messageFilename(subject: p.subject) : ParsedMessage.defaultName(p.type, index: m.attachments.count + i))
             return AttachmentInfo(part: p.section, filename: name, mimeType: p.type, size: p.encoding == "base64" ? p.size * 3 / 4 : p.size,
                                   contentID: p.contentID, isInline: p.isInline)
         }
         return m
-    }
-
-    /// Like `ParsedMessage.messageFilename`: the attached mail's subject + ".eml", else "message.eml".
-    static func messageName(_ subject: String?) -> String {
-        let s = EncodedWord.decode(subject ?? "")
-            .components(separatedBy: CharacterSet(charactersIn: "/\\:").union(.controlCharacters)).joined(separator: "-")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return s.isEmpty ? "message.eml" : String(s.prefix(80)) + ".eml"
     }
 }

@@ -2,14 +2,11 @@ import SwiftUI
 import SlyyMailKit
 
 /// A one-click request in the Ask Haven bar ("Summarize thread", "Shorten", …).
-struct QuickAction: Identifiable, Hashable {
+struct QuickAction: Identifiable {
     let title: LocalizedStringKey
     /// What is sent to the agent (English instructions; the agent answers in the mail's language).
     let prompt: String
     var id: String { prompt }
-
-    static func == (a: QuickAction, b: QuickAction) -> Bool { a.prompt == b.prompt }
-    func hash(into h: inout Hasher) { h.combine(prompt) }
 
     static let writer: [QuickAction] = [
         QuickAction(title: "Write the reply", prompt: "Write the reply to the mail I am answering, based on the thread and my draft so far."),

@@ -12,79 +12,69 @@ struct EventDetailView: View {
     var myStatus: ParticipationStatus? { model.myStatus(in: event) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(event.summary.isEmpty ? String(localized: "New event") : event.summary)
-                        .font(Slyy.font(20, .semibold))
-                        .textSelection(.enabled)
-                    Spacer()
-                    Button("Edit") { model.editingEvent = event }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.accent)
-                    Button { model.selectedEvent = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Close")
-                }
-                Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : ""))
-                    .foregroundStyle(Slyy.ink2)
-                if let tag = model.accountTag(event.accountID) {
-                    AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
-                }
-                if let v = event.videoURL {
-                    Button { model.join(v) } label: { Label("Join video call", systemImage: SlyyIcon.video) }
-                        .buttonStyle(.slyyAccent(fullWidth: true, height: 44))
-                    Text(v.absoluteString.replacingOccurrences(of: "https://", with: ""))
-                        .font(Slyy.mono(11))
-                        .foregroundStyle(Slyy.ink2)
-                        .textSelection(.enabled)
-                }
-                if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
-                    Label(event.location, systemImage: "mappin.and.ellipse").textSelection(.enabled)
-                }
-                if !event.attendees.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let org = event.organizer {
-                            SectionLabel("People · organizer \(org.display)")
-                        } else {
-                            SectionLabel("People")
-                        }
-                        ForEach(event.attendees) { a in
-                            HStack {
-                                Text(a.name.isEmpty ? a.email : a.name) + Text(model.owner(event.accountID)?.isMine(a.email) == true ? " (you)" : "")
-                                Spacer()
-                                Text(a.email.caseInsensitiveCompare(event.organizer?.address ?? "") == .orderedSame ? String(localized: "Organizer") : EventFormat.status(a.status))
-                                    .font(Slyy.font(12))
-                                    .foregroundStyle(a.status == .accepted ? Slyy.accent : (a.status == .needsAction ? Slyy.muted : Slyy.ink2))
-                            }
-                        }
-                    }
-                }
-                if !isMine, myStatus != nil {
-                    HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
-                }
-                if let m = event.alarmMinutes {
-                    VStack(alignment: .leading, spacing: 4) {
-                        SectionLabel("Reminder")
-                        Text(m == 0 ? String(localized: "At start") : String(localized: "\(m) minutes before") + (event.videoURL != nil ? " · " + String(localized: "with Join button") : ""))
-                            .font(Slyy.font(13))
-                    }
-                }
-                if !event.notes.isEmpty { NotesText(text: event.notes) }
-                Button(event.isRecurring ? LocalizedStringKey("Delete series…") : "Delete…", role: .destructive) { confirmDelete = true }
+        DetailPage(spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(event.summary.isEmpty ? String(localized: "New event") : event.summary)
+                    .font(Slyy.font(20, .semibold))
+                    .textSelection(.enabled)
+                Spacer()
+                Button("Edit") { model.editingEvent = event }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.danger)
-                    .padding(.top, 8)
+                    .foregroundStyle(Slyy.accent)
+                Button { model.selectedEvent = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
             }
-            .padding(20)
-            #if os(macOS)
-            .padding(.top, 10)
-            #endif
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : ""))
+                .foregroundStyle(Slyy.ink2)
+            if let tag = model.accountTag(event.accountID) {
+                AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+            }
+            if let v = event.videoURL {
+                Button { model.join(v) } label: { Label("Join video call", systemImage: SlyyIcon.video) }
+                    .buttonStyle(.slyyAccent(fullWidth: true, height: 44))
+                Text(v.absoluteString.replacingOccurrences(of: "https://", with: ""))
+                    .font(Slyy.mono(11))
+                    .foregroundStyle(Slyy.ink2)
+                    .textSelection(.enabled)
+            }
+            if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
+                Label(event.location, systemImage: "mappin.and.ellipse").textSelection(.enabled)
+            }
+            if !event.attendees.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let org = event.organizer {
+                        SectionLabel("People · organizer \(org.display)")
+                    } else {
+                        SectionLabel("People")
+                    }
+                    ForEach(event.attendees) { a in
+                        HStack {
+                            Text(a.name.isEmpty ? a.email : a.name) + Text(model.owner(event.accountID)?.isMine(a.email) == true ? " (you)" : "")
+                            Spacer()
+                            Text(a.email.caseInsensitiveCompare(event.organizer?.address ?? "") == .orderedSame ? String(localized: "Organizer") : EventFormat.status(a.status))
+                                .font(Slyy.font(12))
+                                .foregroundStyle(a.status == .accepted ? Slyy.accent : (a.status == .needsAction ? Slyy.muted : Slyy.ink2))
+                        }
+                    }
+                }
+            }
+            if !isMine, myStatus != nil {
+                HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
+            }
+            if let m = event.alarmMinutes {
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionLabel("Reminder")
+                    Text(m == 0 ? String(localized: "At start") : String(localized: "\(m) minutes before") + (event.videoURL != nil ? " · " + String(localized: "with Join button") : ""))
+                        .font(Slyy.font(13))
+                }
+            }
+            if !event.notes.isEmpty { NotesText(text: event.notes) }
+            Button(event.isRecurring ? LocalizedStringKey("Delete series…") : "Delete…", role: .destructive) { confirmDelete = true }
+                .buttonStyle(.plain)
+                .foregroundStyle(Slyy.danger)
+                .padding(.top, 8)
         }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
         .confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
             Button(event.isRecurring ? LocalizedStringKey("Delete All Events") : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
         } message: {

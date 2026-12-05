@@ -217,40 +217,29 @@ struct ContactsOverview: View {
             emptyPane("person.crop.circle", .system(size: 34, weight: .light), Text(verbatim: ""))
                 .background(Color.white)
         } else {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    if !recent.isEmpty {
-                        VStack(alignment: .leading, spacing: 0) {
-                            SectionLabel("Recently in touch").padding(.bottom, 6)
-                            ForEach(recent) { r in recentRow(r) }
-                            Text("Contacts in your latest mail, newest first. A click shows the contact.")
-                                .hint()
-                                .padding(.top, 8)
-                        }
-                    }
-                    if !added.isEmpty {
-                        VStack(alignment: .leading, spacing: 0) {
-                            SectionLabel("Recently added").padding(.bottom, 8)
-                            AddressFlow(spacing: 8) {
-                                ForEach(added, id: \.key) { c in chip(c) }
-                            }
-                            Text("The first five of the list (newest first). New people come from a mail: click the sender ▸ Add to address book. Cards are edited on the server.")
-                                .hint()
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.top, 10)
-                        }
+            DetailPage(spacing: 26, maxWidth: 560, padding: 24, macTop: 16) {
+                if !recent.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionLabel("Recently in touch").padding(.bottom, 6)
+                        ForEach(recent) { r in recentRow(r) }
+                        Text("Contacts in your latest mail, newest first. A click shows the contact.")
+                            .hint()
+                            .padding(.top, 8)
                     }
                 }
-                .frame(maxWidth: 560, alignment: .leading)
-                .padding(24)
-                #if os(macOS)
-                .padding(.top, 16)
-                #endif
-                .frame(maxWidth: .infinity, alignment: .leading)
+                if !added.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionLabel("Recently added").padding(.bottom, 8)
+                        AddressFlow(spacing: 8) {
+                            ForEach(added, id: \.key) { c in chip(c) }
+                        }
+                        Text("The first five of the list (newest first). New people come from a mail: click the sender ▸ Add to address book. Cards are edited on the server.")
+                            .hint()
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 10)
+                    }
+                }
             }
-            .font(Slyy.body)
-            .foregroundStyle(Slyy.ink)
-            .background(Color.white)
         }
     }
 
@@ -348,116 +337,105 @@ struct ContactDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header
-                if let first = contact.emailAddresses.first {
-                    HStack(spacing: 8) {
-                        Button { model.compose(.to(first)) } label: {
-                            Label("Write mail", systemImage: SlyyIcon.mail)
-                        }
-                        .buttonStyle(.slyyPrimary(height: 36))
-                        Button { model.call([first]) } label: {
-                            Label("Video call", systemImage: SlyyIcon.video)
-                        }
-                        .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36))
-                        .help("Start a video call and send the link to this contact")
+        DetailPage(spacing: 18, maxWidth: phone ? .infinity : 640, padding: phone ? 18 : 24, macTop: 16, font: phone ? Slyy.bodyPhone : Slyy.body) {
+            header
+            if let first = contact.emailAddresses.first {
+                HStack(spacing: 8) {
+                    Button { model.compose(.to(first)) } label: {
+                        Label("Write mail", systemImage: SlyyIcon.mail)
                     }
-                }
-                if !contact.emails.isEmpty {
-                    section("Email") {
-                        ForEach(Array(contact.emailAddresses.enumerated()), id: \.offset) { _, a in
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                typeLabel(contact.emails.first { $0.value == a.address }?.label)
-                                Text(a.address)
-                                    .textSelection(.enabled)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                Spacer(minLength: 8)
-                                Button { model.compose(.to(a)) } label: {
-                                    Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Slyy.accent)
-                            }
-                        }
+                    .buttonStyle(.slyyPrimary(height: 36))
+                    Button { model.call([first]) } label: {
+                        Label("Video call", systemImage: SlyyIcon.video)
                     }
+                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36))
+                    .help("Start a video call and send the link to this contact")
                 }
-                if !contact.phones.isEmpty {
-                    section("Phone") {
-                        ForEach(Array(contact.phones.enumerated()), id: \.offset) { _, p in
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                typeLabel(p.label)
-                                Text(p.value)
-                                    .font(Slyy.mono(13))
-                                    .textSelection(.enabled)
-                                Spacer(minLength: 8)
-                                Button {
-                                    model.copyToClipboard(p.value)
-                                    copied = p.value
-                                } label: {
-                                    Label(copied == p.value ? String(localized: "Copied") : String(localized: "Copy"),
-                                          systemImage: copied == p.value ? "checkmark" : "doc.on.doc")
-                                        .font(Slyy.font(13))
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Slyy.accent)
-                                .help("Copy the number")
-                            }
-                        }
-                    }
-                }
-                if !contact.addresses.isEmpty {
-                    section("Address") {
-                        ForEach(Array(contact.addresses.enumerated()), id: \.offset) { _, a in
-                            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                typeLabel(a.label)
-                                Text(a.lines.joined(separator: "\n"))
-                                    .textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Spacer(minLength: 0)
-                            }
-                        }
-                    }
-                }
-                if let birthday = Self.birthdayText(contact) {
-                    section("Birthday") {
-                        Text(birthday).textSelection(.enabled)
-                    }
-                }
-                if !contact.urls.isEmpty {
-                    section("Web") {
-                        ForEach(Array(contact.urls.enumerated()), id: \.offset) { _, u in
-                            if let url = URL(string: u.value), url.scheme?.lowercased().hasPrefix("http") == true {
-                                Link(u.value, destination: url)
-                                    .foregroundStyle(Slyy.accent)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            } else {
-                                Text(u.value).textSelection(.enabled)
-                            }
-                        }
-                    }
-                }
-                if !contact.note.isEmpty {
-                    section("Note") {
-                        NotesText(text: contact.note)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                if !contact.emails.isEmpty { correspondence }
             }
-            .frame(maxWidth: phone ? CGFloat.infinity : 640, alignment: .leading) // the text column, as in the overview
-            .padding(phone ? 18 : 24)
-            #if os(macOS)
-            .padding(.top, 16)
-            #endif
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if !contact.emails.isEmpty {
+                section("Email") {
+                    ForEach(Array(contact.emailAddresses.enumerated()), id: \.offset) { _, a in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            typeLabel(contact.emails.first { $0.value == a.address }?.label)
+                            Text(a.address)
+                                .textSelection(.enabled)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            Button { model.compose(.to(a)) } label: {
+                                Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Slyy.accent)
+                        }
+                    }
+                }
+            }
+            if !contact.phones.isEmpty {
+                section("Phone") {
+                    ForEach(Array(contact.phones.enumerated()), id: \.offset) { _, p in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            typeLabel(p.label)
+                            Text(p.value)
+                                .font(Slyy.mono(13))
+                                .textSelection(.enabled)
+                            Spacer(minLength: 8)
+                            Button {
+                                model.copyToClipboard(p.value)
+                                copied = p.value
+                            } label: {
+                                Label(copied == p.value ? String(localized: "Copied") : String(localized: "Copy"),
+                                      systemImage: copied == p.value ? "checkmark" : "doc.on.doc")
+                                    .font(Slyy.font(13))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Slyy.accent)
+                            .help("Copy the number")
+                        }
+                    }
+                }
+            }
+            if !contact.addresses.isEmpty {
+                section("Address") {
+                    ForEach(Array(contact.addresses.enumerated()), id: \.offset) { _, a in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            typeLabel(a.label)
+                            Text(a.lines.joined(separator: "\n"))
+                                .textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+            }
+            if let birthday = Self.birthdayText(contact) {
+                section("Birthday") {
+                    Text(birthday).textSelection(.enabled)
+                }
+            }
+            if !contact.urls.isEmpty {
+                section("Web") {
+                    ForEach(Array(contact.urls.enumerated()), id: \.offset) { _, u in
+                        if let url = URL(string: u.value), url.scheme?.lowercased().hasPrefix("http") == true {
+                            Link(u.value, destination: url)
+                                .foregroundStyle(Slyy.accent)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        } else {
+                            Text(u.value).textSelection(.enabled)
+                        }
+                    }
+                }
+            }
+            if !contact.note.isEmpty {
+                section("Note") {
+                    NotesText(text: contact.note)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !contact.emails.isEmpty { correspondence }
         }
-        .font(phone ? Slyy.bodyPhone : Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

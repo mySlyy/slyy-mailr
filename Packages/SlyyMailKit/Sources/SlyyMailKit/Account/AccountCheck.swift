@@ -171,7 +171,7 @@ public enum AccountCheck {
     }
 
     static func outcome(_ timeout: TimeInterval, _ op: @escaping @Sendable () async throws -> Outcome) async -> Outcome {
-        do { return try await withTimeout(timeout, op) } catch { return .failed(error) }
+        do { return try await Deadline.run(seconds: timeout, timeout: TransportError.timeout, cancelsLateWork: true, op) } catch { return .failed(error) }
     }
 
     /// A refused password or token (IMAP, SMTP AUTH 534/535, DAV 401/403).
@@ -183,44 +183,6 @@ public enum AccountCheck {
         case CardDAVError.http(let code, _) where code == 401 || code == 403: return true
         case Problem.noPassword: return true
         default: return false
-        }
-    }
-
-    /// Runs `op`, giving up with `TransportError.timeout` after `seconds`. Returns at the deadline even when `op`
-    /// does not react to cancellation (a socket read); it is cancelled and ends on its own read timeout.
-    static func withTimeout<T: Sendable>(_ seconds: TimeInterval, _ op: @escaping @Sendable () async throws -> T) async throws -> T {
-        let once = Once()
-        return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
-            let work = Task { try await op() }
-            let timer = Task {
-                try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
-                guard !Task.isCancelled, once.claim() else { return }
-                cont.resume(throwing: TransportError.timeout)
-                work.cancel()
-            }
-            Task {
-                do {
-                    let v = try await work.value
-                    if once.claim() { cont.resume(returning: v) }
-                } catch {
-                    if once.claim() { cont.resume(throwing: error) }
-                }
-                timer.cancel()
-            }
-        }
-    }
-
-    /// The first `claim` wins; used to resume a continuation exactly once.
-    final class Once: @unchecked Sendable {
-        private let lock = NSLock()
-        private var done = false
-
-        func claim() -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            if done { return false }
-            done = true
-            return true
         }
     }
 }

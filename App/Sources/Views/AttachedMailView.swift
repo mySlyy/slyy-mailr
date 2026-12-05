@@ -81,18 +81,7 @@ struct AttachedMailView: View {
                     }
                 }
                 if !r.files.isEmpty { AttachmentChips(attachments: r.files) }
-                if r.hasRemoteContent && !allowImages {
-                    HStack(spacing: 8) {
-                        Image(systemName: "photo")
-                        Text("Remote images are blocked to protect your privacy.")
-                        Spacer()
-                        Button("Load images") { allowImages = true }
-                            .buttonStyle(SlyyOutlineButtonStyle(height: 28))
-                    }
-                    .font(Slyy.font(13))
-                    .padding(10)
-                    .background(Slyy.panel)
-                }
+                if r.hasRemoteContent && !allowImages { RemoteImagesBanner { allowImages = true } }
             }
             .padding(.horizontal, 18)
             .padding(.top, 18)

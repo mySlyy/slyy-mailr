@@ -183,63 +183,53 @@ struct TaskDetailView: View {
     @State private var opening = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    Label { Text("Task") } icon: { Image(systemName: "circle") }
-                        .font(Slyy.font(12))
-                        .foregroundStyle(Slyy.muted)
-                    Spacer()
-                    Button { model.selectedTask = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Close")
-                }
-                Text(TaskFormat.title(task))
-                    .font(Slyy.font(20, .semibold))
-                    .strikethrough(task.isDone)
-                    .textSelection(.enabled)
-                HStack(spacing: 6) {
-                    Text(String(localized: "Due \(TaskFormat.due(task))"))
-                        .foregroundStyle(Slyy.ink2)
-                    if task.isOverdue() {
-                        Text("· overdue").foregroundStyle(Slyy.danger.opacity(0.8))
-                    } else if task.isDone, let done = task.completedAt {
-                        Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted)
-                    }
-                }
-                if let tag = model.accountTag(task.accountID) {
-                    AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
-                }
-                if !task.notes.isEmpty { NotesText(text: task.notes) }
-                if let line = task.mailLine {
-                    VStack(alignment: .leading, spacing: 6) {
-                        SectionLabel("Mail")
-                        Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
-                        if task.messageID != nil {
-                            Button { Task { await openMail() } } label: {
-                                Label("Open mail", systemImage: SlyyIcon.mail)
-                            }
-                            .buttonStyle(SlyyOutlineButtonStyle(strong: true))
-                            .disabled(opening)
-                        }
-                    }
-                }
-                Button(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done") { Task { await model.toggleDone(task) } }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true))
-                Button("Delete…", role: .destructive) { confirmDelete = true }
+        DetailPage(spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Label { Text("Task") } icon: { Image(systemName: "circle") }
+                    .font(Slyy.font(12))
+                    .foregroundStyle(Slyy.muted)
+                Spacer()
+                Button { model.selectedTask = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
                     .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.danger)
-                    .padding(.top, 8)
+                    .accessibilityLabel("Close")
             }
-            .padding(20)
-            #if os(macOS)
-            .padding(.top, 10)
-            #endif
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(TaskFormat.title(task))
+                .font(Slyy.font(20, .semibold))
+                .strikethrough(task.isDone)
+                .textSelection(.enabled)
+            HStack(spacing: 6) {
+                Text(String(localized: "Due \(TaskFormat.due(task))"))
+                    .foregroundStyle(Slyy.ink2)
+                if task.isOverdue() {
+                    Text("· overdue").foregroundStyle(Slyy.danger.opacity(0.8))
+                } else if task.isDone, let done = task.completedAt {
+                    Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted)
+                }
+            }
+            if let tag = model.accountTag(task.accountID) {
+                AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+            }
+            if !task.notes.isEmpty { NotesText(text: task.notes) }
+            if let line = task.mailLine {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionLabel("Mail")
+                    Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
+                    if task.messageID != nil {
+                        Button { Task { await openMail() } } label: {
+                            Label("Open mail", systemImage: SlyyIcon.mail)
+                        }
+                        .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                        .disabled(opening)
+                    }
+                }
+            }
+            Button(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done") { Task { await model.toggleDone(task) } }
+                .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true))
+            Button("Delete…", role: .destructive) { confirmDelete = true }
+                .buttonStyle(.plain)
+                .foregroundStyle(Slyy.danger)
+                .padding(.top, 8)
         }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
         .confirmationDialog(String(localized: "Delete this task?"), isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { Task { await model.deleteTask(task) } }
         }

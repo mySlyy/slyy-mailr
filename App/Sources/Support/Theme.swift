@@ -443,3 +443,30 @@ func emptyPane(_ icon: String, _ font: Font, _ text: Text) -> some View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
 }
+
+/// The scrolling detail page of an event, a task or a contact: a leading text column on white.
+struct DetailPage<Content: View>: View {
+    var spacing: CGFloat
+    /// The text column's width (contacts); the events and tasks use the whole pane.
+    var maxWidth: CGFloat = .infinity
+    var padding: CGFloat = 20
+    /// Extra room at the top on the Mac (below the window's toolbar).
+    var macTop: CGFloat = 10
+    var font: Font = Slyy.body
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing) { content }
+                .frame(maxWidth: maxWidth, alignment: .leading)
+                .padding(padding)
+                #if os(macOS)
+                .padding(.top, macTop)
+                #endif
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(font)
+        .foregroundStyle(Slyy.ink)
+        .background(Color.white)
+    }
+}

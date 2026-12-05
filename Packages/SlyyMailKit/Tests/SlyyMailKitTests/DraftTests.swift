@@ -210,12 +210,13 @@ final class DraftTests: XCTestCase {
         XCTAssertNotNil(first, "UID found by Message-ID when APPEND reports none")
         let second = try await mail.saveDraft(draft(text: "two"), replacing: first)
         XCTAssertNotEqual(first, second)
-        XCTAssertEqual(store.uids("Drafts"), [second].compactMap { $0 }, "the previous copy is replaced")
-        XCTAssertEqual(store.uids("Drafts").count, 1, "one draft after two autosaves")
-        // Even if the caller lost the UID, the old copies go (found by Message-ID).
+        XCTAssertEqual(store.live("Drafts"), [second].compactMap { $0 }, "the previous copy is replaced")
+        XCTAssertEqual(store.live("Drafts").count, 1, "one draft after two autosaves")
+        // Even if the caller lost the UID, the old copies go (found by Message-ID). Without UIDPLUS they are only marked
+        // \Deleted (hidden in Mailr), never removed with a mailbox-wide EXPUNGE.
         let third = try await mail.saveDraft(draft(text: "three"), replacing: nil)
-        XCTAssertEqual(store.uids("Drafts"), [third].compactMap { $0 })
-        XCTAssertEqual(store.uids("Drafts").count, 1)
+        XCTAssertEqual(store.live("Drafts"), [third].compactMap { $0 })
+        XCTAssertEqual(store.live("Drafts").count, 1)
         await mail.disconnect()
     }
 
@@ -226,8 +227,8 @@ final class DraftTests: XCTestCase {
         let other = try await mail.saveDraft(draft("<other@example.com>", text: "other"), replacing: nil)
         let a = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         let b = try await mail.saveDraft(draft(text: "two"), replacing: a)
-        XCTAssertEqual(store.uids("Drafts"), [other, b].compactMap { $0 })
-        XCTAssertEqual(store.uids("Drafts").count, 2)
+        XCTAssertEqual(store.live("Drafts"), [other, b].compactMap { $0 })
+        XCTAssertEqual(store.live("Drafts").count, 2)
         await mail.disconnect()
     }
 
@@ -239,7 +240,7 @@ final class DraftTests: XCTestCase {
         _ = try await mail.saveDraft(draft(text: "two"), replacing: uid)
         // The UID got lost (e.g. older app state): the draft is still found by its Message-ID.
         try await mail.send(draft(text: "final"), replacingDraft: nil)
-        XCTAssertEqual(store.uids("Drafts"), [], "no draft copy left after sending")
+        XCTAssertEqual(store.live("Drafts"), [], "no draft copy left after sending")
         XCTAssertEqual(store.uids("Sent").count, 1)
         await mail.disconnect()
     }
@@ -313,9 +314,9 @@ final class DraftExpungeTests: XCTestCase {
         await mail.disconnect()
     }
 
-    /// Without UIDPLUS the replaced copy goes with a plain EXPUNGE, which must not take along a draft another client
-    /// only marked \Deleted: that one is unmarked for the EXPUNGE and marked again.
-    func testSaveWithoutUIDPLUSExpungesOnlyItsOwnCopy() async throws {
+    /// Without UIDPLUS the replaced copy is only marked \Deleted: a plain EXPUNGE could take along drafts other
+    /// clients only marked, so it is never sent.
+    func testSaveWithoutUIDPLUSOnlyMarksItsOwnCopy() async throws {
         let store = FakeIMAPStore(uidplus: false)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<theirs@x>", deleted: true, subject: "Theirs")]
         store.nextUID = 2
@@ -323,12 +324,19 @@ final class DraftExpungeTests: XCTestCase {
         let mail = MailService(account: account, password: "secret")
         let first = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         let second = try await mail.saveDraft(draft(text: "two"), replacing: first)
-        XCTAssertEqual(store.uids("Drafts"), [1, second].compactMap { $0 }, "the replaced copy is gone, the other client's stays")
-        XCTAssertEqual(store.folders["Drafts"]?.first?.deleted, true, "and is still marked deleted")
+        XCTAssertEqual(store.uids("Drafts"), [1, first, second].compactMap { $0 }, "nothing removed")
+        XCTAssertEqual(store.live("Drafts"), [second].compactMap { $0 }, "the replaced copy is marked deleted")
+        XCTAssertEqual(store.folders["Drafts"]?.first?.deleted, true, "the other client's stays marked")
         try await mail.deleteDraft(messageID: "<draft-1@example.com>", uid: second)
-        XCTAssertEqual(store.uids("Drafts"), [1], "Discard leaves no copy")
+        XCTAssertEqual(store.live("Drafts"), [], "Discard leaves no visible copy")
+        XCTAssertFalse(store.log.contains { $0.hasSuffix(" EXPUNGE") }, "never a mailbox-wide EXPUNGE")
         await mail.disconnect()
     }
+}
+
+extension FakeIMAPStore {
+    /// UIDs in a folder that are not marked \Deleted (what Mailr lists).
+    func live(_ folder: String) -> [UInt32] { (folders[folder] ?? []).filter { !$0.deleted }.map(\.uid) }
 }
 
 /// UIDPLUS path on the local Dovecot (the local SMTP sink only knows alice/bob, so no send here).

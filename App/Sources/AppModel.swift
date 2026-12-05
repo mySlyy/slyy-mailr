@@ -205,7 +205,6 @@ final class AppModel {
     private(set) var account: AccountSettings?
     /// All accounts on this device, in stored order (the switcher's order and ⌃⌘1…9).
     private(set) var accounts: [AccountSettings] = []
-    var activeAccountID: UUID? { account?.id }
     /// Unread mail in the Inbox of each account that is not shown (STATUS INBOX, checked on refresh and every 5 minutes).
     private(set) var otherUnread: [UUID: Int] = [:]
     @ObservationIgnored private var otherUnreadLoop: Task<Void, Never>?
@@ -972,10 +971,6 @@ final class AppModel {
         companionsSentTotal = nil
         junkChecked = nil
         clearOpenAndSearch()
-        openConversation = []
-        conversationBodies = [:]
-        renderedCache.removeAll()
-        expandedMessages = []
         expandedThreads = []
         quoteSelection = [:]
         mentionCache = [:]

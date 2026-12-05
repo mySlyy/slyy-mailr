@@ -379,11 +379,14 @@ public struct ParsedMessage: Sendable {
     }
 
     /// An attached mail without a file name (Outlook sends none): its subject + ".eml", else "message.eml".
-    static func messageFilename(_ part: MIMEPart) -> String {
-        let subject = EncodedWord.decode(part.children.first?.headers["Subject"] ?? "")
+    static func messageFilename(_ part: MIMEPart) -> String { messageFilename(subject: part.children.first?.headers["Subject"]) }
+
+    /// The attached mail's (encoded) subject as a file name + ".eml", else "message.eml".
+    static func messageFilename(subject: String?) -> String {
+        let s = EncodedWord.decode(subject ?? "")
             .components(separatedBy: CharacterSet(charactersIn: "/\\:").union(.controlCharacters)).joined(separator: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return subject.isEmpty ? "message.eml" : String(subject.prefix(80)) + ".eml"
+        return s.isEmpty ? "message.eml" : String(s.prefix(80)) + ".eml"
     }
 
     static func defaultName(_ type: String, index: Int) -> String {

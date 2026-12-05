@@ -302,7 +302,9 @@ enum SignInError {
         return p
     }
 
-    static func explain(_ error: Error, settings s: AccountSettings) -> String {
+    /// `server`: the one a timeout or a failed connection names (default: the incoming server).
+    static func explain(_ error: Error, settings s: AccountSettings, server: ServerEndpoint? = nil) -> String {
+        let server = server ?? s.imap
         if let p = KnownProvider.forSettings(s), isAuthFailure(error) {
             return String(localized: "\(p.name) refused the password. \(p.name) needs an app password here, not your normal password: follow the steps above.")
         }
@@ -316,9 +318,9 @@ enum SignInError {
         case SMTPError.unexpectedReply(let cmd, let code, _) where cmd.hasPrefix("AUTH") && code == 535:
             return String(localized: "The outgoing server \(s.smtp.host) rejected the password.")
         case TransportError.timeout:
-            return String(localized: "No answer from \(s.imap.host). Check the server name and port.")
+            return String(localized: "No answer from \(server.host). Check the server name and port.")
         case TransportError.connectionFailed, TransportError.closed:
-            return String(localized: "Cannot reach \(s.imap.host):\(s.imap.port). Check the server name, port and your network.")
+            return String(localized: "Cannot reach \(server.host):\(server.port). Check the server name, port and your network.")
         default:
             return error.userText
         }

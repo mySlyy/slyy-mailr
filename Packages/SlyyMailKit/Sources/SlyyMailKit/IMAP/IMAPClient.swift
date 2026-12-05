@@ -6,6 +6,8 @@ public enum IMAPError: Error, LocalizedError, Equatable {
     case startTLSRequired
     case authenticationFailed(String)
     case protocolError(String)
+    /// The server lacks what the operation needs safely (UID EXPUNGE without UIDPLUS); nothing was changed.
+    case unsupported(String)
 
     public var errorDescription: String? {
         switch self {
@@ -14,6 +16,7 @@ public enum IMAPError: Error, LocalizedError, Equatable {
         case .startTLSRequired: return "The server does not offer STARTTLS; refusing to send the password unencrypted."
         case .authenticationFailed(let t): return "Login failed: \(t)"
         case .protocolError(let t): return "IMAP protocol error: \(t)"
+        case .unsupported(let what): return "The mail server does not support \(what), so this is not done here."
         }
     }
 
@@ -678,42 +681,26 @@ public actor IMAPClient {
         if has("MOVE") {
             try await command([.text("UID MOVE \(set) "), .astring(target)], name: "MOVE")
         } else {
+            guard has("UIDPLUS") else { throw IMAPError.unsupported("MOVE or UID EXPUNGE") }
             try await command([.text("UID COPY \(set) "), .astring(target)], name: "COPY")
             try await expunge(uids: uids)
         }
     }
 
-    /// Permanently removes messages.
-    public func expunge(folder serverPath: String, uids: [UInt32]) async throws {
+    /// Permanently removes exactly these messages (UID EXPUNGE). Without UIDPLUS only a plain EXPUNGE exists, which
+    /// would also remove what other clients merely marked: then nothing is changed and `IMAPError.unsupported` says
+    /// so, unless `markOnly` accepts leaving them marked \Deleted (hidden in Mailr; stale draft copies).
+    public func expunge(folder serverPath: String, uids: [UInt32], markOnly: Bool = false) async throws {
         guard !uids.isEmpty else { return }
         try await select(serverPath)
-        try await expunge(uids: uids)
+        try await expunge(uids: uids, markOnly: markOnly)
     }
 
-    private func expunge(uids: [UInt32]) async throws {
+    private func expunge(uids: [UInt32], markOnly: Bool = false) async throws {
         let set = IMAPClient.uidSet(uids)
+        guard has("UIDPLUS") || markOnly else { throw IMAPError.unsupported("UID EXPUNGE") }
         try await command("UID STORE \(set) +FLAGS.SILENT (\\Deleted)")
-        if has("UIDPLUS") {
-            try await command("UID EXPUNGE \(set)")
-            return
-        }
-        // A plain EXPUNGE removes every message flagged \Deleted, including ones another client
-        // only marked. Unmark those for the duration of the EXPUNGE and mark them again afterwards.
-        let ours = Set(uids)
-        let others = try await searchUIDs([.text("UID SEARCH DELETED")]).filter { !ours.contains($0) }
-        guard !others.isEmpty else {
-            try await command("EXPUNGE")
-            return
-        }
-        let otherSet = IMAPClient.uidSet(others)
-        try await command("UID STORE \(otherSet) -FLAGS.SILENT (\\Deleted)")
-        do {
-            try await command("EXPUNGE")
-        } catch {
-            _ = try? await command("UID STORE \(otherSet) +FLAGS.SILENT (\\Deleted)")
-            throw error
-        }
-        try await command("UID STORE \(otherSet) +FLAGS.SILENT (\\Deleted)")
+        if has("UIDPLUS") { try await command("UID EXPUNGE \(set)") }
     }
 
     /// Appends a message; returns its UID when the server supports UIDPLUS.

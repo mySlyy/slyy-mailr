@@ -1,13 +1,15 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// Without UIDPLUS a plain EXPUNGE removes every \Deleted message in the folder, so moving or
-/// deleting our messages must not take along messages another client only marked as deleted.
+/// Permanent deletion only ever removes the targeted messages: UID EXPUNGE with UIDPLUS. Without it a plain EXPUNGE
+/// would take along messages another client only marked as deleted, so nothing is changed (unsupported), except
+/// for stale drafts, which are only marked \Deleted.
 final class ExpungeFallbackTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    /// A tiny stateful mailbox (UIDs 1...5) without UIDPLUS and MOVE.
+    /// A tiny stateful mailbox (UIDs 1...5) without MOVE, and without UIDPLUS unless `uidplus`.
     final class Mailbox: @unchecked Sendable {
+        var uidplus = false
         var flags: [UInt32: Set<String>] = [1: [], 2: [], 3: [], 4: ["\\Deleted"], 5: ["\\Deleted"]]
         var copied: [UInt32] = []
 
@@ -23,7 +25,7 @@ final class ExpungeFallbackTests: XCTestCase {
             guard parts.count >= 2 else { return [] }
             let tag = parts[0], cmd = parts[1].uppercased()
             switch cmd {
-            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 IDLE", "\(tag) OK"]
+            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 IDLE" + (uidplus ? " UIDPLUS" : ""), "\(tag) OK"]
             case "SELECT": return ["* \(flags.count) EXISTS", "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT 6] ok", "\(tag) OK [READ-WRITE] selected"]
             case "EXPUNGE":
                 let gone = flags.filter { $0.value.contains("\\Deleted") }.keys
@@ -45,6 +47,10 @@ final class ExpungeFallbackTests: XCTestCase {
                 case "COPY":
                     copied += Mailbox.parseSet(parts[3])
                     return ["\(tag) OK"]
+                case "EXPUNGE" where uidplus:
+                    let gone = Mailbox.parseSet(parts[3]).filter { flags[$0]?.contains("\\Deleted") == true }
+                    for u in gone { flags[u] = nil }
+                    return gone.map { _ in "* 1 EXPUNGE" } + ["\(tag) OK expunged"]
                 case "EXPUNGE", "MOVE":
                     return ["\(tag) BAD not advertised"]
                 default: return ["\(tag) BAD"]
@@ -62,35 +68,44 @@ final class ExpungeFallbackTests: XCTestCase {
         return (c, server)
     }
 
-    func testMoveWithoutUIDPLUSKeepsOtherDeletedMessages() async throws {
+    func testMoveWithUIDPLUSRemovesOnlyTheTarget() async throws {
         let box = Mailbox()
+        box.uidplus = true
         let (c, server) = try await client(box)
         try await c.move(folder: "INBOX", uids: [2], to: "Archive")
         XCTAssertEqual(box.copied, [2])
         XCTAssertNil(box.flags[2], "the archived message is gone from INBOX")
         XCTAssertEqual(box.flags[4], ["\\Deleted"], "marked by another client: kept and still marked")
-        XCTAssertEqual(box.flags[5], ["\\Deleted"], "marked by another client: kept and still marked")
+        XCTAssertEqual(box.flags[5], ["\\Deleted"])
         XCTAssertEqual(box.flags[1], [])
-        XCTAssertEqual(box.flags[3], [])
-        let cmds = server.received.map { $0.split(separator: " ", maxSplits: 1).last.map(String.init) ?? "" }
-        let tail = Array(cmds.drop { !$0.hasPrefix("UID COPY") })
-        XCTAssertEqual(Array(tail.prefix(6)), [
-            "UID COPY 2 \"Archive\"",
-            "UID STORE 2 +FLAGS.SILENT (\\Deleted)",
-            "UID SEARCH DELETED",
-            "UID STORE 4:5 -FLAGS.SILENT (\\Deleted)",
-            "EXPUNGE",
-            "UID STORE 4:5 +FLAGS.SILENT (\\Deleted)",
-        ])
+        XCTAssertFalse(server.received.contains { $0.hasSuffix(" EXPUNGE") }, "never a mailbox-wide EXPUNGE")
     }
 
-    func testExpungeWithoutUIDPLUSAndNoOtherDeletedIsPlain() async throws {
+    func testWithoutUIDPLUSNothingIsCopiedOrRemoved() async throws {
         let box = Mailbox()
-        box.flags[4] = []
-        box.flags[5] = []
         let (c, server) = try await client(box)
-        try await c.expunge(folder: "INBOX", uids: [1, 3])
-        XCTAssertEqual(box.flags.keys.sorted(), [2, 4, 5])
-        XCTAssertFalse(server.received.contains { $0.contains("-FLAGS") }, "nothing to unmark")
+        do {
+            try await c.move(folder: "INBOX", uids: [2], to: "Archive")
+            XCTFail("expected unsupported")
+        } catch IMAPError.unsupported {}
+        do {
+            try await c.expunge(folder: "INBOX", uids: [1, 3])
+            XCTFail("expected unsupported")
+        } catch IMAPError.unsupported {}
+        XCTAssertEqual(box.copied, [], "the destination stays empty")
+        XCTAssertEqual(box.flags.keys.sorted(), [1, 2, 3, 4, 5])
+        XCTAssertEqual(box.flags[1], [])
+        XCTAssertFalse(server.received.contains { $0.contains("STORE") || $0.hasSuffix(" EXPUNGE") })
+    }
+
+    func testStaleDraftsWithoutUIDPLUSAreOnlyMarked() async throws {
+        let box = Mailbox()
+        let (c, server) = try await client(box)
+        try await c.expunge(folder: "Drafts", uids: [1, 3], markOnly: true)
+        XCTAssertEqual(box.flags[1], ["\\Deleted"])
+        XCTAssertEqual(box.flags[3], ["\\Deleted"])
+        XCTAssertEqual(box.flags[2], [])
+        XCTAssertEqual(box.flags.count, 5, "nothing removed")
+        XCTAssertFalse(server.received.contains { $0.hasSuffix(" EXPUNGE") })
     }
 }

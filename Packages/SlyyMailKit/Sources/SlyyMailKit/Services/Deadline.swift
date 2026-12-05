@@ -9,15 +9,18 @@ public enum Deadline {
         public var errorDescription: String? { "No answer within \(Int(seconds)) seconds." }
     }
 
-    /// The result of `operation`, or `Exceeded` after `seconds`. Cancelling the caller stops the wait (CancellationError).
-    public static func run<T: Sendable>(seconds: Double, _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
+    /// The result of `operation`, or `timeout` (default `Exceeded`) after `seconds`. Cancelling the caller stops the
+    /// wait (CancellationError). `cancelsLateWork`: the operation is cancelled at the deadline (a connection probe)
+    /// instead of running on for a retry.
+    public static func run<T: Sendable>(seconds: Double, timeout: Error? = nil, cancelsLateWork: Bool = false,
+                                        _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         let once = Once<T>()
-        Task {
+        let work = Task {
             do { once.finish(.success(try await operation())) } catch { once.finish(.failure(error)) }
         }
         let timer = Task {
             try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
-            once.finish(.failure(Exceeded(seconds: seconds)))
+            if !Task.isCancelled, once.finish(.failure(timeout ?? Exceeded(seconds: seconds))), cancelsLateWork { work.cancel() }
         }
         defer { timer.cancel() }
         return try await withTaskCancellationHandler {
@@ -33,14 +36,17 @@ public enum Deadline {
         private var result: Result<T, Error>?
         private var waiter: CheckedContinuation<T, Error>?
 
-        func finish(_ r: Result<T, Error>) {
+        /// Whether this result won.
+        @discardableResult
+        func finish(_ r: Result<T, Error>) -> Bool {
             lock.lock()
-            guard result == nil else { lock.unlock(); return }
+            guard result == nil else { lock.unlock(); return false }
             result = r
             let w = waiter
             waiter = nil
             lock.unlock()
             w?.resume(with: r)
+            return true
         }
 
         func wait(_ c: CheckedContinuation<T, Error>) {

@@ -24,15 +24,49 @@ settings:
     SWIFT_EMIT_LOC_STRINGS: YES
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-targets:
-  SlyyMail-macOS:
+# What the Mac and the iOS app share; platform-specific keys stay on each target (dictionaries merge).
+targetTemplates:
+  MailrApp:
     type: application
-    platform: macOS
-    scheme:
-      testTargets: [SlyyMailrTests]
     sources:
       - path: App/Sources
       - path: App/Resources
+    info:
+      properties:
+        CFBundleDisplayName: Slyy Mailr
+        CFBundleName: Slyy Mailr
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, de]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSCameraUsageDescription: Slyy Mailr uses the camera for video calls.
+        NSMicrophoneUsageDescription: Slyy Mailr uses the microphone for video calls.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        # Settings files (#200): exported type and document type, so double-click, AirDrop and Files open them in Mailr.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: ai.slyy.mailr.settings
+            UTTypeDescription: Slyy Mailr Settings
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [slyysettings]
+              public.mime-type: [application/vnd.slyy.mailr-settings+json]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Slyy Mailr Settings
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [ai.slyy.mailr.settings]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.slyy.mailr
+        PRODUCT_NAME: Slyy Mailr
+        PRODUCT_MODULE_NAME: SlyyMailr
+targets:
+  SlyyMail-macOS:
+    templates: [MailrApp]
+    platform: macOS
+    scheme:
+      testTargets: [SlyyMailrTests]
     dependencies:
       - package: SlyyMailKit
       - package: Sparkle
@@ -47,35 +81,12 @@ targets:
         SUAllowsAutomaticUpdates: true
         SUScheduledCheckInterval: 21600
         SUVerifyUpdateBeforeExtraction: true
-        CFBundleDisplayName: Slyy Mailr
-        CFBundleName: Slyy Mailr
-        CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, de]
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
-        NSCameraUsageDescription: Slyy Mailr uses the camera for video calls.
-        NSMicrophoneUsageDescription: Slyy Mailr uses the microphone for video calls.
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: Email Address URL
             CFBundleURLSchemes: [mailto]
             LSHandlerRank: Owner
-        # Settings files (#200): exported type and document type, so double-click, AirDrop and Files open them in Mailr.
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: ai.slyy.mailr.settings
-            UTTypeDescription: Slyy Mailr Settings
-            UTTypeConformsTo: [public.data]
-            UTTypeTagSpecification:
-              public.filename-extension: [slyysettings]
-              public.mime-type: [application/vnd.slyy.mailr-settings+json]
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: Slyy Mailr Settings
-            CFBundleTypeRole: Editor
-            LSHandlerRank: Owner
-            LSItemContentTypes: [ai.slyy.mailr.settings]
     entitlements:
       path: App/Generated/SlyyMail-macOS.entitlements
       properties:
@@ -97,57 +108,28 @@ targets:
           - "/Volumes/"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.slyy.mailr
-        PRODUCT_NAME: Slyy Mailr
-        PRODUCT_MODULE_NAME: SlyyMailr
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_TESTABILITY: YES
         COMBINE_HIDPI_IMAGES: YES
   SlyyMail-iOS:
-    type: application
+    templates: [MailrApp]
     platform: iOS
     scheme:
       testTargets: [SlyyMailrTests-iOS]
-    sources:
-      - path: App/Sources
-      - path: App/Resources
     dependencies:
       - package: SlyyMailKit
     info:
       path: App/Generated/Info-iOS.plist
       properties:
-        CFBundleDisplayName: Slyy Mailr
-        CFBundleName: Slyy Mailr
-        CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, de]
-        CFBundleShortVersionString: $(MARKETING_VERSION)
-        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSCameraUsageDescription: Slyy Mailr uses the camera for video calls.
-        NSMicrophoneUsageDescription: Slyy Mailr uses the microphone for video calls.
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
         CFBundleURLTypes:
           - CFBundleURLName: Email Address URL
             CFBundleURLSchemes: [mailto]
-        # Settings files (#200): exported type and document type, so double-click, AirDrop and Files open them in Mailr.
-        UTExportedTypeDeclarations:
-          - UTTypeIdentifier: ai.slyy.mailr.settings
-            UTTypeDescription: Slyy Mailr Settings
-            UTTypeConformsTo: [public.data]
-            UTTypeTagSpecification:
-              public.filename-extension: [slyysettings]
-              public.mime-type: [application/vnd.slyy.mailr-settings+json]
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: Slyy Mailr Settings
-            CFBundleTypeRole: Editor
-            LSHandlerRank: Owner
-            LSItemContentTypes: [ai.slyy.mailr.settings]
         # Opened settings files are copied into the app (and deleted after the import).
         LSSupportsOpeningDocumentsInPlace: false
         UIBackgroundModes: [audio, fetch]
@@ -157,9 +139,6 @@ targets:
         NSPhotoLibraryAddUsageDescription: Slyy Mailr saves attachments you choose to your photo library.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: ai.slyy.mailr
-        PRODUCT_NAME: Slyy Mailr
-        PRODUCT_MODULE_NAME: SlyyMailr
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
   SlyyMailrTests:

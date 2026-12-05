@@ -92,17 +92,6 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
             skippedKeys = try decoder.container(keyedBy: AnyKey.self).allKeys.filter { !known.contains($0.stringValue) }.count
         }
 
-        public func encode(to encoder: Encoder) throws {
-            var c = encoder.container(keyedBy: CodingKeys.self)
-            try c.encodeIfPresent(threaded, forKey: .threaded)
-            try c.encodeIfPresent(bodyZoom, forKey: .bodyZoom)
-            try c.encodeIfPresent(blueReplies, forKey: .blueReplies)
-            try c.encodeIfPresent(replyColor, forKey: .replyColor)
-            try c.encodeIfPresent(autoSave, forKey: .autoSave)
-            try c.encodeIfPresent(sendDelay, forKey: .sendDelay)
-            try c.encodeIfPresent(notifyNewMail, forKey: .notifyNewMail)
-            try c.encodeIfPresent(hiddenCalendarAccounts, forKey: .hiddenCalendarAccounts)
-        }
 
         /// Nothing set.
         public var isEmpty: Bool {

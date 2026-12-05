@@ -206,19 +206,7 @@ public actor MailService {
     /// Full message; served from cache when present (and cached when fetched). Marks it as read on the server.
     /// `priority: .interactive` for the mail the user opened: it runs on the reader connection, not behind background work.
     public func message(_ s: MessageSummary, markSeen: Bool = true, priority: ReadPriority = .background) async throws -> ParsedMessage {
-        let data: Data
-        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id) {
-            data = cached
-        } else {
-            data = try await withIMAP(priority: priority) { c in
-                let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
-                await checkValidity(c, folder: s.folder)
-                return data
-            }
-            cache?.storeBody(data, uid: s.uid, folder: s.folder, account: account.id)
-        }
-        if markSeen && !s.isSeen { await markRead(s, priority: priority) }
-        return ParsedMessage(data: data)
+        try await read(s, textFirst: false, markSeen: markSeen, priority: priority)
     }
 
     /// The message's text first: headers, the text/plain, text/html and calendar parts, and inline cid images while
@@ -229,17 +217,25 @@ public actor MailService {
     /// a section missing) gives the full message instead (cached like `message`; `isComplete` true).
     /// Does not set \Seen unless `markSeen`.
     public func messageText(_ s: MessageSummary, priority: ReadPriority = .interactive, markSeen: Bool = false) async throws -> ParsedMessage {
+        try await read(s, textFirst: true, markSeen: markSeen, priority: priority)
+    }
+
+    /// `message` and `messageText`: the cached source, else the text first (when asked) or the whole source (cached);
+    /// then \Seen when asked. Parsing happens outside the connection.
+    private func read(_ s: MessageSummary, textFirst wantsText: Bool, markSeen: Bool, priority: ReadPriority) async throws -> ParsedMessage {
+        let m: ParsedMessage
         if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id) {
-            if markSeen && !s.isSeen { await markRead(s, priority: priority) }
-            return ParsedMessage(data: cached)
+            m = ParsedMessage(data: cached)
+        } else {
+            let (text, source): (ParsedMessage?, Data?) = try await withIMAP(priority: priority) { c in
+                if wantsText, let partial = try await textFirst(c, s) { return (partial, nil) }
+                let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
+                await checkValidity(c, folder: s.folder)
+                return (nil, data)
+            }
+            if let source { cache?.storeBody(source, uid: s.uid, folder: s.folder, account: account.id) }
+            m = text ?? ParsedMessage(data: source ?? Data())
         }
-        let (m, source): (ParsedMessage, Data?) = try await withIMAP(priority: priority) { c in
-            if let partial = try await textFirst(c, s) { return (partial, nil) }
-            let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
-            await checkValidity(c, folder: s.folder)
-            return (ParsedMessage(data: data), data)
-        }
-        if let source { cache?.storeBody(source, uid: s.uid, folder: s.folder, account: account.id) }
         if markSeen && !s.isSeen { await markRead(s, priority: priority) }
         return m
     }
@@ -430,7 +426,7 @@ public actor MailService {
             try? await withIMAP(retry: false) { c in
                 var uids = Set((try? await c.uids(withMessageIDs: [message.messageID], in: drafts)) ?? [])
                 if let draftUID { uids.insert(draftUID) }
-                try await c.expunge(folder: drafts, uids: uids.sorted())
+                try await c.expunge(folder: drafts, uids: uids.sorted(), markOnly: true)
             }
         }
         return copyError
@@ -451,7 +447,7 @@ public actor MailService {
             stale += found
         }
         stale = Array(Set(stale.filter { $0 != uid })).sorted()
-        if !stale.isEmpty { try? await withIMAP(retry: false) { try await $0.expunge(folder: drafts, uids: stale) } }
+        if !stale.isEmpty { try? await withIMAP(retry: false) { try await $0.expunge(folder: drafts, uids: stale, markOnly: true) } }
         return uid
     }
 
@@ -462,7 +458,7 @@ public actor MailService {
             var uids = Set(try await c.uids(withMessageIDs: [messageID], in: drafts))
             if let uid { uids.insert(uid) }
             guard !uids.isEmpty else { return }
-            try await c.expunge(folder: drafts, uids: uids.sorted())
+            try await c.expunge(folder: drafts, uids: uids.sorted(), markOnly: true)
         }
     }
 
