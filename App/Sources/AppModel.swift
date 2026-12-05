@@ -486,6 +486,8 @@ final class AppModel {
     }
     /// The "Ask Haven" bars only show when this is `.connected`; without Haven, Mailr has no AI features.
     var havenState: HavenState = .unknown
+    /// Haven's own state once connected: Slyy (the DART link) not connected, or Haven restarting (spec 003).
+    var havenLink: HavenClient.Status = .ready
     private var haven: HavenClient?
     var editingEvent: CalendarEvent?
     var selectedEvent: CalendarEvent?
@@ -1122,8 +1124,10 @@ final class AppModel {
         guard let path = HavenClient.defaultSocketPath(teamID: Self.teamID) else { havenState = .notInstalled; return }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         do {
-            haven = try await HavenClient.connect(path: path, app: "Slyy Mailr", version: version)
+            let client = try await HavenClient.connect(path: path, app: "Slyy Mailr", version: version)
+            haven = client
             havenState = .connected
+            await client.onStatus { s in Task { @MainActor [weak self] in self?.havenLink = s } }
         } catch HavenClient.Failure.notInstalled {
             havenState = .notInstalled
         } catch {
@@ -1134,16 +1138,11 @@ final class AppModel {
         #endif
     }
 
-    /// A fresh assistant run on the current Haven connection (reconnects once if Haven restarted).
+    /// A fresh assistant run on the current Haven connection (the client reconnects by itself if Haven restarted).
     func assistant() async -> MailAssistant? {
         if haven == nil, havenState != .notInstalled { await connectHaven() }
         // The agent may search and read this mailbox (read-only) through Mailr's own connection.
         return haven.map { MailAssistant(client: $0, mailbox: mail) }
-    }
-
-    func havenConnectionLost() {
-        haven = nil
-        havenState = .unknown
     }
 
     #if os(macOS)

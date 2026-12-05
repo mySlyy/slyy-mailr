@@ -200,6 +200,8 @@
 "Check again" = "Erneut prüfen";
 "Checking…" = "Wird geprüft …";
 "Connected to Slyy Haven" = "Mit Slyy Haven verbunden";
+"Connected to Slyy Haven · Slyy not connected" = "Mit Slyy Haven verbunden · Slyy nicht verbunden";
+"Reconnecting to Slyy Haven…" = "Verbinde erneut mit Slyy Haven …";
 "Install Slyy Haven to use AI in Mailr" = "Installieren Sie Slyy Haven, um KI in Mailr zu nutzen";
 "Ask Haven is not available yet." = "„Haven fragen“ ist noch nicht verfügbar.";
 "With Slyy Haven, “Ask Haven” at the bottom of the writer and the reader drafts mails, schedules meetings and creates tasks from your connected data sources. Models, keys and connections are set up in Slyy Haven." = "Mit Slyy Haven entwirft „Haven fragen“ unten im Schreib- und Lesefenster E-Mails, plant Termine und legt Aufgaben in Ihren verbundenen Datenquellen an. Modelle, Schlüssel und Verbindungen richten Sie in Slyy Haven ein.";

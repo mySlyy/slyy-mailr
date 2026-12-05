@@ -1335,7 +1335,12 @@ struct HavenSection: View {
 
     var status: String {
         switch model.havenState {
-        case .connected: return String(localized: "Connected to Slyy Haven")
+        case .connected:
+            switch model.havenLink {
+            case .ready: return String(localized: "Connected to Slyy Haven")
+            case .slyyNotConnected: return String(localized: "Connected to Slyy Haven · Slyy not connected")
+            case .reconnecting: return String(localized: "Reconnecting to Slyy Haven…")
+            }
         case .notInstalled, .unknown: return String(localized: "Install Slyy Haven to use AI in Mailr")
         case .failed(let m): return m
         }

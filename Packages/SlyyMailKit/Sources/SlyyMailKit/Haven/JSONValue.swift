@@ -56,9 +56,4 @@ public enum JSONValue: Codable, Hashable, Sendable, ExpressibleByStringLiteral, 
         enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return (try? enc.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "null"
     }
-
-    /// Converts any Encodable value.
-    public static func from<T: Encodable>(_ value: T) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(value))
-    }
 }

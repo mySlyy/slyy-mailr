@@ -1,0 +1,71 @@
+name: Haven
+
+# Hub spec 003 (Haven consumer contract): the client's contract, size and behaviour against a real havend.
+on:
+  push:
+    paths:
+      - "Packages/SlyyMailKit/Sources/SlyyMailKit/Haven/**"
+      - "Packages/SlyyMailKit/Tests/SlyyMailKitTests/Haven*"
+      - "contracts/**"
+      - "Tools/haven/**"
+      - ".github/workflows/haven.yml"
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1" # weekly: havend main moves on
+
+concurrency:
+  group: haven-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conformance:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Select newest Xcode
+        shell: bash
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          swift --version
+
+      - name: Contract - vendored schema is the hub pin; names and codes match it
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/mySlyy/.github "$RUNNER_TEMP/hub"
+          git -C "$RUNNER_TEMP/hub" checkout -q "$(cat contracts/hub_ref)"
+          cmp contracts/haven.v1.schema.json "$RUNNER_TEMP/hub/contracts/haven/v1/haven.schema.json"
+          python3 Tools/haven/check_contract.py contracts/haven.v1.schema.json Packages/SlyyMailKit/Sources/SlyyMailKit/Haven
+
+      - name: Size - Haven client at most 50 KB compiled (release, arm64)
+        shell: bash
+        run: |
+          set -o pipefail
+          swift build -c release --arch arm64 --package-path Packages/SlyyMailKit 2>&1 | tail -n 5
+          python3 Tools/haven/size_gate.py Packages/SlyyMailKit/.build/arm64-apple-macosx/release/SlyyMailKit.build 51200
+
+      - name: Build debug havend (slyy-haven main)
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 https://github.com/mySlyy/slyy-haven "$RUNNER_TEMP/haven"
+          git -C "$RUNNER_TEMP/haven" log --oneline -1
+          cargo build -q -p havend --manifest-path "$RUNNER_TEMP/haven/Cargo.toml"
+
+      - name: Conformance against havend (initialize, grants, chat/stream, assist/run)
+        shell: bash
+        run: |
+          set -euo pipefail
+          T=$(mktemp -d); chmod 700 "$T"
+          export HAVEN_SOCKET="$T/haven.sock"
+          HAVEN_BIN="$RUNNER_TEMP/haven/target/debug/havend"
+          HOME="$T" "$HAVEN_BIN" > "$T/havend.log" 2>&1 &
+          for i in $(seq 50); do [ -S "$HAVEN_SOCKET" ] && break; sleep 0.2; done
+          HAVEN_CONFORMANCE_SOCKET="$HAVEN_SOCKET" HAVEN_BIN="$HAVEN_BIN" \
+            swift test --package-path Packages/SlyyMailKit --filter 'HavenTests|HavenConformanceTests' 2>&1 | tee test.log | tail -n 40
+          grep -q "HavenConformanceTests.testAgainstHavend' passed" test.log || { echo "::error::conformance test did not pass"; cat "$T/havend.log"; exit 1; }
+          cat "$T/havend.log"

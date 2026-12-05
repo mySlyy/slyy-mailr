@@ -40,9 +40,23 @@ final class FakeHaven: @unchecked Sendable {
         Thread.detachNewThread { [self] in serve() }
     }
 
+    private var client: Int32 = -1
+    /// Accepted connections (a reconnect is the second).
+    private(set) var connections = 0
+
+    /// Closes the app's connection, as a restarting Haven would.
+    func drop() { lock.lock(); let c = client; lock.unlock(); shutdown(c, Int32(SHUT_RDWR)) }
+
     private func serve() {
-        let c = accept(listenFD, nil, nil)
-        guard c >= 0 else { return }
+        while true {
+            let c = accept(listenFD, nil, nil)
+            guard c >= 0 else { return }
+            lock.lock(); client = c; connections += 1; lock.unlock()
+            serve(c)
+        }
+    }
+
+    private func serve(_ c: Int32) {
         var buffer = Data()
         var chunk = [UInt8](repeating: 0, count: 65536)
         while true {
@@ -58,13 +72,25 @@ final class FakeHaven: @unchecked Sendable {
                 buffer = Data(buffer[(nl + 1)...])
                 guard let msg = try? JSONDecoder().decode(JSONValue.self, from: line) else { continue }
                 lock.lock(); _requests.append(msg); lock.unlock()
-                for out in handler(msg) {
+                var out = handler(msg)
+                // grants/request and link/status the test does not answer: granted, connected.
+                if let m = msg["method"]?.string, ["grants/request", "link/status"].contains(m), !out.contains(where: { $0["id"] == msg["id"] && $0["method"] == nil }) {
+                    out.insert(Self.result(msg, m == "link/status" ? ["state": "connected"] : ["status": "granted"]), at: 0)
+                }
+                for out in out {
                     let bytes = [UInt8]((out.jsonText + "\n").utf8)
                     _ = bytes.withUnsafeBufferPointer { send(c, $0.baseAddress, $0.count, 0) }
                 }
             }
         }
         close(c)
+    }
+
+    /// Sends a message to the app on its own (a notification or request).
+    func push(_ msg: JSONValue) {
+        lock.lock(); let c = client; lock.unlock()
+        let bytes = [UInt8]((msg.jsonText + "\n").utf8)
+        _ = bytes.withUnsafeBufferPointer { send(c, $0.baseAddress, $0.count, 0) }
     }
 
     func stop() {
@@ -128,7 +154,7 @@ final class HavenTests: XCTestCase {
             _ = try await client.confirm(runID: "r", proposalID: "p")
             XCTFail("expected forbidden")
         } catch {
-            XCTAssertEqual(error as? HavenClient.Failure, .forbidden("FORBIDDEN"))
+            XCTAssertEqual(error as? HavenClient.Failure, .bug(-32004, "FORBIDDEN"))
         }
         await client.close()
     }
@@ -209,16 +235,14 @@ final class HavenTests: XCTestCase {
         XCTAssertTrue(answer("t1")?["result"]?["content"]?.array?.first?["text"]?.string?.contains("[2]") == true)
         XCTAssertTrue(answer("t2")?["result"]?["content"]?.array?.first?["text"]?.string?.contains("2.480") == true, "the read mail's text goes back to the agent")
         XCTAssertEqual(answer("t3")?["result"]?["is_error"], true, "Mailr offers no other tools")
-        // Contract (hub haven.v1.1): what Mailr sent decodes as the generated types.
-        func decode<T: Decodable>(_ type: T.Type, _ v: JSONValue?) throws -> T {
-            try JSONDecoder().decode(T.self, from: JSONEncoder().encode(try XCTUnwrap(v)))
+        // Contract shapes (haven.v1.1 AssistRunParams, AppTool, AppToolsCallResult).
+        XCTAssertTrue(run["tools"]?.array?.allSatisfy { $0["name"]?.string?.hasPrefix("mailr__") == true && $0["description"]?.string != nil } == true, "tool names are <agent>__*")
+        for id in ["t1", "t2", "t3"] {
+            XCTAssertEqual(answer(id)?["result"]?["content"]?.array?.first?["type"], "text")
+            XCTAssertNil(answer(id)?["error"], "a failing tool is an is_error result, not a JSON-RPC error")
         }
-        let typedRun = try decode(HavenV1.AssistRunParams.self, run)
-        XCTAssertEqual(typedRun.tools?.map(\.name), [MailAssistant.searchTool, MailAssistant.readTool])
-        XCTAssertTrue(typedRun.tools?.allSatisfy { $0.name.hasPrefix(typedRun.agent + "__") } == true, "tool names are <agent>__*")
-        for id in ["t1", "t2", "t3"] { _ = try decode(HavenV1.AppToolsCallResult.self, answer(id)?["result"]) }
-        let initParams = try decode(HavenV1.InitializeParams.self, fake.requests.first?["params"])
-        XCTAssertEqual(initParams.app?.name, "Slyy Mailr")
+        XCTAssertEqual(fake.methods().prefix(3), ["haven/initialize", "link/status", "grants/request"])
+        XCTAssertEqual(fake.requests.first { $0["method"]?.string == "grants/request" }?["params"], ["agent": true], "G1: the agent grant before assist/run")
         XCTAssertFalse(fake.methods().contains("assist/confirm"), "nothing is written before the user confirms")
 
         // The user confirms: now (and only now) the write runs.
@@ -322,6 +346,161 @@ final class HavenTests: XCTestCase {
         XCTAssertNil(MailAssistant.draft(from: ["body": "  "]))
         XCTAssertEqual(MailAssistant.draft(from: ["body": "Hi", "to": "a@b.de, Bob <bob@c.de>"])?.to.map(\.address), ["a@b.de", "bob@c.de"])
         XCTAssertNil(MailAssistant.action(from: ["title": "t", "tool": "odoo__x"], runID: "r"), "an action needs its proposal_id to be confirmed")
+    }
+
+    static func initialized(_ req: JSONValue, link: String = "connected") -> [JSONValue]? {
+        switch req["method"]?.string {
+        case "haven/initialize": return [FakeHaven.result(req, ["protocol": "haven.v1"])]
+        case "link/status": return [FakeHaven.result(req, ["state": .string(link)])]
+        default: return nil
+        }
+    }
+
+    static func error(_ req: JSONValue, _ code: Int, _ data: JSONValue? = nil) -> JSONValue {
+        var e: [String: JSONValue] = ["code": .number(Double(code)), "message": "m"]
+        if let data { e["data"] = data }
+        return ["jsonrpc": "2.0", "id": req["id"]!, "error": .object(e)]
+    }
+
+    /// Spec 003 error table: every numeric code to what Mailr shows.
+    func testErrorTable() {
+        func f(_ code: Int, _ data: JSONValue? = nil) -> HavenClient.Failure {
+            var e: [String: JSONValue] = ["code": .number(Double(code)), "message": "m"]
+            if let data { e["data"] = data }
+            return .from(.object(e))
+        }
+        XCTAssertEqual(f(-32001, ["required": "haven.v2"]), .protocolMismatch("haven.v2"))
+        XCTAssertEqual(f(-32002), .bug(-32002, "m"))
+        XCTAssertEqual(f(-32003, ["retry_after": 100]), .grantDenied(until: Date(timeIntervalSince1970: 100)))
+        XCTAssertEqual(f(-32003), .grantDenied(until: nil))
+        XCTAssertEqual(f(-32004), .bug(-32004, "m"))
+        XCTAssertEqual(f(-32005), .budgetExceeded)
+        XCTAssertEqual(f(-32006, ["hint": "CAPABILITY_UNAVAILABLE"]), .providerError("m", hide: true))
+        XCTAssertEqual(f(-32006), .providerError("m", hide: false))
+        XCTAssertEqual(f(-32007, ["configured": false]), .slyydUnavailable(configured: false))
+        XCTAssertEqual(f(-32007, ["configured": true]).errorDescription, "Slyy not reachable, retrying.")
+        XCTAssertEqual(f(-32007, ["configured": false]).errorDescription, "Pair Slyy Haven with Slyy first.")
+        XCTAssertEqual(f(-32601), .notAvailable)
+        XCTAssertEqual(f(-32602), .bug(-32602, "m"))
+        XCTAssertEqual(f(-32000), .rpc(-32000, "m"))
+    }
+
+    /// G2: a pending grant waits for grants/decided (here before and after the client waits), then the call runs;
+    /// G3: a denial with retry_after is not asked again before it.
+    func testGrantPendingThenDeniedWithRetryAfter() async throws {
+        let fake = try FakeHaven()
+        defer { fake.stop() }
+        var asks = 0
+        fake.handler = { req in
+            if let r = Self.initialized(req) { return r }
+            switch req["method"]?.string {
+            case "grants/request":
+                asks += 1
+                if asks == 1 { return [FakeHaven.result(req, ["status": "pending", "request_id": "r1"])] }
+                return [Self.error(req, -32003, ["hint": "denied", "retry_after": .number(Date().timeIntervalSince1970 + 3600)])]
+            case "chat/stream":
+                return [FakeHaven.result(req, ["stream_id": "s1"]),
+                        ["jsonrpc": "2.0", "method": "chat/delta", "params": ["stream_id": "s1", "text": "Hal"]],
+                        ["jsonrpc": "2.0", "method": "chat/delta", "params": ["stream_id": "s1", "text": "lo", "finish": "stop"]]]
+            default: return []
+            }
+        }
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0")
+        var text = ""
+        for try await d in try await client.chat([["role": "user", "content": "Hi"]], class: "fast", grantPending: { id in
+            XCTAssertEqual(id, "r1")
+            Task { // the user approves a moment later
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                fake.push(["jsonrpc": "2.0", "method": "grants/decided", "params": ["request_id": "r1", "allowed": true]])
+            }
+        }) { text += d["text"]?.string ?? "" }
+        XCTAssertEqual(text, "Hallo")
+        XCTAssertEqual(fake.requests.first { $0["method"]?.string == "grants/request" }?["params"], ["classes": ["fast"]])
+        XCTAssertEqual(fake.requests.first { $0["method"]?.string == "chat/stream" }?["params"]?["class"], "fast")
+
+        for _ in 0..<2 {
+            do { _ = try await client.chat([["role": "user", "content": "Hi"]], class: "smart"); XCTFail("denied") }
+            catch { guard case .grantDenied(let until?)? = error as? HavenClient.Failure else { return XCTFail("\(error)") }; XCTAssertGreaterThan(until, Date()) }
+        }
+        XCTAssertEqual(asks, 2, "G3: not asked again before retry_after")
+        await client.close()
+    }
+
+    /// chat/stream unpaired → SLYYD_UNAVAILABLE; a finish=error delta throws its error.
+    func testChatErrors() async throws {
+        let fake = try FakeHaven()
+        defer { fake.stop() }
+        var n = 0
+        fake.handler = { req in
+            if let r = Self.initialized(req) { return r }
+            guard req["method"]?.string == "chat/stream" else { return [] }
+            n += 1
+            if n == 1 { return [Self.error(req, -32007, ["configured": false])] }
+            return [["jsonrpc": "2.0", "method": "chat/delta", "params": ["stream_id": "s2", "finish": "error", "error": ["code": -32005, "message": "budget"]]],
+                    FakeHaven.result(req, ["stream_id": "s2"])]
+        }
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0")
+        do { _ = try await client.chat([["role": "user", "content": "Hi"]]); XCTFail() }
+        catch { XCTAssertEqual(error as? HavenClient.Failure, .slyydUnavailable(configured: false)) }
+        do { for try await _ in try await client.chat([["role": "user", "content": "Hi"]]) {}; XCTFail() }
+        catch { XCTAssertEqual(error as? HavenClient.Failure, .budgetExceeded, "a delta sent before the response is kept") }
+        await client.close()
+    }
+
+    /// S8: Haven restarts → status reconnecting, open runs end with .closed, then the client reconnects and
+    /// initializes again; link/status and link/changed give "Slyy not connected".
+    func testReconnectsAndReportsLink() async throws {
+        let fake = try FakeHaven()
+        defer { fake.stop() }
+        fake.handler = { req in
+            if let r = Self.initialized(req, link: "unpaired") { return r }
+            if req["method"]?.string == "assist/run" { return [FakeHaven.result(req, ["run_id": "r1"])] }
+            return req["method"] == nil ? [] : [FakeHaven.result(req, [:])]
+        }
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0")
+        let seen = Seen()
+        await client.onStatus { s in seen.add(s) }
+        let (_, events) = try await client.assist(prompt: "x", context: [:], tools: [], appTools: { _, _ in .null })
+        fake.push(["jsonrpc": "2.0", "method": "link/changed", "params": ["state": "connected"]])
+        for _ in 0..<100 where await client.status != .ready { try await Task.sleep(nanoseconds: 10_000_000) }
+        fake.drop()
+        do { for try await _ in events {}; XCTFail("the run ends with the connection") }
+        catch { XCTAssertEqual(error as? HavenClient.Failure, .closed) }
+        for _ in 0..<400 where fake.connections < 2 || fake.methods().filter({ $0 == "link/status" }).count < 2 { try await Task.sleep(nanoseconds: 10_000_000) }
+        for _ in 0..<100 where await client.status == .reconnecting { try await Task.sleep(nanoseconds: 10_000_000) }
+        XCTAssertEqual(fake.methods().filter { $0 == "haven/initialize" }.count, 2, "S3 again after the reconnect")
+        XCTAssertEqual(seen.all, [.slyyNotConnected, .ready, .reconnecting, .slyyNotConnected])
+        await client.close()
+    }
+
+    final class Seen: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list: [HavenClient.Status] = []
+        func add(_ s: HavenClient.Status) { lock.lock(); list.append(s); lock.unlock() }
+        var all: [HavenClient.Status] { lock.lock(); defer { lock.unlock() }; return list }
+    }
+
+    /// T2: a tool that does not answer in time is answered with is_error before Haven's 30 s.
+    func testSlowToolIsAnsweredInTime() async throws {
+        let fake = try FakeHaven()
+        defer { fake.stop() }
+        fake.handler = { req in
+            if let r = Self.initialized(req) { return r }
+            if req["method"]?.string == "assist/run" {
+                return [FakeHaven.result(req, ["run_id": "r1"]), FakeHaven.request("t1", "app_tools/call", ["run_id": "r1", "name": "mailr__x", "arguments": [:]])]
+            }
+            return req["id"]?.string == "t1" ? [FakeHaven.event("r1", "done")] : []
+        }
+        let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0")
+        await client.setToolSeconds(0.2)
+        let (_, events) = try await client.assist(prompt: "x", context: [:], tools: [], appTools: { _, _ in
+            try await Task.sleep(nanoseconds: 5_000_000_000); return .null
+        })
+        for try await _ in events {}
+        let answer = fake.requests.first { $0["id"]?.string == "t1" && $0["method"] == nil }
+        XCTAssertEqual(answer?["result"]?["is_error"], true)
+        XCTAssertEqual(fake.requests.filter { $0["id"]?.string == "t1" }.count, 1, "answered once")
+        await client.close()
     }
 
     func testSocketPathFromHavenSocket() {

@@ -211,7 +211,8 @@ public struct MailAssistant: Sendable {
                     let ctx: JSONValue = ["kind": .string(context.kind), "text": .string(context.description),
                                           "time_zone": .string(timeZone.identifier), "now": .string(Self.iso.string(from: Date()))]
                     let (runID, events) = try await client.assist(prompt: prompt, context: ctx, tools: mailbox == nil ? [] : Self.tools,
-                                                                  appTools: { name, args in await tools.call(name, args) })
+                                                                  appTools: { name, args in await tools.call(name, args) },
+                                                                  grantPending: { _ in cont.yield(.step("Waiting for your OK in Slyy Haven")) })
                     for try await e in events {
                         if let ev = event(from: e, runID: runID) { cont.yield(ev) }
                     }

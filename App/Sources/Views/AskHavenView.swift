@@ -82,9 +82,6 @@ final class HavenRun {
             } catch is CancellationError {
             } catch HavenClient.Failure.notAvailable {
                 error = String(localized: "Ask Haven is not available yet.")
-            } catch HavenClient.Failure.closed {
-                model.havenConnectionLost()
-                error = HavenClient.Failure.closed.localizedDescription
             } catch {
                 self.error = error.localizedDescription
             }
