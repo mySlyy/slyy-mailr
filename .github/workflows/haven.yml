@@ -60,7 +60,7 @@ jobs:
           for i in $(seq 50); do [ -S "$HAVEN_SOCKET" ] && break; sleep 0.2; done
           HAVEN_CONFORMANCE_SOCKET="$HAVEN_SOCKET" HAVEN_BIN="$HAVEN_BIN" \
             swift test --package-path Packages/SlyyMailKit --filter 'HavenTests|HavenConformanceTests' 2>&1 | tee test.log | tail -n 40
-          grep -q "HavenConformanceTests.testAgainstHavend' passed" test.log || { echo "::error::conformance test did not pass"; cat "$T/havend.log"; exit 1; }
+          grep -Eq "HavenConformanceTests[. ]testAgainstHavend]?' passed" test.log || { echo "::error::conformance test did not pass"; cat "$T/havend.log"; exit 1; }
           cat "$T/havend.log"
 
       - name: Size - Haven client at most 50 KB compiled (release, arm64)
