@@ -692,3 +692,7 @@
 "Show quoted text" = "Zitierten Text anzeigen";
 "Hide quoted text" = "Zitierten Text ausblenden";
 "A repeat of the invitation is hidden" = "Eine Wiederholung der Einladung ist ausgeblendet";
+"%@ was not imported: the password could not be stored (%@)." = "%1$@ wurde nicht importiert: Das Passwort konnte nicht gespeichert werden (%2$@).";
+"Mails to attendees not sent" = "Mails an Teilnehmer nicht gesendet";
+"Send Again" = "Erneut senden";
+"Not Now" = "Nicht jetzt";

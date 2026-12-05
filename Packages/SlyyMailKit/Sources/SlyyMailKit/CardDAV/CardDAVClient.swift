@@ -151,7 +151,7 @@ public final class CardDAVClient: @unchecked Sendable {
             switch e {
             case .http(let code, let url): throw CardDAVError.http(code, url)
             case .discoveryFailed(let m): throw CardDAVError.discoveryFailed(m)
-            case .conflict: throw e
+            case .conflict, .notAllowed: throw e
             }
         }
     }

@@ -152,4 +152,14 @@ final class MailCoreCRIETests: XCTestCase {
         } catch {}
         XCTAssertEqual(log.lines.last, "QUIT", "a failed send still quits, awaited")
     }
+
+    /// CRIE-CG-004: a UID outside 1 … UInt32.max is rejected (the line is skipped), never trapped on.
+    func testMalformedFetchUIDIsRejected() {
+        func line(_ uid: String) -> [IMAPValue] { [.atom("1"), .atom("FETCH"), .list([.atom("UID"), .atom(uid), .atom("FLAGS"), .list([])])] }
+        XCTAssertNil(IMAPClient.summary(from: line("0"), folder: "INBOX"))
+        XCTAssertNil(IMAPClient.summary(from: line("4294967296"), folder: "INBOX"))
+        XCTAssertNil(IMAPClient.summary(from: line("-3"), folder: "INBOX"))
+        XCTAssertEqual(IMAPClient.summary(from: line("4294967295"), folder: "INBOX")?.uid, UInt32.max)
+        XCTAssertEqual(IMAPClient.summary(from: line("1"), folder: "INBOX")?.uid, 1)
+    }
 }

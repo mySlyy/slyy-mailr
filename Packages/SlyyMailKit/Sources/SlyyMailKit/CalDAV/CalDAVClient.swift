@@ -7,12 +7,16 @@ public enum CalDAVError: Error, LocalizedError, Equatable {
     case http(Int, String)
     case discoveryFailed(String)
     case conflict
+    /// A request (a redirect, a discovered address) to another server than the account's, or plain http to a server
+    /// on the internet: not sent, so the password goes nowhere else.
+    case notAllowed(String)
 
     public var errorDescription: String? {
         switch self {
         case .http(let code, let url): return "Calendar server answered \(code) for \(url)."
         case .discoveryFailed(let m): return "Could not find your calendars: \(m)"
         case .conflict: return "The event was changed elsewhere. Reload and try again."
+        case .notAllowed(let url): return "Not sent to \(url): the password only goes to the calendar server set up for this account, over https."
         }
     }
 }
@@ -101,6 +105,7 @@ public final class CalDAVClient: @unchecked Sendable {
     }
 
     func send(_ method: String, _ url: URL, body: String? = nil, depth: String? = nil, headers: [String: String] = [:], redirects: Int = 5) async throws -> Response {
+        guard CalDAVClient.mayAuthenticate(url, base: baseURL) else { throw CalDAVError.notAllowed(url.absoluteString) }
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue(authHeader, forHTTPHeaderField: "Authorization")
@@ -120,6 +125,19 @@ public final class CalDAVClient: @unchecked Sendable {
             return try await send(method, next, body: body, depth: depth, headers: headers, redirects: redirects - 1)
         }
         return Response(status: http.statusCode, data: data, headers: h, url: url)
+    }
+
+    /// The account's credentials go only to the configured server's origin (scheme, host, effective port), and only
+    /// over https, unless that server is on the local network (localhost, a .local or dot-less name, an IP address).
+    static func mayAuthenticate(_ url: URL, base: URL) -> Bool {
+        func origin(_ u: URL) -> (String, String, Int?) {
+            let scheme = u.scheme?.lowercased() ?? ""
+            return (scheme, u.host?.lowercased() ?? "", u.port ?? ["https": 443, "http": 80][scheme])
+        }
+        let (scheme, host, port) = origin(url), b = origin(base)
+        guard scheme == b.0, host == b.1, port == b.2, !host.isEmpty else { return false }
+        let local = !host.contains(".") || host.hasSuffix(".local") || host.contains(":") || host.allSatisfy { $0.isNumber || $0 == "." }
+        return scheme == "https" || (scheme == "http" && local)
     }
 
     struct PropResponse {

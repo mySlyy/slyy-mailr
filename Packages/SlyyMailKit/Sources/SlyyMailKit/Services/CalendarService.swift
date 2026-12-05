@@ -103,16 +103,44 @@ public actor CalendarService {
         if notify, e.isOrganized(byAnyOf: account.myAddresses) {
             let others = e.attendees.filter { !account.isMine($0.email) }
             let removed = (previous?.attendees ?? []).filter { old in !e.attendees.contains { $0.email.caseInsensitiveCompare(old.email) == .orderedSame } }
+            var notices: [Notice] = []
             if !others.isEmpty {
                 let subject = (previous == nil ? "Invitation: " : "Updated invitation: ") + e.summary
-                try await mail.sendCalendarMail(to: others.map(\.mailAddress), subject: subject, text: CalendarService.inviteText(e), method: "REQUEST", ics: ICalendarWriter.request(e))
+                notices.append(Notice(to: others.map(\.mailAddress), subject: subject, text: CalendarService.inviteText(e), method: "REQUEST", ics: ICalendarWriter.request(e)))
             }
             if !removed.isEmpty, var cancelled = previous {
                 cancelled.attendees = removed
-                try await mail.sendCalendarMail(to: removed.map(\.mailAddress), subject: "Cancelled: " + e.summary, text: CalendarService.inviteText(e), method: "CANCEL", ics: ICalendarWriter.cancel(cancelled))
+                notices.append(Notice(to: removed.map(\.mailAddress), subject: "Cancelled: " + e.summary, text: CalendarService.inviteText(e), method: "CANCEL", ics: ICalendarWriter.cancel(cancelled)))
             }
+            try await send(notices, about: e.summary)
         }
         return e
+    }
+
+    /// A calendar mail to attendees (an invitation, an update or a cancellation).
+    public struct Notice: Sendable, Equatable {
+        public let to: [EmailAddress]
+        public let subject: String, text: String, method: String, ics: String
+    }
+
+    /// The calendar change is saved, but mails to attendees could not all be sent: `unsent` (in order, from the first
+    /// that failed) can be sent again with `send`; nothing in the calendar has to be saved again.
+    public struct NoticesNotSent: Error, LocalizedError {
+        public let summary: String
+        public let unsent: [Notice]
+        public let reason: String
+        public var errorDescription: String? {
+            "\u{201C}\(summary)\u{201D} is saved in the calendar, but \(unsent.count == 1 ? "a mail" : "\(unsent.count) mails") to attendees could not be sent: \(reason)"
+        }
+    }
+
+    /// Sends the notices in order; throws `NoticesNotSent` with the rest when one fails.
+    public func send(_ notices: [Notice], about summary: String) async throws {
+        for (i, n) in notices.enumerated() {
+            do { try await mail.sendCalendarMail(to: n.to, subject: n.subject, text: n.text, method: n.method, ics: n.ics) } catch {
+                throw NoticesNotSent(summary: summary, unsent: Array(notices[i...]), reason: error.localizedDescription)
+            }
+        }
     }
 
     /// Deletes an event (whole series) and sends CANCEL to attendees if I'm the organizer.
@@ -124,7 +152,8 @@ public actor CalendarService {
         let others = master.attendees.filter { !account.isMine($0.email) }
         let organizedByMe = master.isOrganized(byAnyOf: account.myAddresses)
         if notify, organizedByMe, !others.isEmpty {
-            try await mail.sendCalendarMail(to: others.map(\.mailAddress), subject: "Cancelled: " + master.summary, text: CalendarService.inviteText(master), method: "CANCEL", ics: ICalendarWriter.cancel(master))
+            try await send([Notice(to: others.map(\.mailAddress), subject: "Cancelled: " + master.summary, text: CalendarService.inviteText(master),
+                                   method: "CANCEL", ics: ICalendarWriter.cancel(master))], about: master.summary)
         } else if notify, let org = master.organizer, !organizedByMe {
             // Deleting someone else's meeting = declining it.
             try? await mail.sendCalendarMail(to: [org], subject: "Declined: " + master.summary, text: "", method: "REPLY", ics: ICalendarWriter.reply(to: master, attendee: account.address, status: .declined))

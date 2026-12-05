@@ -26,6 +26,12 @@ struct RootView: View {
         .background(Color.white)
         .preferredColorScheme(.light)
         .onChange(of: sizeClass == .compact, initial: true) { _, compact in model.compactLayout = compact }
+        .alert("Mails to attendees not sent", isPresented: Binding(get: { model.unsentNotices != nil }, set: { if !$0 { model.unsentNotices = nil } })) {
+            Button("Send Again") { Task { await model.sendUnsentNotices() } }
+            Button("Not Now", role: .cancel) { model.unsentNotices = nil }
+        } message: {
+            Text(model.unsentNotices?.failure.localizedDescription ?? "")
+        }
         .alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
         } message: {

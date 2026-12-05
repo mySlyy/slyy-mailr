@@ -23,6 +23,9 @@ public indirect enum IMAPValue: Equatable, Sendable, CustomStringConvertible {
         }
     }
 
+    /// A message UID as the server sent it: 1 … 4294967295, else nil (a malformed reply is not trusted, nor trapped on).
+    public var uid: UInt32? { int.flatMap { $0 >= 1 && $0 <= Int(UInt32.max) ? UInt32($0) : nil } }
+
     public var list: [IMAPValue]? {
         if case .list(let l) = self { return l }
         return nil

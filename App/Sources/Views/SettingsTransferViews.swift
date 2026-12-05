@@ -450,6 +450,7 @@ struct ImportSettingsView: View {
     func results(_ accounts: [AccountSettings]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Connection test").font(Slyy.font(20, .semibold))
+            ForEach(model.importFailures, id: \.self) { Text($0).foregroundStyle(Slyy.danger) }
             if accounts.isEmpty {
                 Text("Settings imported. No accounts were added.").foregroundStyle(Slyy.ink2)
             } else {

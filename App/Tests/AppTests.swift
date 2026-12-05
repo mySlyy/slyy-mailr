@@ -296,6 +296,38 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(stored, [mine.id: "pw-work"])
     }
 
+    /// CRIE-CG-006: an account whose password cannot be stored is not imported; a replaced one keeps its settings.
+    func testImportSkipsAccountsWhosePasswordCannotBeStored() throws {
+        struct Refused: Error {}
+        let m = AppModel.sample()
+        let other = AppModel.sample()
+        defer {
+            UserDefaults.standard.removeObject(forKey: "accounts.v1")
+            UserDefaults.standard.removeObject(forKey: "activeAccount")
+        }
+        let work = try XCTUnwrap(m.account)
+        let privat = secondAccount()
+        m.setSampleAccounts([work, privat])
+        var t = m.exportTransfer(recentRecipients: false)
+        t.payload.secrets = SettingsTransfer.Secrets(passwords: [work.id.uuidString: "pw-work", privat.id.uuidString: "pw-privat"])
+        var mine = work
+        mine.id = UUID()
+        mine.label = "Mine"
+        other.setSampleAccounts([mine])
+        var stored: [UUID: String] = [:]
+        let r = other.importSettings(t, choices: [work.id: .replace, privat.id: .add], preferences: false, lists: false,
+                                     storePassword: { pw, id in
+                                         if pw == "pw-work" { throw Refused() }
+                                         stored[id] = pw
+                                     })
+        XCTAssertEqual(other.accounts.first { $0.id == mine.id }?.label, "Mine", "the failed replacement keeps my settings")
+        XCTAssertEqual(r.replaced, [])
+        XCTAssertEqual(r.added, [privat.id], "the other account is imported")
+        XCTAssertEqual(stored, [privat.id: "pw-privat"])
+        XCTAssertEqual(other.importFailures.count, 1)
+        XCTAssertTrue(other.importFailures[0].contains(work.email))
+    }
+
     func testImportedPreferencesAreCheckedAndRemapped() {
         let m = AppModel.sample()
         let old = (m.bodyZoom, m.replyColorHex, m.sendDelay, m.hiddenCalendarAccounts)

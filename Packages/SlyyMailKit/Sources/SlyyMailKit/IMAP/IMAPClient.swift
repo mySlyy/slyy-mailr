@@ -627,7 +627,7 @@ public actor IMAPClient {
         for line in r.untagged {
             guard line.count >= 3, line[1].text?.uppercased() == "FETCH", let items = line[2].list else { continue }
             let map = IMAPClient.fetchMap(items)
-            if map["UID"]?.int.map(UInt32.init) == uid, let body = map["BODY[]"]?.data { return body }
+            if map["UID"]?.uid == uid, let body = map["BODY[]"]?.data { return body }
         }
         throw IMAPError.protocolError("message \(uid) not found")
     }
@@ -662,7 +662,7 @@ public actor IMAPClient {
         for line in r.untagged {
             guard line.count >= 3, line[1].text?.uppercased() == "FETCH", let items = line[2].list else { continue }
             let m = IMAPClient.fetchMap(items)
-            if m["UID"]?.int.map(UInt32.init) == uid { map.merge(m) { $1 } }
+            if m["UID"]?.uid == uid { map.merge(m) { $1 } }
         }
         return map
     }
@@ -834,14 +834,14 @@ public actor IMAPClient {
     static func summary(from line: [IMAPValue], folder: String) -> MessageSummary? {
         guard line.count >= 3, line[1].text?.uppercased() == "FETCH", let items = line[2].list else { return nil }
         let map = fetchMap(items)
-        guard let uid = map["UID"]?.int else { return nil }
+        guard let uid = map["UID"]?.uid else { return nil }
         let headers = MessageHeaders(parsing: map["BODY[HEADER.FIELDS]"]?.data ?? Data())
         let internalDate = map["INTERNALDATE"]?.text.flatMap { imapDate.date(from: $0.trimmingCharacters(in: .whitespaces)) }
         let date = headers["Date"].flatMap(RFC822Date.parse) ?? internalDate ?? Date(timeIntervalSince1970: 0)
         let ct = HeaderValue(headers["Content-Type"] ?? "text/plain")
         let subject = EncodedWord.decode(headers["Subject"] ?? "")
         return MessageSummary(
-            uid: UInt32(uid),
+            uid: uid,
             folder: folder,
             flags: Set(map["FLAGS"]?.list?.compactMap(\.text) ?? []),
             date: date,

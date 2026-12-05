@@ -669,6 +669,8 @@ final class AppModel {
     /// After an import: the account to show when the import sheet closes, and whether the shown account was replaced.
     @ObservationIgnored private var importActivation: UUID?
     @ObservationIgnored private var importReactivate = false
+    /// Accounts the last import left out because their password could not be stored (shown after the import).
+    private(set) var importFailures: [String] = []
 
     /// Reads a settings file and opens the import sheet; a wrong or damaged file is said plainly, nothing changes.
     func openSettingsFile(_ url: URL) {
@@ -710,14 +712,29 @@ final class AppModel {
 
     /// Saves what the import preview chose: accounts (merged, see `SettingsMerge`), their passwords in the Keychain,
     /// and optionally the preferences and local lists. Accounts are saved whatever the connection test says later.
+    /// An account whose password cannot be stored is not imported (a replaced one keeps its settings and password);
+    /// `importFailures` names it, the others are imported.
     /// The account to show starts when the sheet closes (`finishImport`).
     @discardableResult
     func importSettings(_ t: SettingsTransfer, choices: [UUID: SettingsMerge.Choice], preferences: Bool, lists: Bool,
                         storePassword: (String, UUID) throws -> Void = { try Keychain.setPassword($0, for: $1) }) -> SettingsMerge.Result {
-        let r = SettingsMerge.merge(t.payload.accounts, into: accounts, choices: choices,
+        var r = SettingsMerge.merge(t.payload.accounts, into: accounts, choices: choices,
                                     fileDefault: t.payload.defaultAccount, currentActive: account?.id)
+        importFailures = []
         for (fileID, localID) in r.idMap {
-            if let pw = t.password(for: fileID) { try? storePassword(pw, localID) }
+            guard let pw = t.password(for: fileID) else { continue }
+            do { try storePassword(pw, localID) } catch {
+                let email = r.accounts.first { $0.id == localID }?.email ?? ""
+                importFailures.append(String(localized: "\(email) was not imported: the password could not be stored (\(error.localizedDescription))."))
+                if let mine = accounts.first(where: { $0.id == localID }) {
+                    r.accounts = r.accounts.map { $0.id == localID ? mine : $0 }
+                } else {
+                    r.accounts.removeAll { $0.id == localID }
+                }
+                for k in [\SettingsMerge.Result.imported, \.added, \.replaced] { r[keyPath: k].removeAll { $0 == localID } }
+                r.idMap[fileID] = nil
+                if r.active == localID { r.active = account?.id ?? r.imported.first ?? r.accounts.first?.id }
+            }
         }
         accounts = r.accounts
         if let shown = account, r.replaced.contains(shown.id) { importReactivate = true }
@@ -2879,15 +2896,33 @@ final class AppModel {
         return cal.date(bySetting: .second, value: 0, of: cal.date(byAdding: .minute, value: add, to: now)!) ?? now
     }
 
-    /// Saves an event in its account's calendar (invitations go out from that account).
+    /// Saves an event in its account's calendar (invitations go out from that account). When the event is saved but
+    /// mails to attendees fail, it shows as saved and `unsentNotices` offers to send just those again.
     func save(event: CalendarEvent, notify: Bool) async -> Bool {
         guard await withCalendar(event.accountID, { cal in
-            let saved = try await cal.save(event, notify: notify)
-            contacts.add(saved.attendees.map { EmailAddress(name: $0.name, address: $0.email) })
+            try await keepingUnsent(event.accountID) { _ = try await cal.save(event, notify: notify) }
+            contacts.add(event.attendees.map { EmailAddress(name: $0.name, address: $0.email) })
         }) else { return false }
         selectedEvent = nil
         await loadEvents(force: true)
         return true
+    }
+
+    /// Mails to attendees that failed after their calendar change was saved (account, what is still to send).
+    var unsentNotices: (account: UUID?, failure: CalendarService.NoticesNotSent)?
+
+    /// Runs a calendar change; mails that fail after it was saved go to `unsentNotices` instead of failing the change.
+    private func keepingUnsent(_ account: UUID?, _ op: () async throws -> Void) async throws {
+        do { try await op() } catch let e as CalendarService.NoticesNotSent { unsentNotices = (account, e) }
+    }
+
+    /// "Send again" on the unsent mails: only those go out.
+    func sendUnsentNotices() async {
+        guard let u = unsentNotices else { return }
+        unsentNotices = nil
+        _ = await withCalendar(u.account) { cal in
+            try await keepingUnsent(u.account) { try await cal.send(u.failure.unsent, about: u.failure.summary) }
+        }
     }
 
     /// Add to Calendar: an event that came in a mail without asking for an answer (a webinar, a published .ics)
@@ -2903,7 +2938,7 @@ final class AppModel {
     func isInCalendar(_ event: CalendarEvent) -> Bool { events.contains { $0.uid == event.uid } }
 
     func delete(event: CalendarEvent) async {
-        guard await withCalendar(event.accountID, { try await $0.delete(event) }) else { return }
+        guard await withCalendar(event.accountID, { cal in try await keepingUnsent(event.accountID) { try await cal.delete(event) } }) else { return }
         selectedEvent = nil
         events.removeAll { $0.uid == event.uid && $0.accountID == event.accountID }
         await loadEvents(force: true)
