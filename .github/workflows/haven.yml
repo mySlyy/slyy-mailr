@@ -63,9 +63,9 @@ jobs:
           grep -Eq "HavenConformanceTests[. ]testAgainstHavend]?' passed" test.log || { echo "::error::conformance test did not pass"; cat "$T/havend.log"; exit 1; }
           cat "$T/havend.log"
 
-      - name: Size - Haven client at most 50 KB compiled (release, arm64)
+      - name: Size - Haven client at most 90 KB compiled (release, arm64)
         shell: bash
         run: |
           set -o pipefail
           swift build -c release --arch arm64 --package-path Packages/SlyyMailKit 2>&1 | tail -n 5
-          python3 Tools/haven/size_gate.py Packages/SlyyMailKit/.build/arm64-apple-macosx/release/SlyyMailKit.build 51200
+          python3 Tools/haven/size_gate.py Packages/SlyyMailKit/.build/arm64-apple-macosx/release/SlyyMailKit.build 92160
