@@ -168,12 +168,15 @@ struct MessageDetailView: View {
                     }
                     .menuStyle(.button)
                     .buttonStyle(.plain)
-                    .fixedSize()
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 }
-                Spacer()
+                Spacer(minLength: 8)
+                // A long sender name gives way (truncates), never the date: squeezed, it wrapped one character per line.
                 Text((m.date ?? s.date).formatted(date: .abbreviated, time: .shortened))
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.muted)
+                    .fixedSize()
                 OpenInWindowButton(summary: s)
                 MessageMoreMenu(summary: s, parsed: m)
             }
@@ -609,7 +612,7 @@ struct MessageHeaderRow: View {
                             .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
                         Spacer(minLength: 8)
                         if summary.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
-                        Text(summary.date.formatted(date: .abbreviated, time: .shortened)).hint()
+                        Text(summary.date.formatted(date: .abbreviated, time: .shortened)).hint().fixedSize()
                     }
                     .padding(.horizontal, foldable ? 4 : 0)
                     .padding(.vertical, foldable ? 10 : 0)
