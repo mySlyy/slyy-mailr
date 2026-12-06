@@ -22,8 +22,7 @@ struct SlyyMailApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
+            RootView().environment(model)
                 .onOpenURL { url in
                     if url.scheme?.lowercased() == "mailto" {
                         model.compose(.mailto(url))
@@ -40,16 +39,14 @@ struct SlyyMailApp: App {
         .backgroundTask(.appRefresh(BackgroundRefresh.id)) { await BackgroundRefresh.run() }
         #endif
         #if os(macOS)
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1280, height: 800)
+        .windowStyle(.hiddenTitleBar).defaultSize(width: 1280, height: 800)
         #endif
         .commands {
             #if os(macOS)
             CommandGroup(after: .appInfo) {
                 // ⌥⌘U: checks now and shows the answer (an update with its notes, or "up to date").
                 Button("Check for Updates…") { AppUpdater.shared.checkForUpdates() }
-                    .keyboardShortcut("u", modifiers: [.command, .option])
-                    .disabled(!AppUpdater.shared.isAvailable)
+                    .keyboardShortcut("u", modifiers: [.command, .option]).disabled(!AppUpdater.shared.isAvailable)
             }
             #endif
             CommandGroup(replacing: .newItem) {
@@ -81,8 +78,7 @@ struct SlyyMailApp: App {
                 Button("Undo") {
                     if AppModel.textHasKeyboard || !model.canUndoTrash { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) }
                     else { Task { await model.undoLastTrash() } }
-                }
-                .keyboardShortcut("z", modifiers: .command)
+                }.keyboardShortcut("z", modifiers: .command)
                 Button("Redo") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
                     .keyboardShortcut("z", modifiers: [.command, .shift])
             }
@@ -103,46 +99,39 @@ struct SlyyMailApp: App {
             if let summary {
                 ThreadWindow(summary: summary).environment(model).frame(minWidth: 560, minHeight: 480)
             }
-        }
-        .defaultSize(width: 900, height: 820)
+        }.defaultSize(width: 900, height: 820)
 
         // Double-click a message's header (or "…" → Open in New Window): just that message.
         WindowGroup("Message", for: SingleMessage.self) { $message in
             if let message {
                 ThreadWindow(summary: message.summary, single: true).environment(model).frame(minWidth: 560, minHeight: 480)
             }
-        }
-        .defaultSize(width: 860, height: 760)
+        }.defaultSize(width: 860, height: 760)
 
         // A mail attached to a mail (its chip): read in Mailr, not in Quick Look (which can't show it).
         WindowGroup("Attached Mail", for: AttachedMailRef.self) { $ref in
             if let ref {
                 AttachedMailView(attachment: model.attachedMail(ref), title: ref.filename)
-                    .environment(model)
-                    .frame(minWidth: 560, minHeight: 480)
+                    .environment(model).frame(minWidth: 560, minHeight: 480)
             }
-        }
-        .defaultSize(width: 860, height: 760)
+        }.defaultSize(width: 860, height: 760)
 
         // A message being written: its own resizable window (iOS writes in a sheet).
         WindowGroup("New Message", id: "compose", for: UUID.self) { $id in
             ComposeWindow(id: id).environment(model)
-        }
-        .defaultSize(width: 860, height: 700)
+        }.defaultSize(width: 860, height: 700)
 
         WindowGroup("Video Call", for: URL.self) { $url in
             if let url {
                 VideoCallView(url: url).environment(model).frame(minWidth: 640, minHeight: 420)
             }
-        }
-        .defaultSize(width: 1100, height: 720)
+        }.defaultSize(width: 1100, height: 720)
 
         Settings {
             SettingsView().environment(model)
                 // Opens at 880×680 (tabs, a 200 pt section pane, the form with even margins); can be made larger.
                 .frame(minWidth: 760, idealWidth: 880, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity)
-        }
-        .windowResizability(.contentMinSize)
+        }.windowResizability(.contentMinSize)
         #endif
     }
 }

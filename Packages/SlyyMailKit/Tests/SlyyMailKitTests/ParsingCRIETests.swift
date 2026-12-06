@@ -70,14 +70,7 @@ final class ParsingCRIETests: XCTestCase {
             XCTAssertEqual(String(decoding: line, as: UTF8.self), "* \(i) FETCH (UID \(i))")
         }
         // As IMAPClient.readResponse assembles a response with a literal.
-        var raw: [UInt8] = []
-        while true {
-            let line = try await io.readLine()
-            raw.append(contentsOf: line)
-            guard let n = IMAPParser.trailingLiteralLength(line) else { break }
-            raw.append(contentsOf: [0x0D, 0x0A])
-            try await io.readExactly(n, appendingTo: &raw)
-        }
+        let raw = try await IMAPClient.readRaw(io)
         guard case .untagged(let v) = IMAPParser.parse(raw), case .list(let items) = v[2] else { return XCTFail() }
         XCTAssertEqual(items.last?.data, Data(body))
         let last = try await io.readLine()

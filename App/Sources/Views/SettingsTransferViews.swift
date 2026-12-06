@@ -25,15 +25,13 @@ struct ConnectionChecklist: View {
             ForEach(accounts) { a in accountBlock(a) }
             HStack(spacing: 10) {
                 Button("Test again") { Task { await run() } }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true))
-                    .disabled(running)
+                    .buttonStyle(SlyyOutlineButtonStyle(strong: true)).disabled(running)
                 if running {
                     ProgressView().controlSize(.small)
                     Text("Testing\u{2026}").hint()
                 }
             }
-        }
-        .task { await run() }
+        }.task { await run() }
     }
 
     func run() async {
@@ -61,10 +59,7 @@ struct ConnectionChecklist: View {
                     Text("Testing\u{2026}").hint()
                 }
             }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .hairlineBorder()
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).hairlineBorder()
     }
 
     func row(_ r: AccountCheck.Result, account a: AccountSettings) -> some View {
@@ -73,15 +68,13 @@ struct ConnectionChecklist: View {
                 Circle().fill(Self.color(r.status)).frame(width: 8, height: 8).padding(.top, 5)
                 Text(Self.title(r.kind)).font(Slyy.font(13, .semibold)).frame(width: 120, alignment: .leading)
                 Text(Self.reason(r, account: a))
-                    .font(Slyy.font(13))
-                    .foregroundStyle(r.status == .failed ? Slyy.danger : Slyy.ink2)
+                    .font(Slyy.font(13)).foregroundStyle(r.status == .failed ? Slyy.danger : Slyy.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 if r.status == .failed || r.status == .warning {
                     Button { fix(a.id, Self.fixSection(r)) } label: {
                         Text("Fix").font(Slyy.font(13, .semibold)).foregroundStyle(Slyy.accent).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                    }.buttonStyle(.plain)
                 }
             }
             if let e = r.error, let p = SignInError.appPasswordProvider(e, settings: a) {
@@ -179,14 +172,11 @@ struct ConnectionTestSheet: View {
             ScrollView {
                 ConnectionChecklist(accounts: model.accounts, beforeFix: { dismiss() }).padding(.bottom, 4)
             }
-        }
-        .padding(24)
+        }.padding(24)
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 440, idealHeight: 560)
         #endif
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
+        .font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
     }
 }
 
@@ -196,14 +186,9 @@ struct PasswordWarning: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Slyy.danger)
             Text("This file contains the passwords of your accounts in readable form. Anyone who gets the file can read your mail. Keep it to yourself, and delete it after importing.")
-                .font(Slyy.font(13))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .foregroundStyle(Color(rgb: 0x8A1C13))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(Rectangle().stroke(Slyy.danger, lineWidth: 1))
+                .font(Slyy.font(13)).fixedSize(horizontal: false, vertical: true)
+        }.foregroundStyle(Color(rgb: 0x8A1C13)).padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading).overlay(Rectangle().stroke(Slyy.danger, lineWidth: 1))
     }
 }
 
@@ -222,8 +207,7 @@ struct ExportSettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Export settings").font(Slyy.font(20, .semibold))
             Text("One file to set up Slyy Mailr on another Mac, iPhone or iPad: open it there (AirDrop, USB stick, Files or mail to yourself). Mail, calendars and contacts come from the servers.")
-                .foregroundStyle(Slyy.ink2)
-                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Slyy.ink2).fixedSize(horizontal: false, vertical: true)
             SectionLabel("Accounts")
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(model.accounts) { a in
@@ -241,8 +225,7 @@ struct ExportSettingsView: View {
                 Text("Images from \(model.imageSenders.count) senders, \(model.notJunkSenders.count) not-junk senders").font(Slyy.font(13))
                 Toggle(isOn: $recentRecipients) {
                     Text("Recent recipients for address suggestions (\(model.contacts.contacts.count))").font(Slyy.font(13))
-                }
-                .toggleStyle(SlyyCheckboxStyle())
+                }.toggleStyle(SlyyCheckboxStyle())
             }
             Text("Not included: snoozed mails, mails waiting to be sent, and the mail itself.").hint()
             PasswordWarning()
@@ -250,27 +233,18 @@ struct ExportSettingsView: View {
                 HStack(spacing: 10) {
                     Label("Saved. Open this file on the other device.", systemImage: "checkmark").font(Slyy.font(13))
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.accent)
+                        .buttonStyle(.plain).foregroundStyle(Slyy.accent)
                 }
             }
             if let problem { Text(problem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
             HStack(spacing: 10) {
                 Spacer()
                 Button(saved == nil ? LocalizedStringKey("Cancel") : LocalizedStringKey("Done")) { dismiss() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                    .buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button("Save\u{2026}") { save() }
-                    .buttonStyle(.slyyPrimary(height: 34))
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(model.accounts.isEmpty)
+                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(model.accounts.isEmpty)
             }
-        }
-        .padding(24)
-        .frame(width: 520)
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
+        }.padding(24).frame(width: 520).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
     }
 
     func save() {
@@ -307,10 +281,7 @@ struct ImportSettingsView: View {
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 480, idealHeight: 600)
         #endif
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
-        .onAppear(perform: prepare)
+        .font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white).onAppear(perform: prepare)
     }
 
     func prepare() {
@@ -337,8 +308,7 @@ struct ImportSettingsView: View {
                                 accountRow(a)
                                 if a.id != fileAccounts.last?.id { Divider() }
                             }
-                        }
-                        .hairlineBorder()
+                        }.hairlineBorder()
                         if !transfer.containsPasswords {
                             Text("This file has no passwords. Mailr asks for each one when you show the account.").hint()
                         }
@@ -349,8 +319,7 @@ struct ImportSettingsView: View {
                                 Text("App preferences").font(Slyy.font(14, .semibold))
                                 Text(TransferText.preferences(transfer.payload.preferences)).hint()
                             }
-                        }
-                        .toggleStyle(SlyyCheckboxStyle())
+                        }.toggleStyle(SlyyCheckboxStyle())
                     }
                     if transfer.payload.preferences.skippedKeys > 0 {
                         Text("\(transfer.payload.preferences.skippedKeys) settings from a newer version were skipped.").hint()
@@ -361,18 +330,15 @@ struct ImportSettingsView: View {
                                 Text("Senders and recent recipients").font(Slyy.font(14, .semibold))
                                 Text(TransferText.lists(transfer.payload.local)).hint()
                             }
-                        }
-                        .toggleStyle(SlyyCheckboxStyle())
+                        }.toggleStyle(SlyyCheckboxStyle())
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 10) {
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button("Import and test") { importNow() }
-                    .buttonStyle(.slyyPrimary(height: 34))
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
                     .disabled(selected.isEmpty && !applyPreferences && !addLists)
             }
         }
@@ -390,8 +356,7 @@ struct ImportSettingsView: View {
                         Text(verbatim: "\(a.email) · \(a.imap.host)").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                     }
                 }
-            }
-            .toggleStyle(SlyyCheckboxStyle())
+            }.toggleStyle(SlyyCheckboxStyle())
             if let local, isOn {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(SettingsMerge.serversDiffer(a, local)
@@ -401,17 +366,10 @@ struct ImportSettingsView: View {
                     Picker("", selection: Binding(get: { replace.contains(a.id) }, set: { on in if on { replace.insert(a.id) } else { replace.remove(a.id) } })) {
                         Text("Keep mine").tag(false)
                         Text("Replace with imported").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                .padding(.leading, 24)
+                    }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }.padding(.leading, 24)
             }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.horizontal, 12).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func choice(for a: AccountSettings) -> SettingsMerge.Choice {
@@ -448,8 +406,7 @@ struct ImportSettingsView: View {
                         #else
                         Label("Delete the file", systemImage: "trash")
                         #endif
-                    }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                    }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                     Text("It contains your passwords in readable form.").hint()
                 }
             }

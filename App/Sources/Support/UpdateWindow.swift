@@ -173,14 +173,8 @@ struct UpdateView: View {
             }
             content
             buttons
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 34)
-        .padding(.bottom, 20)
-        .frame(width: 520)
-        .background(Color.white)
-        .foregroundStyle(Slyy.ink)
-        .preferredColorScheme(.light)
+        }.padding(.horizontal, 24).padding(.top, 34).padding(.bottom, 20).frame(width: 520).background(Color.white)
+        .foregroundStyle(Slyy.ink).preferredColorScheme(.light)
     }
 
     var title: String {
@@ -210,12 +204,8 @@ struct UpdateView: View {
         case .found(_, let notes, _):
             ScrollView {
                 MarkdownNotes(text: notes).frame(maxWidth: .infinity, alignment: .leading).padding(14)
-            }
-            .frame(height: 230)
-            .background(Slyy.panel)
-            Toggle("Install updates automatically", isOn: $automatic)
-                .toggleStyle(SlyyCheckboxStyle())
-                .font(Slyy.font(13))
+            }.frame(height: 230).background(Slyy.panel)
+            Toggle("Install updates automatically", isOn: $automatic).toggleStyle(SlyyCheckboxStyle()).font(Slyy.font(13))
                 .onChange(of: automatic) { _, on in AppUpdater.shared.installsAutomatically = on }
         case .downloading(let r, let e):
             progress(e > 0 ? Double(r) / Double(e) : nil,
@@ -241,20 +231,16 @@ struct UpdateView: View {
             switch prompt.phase {
             case .found(_, _, let downloaded):
                 Button("Skip this version") { prompt.choose(.skip) }
-                    .buttonStyle(.plain)
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.muted)
+                    .buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 Spacer()
                 Button("Later") { prompt.choose(.dismiss) }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button(downloaded ? "Restart and update" : "Install update") { prompt.choose(.install) }
-                    .buttonStyle(.slyyPrimary(height: 36))
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.slyyPrimary(height: 36)).keyboardShortcut(.defaultAction)
             case .ready:
                 Spacer()
                 Button("When I quit") { prompt.choose(.dismiss) }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button("Restart now") { prompt.choose(.install) }
-                    .buttonStyle(.slyyPrimary(height: 36))
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.slyyPrimary(height: 36)).keyboardShortcut(.defaultAction)
             case .checking, .downloading, .extracting:
                 Spacer()
                 Button("Cancel") { prompt.cancel() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
@@ -292,9 +278,7 @@ struct MarkdownNotes: View {
                     }
                 }
             }
-        }
-        .textSelection(.enabled)
-        .tint(Slyy.accent)
+        }.textSelection(.enabled).tint(Slyy.accent)
     }
 }
 #endif

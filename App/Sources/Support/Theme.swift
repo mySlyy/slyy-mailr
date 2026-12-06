@@ -122,14 +122,9 @@ struct SlyyFilledButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .font(Slyy.font(14, .semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
-            .background(configuration.isPressed ? pressed : fill)
-            .contentShape(Rectangle())
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, .semibold)).foregroundStyle(.white)
+            .padding(.horizontal, 14).frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
+            .background(configuration.isPressed ? pressed : fill).contentShape(Rectangle())
     }
 }
 
@@ -146,11 +141,8 @@ struct SlyyOutlineButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .font(Slyy.font(14, selected ? .semibold : .regular))
-            .foregroundStyle(selected ? Color.white : (danger ? Slyy.danger : Slyy.ink))
-            .padding(.horizontal, padding)
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, selected ? .semibold : .regular))
+            .foregroundStyle(selected ? Color.white : (danger ? Slyy.danger : Slyy.ink)).padding(.horizontal, padding)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(selected ? Slyy.ink : (configuration.isPressed ? Slyy.panel : Color.white))
             .overlay(Rectangle().stroke(selected ? Slyy.ink : danger ? Slyy.danger : (strong ? Slyy.lineStrong : Slyy.line), lineWidth: 1))
@@ -164,9 +156,7 @@ struct SlyyRowButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 8).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
             .background(selected ? Slyy.line : (configuration.isPressed ? Slyy.panel : Color.clear))
             .contentShape(Rectangle())
     }
@@ -194,10 +184,7 @@ struct SlyyFieldStyle: TextFieldStyle {
 
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration
-            .textFieldStyle(.plain)
-            .font(Slyy.body)
-            .padding(padding)
-            .background(Color.white)
+            .textFieldStyle(.plain).font(Slyy.body).padding(padding).background(Color.white)
             .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
     }
 }
@@ -213,12 +200,8 @@ struct SlyySwitchStyle: ToggleStyle {
                     Rectangle().fill(configuration.isOn ? Slyy.accent : Slyy.lineStrong).frame(width: 48, height: 28)
                     Rectangle().fill(Color.white).frame(width: 22, height: 22).padding(3)
                 }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityValue(configuration.isOn ? "on" : "off")
-        .accessibilityAddTraits(.isToggle)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityValue(configuration.isOn ? "on" : "off").accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -233,11 +216,8 @@ struct SlyyCheckboxStyle: ToggleStyle {
                     if configuration.isOn { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white) }
                 }
                 configuration.label
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isToggle)
+            }.contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityAddTraits(.isToggle)
     }
 }
 
@@ -263,9 +243,7 @@ struct SlyyLogo: View {
             Circle().fill(Slyy.accent).frame(width: size * 0.7, height: size * 0.7)
             Text("slyy").font(Slyy.font(size, .bold)).tracking(-0.5).foregroundStyle(Slyy.ink)
                 + Text(" mailr").font(Slyy.font(size, .medium)).foregroundStyle(Slyy.muted)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Slyy Mailr")
+        }.accessibilityElement(children: .ignore).accessibilityLabel("Slyy Mailr")
     }
 }
 
@@ -276,11 +254,7 @@ struct MonoTag: View {
 
     var body: some View {
         Text(text)
-            .font(Slyy.mono(10))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(background)
+            .font(Slyy.mono(10)).foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1).background(background)
     }
 }
 
@@ -296,11 +270,8 @@ struct InitialsAvatar: View {
 
     var body: some View {
         Text(initials.isEmpty ? "?" : initials)
-            .font(Slyy.font(size * 0.38, .semibold))
-            .foregroundStyle(.white)
-            .frame(width: size, height: size)
-            .background(Slyy.ink, in: Circle())
-            .accessibilityHidden(true)
+            .font(Slyy.font(size * 0.38, .semibold)).foregroundStyle(.white).frame(width: size, height: size)
+            .background(Slyy.ink, in: Circle()).accessibilityHidden(true)
     }
 }
 
@@ -356,9 +327,7 @@ struct IconOutlineButton: View {
 
     var body: some View {
         Button(action: action) { Self.outline(icon, size: size) }
-            .buttonStyle(.plain)
-            .help(tooltip ?? label)
-            .accessibilityLabel(label)
+            .buttonStyle(.plain).help(tooltip ?? label).accessibilityLabel(label)
     }
 }
 
@@ -396,10 +365,8 @@ func pillButton(_ title: LocalizedStringKey, icon: String, busy: Bool, help: Loc
         HStack(spacing: 5) {
             if busy { ProgressView().controlSize(.mini) } else { Image(systemName: icon).imageScale(.small) }
             Text(title)
-        }
-        .font(Slyy.font(12)).padding(.horizontal, 8).frame(height: 24).hairlineBorder(Slyy.lineStrong)
-    }
-    .buttonStyle(.plain).disabled(busy).help(help)
+        }.font(Slyy.font(12)).padding(.horizontal, 8).frame(height: 24).hairlineBorder(Slyy.lineStrong)
+    }.buttonStyle(.plain).disabled(busy).help(help)
 }
 
 /// A pane with nothing to show: a grey symbol over a muted line ("No message selected", "Select a contact").
@@ -408,8 +375,7 @@ func emptyPane(_ icon: String, _ font: Font, _ text: Text) -> some View {
     VStack(spacing: 8) {
         Image(systemName: icon).font(font).foregroundStyle(Slyy.lineStrong)
         text.foregroundStyle(Slyy.muted)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }.frame(maxWidth: .infinity, maxHeight: .infinity)
 }
 
 /// The scrolling detail page of an event, a task or a contact: a leading text column on white.
@@ -426,15 +392,11 @@ struct DetailPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) { content }
-                .frame(maxWidth: maxWidth, alignment: .leading)
-                .padding(padding)
+                .frame(maxWidth: maxWidth, alignment: .leading).padding(padding)
                 #if os(macOS)
                 .padding(.top, macTop)
                 #endif
                 .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(font)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
+        }.font(font).foregroundStyle(Slyy.ink).background(Color.white)
     }
 }

@@ -38,10 +38,7 @@ struct MessageDetailView: View {
                             if r.hasRemoteContent && !(allowImages || model.loadsImages(from: m)) {
                                 RemoteImagesBanner(always: { model.alwaysLoadImages(from: m) }) { allowImages = true }
                             }
-                        }
-                        .padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding)
-                        .padding(.top, 20)
-                        .padding(.bottom, 8)
+                        }.padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding).padding(.top, 20).padding(.bottom, 8)
                         .mailColumn(zoom: model.bodyZoom)
                         // As wide as the pane (it scrolls wherever the pointer is); its text keeps the column, centred.
                         MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
@@ -53,9 +50,7 @@ struct MessageDetailView: View {
                     }
                     askBar(m)
                     if phone { phoneReplyBar(m) }
-                }
-                .id(s.id)
-                .onChange(of: s.id) { _, _ in allowImages = false; showQuoted = false }
+                }.id(s.id).onChange(of: s.id) { _, _ in allowImages = false; showQuoted = false }
                 #if os(iOS)
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
@@ -72,8 +67,7 @@ struct MessageDetailView: View {
             } else if model.isLoadingMessage {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else { emptyPane("envelope", .system(size: 28), Text("No message selected")) }
-        }
-        .background(Color.white)
+        }.background(Color.white)
     }
 
     /// "Ask Haven about this mail…" with quick actions (only with Slyy Haven connected).
@@ -101,11 +95,9 @@ struct MessageDetailView: View {
             ReplyButtons(shortcuts: true, forwarding: model.completing.contains(s.id)) { model.answer($0, m, of: s) }
             Spacer()
             MessageListActions(list: list, trashShortcut: trashShortcut) { await model.deleteSelection(fallback: s, undo: undoManager) }
-        }
-        .buttonStyle(.slyyOutline)
+        }.buttonStyle(.slyyOutline)
         // Its buttons line up with the mail column's edges; the hairline spans the pane.
-        .padding(.horizontal, Slyy.mailColumnPadding)
-        .mailColumn(zoom: model.bodyZoom)
+        .padding(.horizontal, Slyy.mailColumnPadding).mailColumn(zoom: model.bodyZoom)
         .headerBar(iOSTop: 10, bottom: 10, horizontal: 0)
     }
 
@@ -123,65 +115,45 @@ struct MessageDetailView: View {
         HStack(spacing: 8) {
             ReplyButtons(forwarding: model.openSummary.map { model.completing.contains($0.id) } ?? false) { kind in
                 if let s = model.openSummary { model.answer(kind, m, of: s) }
-            }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 44))
+            }.buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, height: 44))
             if model.havenState == .connected {
                 Button { askSheet = true } label: {
                     HStack(spacing: 6) { Circle().fill(Slyy.accent).frame(width: 8, height: 8); Text("Ask") }
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(Slyy.tint)
+                        .frame(maxWidth: .infinity, minHeight: 44).background(Slyy.tint)
                         .overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
+                }.buttonStyle(.plain)
                 .sheet(isPresented: $askSheet) {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         askBar(m)
-                    }
-                    .environment(model)
-                    .presentationDetents([.medium, .large])
+                    }.environment(model).presentationDetents([.medium, .large])
                 }
             }
-        }
-        .padding(.horizontal, 18)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
-        .background(Color.white)
+        }.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8)
+        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.background(Color.white)
     }
 
     func header(_ m: ParsedMessage, _ s: MessageSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(MessageBody.subjectLine(m.subject))
-                .font(Slyy.font(phone ? 21 : 22, .semibold))
-                .tracking(-0.2)
-                .textSelection(.enabled)
+                .font(Slyy.font(phone ? 21 : 22, .semibold)).tracking(-0.2).textSelection(.enabled)
             HStack(alignment: .firstTextBaseline) {
                 if let from = m.from.first {
                     Menu { AddressActions(address: from) } label: {
                         (Text(from.name.isEmpty ? from.address : from.name).font(Slyy.font(14, .semibold)).foregroundStyle(Slyy.ink)
                          + Text(from.name.isEmpty ? "" : "  <\(from.address)>").font(Slyy.font(14)).foregroundStyle(Slyy.muted))
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    }.menuStyle(.button).buttonStyle(.plain).lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 8)
                 // A long sender name gives way (truncates), never the date: squeezed, it wrapped one character per line.
                 Text((m.date ?? s.date).formatted(date: .abbreviated, time: .shortened))
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.muted)
-                    .fixedSize()
+                    .font(Slyy.font(13)).foregroundStyle(Slyy.muted).fixedSize()
                 OpenInWindowButton(summary: s)
                 MessageMoreMenu(summary: s, parsed: m)
             }
             if !m.to.isEmpty || !m.cc.isEmpty {
                 Text(MessageHeaderRow.recipientLine(to: m.to, cc: m.cc))
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.muted)
-                    .lineLimit(2)
-                    .textSelection(.enabled)
+                    .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(2).textSelection(.enabled)
             }
         }
     }
@@ -215,18 +187,13 @@ struct InviteCard: View {
             if phone {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(EventFormat.line(invite, weekday: .abbreviated).uppercased())
-                        .font(Slyy.font(11, .semibold))
-                        .tracking(0.66)
-                        .foregroundStyle(Slyy.accent)
+                        .font(Slyy.font(11, .semibold)).tracking(0.66).foregroundStyle(Slyy.accent)
                     Text(invite.summary).font(Slyy.font(17, .semibold))
                     Text(subtitle).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
-                }
-                .padding(14)
+                }.padding(14)
                 if let v = invite.videoURL {
                     Button { model.join(v) } label: { Label("Join video call", systemImage: SlyyIcon.video) }
-                        .buttonStyle(.slyyAccent(fullWidth: true, height: 44))
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 14)
+                        .buttonStyle(.slyyAccent(fullWidth: true, height: 44)).padding(.horizontal, 14).padding(.bottom, 14)
                 }
                 if addable { addButton.padding(.horizontal, 14).padding(.bottom, 14) }
             } else {
@@ -244,12 +211,10 @@ struct InviteCard: View {
                             .buttonStyle(.slyyAccent())
                     }
                     if addable { addButton }
-                }
-                .padding(16)
+                }.padding(16)
             }
             footer
-        }
-        .overlay(Rectangle().stroke(method == "CANCEL" ? Slyy.danger : Slyy.ink, lineWidth: 1))
+        }.overlay(Rectangle().stroke(method == "CANCEL" ? Slyy.danger : Slyy.ink, lineWidth: 1))
     }
 
     var subtitle: String {
@@ -262,16 +227,10 @@ struct InviteCard: View {
     var dateBadge: some View {
         VStack(spacing: 0) {
             Text(invite.start.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                .font(Slyy.font(11, .medium))
-                .tracking(0.66)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 2)
-                .background(Slyy.accent)
+                .font(Slyy.font(11, .medium)).tracking(0.66).foregroundStyle(.white).frame(maxWidth: .infinity)
+                .padding(.vertical, 2).background(Slyy.accent)
             Text(invite.start.formatted(.dateTime.day())).font(Slyy.font(22, .bold)).padding(.vertical, 4)
-        }
-        .frame(width: 56)
-        .hairlineBorder()
+        }.frame(width: 56).hairlineBorder()
     }
 
     @ViewBuilder
@@ -285,10 +244,7 @@ struct InviteCard: View {
                     rsvpButtons
                     Spacer()
                     Text(statusText).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(Slyy.sidebar)
+                }.padding(.horizontal, 16).padding(.vertical, 12).background(Slyy.sidebar)
                 .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
             }
         case "CANCEL":
@@ -317,8 +273,7 @@ struct InviteCard: View {
 
     func footerNote(_ text: Text) -> some View {
         text.font(Slyy.font(13))
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
             .background(Slyy.sidebar)
     }
 
@@ -452,27 +407,19 @@ struct ConversationAccordion: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(MessageBody.displaySubject(model.openConversation.last?.subject ?? ""))
-                        .font(Slyy.font(phone ? 21 : 22, .semibold))
-                        .tracking(-0.2)
-                        .textSelection(.enabled)
+                        .font(Slyy.font(phone ? 21 : 22, .semibold)).tracking(-0.2).textSelection(.enabled)
                     Spacer()
                     Button(allOpen ? LocalizedStringKey("Fold all") : "Unfold all") {
                         if allOpen {
                             model.expandedMessages = model.openSummary.map { [$0.id] } ?? []
                         } else { Task { for m in model.openConversation { await model.unfold(m, focusing: false) } } }
-                    }
-                    .buttonStyle(.plain)
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.accent)
+                    }.buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.accent)
                 }
                 Text("\(model.openConversation.count) messages").font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 ForEach(model.openConversation) { m in AccordionSection(summary: m, phone: phone) }
-            }
-            .padding(.horizontal, phone ? 14 : Slyy.mailColumnPadding)
-            .padding(.vertical, 18)
+            }.padding(.horizontal, phone ? 14 : Slyy.mailColumnPadding).padding(.vertical, 18)
             .mailColumn(zoom: model.bodyZoom)
-        }
-        .background(Color.white)
+        }.background(Color.white)
     }
 
     var allOpen: Bool { model.openConversation.allSatisfy { model.expandedMessages.contains($0.id) } }
@@ -502,13 +449,10 @@ struct AccordionSection: View {
                     } else if let detail = model.bodyErrors[summary.id] {
                         BodyLoadFailed(detail: detail) { Task { await model.unfold(summary, focusing: false) } }
                     } else { ProgressView().controlSize(.small).padding(8) }
-                }
-                .padding(12)
-                .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+                }.padding(12).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
                 .onTapGesture { model.focus(summary) }
             }
-        }
-        .overlay(Rectangle().stroke(focused && open ? Slyy.ink : Slyy.line, lineWidth: 1))
+        }.overlay(Rectangle().stroke(focused && open ? Slyy.ink : Slyy.line, lineWidth: 1))
     }
 }
 
@@ -563,13 +507,9 @@ struct MessageHeaderRow: View {
                 if foldable {
                     Button { toggleHeaders() } label: {
                         Image(systemName: showHeaders ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Slyy.muted)
-                            .frame(width: 22, height: 30)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.leading, 6)
+                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.muted)
+                            .frame(width: 22, height: 30).contentShape(Rectangle())
+                    }.buttonStyle(.plain).padding(.leading, 6)
                     .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
                     .accessibilityLabel(showHeaders ? LocalizedStringKey("Hide details") : "Show details")
                 }
@@ -584,12 +524,8 @@ struct MessageHeaderRow: View {
                         Spacer(minLength: 8)
                         if summary.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
                         Text(summary.date.formatted(date: .abbreviated, time: .shortened)).hint().fixedSize()
-                    }
-                    .padding(.horizontal, foldable ? 4 : 0)
-                    .padding(.vertical, foldable ? 10 : 0)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                    }.padding(.horizontal, foldable ? 4 : 0).padding(.vertical, foldable ? 10 : 0).contentShape(Rectangle())
+                }.buttonStyle(.plain)
                 #if os(macOS)
                 // Double-click: just this message in its own window.
                 .simultaneousGesture(TapGesture(count: 2).onEnded { if !single { openWindow(value: SingleMessage(summary: summary)) } })
@@ -597,8 +533,7 @@ struct MessageHeaderRow: View {
                 // Outside the row's button, so these don't fold the message or show its headers.
                 if !single { OpenInWindowButton(summary: summary) }
                 MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose).padding(.trailing, foldable ? 8 : 0)
-            }
-            .background(foldable ? (open ? Slyy.sidebar : Color.white) : Color.clear)
+            }.background(foldable ? (open ? Slyy.sidebar : Color.white) : Color.clear)
             if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed).padding(.leading, foldable ? 34 : 0) }
         }
     }
@@ -634,8 +569,7 @@ struct MessageBodyBlock: View {
                 HStack(spacing: 6) {
                     Button("Load images") { allowImages = true }
                     Button("Always from this sender") { model.alwaysLoadImages(from: parsed) }
-                }
-                .buttonStyle(SlyyOutlineButtonStyle(height: 28))
+                }.buttonStyle(SlyyOutlineButtonStyle(height: 28))
             }
             MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: remote, zoom: model.bodyZoom, onHeight: { h in
                 height = min(max(h, minHeight), 20000)
@@ -644,8 +578,7 @@ struct MessageBodyBlock: View {
             .frame(height: height ?? initialHeight)
             HStack(spacing: 6) {
                 ReplyButtons(forwarding: model.completing.contains(summary.id)) { model.answer($0, parsed, of: summary, present: onCompose) }
-            }
-            .buttonStyle(SlyyOutlineButtonStyle(height: 30))
+            }.buttonStyle(SlyyOutlineButtonStyle(height: 30))
         }
     }
 }
@@ -662,11 +595,7 @@ struct RemoteImagesBanner: View {
             Spacer()
             Button("Load images", action: load)
             if let always { Button("Always from this sender", action: always) }
-        }
-        .buttonStyle(SlyyOutlineButtonStyle(height: 28))
-        .font(Slyy.font(13))
-        .padding(10)
-        .background(Slyy.panel)
+        }.buttonStyle(SlyyOutlineButtonStyle(height: 28)).font(Slyy.font(13)).padding(10).background(Slyy.panel)
     }
 }
 
@@ -694,16 +623,9 @@ struct MessageMoreMenu: View {
         } label: {
             Image(systemName: "ellipsis")
                 .rotationEffect(.degrees(90)) // vertical dots
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Slyy.muted)
-                .frame(width: 28, height: 22)
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Slyy.muted).frame(width: 28, height: 22)
                 .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("More actions for this message")
+        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More actions for this message")
         .accessibilityLabel("More actions for this message")
     }
 
@@ -737,9 +659,7 @@ struct ReplyButtons: View {
                 if forwarding { ProgressView().controlSize(.small) }
                 Text("Forward")
             }
-        }
-        .keyboardShortcut(key("f", .command))
-        .disabled(forwarding)
+        }.keyboardShortcut(key("f", .command)).disabled(forwarding)
     }
 
     func key(_ k: KeyEquivalent, _ m: EventModifiers) -> KeyboardShortcut? { shortcuts ? KeyboardShortcut(k, modifiers: m) : nil }
@@ -781,12 +701,9 @@ struct AttachmentChips: View {
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(chips) { c in chip(c) } } }
             ForEach(chips.filter { failure($0) != nil }) { c in
                 Text("Couldn't load \(c.filename): \(failure(c) ?? "")")
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.danger)
-                    .lineLimit(2)
+                    .font(Slyy.font(12)).foregroundStyle(Slyy.danger).lineLimit(2)
             }
-        }
-        .quickLookPreview($previewURL)
+        }.quickLookPreview($previewURL)
         #if os(iOS)
         .sheet(item: $openedMail) { a in
             NavigationStack { AttachedMailView(attachment: a, title: a.filename) }.environment(model)
@@ -820,17 +737,10 @@ struct AttachmentChips: View {
                     ProgressView().controlSize(.mini)
                 } else { Image(systemName: c.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small) }
                 Text("\(c.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(c.size), countStyle: .file))").lineLimit(1)
-            }
-            .font(Slyy.font(13))
-            .foregroundStyle(Slyy.ink)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            }.font(Slyy.font(13)).foregroundStyle(Slyy.ink).padding(.horizontal, 10).padding(.vertical, 6)
             .background(Slyy.panel)
         } primaryAction: { if c.isMessage { use(c) { open($0) } } else { use(c) { preview($0) } } }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .fixedSize()
-        .accessibilityHint("Opens a preview. Touch and hold for more.")
+        .menuStyle(.button).buttonStyle(.plain).fixedSize().accessibilityHint("Opens a preview. Touch and hold for more.")
     }
 
     /// Why the chip's part could not be loaded (shown below the chips until it is clicked again).
@@ -891,14 +801,8 @@ struct OpenInWindowButton: View {
         #if os(macOS)
         Button { openWindow(value: SingleMessage(summary: summary)) } label: {
             Image(systemName: "arrow.up.right.square")
-                .font(.system(size: 13))
-                .foregroundStyle(Slyy.muted)
-                .frame(width: 26, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Open in new window")
-        .accessibilityLabel("Open in new window")
+                .font(.system(size: 13)).foregroundStyle(Slyy.muted).frame(width: 26, height: 22).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("Open in new window").accessibilityLabel("Open in new window")
         #else
         EmptyView()
         #endif
@@ -942,11 +846,7 @@ struct MailHeaderDetails: View {
                 Text("Subject").foregroundStyle(Slyy.muted)
                 Text(parsed?.subject ?? summary.subject).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
-        }
-        .font(Slyy.font(12))
-        .padding(.vertical, 8)
-        .padding(.trailing, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        }.font(Slyy.font(12)).padding(.vertical, 8).padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -991,9 +891,7 @@ struct MessageListActions: View {
                 gone()
             }
         } label: { Image(systemName: "trash") }
-        .keyboardShortcut(trashShortcut)
-        .help("Move to Trash (#)")
-        .accessibilityLabel("Move to Trash")
+        .keyboardShortcut(trashShortcut).help("Move to Trash (#)").accessibilityLabel("Move to Trash")
     }
 
     func toggle(_ flag: String) {

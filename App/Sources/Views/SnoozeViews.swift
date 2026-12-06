@@ -176,8 +176,7 @@ struct DateMentionLine: View {
                         SnoozePicker(messages: model.snoozeTargets(for: summary), suggestion: m) { picking = false }
                             .environment(model)
                     }
-            }
-            .help(m.phrase)
+            }.help(m.phrase)
         }
     }
 
@@ -187,10 +186,7 @@ struct DateMentionLine: View {
             Text(text).lineLimit(1)
             Spacer(minLength: 8)
             action().buttonStyle(.plain).foregroundStyle(Slyy.accent)
-        }
-        .font(Slyy.font(13))
-        .foregroundStyle(Slyy.muted)
-        .padding(.vertical, 7)
+        }.font(Slyy.font(13)).foregroundStyle(Slyy.muted).padding(.vertical, 7)
         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
         .overlay(alignment: .bottom) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
@@ -246,18 +242,12 @@ func reminderChoice(_ title: String, _ detail: String, selected: Bool, dimmed: B
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(Slyy.font(13, .semibold))
             Text(detail).font(Slyy.mono(11)).opacity(0.75)
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-        .padding(.horizontal, 10)
+        }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10)
         .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .foregroundStyle(selected ? Color.white : (dimmed ? Slyy.muted : Slyy.ink))
         .background(selected ? Slyy.ink : (dimmed ? Slyy.sidebar : Color.white))
-        .overlay(Rectangle().stroke(selected ? Slyy.ink : Slyy.line, lineWidth: 1))
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityAddTraits(selected ? .isSelected : [])
+        .overlay(Rectangle().stroke(selected ? Slyy.ink : Slyy.line, lineWidth: 1)).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
 }
 
 /// Send Later: when the mail goes out (right-click or long-press on Send).
@@ -295,8 +285,7 @@ struct ReminderSheet<Content: View>: View {
             ScrollView { form }
                 .frame(maxWidth: 420)
             #endif
-        }
-        .background(Color.white)
+        }.background(Color.white)
     }
 
     var form: some View {
@@ -308,12 +297,9 @@ struct ReminderSheet<Content: View>: View {
                 Spacer()
                 Button("Cancel", action: onCancel).buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button(primary, action: onPrimary)
-                    .buttonStyle(.slyyPrimary(height: 34))
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(disabled)
+                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(disabled)
             }
-        }
-        .padding(18)
+        }.padding(18)
     }
 }
 
@@ -347,9 +333,7 @@ struct WhenPicker: View {
             choices(now)
             days(now)
             times(now)
-        }
-        .onAppear { page = pageOf(when) }
-        .onChange(of: when) { _, new in page = pageOf(new) }
+        }.onAppear { page = pageOf(when) }.onChange(of: when) { _, new in page = pageOf(new) }
     }
 
     func pageOf(_ d: Date) -> Int {
@@ -366,21 +350,13 @@ struct WhenPicker: View {
             Text(verb).font(Slyy.font(10, .medium)).tracking(0.6).textCase(.uppercase).foregroundStyle(Slyy.muted)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(isAllDay ? String(localized: "\(SnoozeFormat.day(when)) · all day") : SnoozeFormat.dayTime(when))
-                    .font(Slyy.font(20, .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .font(Slyy.font(20, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 Text(SnoozeFormat.relative(when, now: now, allDay: isAllDay))
-                    .font(Slyy.mono(12))
-                    .foregroundStyle(Slyy.accent)
-                    .fixedSize()
+                    .font(Slyy.mono(12)).foregroundStyle(Slyy.accent).fixedSize()
             }
-        }
-        .foregroundStyle(Slyy.ink)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Slyy.todayTint)
+        }.foregroundStyle(Slyy.ink).padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading).background(Slyy.todayTint)
         .overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 3) }
         .accessibilityElement(children: .combine)
     }
@@ -412,16 +388,10 @@ struct WhenPicker: View {
                 Text("Suggested").font(Slyy.font(13, .semibold))
                 Spacer(minLength: 8)
                 Text(line).font(Slyy.mono(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-            .foregroundStyle(on ? Color.white : Slyy.ink)
-            .background(on ? Slyy.ink : Slyy.todayTint)
-            .overlay(Rectangle().stroke(on ? Slyy.ink : Slyy.accent, lineWidth: 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(String(localized: "The mail says “\(s.phrase)”"))
+            }.padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .foregroundStyle(on ? Color.white : Slyy.ink).background(on ? Slyy.ink : Slyy.todayTint)
+            .overlay(Rectangle().stroke(on ? Slyy.ink : Slyy.accent, lineWidth: 1)).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(String(localized: "The mail says “\(s.phrase)”"))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -441,13 +411,10 @@ struct WhenPicker: View {
             HStack(spacing: 6) {
                 SectionLabel("Day")
                 Text(verbatim: "· " + SnoozeFormat.range(dayAt(page * 14, today), dayAt(page * 14 + 13, today)))
-                    .font(Slyy.font(11))
-                    .foregroundStyle(Slyy.muted)
-                    .lineLimit(1)
+                    .font(Slyy.font(11)).foregroundStyle(Slyy.muted).lineLimit(1)
                 Spacer(minLength: 0)
                 pageButton("‹", "Previous two weeks") { page = max(0, page - 1) }
-                    .disabled(page == 0)
-                    .opacity(page == 0 ? 0.35 : 1)
+                    .disabled(page == 0).opacity(page == 0 ? 0.35 : 1)
                 pageButton("›", "Next two weeks") { page = min(Self.lastPage, page + 1) }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
@@ -459,15 +426,9 @@ struct WhenPicker: View {
 
     func pageButton(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(verbatim: symbol)
-                .font(Slyy.font(14))
-                .foregroundStyle(Slyy.ink)
-                .frame(width: 28, height: 26)
-                .overlay(Rectangle().stroke(Slyy.line, lineWidth: 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
+            Text(verbatim: symbol).font(Slyy.font(14)).foregroundStyle(Slyy.ink).frame(width: 28, height: 26)
+                .overlay(Rectangle().stroke(Slyy.line, lineWidth: 1)).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(Text(label))
     }
 
     /// Weekday over the date ("Today" in blue, "1 Jan" on a month's first day); weekends dimmer.
@@ -482,21 +443,14 @@ struct WhenPicker: View {
         return Button { pickDay(d) } label: {
             VStack(spacing: 1) {
                 Text(isToday ? String(localized: "Today") : d.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(Slyy.font(11))
-                    .opacity(0.8)
+                    .font(Slyy.font(11)).opacity(0.8)
                 Text(number).font(Slyy.font(15, on || isToday ? .semibold : .regular))
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 46)
+            }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 46)
             .foregroundStyle(on ? Color.white : (isToday ? Slyy.accent : (weekend ? Slyy.muted : Slyy.ink)))
             .background(on ? Slyy.ink : (weekend ? Slyy.sidebar : Color.white))
             .overlay(Rectangle().stroke(on ? Slyy.ink : (isToday ? Slyy.accent : Slyy.line), lineWidth: 1))
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(SnoozeFormat.day(d))
-        .accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(.plain).accessibilityLabel(SnoozeFormat.day(d)).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     func pickDay(_ d: Date) {
@@ -520,9 +474,7 @@ struct WhenPicker: View {
         return HStack(spacing: 8) {
             Image(systemName: "pencil").imageScale(.small).foregroundStyle(Slyy.muted)
             TextField("Type a day: Friday, 7.12., 7 Dec, morgen…", text: $typed)
-                .textFieldStyle(.plain)
-                .font(Slyy.font(13))
-                .autocorrectionDisabled()
+                .textFieldStyle(.plain).font(Slyy.font(13)).autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
@@ -530,13 +482,9 @@ struct WhenPicker: View {
                 Text("days only: Friday, 7.12.").font(Slyy.mono(11)).foregroundStyle(Slyy.danger).fixedSize()
             } else if let typedDay {
                 Text(verbatim: "→ " + SnoozeFormat.day(typedDay))
-                    .font(Slyy.mono(11))
-                    .foregroundStyle(Slyy.accent)
-                    .fixedSize()
+                    .font(Slyy.mono(11)).foregroundStyle(Slyy.accent).fixedSize()
             }
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 32)
+        }.padding(.horizontal, 8).frame(height: 32)
         .overlay(Rectangle().stroke(bad ? Slyy.danger : Slyy.lineStrong, lineWidth: 1))
         .onChange(of: typed) { _, text in if let d = SnoozeFormat.typedDay(text) { setDay(d) } }
     }
@@ -567,10 +515,8 @@ struct WhenPicker: View {
         let past = t < now.addingTimeInterval(300)
         let on = !isAllDay && isPreset && cal.component(.hour, from: when) == hour
         return Button(String(hour) + ":00") { setTime(t, other: false) }
-            .buttonStyle(SlyyOutlineButtonStyle(height: 32, selected: on, padding: 9))
-            .disabled(past)
-            .opacity(past ? 0.35 : 1)
-            .help(past ? String(localized: "Already past today") : "")
+            .buttonStyle(SlyyOutlineButtonStyle(height: 32, selected: on, padding: 9)).disabled(past)
+            .opacity(past ? 0.35 : 1).help(past ? String(localized: "Already past today") : "")
     }
 
     func setTime(_ t: Date, other open: Bool) {
@@ -588,29 +534,18 @@ struct WhenPicker: View {
             stepButton("−", "15 minutes earlier") { step(minutes, by: -1) }
             Rectangle().fill(Slyy.line).frame(width: 1)
             Text(verbatim: isAllDay ? "--:--" : String(format: "%02d:%02d", minutes / 60, minutes % 60))
-                .font(Slyy.mono(12))
-                .padding(.horizontal, 8)
-                .frame(maxHeight: .infinity)
-                .foregroundStyle(odd ? Color.white : Slyy.ink)
-                .background(odd ? Slyy.ink : Color.white)
+                .font(Slyy.mono(12)).padding(.horizontal, 8).frame(maxHeight: .infinity)
+                .foregroundStyle(odd ? Color.white : Slyy.ink).background(odd ? Slyy.ink : Color.white)
             Rectangle().fill(Slyy.line).frame(width: 1)
             stepButton("+", "15 minutes later") { step(minutes, by: 1) }
-        }
-        .frame(height: 32)
-        .overlay(Rectangle().stroke(odd ? Slyy.ink : Slyy.lineStrong, lineWidth: 1))
+        }.frame(height: 32).overlay(Rectangle().stroke(odd ? Slyy.ink : Slyy.lineStrong, lineWidth: 1))
     }
 
     func stepButton(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(verbatim: symbol)
-                .font(Slyy.font(14))
-                .foregroundStyle(Slyy.ink)
-                .frame(width: 26)
-                .frame(maxHeight: .infinity)
+            Text(verbatim: symbol).font(Slyy.font(14)).foregroundStyle(Slyy.ink).frame(width: 26).frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
+        }.buttonStyle(.plain).accessibilityLabel(Text(label))
     }
 
     func step(_ minutes: Int, by direction: Int) {

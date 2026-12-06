@@ -32,9 +32,7 @@ struct DraftJournal {
                 guard let data = try? Data(contentsOf: f), let d = try? JSONDecoder().decode(ComposeDraft.self, from: data) else { return nil }
                 let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
                 return (d, date)
-            }
-            .sorted { $0.1 > $1.1 }
-            .map(\.0)
+            }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
     func clear() { try? FileManager.default.removeItem(at: directory) }

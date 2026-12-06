@@ -12,11 +12,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         Group { if model.account == nil { AccountSetupView() } else if sizeClass == .compact { PhoneShell() } else { DesktopShell() } }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .tint(Slyy.accent)
-        .background(Color.white)
-        .preferredColorScheme(.light)
+        .font(Slyy.body).foregroundStyle(Slyy.ink).tint(Slyy.accent).background(Color.white).preferredColorScheme(.light)
         .onChange(of: sizeClass == .compact, initial: true) { _, compact in model.compactLayout = compact }
         .alert("Mails to attendees not sent", isPresented: Binding(get: { model.unsentNotices != nil }, set: { if !$0 { model.unsentNotices = nil } })) {
             Button("Send Again") { Task { await model.sendUnsentNotices() } }
@@ -45,8 +41,7 @@ struct RootView: View {
         // "Snooze…" from a message menu: when should it come back?
         .sheet(item: $model.snoozeRequest) { request in
             SnoozePicker(messages: request.messages, suggestion: request.suggestion) { model.snoozeRequest = nil }
-                .environment(model)
-                .presentationDetents([.large])
+                .environment(model).presentationDetents([.large])
         }
         // "Follow up…" from a message menu: when, and what.
         .sheet(item: $model.followUpRequest) { request in
@@ -82,12 +77,9 @@ struct DesktopShell: View {
                 CalendarView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 Group {
                     if let e = model.selectedEvent { EventDetailView(event: e) } else if let t = model.selectedTask { TaskDetailView(task: t) }
-                }
-                .frame(width: 310)
-                .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+                }.frame(width: 310).overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
             } else if model.sidebarSelection == .contacts {
-                ContactListView()
-                    .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
+                ContactListView().frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
                     .clipped() // nothing in the list may draw over the sidebar
                     .trailingHairline()
                 ContactDetailPane().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -99,8 +91,7 @@ struct DesktopShell: View {
                     MessageDetailView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-        }
-        .background(Color.white)
+        }.background(Color.white)
         // The Agenda (#195) covers the whole window, sidebar included.
         .overlay { if model.agendaShown { AgendaOverlay() } }
         #if os(macOS)
@@ -119,9 +110,7 @@ struct PhoneShell: View {
         TabView(selection: $tab) {
             NavigationStack(path: $model.phonePath) { PhoneInboxView() }
             .safeAreaInset(edge: .bottom, spacing: 0) { PendingSendBar(phone: true) } // Stop send, list and reader
-            .tabItem { Label("Mail", systemImage: "envelope") }
-            .badge(model.inboxUnread)
-            .tag(0)
+            .tabItem { Label("Mail", systemImage: "envelope") }.badge(model.inboxUnread).tag(0)
 
             NavigationStack { CalendarView() }.tabItem { Label("Calendar", systemImage: "calendar") }.tag(1)
 
@@ -129,9 +118,7 @@ struct PhoneShell: View {
                 NavigationStack {
                     ContactListView(phone: true)
                         .navigationDestination(for: Contact.self) { c in ContactDetailView(contact: c, phone: true) }
-                }
-                .tabItem { Label("Contacts", systemImage: "person.crop.circle") }
-                .tag(3)
+                }.tabItem { Label("Contacts", systemImage: "person.crop.circle") }.tag(3)
             }
 
             NavigationStack { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
@@ -142,8 +129,7 @@ struct PhoneShell: View {
             } else if t == 3 {
                 model.select(.contacts)
             } else if t == 0, model.sidebarSelection == .calendar || model.sidebarSelection == .contacts { model.select(.folder("INBOX")) }
-        }
-        .sheet(item: $model.selectedEvent) { detailSheet(EventDetailView(event: $0)) }
+        }.sheet(item: $model.selectedEvent) { detailSheet(EventDetailView(event: $0)) }
         .sheet(item: $model.selectedTask) { detailSheet(TaskDetailView(task: $0)) }
         // "Open mail" on a task: the mail opens in the Mail tab.
         .onChange(of: model.phonePath) { _, path in if !path.isEmpty && tab != 0 { tab = 0 } }
@@ -168,43 +154,29 @@ struct VideoCallView: View {
             HStack(spacing: 10) {
                 Button { dismiss() } label: {
                     Label("Leave", systemImage: "phone.down.fill")
-                        .font(Slyy.font(14, .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 34)
+                        .font(Slyy.font(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 34)
                         .background(Slyy.leave)
-                }
-                .buttonStyle(.plain)
+                }.buttonStyle(.plain)
                 Text(url.deletingFragment.lastPathComponent)
-                    .font(Slyy.font(14, .semibold))
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                    .font(Slyy.font(14, .semibold)).foregroundStyle(.white).lineLimit(1)
                 Spacer()
                 callChip(Label(copied ? LocalizedStringKey("Link copied") : "Copy link", systemImage: "link")) {
                     model.copyToClipboard(url.deletingFragment.absoluteString)
                     copied = true
                 }
                 callChip(Text("Open in browser")) { openExternally(url) }
-            }
-            .font(Slyy.body)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Slyy.callBackground)
+            }.font(Slyy.body).padding(.horizontal, 16).padding(.vertical, 10).background(Slyy.callBackground)
             .overlay(alignment: .bottom) { Rectangle().fill(Color(rgb: 0x2A2A2A)).frame(height: 1) }
 
             JitsiWebView(url: url).background(Slyy.callBackground)
-        }
-        .background(Slyy.callBackground)
-        .preferredColorScheme(.dark)
-        .ignoresSafeArea(edges: .bottom)
+        }.background(Slyy.callBackground).preferredColorScheme(.dark).ignoresSafeArea(edges: .bottom)
     }
 
     /// "Copy link" / "Open in browser": white on the dark bar, grey outline.
     func callChip(_ label: some View, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             label.foregroundStyle(.white).padding(.horizontal, 12).frame(minHeight: 34).overlay(Rectangle().stroke(Slyy.ink2, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
+        }.buttonStyle(.plain)
     }
 }
 
@@ -233,33 +205,24 @@ struct NewPasswordView: View {
             if let missing {
                 Text("Password needed").font(Slyy.font(18, .semibold))
                 Text("There is no password for \(missing.email) on this device yet. Enter it to show this account.")
-                    .foregroundStyle(Slyy.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Slyy.ink2).fixedSize(horizontal: false, vertical: true)
                 if let p = KnownProvider.forSettings(missing) { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(missing.email)) }
             } else {
                 Text("Password rejected").font(Slyy.font(18, .semibold))
                 Text("The mail server refused the password for \(model.account?.email ?? ""). If you changed it elsewhere, enter the new one.")
-                    .foregroundStyle(Slyy.ink2)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Slyy.ink2).fixedSize(horizontal: false, vertical: true)
             }
             SecureField(missing == nil ? LocalizedStringKey("New password") : LocalizedStringKey("Password"), text: $password)
-                .textFieldStyle(SlyyFieldStyle(padding: 8))
-                .onSubmit { Task { await save() } }
+                .textFieldStyle(SlyyFieldStyle(padding: 8)).onSubmit { Task { await save() } }
             if let problem { Text(problem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
             HStack {
                 Spacer()
                 Button("Later") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button { Task { await save() } } label: { checking ? AnyView(ProgressView().controlSize(.small)) : AnyView(Text("Save and reconnect")) }
-                    .buttonStyle(.slyyPrimary(height: 34))
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
                     .disabled(password.isEmpty || checking)
             }
-        }
-        .padding(20)
-        .frame(minWidth: 380, maxWidth: 460)
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
+        }.padding(20).frame(minWidth: 380, maxWidth: 460).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
     }
 
     func save() async {

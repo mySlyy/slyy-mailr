@@ -61,9 +61,7 @@ struct ComposeView: View {
             AddressField(label: "To", text: $draft.to, focus: $focus, field: .to) {
                 if !draft.showCcBcc {
                     Button("Cc / Bcc") { draft.showCcBcc = true }
-                        .buttonStyle(.plain)
-                        .font(Slyy.font(13))
-                        .foregroundStyle(Slyy.ink2)
+                        .buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
                 }
             }
             if draft.showCcBcc {
@@ -73,19 +71,12 @@ struct ComposeView: View {
             HStack(spacing: 10) {
                 Text("Subject").foregroundStyle(Slyy.muted).frame(width: 56, alignment: .leading)
                 // One line only: no wrapping, pasted line breaks become spaces, Return goes on to the text.
-                TextField("", text: $draft.subject)
-                    .textFieldStyle(.plain)
-                    .lineLimit(1)
-                    .focused($focus, equals: .subject)
+                TextField("", text: $draft.subject).textFieldStyle(.plain).lineLimit(1).focused($focus, equals: .subject)
                     .onChange(of: draft.subject) { _, s in
                         let one = OutgoingMessage.oneLine(s)
                         if one != s { draft.subject = one }
-                    }
-                    .onSubmit { focus = .body }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .bottomHairline()
+                    }.onSubmit { focus = .body }
+            }.padding(.horizontal, 16).padding(.vertical, 10).bottomHairline()
 
             if !draft.attachments.isEmpty || attachNotice != nil { attachmentStrip }
 
@@ -99,19 +90,14 @@ struct ComposeView: View {
                 Group {
                     if let m = draft.meeting { meetingCard(m) }
                     if let v = draft.videoURL { videoCard(v) }
-                }
-                .padding(.horizontal, compact ? 0 : Slyy.mailColumnPadding - Slyy.mailViewInset)
+                }.padding(.horizontal, compact ? 0 : Slyy.mailColumnPadding - Slyy.mailViewInset)
                 // The editors stay in place while previewing (the preview lies over them): swapping them out made
                 // a fresh text view take the keyboard and scroll the whole window up under its title bar.
                 VStack(alignment: .leading, spacing: 12) {
                 let textHeight = bodyHeight
-                TextEditor(text: $draft.body)
-                    .font(Slyy.font(Slyy.mailFontSize(zoom: zoom)))
-                    .lineSpacing(4 * zoom)
+                TextEditor(text: $draft.body).font(Slyy.font(Slyy.mailFontSize(zoom: zoom))).lineSpacing(4 * zoom)
                     .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
-                    .focused($focus, equals: .body)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, editorInset(zoom))
+                    .focused($focus, equals: .body).scrollContentBackground(.hidden).padding(.horizontal, editorInset(zoom))
                     // With a quote: as tall as my text (it grows while I write), the quote gets the rest. Both give way
                     // when the window is short (many recipients, a long quote): the header must never be pushed
                     // up under the title bar; the texts scroll inside themselves instead.
@@ -119,23 +105,15 @@ struct ComposeView: View {
                     .layoutPriority(2)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
-                        .font(Slyy.font(Slyy.mailFontSize(zoom: zoom)))
-                        .lineSpacing(4 * zoom)
-                        .foregroundStyle(Slyy.ink2)
-                        .scrollContentBackground(.hidden)
-                        .padding(.horizontal, editorInset(zoom))
-                        .frame(minHeight: 60, maxHeight: .infinity)
-                        .layoutPriority(1)
+                        .font(Slyy.font(Slyy.mailFontSize(zoom: zoom))).lineSpacing(4 * zoom).foregroundStyle(Slyy.ink2)
+                        .scrollContentBackground(.hidden).padding(.horizontal, editorInset(zoom))
+                        .frame(minHeight: 60, maxHeight: .infinity).layoutPriority(1)
                         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
                         .accessibilityLabel("Quoted message")
                 }
-                }
-                .opacity(previewing ? 0 : 1)
-                .disabled(previewing) // no typing into the hidden text while previewing
+                }.opacity(previewing ? 0 : 1).disabled(previewing) // no typing into the hidden text while previewing
                 .overlay { if previewing { preview.background(Color.white) } }
-            }
-            .padding(.vertical, 16)
-            .padding(.horizontal, compact ? 16 : Slyy.mailViewInset)
+            }.padding(.vertical, 16).padding(.horizontal, compact ? 16 : Slyy.mailViewInset)
             .frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), maxHeight: .infinity, alignment: .top)
             // Left, under To and Subject (which span the window): centred, a wide window put the text far to their right.
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,12 +127,7 @@ struct ComposeView: View {
                 )
             }
             footer
-        }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
-        .tint(Slyy.accent)
-        .preferredColorScheme(.light)
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white).tint(Slyy.accent).preferredColorScheme(.light)
         .overlay { if confirmClose { closePrompt } }
         #if os(macOS)
         // Sheet: opens at the ideal size. Own window: resizable from the minimum up, no maximum.
@@ -214,8 +187,7 @@ struct ComposeView: View {
             CameraPicker { image in if let data = PhotoAttachment.jpeg(image) { addPhoto(data) } }.ignoresSafeArea()
         }
         #endif
-        .task { await autosave() }
-        .onChange(of: journalKey) { dirty = !untouched }
+        .task { await autosave() }.onChange(of: journalKey) { dirty = !untouched }
         // Crash safety: written to disk a second after the last change.
         .task(id: journalKey) {
             // Untouched (as opened) there is nothing to lose: no crash copy, so none is left to "recover".
@@ -394,8 +366,7 @@ struct ComposeView: View {
         HStack(spacing: 8) {
             if editingSavedDraft {
                 Button("Delete") { Task { await deleteDraft() } }
-                    .buttonStyle(SlyyOutlineButtonStyle(danger: true))
-                    .help("Delete this draft")
+                    .buttonStyle(SlyyOutlineButtonStyle(danger: true)).help("Delete this draft")
             } else {
                 Button("Cancel") { cancelTapped() }.buttonStyle(.slyyOutline)
             }
@@ -423,18 +394,14 @@ struct ComposeView: View {
             Button {
                 Task { await send() }
             } label: { if sending { ProgressView().controlSize(.small).tint(.white) } else { Label("Send", systemImage: SlyyIcon.send) } }
-            .buttonStyle(.slyyAccent(height: 34))
-            .keyboardShortcut(.return, modifiers: .command)
+            .buttonStyle(.slyyAccent(height: 34)).keyboardShortcut(.return, modifiers: .command)
             .contextMenu { Button("Send Later…") { sendingLater = true } } // right-click / long-press
             .popover(isPresented: $sendingLater) {
                 SendLaterPicker(onPick: { at in sendingLater = false; Task { await send(at: at) } }, onCancel: { sendingLater = false })
             }
             // With a meeting, Send stays on and asks for the people to invite.
             .disabled(sending || (draft.meeting == nil && draft.to.trimmingCharacters(in: .whitespaces).isEmpty && draft.cc.isEmpty && draft.bcc.isEmpty))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .bottomHairline()
+        }.padding(.horizontal, 14).padding(.vertical, 10).bottomHairline()
     }
 
     var currentIdentity: SenderIdentity? { draft.from ?? model.sendingAccount(draft)?.defaultIdentity ?? model.identities.first }
@@ -463,20 +430,13 @@ struct ComposeView: View {
                         if !c.name.isEmpty { Text(c.email).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
                     }
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.muted)
-                }
-                .foregroundStyle(Slyy.ink)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .fixedSize()
+                }.foregroundStyle(Slyy.ink)
+            }.menuStyle(.button).buttonStyle(.plain).fixedSize()
             if accounts.count > 1, let sending {
                 Text("sent via \(model.label(of: sending))").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
             }
             Spacer()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-        .bottomHairline()
+        }.padding(.horizontal, 16).padding(.vertical, 9).bottomHairline()
     }
 
     /// One address in the From menu (with its account's colour dot when there are several accounts).
@@ -517,10 +477,7 @@ struct ComposeView: View {
             VStack(alignment: .leading, spacing: 2) { content() }
             Spacer()
             buttons().buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 32))
-        }
-        .padding(12)
-        .background(Slyy.tint)
-        .overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
+        }.padding(12).background(Slyy.tint).overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
     }
 
     func videoCard(_ v: URL) -> some View {
@@ -534,8 +491,7 @@ struct ComposeView: View {
         inviteCard(icon: "calendar") {
             Text(meetingTitle(m)).font(Slyy.font(14, .semibold))
             Text(m.start.formatted(date: .complete, time: .shortened) + " – " + m.end.formatted(date: .omitted, time: .shortened))
-                .font(Slyy.font(13))
-                .foregroundStyle(Slyy.ink2)
+                .font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
             if let v = m.videoURL { VideoLinkField(url: v) { draft.meeting?.videoURL = $0 } }
             Text(MeetingEditor.inviteHint).hint()
         } buttons: {
@@ -591,18 +547,11 @@ struct ComposeView: View {
                     Spacer(minLength: 16)
                     Button("Keep Editing") { confirmClose = false }.buttonStyle(.slyyOutline)
                     Button("Save Draft") { Task { await saveAndClose() } }
-                        .buttonStyle(.slyyPrimary(height: 34))
-                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
                 }
-            }
-            .padding(20)
-            .frame(maxWidth: 420)
-            .background(Color.white)
-            .hairlineBorder()
-            .padding(24)
+            }.padding(20).frame(maxWidth: 420).background(Color.white).hairlineBorder().padding(24)
             .accessibilityAddTraits(.isModal)
-        }
-        .font(Slyy.body)
+        }.font(Slyy.body)
     }
 
     var attachmentStrip: some View {
@@ -613,22 +562,14 @@ struct ComposeView: View {
                         Image(systemName: SlyyIcon.doc).imageScale(.small)
                         Text("\(a.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(a.data.count), countStyle: .file))").lineLimit(1)
                         Button { draft.attachments.remove(at: i) } label: { Image(systemName: "xmark").imageScale(.small) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Remove attachment")
-                    }
-                    .font(Slyy.font(13))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Slyy.panel)
+                            .buttonStyle(.plain).accessibilityLabel("Remove attachment")
+                    }.font(Slyy.font(13)).padding(.horizontal, 10).padding(.vertical, 5).background(Slyy.panel)
                 }
                 if let attachNotice {
                     Text(attachNotice).font(Slyy.font(12)).foregroundStyle(Slyy.accent).lineLimit(1)
                 } else { Text("Drop files anywhere to attach").hint() }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-        }
-        .bottomHairline()
+            }.padding(.horizontal, 16).padding(.vertical, 10)
+        }.bottomHairline()
     }
 
     /// The mail as it will be sent (the same HTML), scrolling inside the writer.
@@ -637,9 +578,7 @@ struct ComposeView: View {
             MailHTMLView(html: previewHTML ?? "", allowRemoteContent: false, zoom: model.bodyZoom, textSize: Slyy.mailTextSize,
                          onHeight: { previewHeight = min(max($0, 60), 20000) })
                 .frame(height: previewHeight)
-        }
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 2) }
+        }.frame(maxHeight: .infinity).overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 2) }
         .accessibilityLabel("Preview")
     }
 
@@ -653,24 +592,16 @@ struct ComposeView: View {
                 Spacer()
                 if unencrypted {
                     Label("Not encrypted: this mail is sent without TLS", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(Slyy.danger)
-                        .lineLimit(1)
+                        .foregroundStyle(Slyy.danger).lineLimit(1)
                 }
                 #if os(macOS)
                 if !previewing { markdownMenu }
                 #endif
                 Button { previewHTML = previewing ? nil : draft.html } label: {
                     Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: hasKeyboard ? "  ⇧⌘P" : "").foregroundColor(Slyy.muted)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Slyy.ink2)
-                .keyboardShortcut("p", modifiers: [.command, .shift])
+                }.buttonStyle(.plain).foregroundStyle(Slyy.ink2).keyboardShortcut("p", modifiers: [.command, .shift])
                 .help(previewing ? LocalizedStringKey("Back to writing (⇧⌘P)") : LocalizedStringKey("Preview: the mail as the recipient sees it (⇧⌘P)"))
-            }
-            .font(Slyy.font(12))
-            .foregroundStyle(Slyy.muted)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            }.font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.horizontal, 16).padding(.vertical, 8)
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 
@@ -686,9 +617,7 @@ struct ComposeView: View {
                 if i == 2 || i == 4 { Divider() }
             }
         } label: { Text(verbatim: "Markdown") }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .fixedSize()
+        .menuStyle(.button).buttonStyle(.plain).fixedSize()
         .help("Formatting for the selection; shown formatted in the Preview")
     }
     #endif
@@ -855,17 +784,12 @@ struct AddressField<Trailing: View>: View {
                             Text(a.name.isEmpty ? a.address : a.name).lineLimit(1)
                             if !a.name.isEmpty { Text(a.address).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1) }
                             Button { remove(at: i) } label: { Image(systemName: "xmark").imageScale(.small) }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Remove \(a.address)")
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(a.isValid ? Slyy.panel : Slyy.orangeTint)
+                                .buttonStyle(.plain).accessibilityLabel("Remove \(a.address)")
+                        }.padding(.horizontal, 8).padding(.vertical, 4).background(a.isValid ? Slyy.panel : Slyy.orangeTint)
                         .help(a.isValid ? a.headerValue : String(localized: "Not a complete address"))
                     }
                     TextField("", text: Binding(get: { current }, set: { setCurrent($0) }))
-                        .textFieldStyle(.plain)
-                        .focused(focus, equals: field)
+                        .textFieldStyle(.plain).focused(focus, equals: field)
                         .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, pick) { text = AddressEntry.commit(text) } }
                         .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick)
                         .onKeyPress(.delete) {
@@ -873,28 +797,20 @@ struct AddressField<Trailing: View>: View {
                             guard current.isEmpty, !chipTexts.isEmpty else { return .ignored }
                             text = AddressEntry.join(Array(chipTexts.dropLast()), current: "")
                             return .handled
-                        }
-                        .serverField(email: true, onMac: false)
-                        .frame(minWidth: 140)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                        }.serverField(email: true, onMac: false).frame(minWidth: 140)
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 .onTapGesture { focus.wrappedValue = field }
                 trailing()
             }
             .onChange(of: editing) { _, now in
                 if !now { text = AddressEntry.entries(text).joined(separator: ", ") } // tidy when leaving the field
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            }.padding(.horizontal, 16).padding(.vertical, 8)
             let shown = suggestions
             if !shown.isEmpty {
                 ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: pick)
-                    .padding(.leading, 82)
-                    .padding(.bottom, 6)
+                    .padding(.leading, 82).padding(.bottom, 6)
             }
-        }
-        .bottomHairline()
+        }.bottomHairline()
     }
 
     func setCurrent(_ value: String) { text = AddressEntry.typing(value, chips: chipTexts) }
@@ -935,18 +851,11 @@ struct ContactSuggestions: View {
                         Text(s.name.isEmpty ? s.address : s.name).font(Slyy.font(14, .semibold))
                         if !s.name.isEmpty { Text(s.address).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
                         Spacer()
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(i == highlighted ? Slyy.tint : Color.white)
+                    }.padding(.horizontal, 10).padding(.vertical, 8).background(i == highlighted ? Slyy.tint : Color.white)
                     .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { inside in if inside { highlighted = i } }
+                }.buttonStyle(.plain).onHover { inside in if inside { highlighted = i } }
             }
-        }
-        .frame(maxWidth: 420)
-        .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
+        }.frame(maxWidth: 420).overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
     }
 
     /// Return or Tab: picks the highlighted suggestion; false when none shows (the field then does its own thing).
@@ -1027,28 +936,18 @@ struct VideoLinkField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             TextField("https://…", text: $text)
-                .textFieldStyle(.plain)
-                .font(Slyy.mono(12))
-                .foregroundStyle(Slyy.ink)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
-                .background(Color.white)
-                .hairlineBorder(invalid ? Slyy.danger : Slyy.line)
-                .serverField(onMac: false)
-                .onChange(of: text) { _, t in take(t) }
-                .onSubmit { take(text) }
+                .textFieldStyle(.plain).font(Slyy.mono(12)).foregroundStyle(Slyy.ink).padding(.horizontal, 6)
+                .padding(.vertical, 4).background(Color.white).hairlineBorder(invalid ? Slyy.danger : Slyy.line)
+                .serverField(onMac: false).onChange(of: text) { _, t in take(t) }.onSubmit { take(text) }
                 .onChange(of: url) { _, new in
                     // Changed elsewhere (the meeting editor): show the new link.
                     if JitsiRoom.parseLink(text) != new { text = new.absoluteString; invalid = false }
-                }
-                .accessibilityLabel("Video link")
+                }.accessibilityLabel("Video link")
             if invalid {
                 Text("Enter a full link, e.g. https://…")
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.danger)
+                    .font(Slyy.font(12)).foregroundStyle(Slyy.danger)
             }
-        }
-        .frame(maxWidth: 520, alignment: .leading)
+        }.frame(maxWidth: 520, alignment: .leading)
     }
 
     func take(_ t: String) {
@@ -1107,8 +1006,7 @@ struct MeetingEditor: View {
             row("Duration") {
                 Picker("Duration", selection: $meeting.minutes) {
                     ForEach(durations, id: \.self) { m in Text(Self.durationText(m)).tag(m) }
-                }
-                .boxedControl()
+                }.boxedControl()
             }
             Toggle(isOn: $withVideo) { Text("Video link").font(Slyy.font(14)) }.toggleStyle(SlyySwitchStyle())
             Text(Self.inviteHint).hint().fixedSize(horizontal: false, vertical: true)
@@ -1119,20 +1017,13 @@ struct MeetingEditor: View {
                     var m = meeting
                     m.videoURL = withVideo ? (m.videoURL ?? newVideoURL()) : nil
                     onDone(m)
-                }
-                .buttonStyle(.slyyPrimary(height: 34))
-                .keyboardShortcut(.defaultAction)
+                }.buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
             }
-        }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .tint(Slyy.accent)
-        .padding(18)
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).tint(Slyy.accent).padding(18)
         #if os(macOS)
         .frame(width: 360)
         #else
-        .frame(minWidth: 320)
-        .presentationDetents([.medium, .large])
+        .frame(minWidth: 320).presentationDetents([.medium, .large])
         #endif
         .background(Color.white)
     }

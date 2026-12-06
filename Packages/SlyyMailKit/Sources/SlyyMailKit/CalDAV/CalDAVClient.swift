@@ -308,9 +308,7 @@ public final class CalDAVClient: @unchecked Sendable {
                 t.etag = o.etag
                 return t
             }
-        }
-        .filter { !$0.isDone || ($0.due >= from && $0.due < to) }
-        .sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
+        }.filter { !$0.isDone || ($0.due >= from && $0.due < to) }.sorted { ($0.due, $0.uid) < ($1.due, $1.uid) }
     }
 
     /// Reads one object (to update it without losing exceptions or alarms).

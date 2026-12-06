@@ -45,8 +45,7 @@ struct FollowUpPicker: View {
             TextField("Title", text: $title)
             WhenPicker(when: $when, touched: $touched, allDay: $allDay, verb: "Due", suggestion: best)
             TextField("Note (optional)", text: $note, axis: .vertical).lineLimit(2...5)
-        }
-        .textFieldStyle(SlyyFieldStyle(padding: 8))
+        }.textFieldStyle(SlyyFieldStyle(padding: 8))
         .task {
             guard request.suggestion == nil, let m = await model.dateSuggestion(for: request.summary) else { return }
             found = m
@@ -81,17 +80,10 @@ struct TaskChip: View {
             if showTime && !task.isAllDay && !overdue { Text(task.due.formatted(date: .omitted, time: .shortened)).font(Slyy.font(11)) }
             Text(TaskFormat.title(task)).strikethrough(task.isDone).lineLimit(1)
             if overdue { Text("overdue").font(Slyy.font(11)).foregroundStyle(Slyy.danger.opacity(0.8)).fixedSize() }
-        }
-        .font(Slyy.font(12))
-        .foregroundStyle(Slyy.ink2)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white)
+        }.font(Slyy.font(12)).foregroundStyle(Slyy.ink2).padding(.horizontal, 6).padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading).background(Color.white)
         .overlay(Rectangle().strokeBorder(selected ? Slyy.ink2 : Slyy.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
-        .opacity(task.isDone ? 0.5 : 1)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .opacity(task.isDone ? 0.5 : 1).contentShape(Rectangle()).accessibilityElement(children: .combine)
         .accessibilityLabel(Text("Task: \(TaskFormat.title(task))") + Text(overdue ? ", " + String(localized: "overdue") : (task.isDone ? ", " + String(localized: "done") : "")))
     }
 }
@@ -106,12 +98,8 @@ struct TaskMonthLine: View {
         HStack(spacing: 4) {
             Image(systemName: task.isDone ? "checkmark.circle" : "circle").font(.system(size: 9))
             Text(task.isAllDay || overdue ? TaskFormat.title(task) : "\(task.due.formatted(date: .omitted, time: .shortened)) \(TaskFormat.title(task))")
-                .strikethrough(task.isDone)
-                .lineLimit(1)
-        }
-        .font(Slyy.font(11))
-        .foregroundStyle(overdue ? Slyy.danger.opacity(0.8) : Slyy.ink2)
-        .opacity(task.isDone ? 0.5 : 1)
+                .strikethrough(task.isDone).lineLimit(1)
+        }.font(Slyy.font(11)).foregroundStyle(overdue ? Slyy.danger.opacity(0.8) : Slyy.ink2).opacity(task.isDone ? 0.5 : 1)
         .accessibilityLabel(Text("Task: \(TaskFormat.title(task))"))
     }
 }
@@ -129,28 +117,17 @@ struct AgendaTaskRow: View {
                 if overdue {
                     Text("overdue").foregroundStyle(Slyy.danger.opacity(0.8))
                 } else if task.isAllDay { Text("all day") } else { Text(task.due.formatted(date: .omitted, time: .shortened)) }
-            }
-            .font(Slyy.mono(11))
-            .frame(width: 58, alignment: .trailing)
+            }.font(Slyy.mono(11)).frame(width: 58, alignment: .trailing)
             Button { Task { await model.toggleDone(task) } } label: {
                 Image(systemName: task.isDone ? "checkmark.circle" : "circle").foregroundStyle(Slyy.ink2)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done"))
+            }.buttonStyle(.plain).accessibilityLabel(Text(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done"))
             VStack(alignment: .leading, spacing: 3) {
                 Text(TaskFormat.title(task))
-                    .font(Slyy.font(15))
-                    .foregroundStyle(Slyy.ink2)
-                    .strikethrough(task.isDone)
-                    .lineLimit(2)
+                    .font(Slyy.font(15)).foregroundStyle(Slyy.ink2).strikethrough(task.isDone).lineLimit(2)
                 if let line = task.mailLine { Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1) }
             }
             Spacer(minLength: 8)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .opacity(task.isDone ? 0.5 : 1)
-        .bottomHairline()
+        }.padding(.horizontal, 18).padding(.vertical, 12).opacity(task.isDone ? 0.5 : 1).bottomHairline()
     }
 }
 
@@ -170,8 +147,7 @@ struct TaskDetailView: View {
                 Label { Text("Task") } icon: { Image(systemName: "circle") }.font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                 Spacer()
                 Button { model.selectedTask = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+                    .buttonStyle(.plain).accessibilityLabel("Close")
             }
             Text(TaskFormat.title(task)).font(Slyy.font(20, .semibold)).strikethrough(task.isDone).textSelection(.enabled)
             HStack(spacing: 6) {
@@ -190,17 +166,14 @@ struct TaskDetailView: View {
                     Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
                     if task.messageID != nil {
                         Button { Task { await openMail() } } label: { Label("Open mail", systemImage: SlyyIcon.mail) }
-                        .buttonStyle(SlyyOutlineButtonStyle(strong: true))
-                        .disabled(opening)
+                        .buttonStyle(SlyyOutlineButtonStyle(strong: true)).disabled(opening)
                     }
                 }
             }
             Button(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done") { Task { await model.toggleDone(task) } }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true))
             Button("Delete…", role: .destructive) { confirmDelete = true }
-                .buttonStyle(.plain)
-                .foregroundStyle(Slyy.danger)
-                .padding(.top, 8)
+                .buttonStyle(.plain).foregroundStyle(Slyy.danger).padding(.top, 8)
         }
         .confirmationDialog(String(localized: "Delete this task?"), isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { Task { await model.deleteTask(task) } }

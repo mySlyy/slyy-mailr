@@ -36,19 +36,15 @@ struct ContactListView: View {
                     }
                 }
                 TextField("Search name, company, email, phone", text: $model.contactSearch)
-                    .textFieldStyle(SlyyFieldStyle(padding: 8))
-                    .focused($searchFocused)
+                    .textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
                     .onChange(of: searchFocused) { _, f in model.typingInField = f }
                 if let error = model.contactsError {
                     // Several accounts: one account failing is a quiet note, the others' contacts still show.
-                    Text(error)
-                        .font(Slyy.font(model.showsAccountTags ? 12 : 13))
-                        .foregroundStyle(model.showsAccountTags ? Slyy.orange : Slyy.danger)
-                        .textSelection(.enabled)
+                    Text(error).font(Slyy.font(model.showsAccountTags ? 12 : 13))
+                        .foregroundStyle(model.showsAccountTags ? Slyy.orange : Slyy.danger).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            }
-            .headerBar(iOSTop: 14, bottom: 10)
+            }.headerBar(iOSTop: 14, bottom: 10)
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -60,8 +56,7 @@ struct ContactListView: View {
                                 .buttonStyle(.plain)
                             } else {
                                 ContactRow(contact: c, selected: model.selectedContactID == c.key, tag: model.accountTag(c.accountID))
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { model.selectedContactID = c.key }
+                                    .contentShape(Rectangle()).onTapGesture { model.selectedContactID = c.key }
                             }
                         }
                     }
@@ -72,18 +67,14 @@ struct ContactListView: View {
                             ProgressView()
                         } else if model.contactsLoaded {
                             Text(model.addressBookContacts.isEmpty ? String(localized: "No contacts found on the server.") : String(localized: "No results"))
-                                .foregroundStyle(Slyy.muted)
-                                .multilineTextAlignment(.center)
-                                .padding(20)
+                                .foregroundStyle(Slyy.muted).multilineTextAlignment(.center).padding(20)
                         }
                     }
-                }
-                .refreshable { await model.loadContacts(force: true) }
+                }.refreshable { await model.loadContacts(force: true) }
                 // A contact picked in the overview: the list shows its row too.
                 .onChange(of: model.selectedContactID) { _, key in if !phone, let key { withAnimation { proxy.scrollTo(key) } } }
             }
-        }
-        .background(Color.white)
+        }.background(Color.white)
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
@@ -99,31 +90,18 @@ struct ContactListView: View {
             Picker("Account", selection: Binding<UUID?>(get: { model.shownContactsAccount }, set: { model.contactsAccountFilter = $0 })) {
                 Text("All accounts").tag(UUID?.none)
                 ForEach(model.calendarAccounts) { a in Text(model.label(of: a)).tag(UUID?.some(a.id)) }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
+            }.pickerStyle(.inline).labelsHidden()
         } label: {
             HStack(spacing: 6) {
                 if let shown {
                     Circle().fill(model.color(of: shown)).frame(width: 8, height: 8)
                 } else { Circle().strokeBorder(Slyy.muted, lineWidth: 1).frame(width: 8, height: 8) }
                 Text(title.count > 28 ? String(title.prefix(27)) + "…" : title)
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.ink)
-                    .lineLimit(1)
+                    .font(Slyy.font(13)).foregroundStyle(Slyy.ink).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 26)
-            .background(Color.white)
-            .hairlineBorder(Slyy.lineStrong)
+            }.padding(.horizontal, 8).frame(height: 26).background(Color.white).hairlineBorder(Slyy.lineStrong)
             .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Which account’s contacts to list")
+        }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Which account’s contacts to list")
         .accessibilityLabel(Text("Account: \(title)"))
     }
 }
@@ -138,8 +116,7 @@ struct ContactRow: View {
 
     var subtitle: String {
         [contact.organization, contact.primaryEmail ?? ""]
-            .filter { !$0.isEmpty && $0 != contact.displayName }
-            .joined(separator: " · ")
+            .filter { !$0.isEmpty && $0 != contact.displayName }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -148,21 +125,15 @@ struct ContactRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(contact.displayName.isEmpty ? String(localized: "No name") : contact.displayName)
                     .font(Slyy.font(phone ? 15 : 14, .semibold))
-                    .foregroundStyle(contact.displayName.isEmpty ? Slyy.muted : Slyy.ink)
-                    .lineLimit(1)
+                    .foregroundStyle(contact.displayName.isEmpty ? Slyy.muted : Slyy.ink).lineLimit(1)
                 if !subtitle.isEmpty {
                     Text(subtitle).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
             if let tag { AccountTagLabel(tag: tag).font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
-        }
-        .padding(.horizontal, phone ? 18 : 16)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? Slyy.tint : Color.white)
-        .bottomHairline()
-        .contentShape(Rectangle())
+        }.padding(.horizontal, phone ? 18 : 16).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+        .background(selected ? Slyy.tint : Color.white).bottomHairline().contentShape(Rectangle())
     }
 }
 
@@ -201,8 +172,7 @@ struct ContactsOverview: View {
                         SectionLabel("Recently in touch").padding(.bottom, 6)
                         ForEach(recent) { r in recentRow(r) }
                         Text("Contacts in your latest mail, newest first. A click shows the contact.")
-                            .hint()
-                            .padding(.top, 8)
+                            .hint().padding(.top, 8)
                     }
                 }
                 if !added.isEmpty {
@@ -210,9 +180,7 @@ struct ContactsOverview: View {
                         SectionLabel("Recently added").padding(.bottom, 8)
                         AddressFlow(spacing: 8) { ForEach(added, id: \.key) { c in chip(c) } }
                         Text("The first five of the list (newest first). New people come from a mail: click the sender ▸ Add to address book. Cards are edited on the server.")
-                            .hint()
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, 10)
+                            .hint().fixedSize(horizontal: false, vertical: true).padding(.top, 10)
                     }
                 }
             }
@@ -229,35 +197,22 @@ struct ContactsOverview: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).font(Slyy.font(14, .semibold)).lineLimit(1)
                         Text(MessageBody.subjectLine(r.message.subject))
-                            .font(Slyy.font(12))
-                            .foregroundStyle(Slyy.muted)
-                            .lineLimit(1)
+                            .font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Text(MessageRow.shortDate(r.message.date)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Show this contact")
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Show this contact")
             iconButton(SlyyIcon.mail, help: "Write mail", label: Text("Write mail to \(name)")) { model.compose(.to(r.address)) }
             iconButton(SlyyIcon.video, help: "Video call", label: Text("Video call with \(name)")) { model.call([r.address]) }
-        }
-        .padding(.vertical, 7)
-        .bottomHairline()
+        }.padding(.vertical, 7).bottomHairline()
     }
 
     func iconButton(_ icon: String, help: LocalizedStringKey, label: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 13))
-                .foregroundStyle(Slyy.muted)
-                .frame(width: 26, height: 26)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(label)
+                .font(.system(size: 13)).foregroundStyle(Slyy.muted).frame(width: 26, height: 26).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(help).accessibilityLabel(label)
     }
 
     /// A small chip: avatar, name and the day the card last changed (REV).
@@ -268,19 +223,11 @@ struct ContactsOverview: View {
                 Text(c.displayName.isEmpty ? String(localized: "No name") : c.displayName).font(Slyy.font(13)).lineLimit(1)
                 if let rev = c.revision {
                     Text(rev.formatted(.dateTime.day().month(.abbreviated)))
-                        .font(Slyy.font(11))
-                        .foregroundStyle(Slyy.muted)
-                        .lineLimit(1)
+                        .font(Slyy.font(11)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
-            }
-            .padding(.leading, 4)
-            .padding(.trailing, 10)
-            .frame(height: 28)
-            .background(Color.white)
-            .hairlineBorder()
+            }.padding(.leading, 4).padding(.trailing, 10).frame(height: 28).background(Color.white).hairlineBorder()
             .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        }.buttonStyle(.plain)
     }
 }
 
@@ -321,8 +268,7 @@ struct ContactDetailView: View {
                             Text(a.address).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 8)
                             Button { model.compose(.to(a)) } label: { Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Slyy.accent)
+                            .buttonStyle(.plain).foregroundStyle(Slyy.accent)
                         }
                     }
                 }
@@ -340,12 +286,8 @@ struct ContactDetailView: View {
                             } label: {
                                 Label(copied == p.value ? String(localized: "Copied") : String(localized: "Copy"),
                                       systemImage: copied == p.value ? "checkmark" : "doc.on.doc")
-                                    .font(Slyy.font(13))
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Slyy.accent)
-                            .help("Copy the number")
+                                    .font(Slyy.font(13)).contentShape(Rectangle())
+                            }.buttonStyle(.plain).foregroundStyle(Slyy.accent).help("Copy the number")
                         }
                     }
                 }
@@ -356,8 +298,7 @@ struct ContactDetailView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             typeLabel(a.label)
                             Text(a.lines.joined(separator: "\n"))
-                                .textSelection(.enabled)
-                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
                     }
@@ -399,8 +340,7 @@ struct ContactDetailView: View {
                             ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: phone)
                                 .contentShape(Rectangle())
                                 #if os(macOS)
-                                .onTapGesture(count: 2) { openWindow(value: t.latest) }
-                                .help("Double-click to open")
+                                .onTapGesture(count: 2) { openWindow(value: t.latest) }.help("Double-click to open")
                                 #else
                                 .onTapGesture { model.phonePath.append(t.latest) } // opens in the Mail tab
                                 #endif
@@ -420,8 +360,7 @@ struct ContactDetailView: View {
             avatar
             VStack(alignment: .leading, spacing: 3) {
                 Text(contact.displayName.isEmpty ? String(localized: "No name") : contact.displayName)
-                    .font(Slyy.font(phone ? 22 : 24, .semibold))
-                    .textSelection(.enabled)
+                    .font(Slyy.font(phone ? 22 : 24, .semibold)).textSelection(.enabled)
                 if !orgLine.isEmpty {
                     Text(orgLine).foregroundStyle(Slyy.ink2).textSelection(.enabled)
                 }
@@ -433,21 +372,14 @@ struct ContactDetailView: View {
                 }
             }
             Spacer(minLength: phone ? 0 : 32) // room for the ×
-        }
-        .padding(.bottom, 14)
-        .bottomHairline()
+        }.padding(.bottom, 14).bottomHairline()
         .overlay(alignment: .topTrailing) {
             if !phone { // iPhone: the navigation bar's Back
                 Button { model.selectedContactID = nil } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Slyy.muted)
-                        .frame(width: 26, height: 26)
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Slyy.muted).frame(width: 26, height: 26)
                         .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Back to overview")
-                .accessibilityLabel("Close contact")
+                }.buttonStyle(.plain).help("Back to overview").accessibilityLabel("Close contact")
             }
         }
     }
@@ -469,10 +401,7 @@ struct ContactDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(title)
             content()
-        }
-        .padding(.bottom, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .bottomHairline()
+        }.padding(.bottom, 14).frame(maxWidth: .infinity, alignment: .leading).bottomHairline()
     }
 
     /// "Work", "Mobile", … in a fixed-width muted column.

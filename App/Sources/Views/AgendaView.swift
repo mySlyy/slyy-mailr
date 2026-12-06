@@ -10,12 +10,8 @@ struct AgendaOverlay: View {
     var body: some View {
         ZStack(alignment: .top) {
             // Dark scrim (78 %) over a slight blur of the window.
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay(Color(rgb: 0x0A0A0A).opacity(0.78))
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { model.agendaShown = false }
+            Rectangle().fill(.ultraThinMaterial).overlay(Color(rgb: 0x0A0A0A).opacity(0.78)).ignoresSafeArea()
+                .contentShape(Rectangle()).onTapGesture { model.agendaShown = false }
             // Once a minute while it shows: the clock in the header, "IN N MIN" and what became due.
             TimelineView(.everyMinute) { ctx in
                 GeometryReader { geo in
@@ -26,12 +22,9 @@ struct AgendaOverlay: View {
                             .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
                             .background(Color.black.opacity(0.001).onTapGesture { model.agendaShown = false })
                     }
-                }
-                .onChange(of: ctx.date) { _, date in model.refreshAgenda(now: date) }
+                }.onChange(of: ctx.date) { _, date in model.refreshAgenda(now: date) }
             }
-        }
-        .environment(\.colorScheme, .dark)
-        .onChange(of: model.agendaSignature) { model.refreshAgenda() }
+        }.environment(\.colorScheme, .dark).onChange(of: model.agendaSignature) { model.refreshAgenda() }
         .background(hiddenShortcut("Close Agenda", .cancelAction) { model.agendaShown = false }) // Esc
     }
 }
@@ -57,12 +50,8 @@ struct AgendaPanel: View {
                     if !list.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
                             AgendaFormat.header(group, list.count)
-                                .font(Slyy.font(11, .medium))
-                                .tracking(0.9)
-                                .textCase(.uppercase)
-                                .foregroundStyle(Color.white.opacity(0.62))
-                                .padding(.horizontal, 12)
-                                .padding(.bottom, 4)
+                                .font(Slyy.font(11, .medium)).tracking(0.9).textCase(.uppercase)
+                                .foregroundStyle(Color.white.opacity(0.62)).padding(.horizontal, 12).padding(.bottom, 4)
                             ForEach(list) { item in AgendaLine(item: item, now: now) }
                         }
                     }
@@ -72,19 +61,9 @@ struct AgendaPanel: View {
                 Circle().fill(Slyy.accent).frame(width: 6, height: 6)
                 Text("Today these lines come from fixed rules over Mail, Calendar, Contacts and Tasks on this Mac. Once Haven is online it words them from the content itself.")
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .font(Slyy.font(12))
-            .foregroundStyle(Color.white.opacity(0.55))
-            .padding(.horizontal, 12)
-            .padding(.top, 10)
-            .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1) }
-            .padding(.top, 6)
-        }
-        .font(Slyy.body)
-        .foregroundStyle(Color.white)
-        .padding(.horizontal, 24)
-        .padding(.top, 44)
-        .padding(.bottom, 24)
+            }.font(Slyy.font(12)).foregroundStyle(Color.white.opacity(0.55)).padding(.horizontal, 12).padding(.top, 10)
+            .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.18)).frame(height: 1) }.padding(.top, 6)
+        }.font(Slyy.body).foregroundStyle(Color.white).padding(.horizontal, 24).padding(.top, 44).padding(.bottom, 24)
     }
 
     func lines(_ group: AgendaItem.Group) -> [AgendaItem] { items.filter { item in item.group == group } }
@@ -93,21 +72,15 @@ struct AgendaPanel: View {
     var empty: some View {
         VStack(spacing: 8) {
             Image(systemName: "checkmark.circle")
-                .font(.system(size: 26, weight: .light))
-                .foregroundStyle(Color.white.opacity(0.62))
+                .font(.system(size: 26, weight: .light)).foregroundStyle(Color.white.opacity(0.62))
             Text("Nothing urgent").font(Slyy.font(22, .semibold)).foregroundStyle(.white)
             Text("No mail waiting for your reply, no meeting in the next hour, no task due.")
                 .foregroundStyle(Color.white.opacity(0.62))
             if let next = lines(.week).first {
                 Text("Next: \(AgendaFormat.sentence(next)) · \(AgendaFormat.time(next.time, now: now))")
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Color.white.opacity(0.62))
+                    .font(Slyy.font(13)).foregroundStyle(Color.white.opacity(0.62))
             }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 72)
-        .padding(.horizontal, 12)
+        }.multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 72).padding(.horizontal, 12)
     }
 }
 
@@ -126,40 +99,24 @@ struct AgendaLine: View {
             Button { Task { await model.openAgendaItem(item) } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: AgendaFormat.icon(item.source))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Color.white.opacity(dim ? 0.5 : 0.62))
-                        .frame(width: 16)
+                        .font(.system(size: 13)).foregroundStyle(Color.white.opacity(dim ? 0.5 : 0.62)).frame(width: 16)
                         .accessibilityLabel(AgendaFormat.sourceName(item.source))
                     Text(AgendaFormat.attributed(item))
                         .font(item.group == .now ? Slyy.font(17, .semibold) : Slyy.font(dim ? 15 : 16))
-                        .foregroundStyle(Color.white.opacity(dim ? 0.78 : 1))
-                        .lineLimit(2)
+                        .foregroundStyle(Color.white.opacity(dim ? 0.78 : 1)).lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let tag = AgendaFormat.tag(item.highlight) {
-                        Text(tag)
-                            .font(Slyy.mono(10, medium: true))
-                            .foregroundStyle(item.highlight == .overdue ? Slyy.danger : Color.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(item.highlight == .overdue ? Slyy.orangeTint : Slyy.accent)
+                        Text(tag).font(Slyy.mono(10, medium: true))
+                            .foregroundStyle(item.highlight == .overdue ? Slyy.danger : Color.white).padding(.horizontal, 6)
+                            .padding(.vertical, 2).background(item.highlight == .overdue ? Slyy.orangeTint : Slyy.accent)
                     }
                     Text(AgendaFormat.time(item.time, now: now))
-                        .font(Slyy.mono(11))
-                        .foregroundStyle(Color.white.opacity(dim ? 0.62 : 0.75))
-                        .lineLimit(1)
-                        .fixedSize()
+                        .font(Slyy.mono(11)).foregroundStyle(Color.white.opacity(dim ? 0.62 : 0.75)).lineLimit(1).fixedSize()
                         .frame(minWidth: 112, alignment: .trailing)
-                }
-                .padding(.leading, 12)
-                .padding(.trailing, 12)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(AgendaFormat.opens(item))
+                }.padding(.leading, 12).padding(.trailing, 12).padding(.vertical, 8).contentShape(Rectangle())
+            }.buttonStyle(.plain).help(AgendaFormat.opens(item))
             action.padding(.trailing, 12)
-        }
-        .background(hover ? Color.white.opacity(0.14) : (item.group == .now ? Color.white.opacity(0.05) : Color.clear))
+        }.background(hover ? Color.white.opacity(0.14) : (item.group == .now ? Color.white.opacity(0.05) : Color.clear))
         .overlay(alignment: .leading) { if let bar = barColor { Rectangle().fill(bar).frame(width: 3) } }
         .onHover { hover = $0 }
     }
@@ -180,17 +137,10 @@ struct AgendaLine: View {
             HStack(spacing: 6) {
                 if item.action == .meet && item.videoURL != nil { Image(systemName: SlyyIcon.video).font(.system(size: 11)) }
                 Text(AgendaFormat.button(item))
-            }
-            .font(Slyy.font(13, .semibold))
-            .foregroundStyle(Color.white)
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .frame(minWidth: 136, minHeight: 26)
-            .background(prominent ? Slyy.accent : Color.clear)
-            .overlay(Rectangle().stroke(Color.white.opacity(prominent ? 0 : 0.5), lineWidth: 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+            }.font(Slyy.font(13, .semibold)).foregroundStyle(Color.white).lineLimit(1).padding(.horizontal, 10)
+            .frame(minWidth: 136, minHeight: 26).background(prominent ? Slyy.accent : Color.clear)
+            .overlay(Rectangle().stroke(Color.white.opacity(prominent ? 0 : 0.5), lineWidth: 1)).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }
 

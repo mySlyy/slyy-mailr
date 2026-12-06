@@ -330,24 +330,18 @@ final class AppModel {
 
     /// "Not Junk": back to the Inbox, the sender trusted from now on, and the server told ($NotJunk instead of $Junk;
     /// moving out of Junk also trains mailcow's spam filter).
-    func notJunk(_ list: [MessageSummary]) async {
-        guard let mail, let inbox = inboxFolder else { return }
-        let junk = list.filter(isInJunk)
-        guard !junk.isEmpty else { return }
-        notJunkSenders.formUnion(junk.flatMap { Self.senderKeys($0) })
-        try? await mail.setFlags(add: ["$NotJunk"], remove: ["$Junk"], for: junk)
-        await move(junk, to: inbox)
-    }
+    func notJunk(_ list: [MessageSummary]) async { await setJunk(false, list.filter(isInJunk)) }
 
     /// Junk (⇧⌘J): into the Junk folder, the sender no longer trusted, and the server told ($Junk instead of $NotJunk;
     /// moving into Junk also trains mailcow's spam filter).
-    func junk(_ list: [MessageSummary]) async {
-        guard let mail, let junk = junkFolder else { return }
-        let mails = list.filter { !isInJunk($0) }
-        guard !mails.isEmpty else { return }
-        notJunkSenders.subtract(mails.flatMap { Self.senderKeys($0) })
-        try? await mail.setFlags(add: ["$Junk"], remove: ["$NotJunk"], for: mails)
-        await move(mails, to: junk)
+    func junk(_ list: [MessageSummary]) async { await setJunk(true, list.filter { !isInJunk($0) }) }
+
+    private func setJunk(_ junk: Bool, _ mails: [MessageSummary]) async {
+        guard let mail, let target = junk ? junkFolder : inboxFolder, !mails.isEmpty else { return }
+        let senders = mails.flatMap { Self.senderKeys($0) }
+        if junk { notJunkSenders.subtract(senders) } else { notJunkSenders.formUnion(senders) }
+        try? await mail.setFlags(add: [junk ? "$Junk" : "$NotJunk"], remove: [junk ? "$NotJunk" : "$Junk"], for: mails)
+        await move(mails, to: target)
     }
 
     /// A message's sender addresses as `notJunkSenders` keeps them (lower-cased).

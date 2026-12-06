@@ -193,6 +193,9 @@ final class AppLogicTests: XCTestCase {
 
     // MARK: Several accounts
 
+    /// Forgets the account list and the shown account a test stored.
+    func forgetStoredAccounts() { ["accounts.v1", "activeAccount"].forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+
     func secondAccount(_ email: String = "anna.weber@posteo.de", label: String? = "Privat") -> AccountSettings {
         var a = AccountSettings(email: email, displayName: "Anna Weber",
                                 imap: ServerEndpoint(host: "posteo.de", port: 993, security: .tls),
@@ -203,7 +206,7 @@ final class AppLogicTests: XCTestCase {
 
     func testAccountNamesColoursAndOtherUnread() throws {
         let m = AppModel.sample()
-        defer { UserDefaults.standard.removeObject(forKey: "accounts.v1"); UserDefaults.standard.removeObject(forKey: "activeAccount") }
+        defer { forgetStoredAccounts() }
         let work = try XCTUnwrap(m.account)
         let privat = secondAccount()
         m.setSampleAccounts([work, privat], otherUnread: [privat.id: 3])
@@ -234,7 +237,7 @@ final class AppLogicTests: XCTestCase {
 
     func testRemovingAnotherAccountKeepsTheShownOne() async throws {
         let m = AppModel.sample()
-        defer { UserDefaults.standard.removeObject(forKey: "accounts.v1"); UserDefaults.standard.removeObject(forKey: "activeAccount") }
+        defer { forgetStoredAccounts() }
         let work = try XCTUnwrap(m.account)
         let privat = secondAccount()
         m.setSampleAccounts([work, privat], otherUnread: [privat.id: 3])
@@ -256,8 +259,7 @@ final class AppLogicTests: XCTestCase {
             other.sendDelay = oldDelay
             other.imageSenders = oldImages
             other.notJunkSenders = oldNotJunk
-            UserDefaults.standard.removeObject(forKey: "accounts.v1")
-            UserDefaults.standard.removeObject(forKey: "activeAccount")
+            forgetStoredAccounts()
         }
         let work = try XCTUnwrap(m.account)
         let privat = secondAccount()
@@ -301,10 +303,7 @@ final class AppLogicTests: XCTestCase {
         struct Refused: Error {}
         let m = AppModel.sample()
         let other = AppModel.sample()
-        defer {
-            UserDefaults.standard.removeObject(forKey: "accounts.v1")
-            UserDefaults.standard.removeObject(forKey: "activeAccount")
-        }
+        defer { forgetStoredAccounts() }
         let work = try XCTUnwrap(m.account)
         let privat = secondAccount()
         m.setSampleAccounts([work, privat])
@@ -1931,10 +1930,7 @@ final class ScreenshotTests: XCTestCase {
     func render<V: View>(_ view: V, _ name: String, width: CGFloat = 1280, height: CGFloat = 800) throws {
         Slyy.registerFonts()
         let content = view
-            .frame(width: width, height: height)
-            .font(Slyy.body)
-            .foregroundStyle(Slyy.ink)
-            .background(Color.white)
+            .frame(width: width, height: height).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
             .environment(\.colorScheme, .light)
         let host = NSHostingView(rootView: content)
         host.frame = NSRect(x: 0, y: 0, width: width, height: height)

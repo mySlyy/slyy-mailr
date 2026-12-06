@@ -29,8 +29,7 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            SlyyLogo()
-                .padding(.horizontal, 6)
+            SlyyLogo().padding(.horizontal, 6)
                 #if os(macOS)
                 .padding(.top, 22) // room for the window buttons (hidden title bar)
                 #endif
@@ -50,16 +49,10 @@ struct SidebarView: View {
                     #if os(macOS)
                     Text(verbatim: "\u{21E7}\u{2318}A").font(Slyy.mono(10)).foregroundStyle(Slyy.muted)
                     #endif
-                }
-                .foregroundStyle(Slyy.ink)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 40)
+                }.foregroundStyle(Slyy.ink).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 40)
                 .background(model.agendaShown ? Slyy.panel : Color.white)
-                .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Agenda: what needs you now (⇧⌘A)")
+                .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1)).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Agenda: what needs you now (⇧⌘A)")
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
@@ -71,11 +64,8 @@ struct SidebarView: View {
                             HStack(spacing: 6) {
                                 Rectangle().fill(Slyy.line).frame(height: 1)
                                 foldChevron(foldCalendar)
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+                            }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
                         .help(foldCalendar ? LocalizedStringKey("Show Calendar and Contacts") : "Hide Calendar and Contacts")
                         if !foldCalendar {
                         Button { model.select(.calendar) } label: {
@@ -84,12 +74,10 @@ struct SidebarView: View {
                                 Spacer()
                                 if let next = nextEvent {
                                     Text("Next \(next.start.formatted(date: .omitted, time: .shortened))")
-                                        .font(Slyy.font(12))
-                                        .foregroundStyle(Slyy.muted)
+                                        .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                                 }
                             }
-                        }
-                        .buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .calendar))
+                        }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .calendar))
                         if model.sidebarSelection == .calendar {
                             if model.showsAccountTags {
                                 // Several accounts: their calendars grouped under each account, which has its own switch.
@@ -106,8 +94,7 @@ struct SidebarView: View {
                                         Text("\(count)").font(Slyy.mono(11)).foregroundStyle(Slyy.muted)
                                     }
                                 }
-                            }
-                            .buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .contacts))
+                            }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .contacts))
                         }
                         }
                     }
@@ -121,14 +108,9 @@ struct SidebarView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Slyy.danger)
                         Text("Password rejected · Enter new password").underline()
-                    }
-                    .font(Slyy.font(13, .semibold))
-                    .foregroundStyle(Slyy.danger)
-                    .padding(.horizontal, 6)
+                    }.font(Slyy.font(13, .semibold)).foregroundStyle(Slyy.danger).padding(.horizontal, 6)
                     .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("The mail server refused your password. It was probably changed elsewhere.")
+                }.buttonStyle(.plain).help("The mail server refused your password. It was probably changed elsewhere.")
             }
             PendingSendBar()
             if let others = model.otherUnreadSummary {
@@ -137,23 +119,12 @@ struct SidebarView: View {
                     HStack(spacing: 6) {
                         Circle().fill(Slyy.accent).frame(width: 6, height: 6)
                         Text(others).lineLimit(1)
-                    }
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.muted)
-                    .padding(.horizontal, 6)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("Switch accounts")
+                    }.font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.horizontal, 6).contentShape(Rectangle())
+                }.buttonStyle(.plain).help("Switch accounts")
             }
             accountFooter
-        }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 16)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(Slyy.sidebar)
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).padding(.horizontal, 12).padding(.vertical, 16)
+        .frame(maxHeight: .infinity, alignment: .top).background(Slyy.sidebar)
         .alert("New Folder", isPresented: $showNewFolder) {
             TextField("Name", text: $newFolderName)
             Button("Create") { let n = newFolderName; newFolderName = ""; Task { await model.createFolder(n) } }
@@ -193,9 +164,7 @@ struct SidebarView: View {
                 Rectangle().fill(Color(hex: c.color) ?? Slyy.accent).frame(width: 10, height: 10)
                 Text(c.name).lineLimit(1)
             }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
+        }.padding(.horizontal, 8).padding(.vertical, 2)
     }
 
     /// An account in the calendar list: its colour dot, label and switch (off hides all its calendars), a quiet
@@ -209,22 +178,15 @@ struct SidebarView: View {
                     Circle().fill(model.color(of: a)).frame(width: 8, height: 8)
                     Text(name).font(Slyy.font(13, .semibold)).lineLimit(1)
                     if let error = model.calendarErrors[a.id] {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Slyy.orange)
+                        Image(systemName: "exclamationmark.triangle").font(.system(size: 10)).foregroundStyle(Slyy.orange)
                             .help(String(localized: "The calendar of \(name) could not be loaded: \(error)"))
                             .accessibilityLabel(String(localized: "The calendar of \(name) could not be loaded: \(error)"))
                     }
                 }
-            }
-            .toggleStyle(SlyyCheckboxStyle())
-            .padding(.horizontal, 8)
-            .padding(.top, 6)
-            .padding(.bottom, 2)
+            }.toggleStyle(SlyyCheckboxStyle()).padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
             .help(on ? String(localized: "Hide all calendars of \(name)") : String(localized: "Show the calendars of \(name)"))
             ForEach(model.calendars.filter { $0.accountID == a.id }) { c in calendarRow(c).padding(.leading, 14) }
-            .disabled(!on)
-            .opacity(on ? 1 : 0.45)
+            .disabled(!on).opacity(on ? 1 : 0.45)
         }
     }
 
@@ -237,19 +199,15 @@ struct SidebarView: View {
                     SectionLabel(title)
                     Spacer()
                     foldChevron(folded.wrappedValue)
-                }
-                .padding(.horizontal, 8).padding(.vertical, 4)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+                }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
+            }.buttonStyle(.plain)
             if !folded.wrappedValue { content() }
         }
     }
 
     func foldChevron(_ folded: Bool) -> some View {
         Image(systemName: folded ? "chevron.right" : "chevron.down")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(Slyy.muted)
+            .font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
             .accessibilityLabel(folded ? LocalizedStringKey("Unfold") : "Fold")
     }
 
@@ -258,17 +216,14 @@ struct SidebarView: View {
         let count = model.sidebarCount(f)
         return Button { model.select(.folder(f.serverPath)) } label: {
             HStack {
-                Text(f.name)
-                    .fontWeight(selected ? .semibold : .regular)
-                    .lineLimit(1)
+                Text(f.name).fontWeight(selected ? .semibold : .regular).lineLimit(1)
                     .padding(.leading, CGFloat(f.specialUse == nil ? f.depth * 12 : 0))
                 Spacer()
                 if count > 0 {
                     Text("\(count)").font(Slyy.mono(11)).foregroundStyle(f.specialUse == .inbox ? Slyy.accent : Slyy.muted)
                 }
             }
-        }
-        .buttonStyle(SlyyRowButtonStyle(selected: selected))
+        }.buttonStyle(SlyyRowButtonStyle(selected: selected))
         .overlay {
             if dropTarget == f.serverPath {
                 Rectangle().fill(Slyy.accent.opacity(0.12)).overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1.5)).allowsHitTesting(false)
@@ -306,46 +261,34 @@ struct SidebarView: View {
                         .overlay(alignment: .bottomTrailing) {
                             if let a = model.account {
                                 Circle().fill(model.color(of: a)).frame(width: 10, height: 10)
-                                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                                    .offset(x: 2, y: 2)
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 2)).offset(x: 2, y: 2)
                             }
                         }
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 4) {
                             Text(model.accounts.count > 1 ? (model.account.map { model.label(of: $0) } ?? accountName) : accountName)
-                                .font(Slyy.font(13, .semibold))
-                                .lineLimit(1)
+                                .font(Slyy.font(13, .semibold)).lineLimit(1)
                             Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
                         }
                         HStack(spacing: 5) {
                             Circle().fill(model.passwordRejected ? Slyy.danger : model.isRefreshing ? Slyy.orange : Color(rgb: 0x1F9D55)).frame(width: 6, height: 6)
                             Text(model.account?.email ?? "").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
-                        }
-                        .help(model.isRefreshing ? String(localized: "Syncing") : String(localized: "Synced"))
+                        }.help(model.isRefreshing ? String(localized: "Syncing") : String(localized: "Synced"))
                     }
                     Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Switch accounts")
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Switch accounts")
             .popover(isPresented: $showAccounts, arrowEdge: .top) {
                 AccountSwitcher(
                     add: { showAccounts = false; addingAccount = true },
                     manage: { showAccounts = false; openSettingsWindow(.accounts) },
                     close: { showAccounts = false }
-                )
-                .environment(model)
+                ).environment(model)
             }
             Button { openSettingsWindow() } label: {
                 Image(systemName: "gearshape").foregroundStyle(Slyy.muted).padding(4).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Account settings")
-        }
-        .padding(.top, 10)
-        .padding(.horizontal, 6)
-        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+            }.buttonStyle(.plain).help("Account settings")
+        }.padding(.top, 10).padding(.horizontal, 6).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 }
 
@@ -377,23 +320,15 @@ struct AccountSwitcher: View {
                         #if os(macOS)
                         if i < 9 { Text("\u{2303}\u{2318}\(i + 1)").font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
                         #endif
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(SlyyRowButtonStyle(selected: shown))
-                .accessibilityAddTraits(shown ? .isSelected : [])
+                    }.contentShape(Rectangle())
+                }.buttonStyle(SlyyRowButtonStyle(selected: shown)).accessibilityAddTraits(shown ? .isSelected : [])
             }
             Divider().padding(.vertical, 4)
             Button(action: add) { Label("Add account…", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                 .buttonStyle(SlyyRowButtonStyle())
             Button(action: manage) { Label("Manage accounts…", systemImage: "gearshape").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                 .buttonStyle(SlyyRowButtonStyle())
-        }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .padding(10)
-        .frame(width: 300)
-        .background(Color.white)
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).padding(10).frame(width: 300).background(Color.white)
     }
 }
 
@@ -419,10 +354,7 @@ struct PendingSendBar: View {
             // Each second only while a send-delay countdown shows; Send Later rows show a fixed day and time.
             TimelineView(.periodic(from: .now, by: model.pendingSends.contains { $0.draft.sendAt == nil } ? 1 : 60)) { ctx in
                 VStack(spacing: phone ? 6 : 2) { ForEach(model.pendingSends) { p in row(p, now: ctx.date) } }
-            }
-            .padding(.horizontal, phone ? 16 : 6)
-            .padding(.vertical, 6)
-            .background(phone ? Color.white : Color.clear)
+            }.padding(.horizontal, phone ? 16 : 6).padding(.vertical, 6).background(phone ? Color.white : Color.clear)
             .overlay(alignment: .top) { if phone { Rectangle().fill(Slyy.line).frame(height: 1) } }
         }
     }
@@ -431,18 +363,13 @@ struct PendingSendBar: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(p.draft.sendAt == nil ? LocalizedStringKey("Sending in \(p.secondsLeft(at: now)) s") : "Sends \(SnoozeFormat.dayTime(p.due))")
-                    .font(Slyy.font(phone ? 14 : 13))
-                    .foregroundStyle(Slyy.muted)
+                    .font(Slyy.font(phone ? 14 : 13)).foregroundStyle(Slyy.muted)
                 Text(p.draft.subject.isEmpty ? String(localized: "(no subject)") : p.draft.subject)
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.muted)
-            }
-            .lineLimit(1)
+                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+            }.lineLimit(1)
             Spacer(minLength: 4)
             Button("Stop send") { Task { await model.stopSend(p.id) } }
-                .buttonStyle(.plain)
-                .font(Slyy.font(phone ? 14 : 13, .semibold))
-                .foregroundStyle(Slyy.accent)
+                .buttonStyle(.plain).font(Slyy.font(phone ? 14 : 13, .semibold)).foregroundStyle(Slyy.accent)
                 .help("Keep this mail in Drafts instead of sending it")
         }
     }

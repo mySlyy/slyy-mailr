@@ -15,13 +15,11 @@ struct EventDetailView: View {
         DetailPage(spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text(event.summary.isEmpty ? String(localized: "New event") : event.summary)
-                    .font(Slyy.font(20, .semibold))
-                    .textSelection(.enabled)
+                    .font(Slyy.font(20, .semibold)).textSelection(.enabled)
                 Spacer()
                 Button("Edit") { model.editingEvent = event }.buttonStyle(.plain).foregroundStyle(Slyy.accent)
                 Button { model.selectedEvent = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+                    .buttonStyle(.plain).accessibilityLabel("Close")
             }
             Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : "")).foregroundStyle(Slyy.ink2)
             if let tag = model.accountTag(event.accountID) {
@@ -31,9 +29,7 @@ struct EventDetailView: View {
                 Button { model.join(v) } label: { Label("Join video call", systemImage: SlyyIcon.video) }
                     .buttonStyle(.slyyAccent(fullWidth: true, height: 44))
                 Text(v.absoluteString.replacingOccurrences(of: "https://", with: ""))
-                    .font(Slyy.mono(11))
-                    .foregroundStyle(Slyy.ink2)
-                    .textSelection(.enabled)
+                    .font(Slyy.mono(11)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
             }
             if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
                 Label(event.location, systemImage: "mappin.and.ellipse").textSelection(.enabled)
@@ -62,9 +58,7 @@ struct EventDetailView: View {
             }
             if !event.notes.isEmpty { NotesText(text: event.notes) }
             Button(event.isRecurring ? LocalizedStringKey("Delete series…") : "Delete…", role: .destructive) { confirmDelete = true }
-                .buttonStyle(.plain)
-                .foregroundStyle(Slyy.danger)
-                .padding(.top, 8)
+                .buttonStyle(.plain).foregroundStyle(Slyy.danger).padding(.top, 8)
         }
         .confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
             Button(event.isRecurring ? LocalizedStringKey("Delete All Events") : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
@@ -77,8 +71,7 @@ struct EventDetailView: View {
                 await model.respond(to: event, status: status)
                 await model.loadEvents(force: true)
             }
-        }
-        .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, selected: myStatus == status))
+        }.buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, selected: myStatus == status))
     }
 
     var deleteTitle: String {
@@ -159,25 +152,18 @@ struct EventEditorView: View {
             HStack(spacing: 8) {
                 Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Text(isNew ? (allPeople.isEmpty ? String(localized: "New event") : String(localized: "New meeting")) : String(localized: "Edit event"))
-                    .font(Slyy.font(15, .semibold))
-                    .frame(maxWidth: .infinity)
+                    .font(Slyy.font(15, .semibold)).frame(maxWidth: .infinity)
                 Button { Task { await save() } } label: {
                     if saving { ProgressView().controlSize(.small).tint(.white) } else { Text(sendsInvites ? (isNew ? LocalizedStringKey("Send invitations") : "Send update") : "Save") }
-                }
-                .buttonStyle(.slyyAccent(height: 36))
+                }.buttonStyle(.slyyAccent(height: 36))
                 .disabled(saving || event.summary.trimmingCharacters(in: .whitespaces).isEmpty)
                 .keyboardShortcut(.return, modifiers: .command)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .bottomHairline()
+            }.padding(.horizontal, 16).padding(.vertical, 12).bottomHairline()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     TextField("Title", text: $event.summary)
-                        .textFieldStyle(.plain)
-                        .font(Slyy.font(22, .semibold))
-                        .padding(.vertical, 6)
+                        .textFieldStyle(.plain).font(Slyy.font(22, .semibold)).padding(.vertical, 6)
                         .overlay(alignment: .bottom) { Rectangle().fill(Slyy.lineStrong).frame(height: 1) }
 
                     dateTimeSection
@@ -194,8 +180,7 @@ struct EventEditorView: View {
                                 ForEach([5, 10, 15, 30, 60, 1440], id: \.self) { m in
                                     Text(m >= 1440 ? String(localized: "1 day before") : String(localized: "\(m) minutes before")).tag(Int?.some(m))
                                 }
-                            }
-                            .pickerStyle(.menu)
+                            }.pickerStyle(.menu)
                         }
                     }
                     if event.isRecurring && event.recurrenceID != nil { Text("Changes apply to all events in the series.").hint() }
@@ -216,8 +201,7 @@ struct EventEditorView: View {
                                             if !own.isEmpty { Section(model.label(of: a)) { ForEach(own) { Text($0.name).tag($0.id) } } }
                                         }
                                     } else { ForEach(writable) { Text($0.name).tag($0.id) } }
-                                }
-                                .pickerStyle(.menu)
+                                }.pickerStyle(.menu)
                             }
                         } else if let tag = model.accountTag(event.accountID) {
                             labeled("Account") { AccountTagLabel(tag: tag).padding(.vertical, 9) }
@@ -225,21 +209,12 @@ struct EventEditorView: View {
                     }
                     labeled("Notes") {
                         TextEditor(text: $event.notes)
-                            .font(Slyy.body)
-                            .scrollContentBackground(.hidden)
-                            .frame(minHeight: 80)
-                            .padding(6)
+                            .font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 80).padding(6)
                             .hairlineBorder(Slyy.lineStrong)
                     }
-                }
-                .padding(20)
+                }.padding(20)
             }
-        }
-        .font(Slyy.body)
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
-        .tint(Slyy.accent)
-        .preferredColorScheme(.light)
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white).tint(Slyy.accent).preferredColorScheme(.light)
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 640, minHeight: 640, idealHeight: 760)
         #endif
@@ -289,45 +264,34 @@ struct EventEditorView: View {
                         Text("On for meetings with people; a new private room each time").hint()
                     }
                 }
-            }
-            .toggleStyle(SlyySwitchStyle())
+            }.toggleStyle(SlyySwitchStyle())
             if let v = event.videoURL {
                 HStack(spacing: 8) {
                     Text(v.absoluteString).font(Slyy.mono(12)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                     Spacer()
                     Button("Copy link") { model.copyToClipboard(v.absoluteString) }
                         .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 30))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(Slyy.panel)
+                }.padding(.horizontal, 10).padding(.vertical, 8).background(Slyy.panel)
                 Text("Goes into location, description and the Outlook \"Join\" field, so every guest sees it.").hint()
             }
-        }
-        .padding(14)
-        .hairlineBorder()
+        }.padding(14).hairlineBorder()
     }
 
     var peopleSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("People").font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
             FlowChips(people: $people) {
-                TextField(people.isEmpty ? "Add email" : "", text: $typing)
-                    .textFieldStyle(.plain)
+                TextField(people.isEmpty ? "Add email" : "", text: $typing).textFieldStyle(.plain)
                     .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, addPerson) { commitTyping() } }
                     .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: typing, pick: addPerson)
                     .onChange(of: typing) { _, t in if t.hasSuffix(",") || t.hasSuffix(" ") && t.contains("@") { commitTyping() } }
-                    .serverField(email: true, onMac: false)
-                    .frame(minWidth: 140)
-            }
-            .padding(6)
-            .hairlineBorder(Slyy.lineStrong)
+                    .serverField(email: true, onMac: false).frame(minWidth: 140)
+            }.padding(6).hairlineBorder(Slyy.lineStrong)
             let shown = suggestions
             if !shown.isEmpty { ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: addPerson) }
             if !allPeople.isEmpty && isMine {
                 Toggle("Send invitations (work in Outlook, Google and Apple Calendar)", isOn: $notify)
-                    .toggleStyle(SlyyCheckboxStyle())
-                    .font(Slyy.font(13))
+                    .toggleStyle(SlyyCheckboxStyle()).font(Slyy.font(13))
             }
         }
     }
@@ -418,8 +382,7 @@ struct AccountTagLabel: View {
         HStack(spacing: 5) {
             Circle().fill(tag.color).frame(width: 7, height: 7)
             Text(titled ? String(localized: "Account: \(tag.label)") : tag.label).lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
+        }.accessibilityElement(children: .combine)
     }
 }
 
@@ -434,12 +397,8 @@ struct FlowChips<Input: View>: View {
                 HStack(spacing: 6) {
                     Text(p.name.isEmpty ? p.address : p.name)
                     Button { people.removeAll { $0.id == p.id } } label: { Image(systemName: "xmark").imageScale(.small) }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Remove \(p.address)")
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Slyy.panel)
+                        .buttonStyle(.plain).accessibilityLabel("Remove \(p.address)")
+                }.padding(.horizontal, 8).padding(.vertical, 4).background(Slyy.panel)
             }
             input()
         }

@@ -34,8 +34,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         public var lines: [String] {
             let city = [postalCode, locality].filter { !$0.isEmpty }.joined(separator: " ")
             return [poBox, extended, street, city, region, country]
-                .flatMap { $0.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) } }
-                .filter { !$0.isEmpty }
+                .flatMap { $0.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) } }.filter { !$0.isEmpty }
         }
 
         public var isEmpty: Bool { lines.isEmpty }
@@ -85,9 +84,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     /// "Given Family" from N, with prefix/suffix.
     public var structuredName: String {
         [prefix, givenName, additionalNames, familyName, suffix]
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// FN → N → ORG → first email.

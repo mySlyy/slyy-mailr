@@ -332,6 +332,11 @@ public actor IMAPClient {
     /// Reads a full response including any literals.
     func readResponse() async throws -> IMAPResponse {
         guard let io else { throw TransportError.closed }
+        return IMAPParser.parse(try await Self.readRaw(io))
+    }
+
+    /// One response's bytes from `io`: its line, and while a line ends in a literal ({n}), CRLF, the literal and the next line.
+    static func readRaw(_ io: BufferedStream) async throws -> [UInt8] {
         var raw: [UInt8] = []
         while true {
             let line = try await io.readLine()
@@ -340,7 +345,7 @@ public actor IMAPClient {
             raw.append(contentsOf: [0x0D, 0x0A])
             try await io.readExactly(n, appendingTo: &raw)
         }
-        return IMAPParser.parse(raw)
+        return raw
     }
 
     private func track(_ values: [IMAPValue]) {

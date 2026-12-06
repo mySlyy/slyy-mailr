@@ -28,9 +28,7 @@ enum ReminderScheduler {
             guard !e.isCancelled, let minutes = e.alarmMinutes else { return nil }
             let fire = e.start.addingTimeInterval(-Double(minutes) * 60)
             return fire > now && fire < horizon ? (e, fire) : nil
-        }
-        .sorted { $0.1 < $1.1 }
-        .prefix(60)
+        }.sorted { $0.1 < $1.1 }.prefix(60)
 
         let timeFormat = DateFormatter()
         timeFormat.timeStyle = .short

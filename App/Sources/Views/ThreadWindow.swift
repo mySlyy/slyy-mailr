@@ -54,12 +54,8 @@ struct ThreadWindow: View {
             VStack(spacing: 6) {
                 Text("This conversation belongs to another account.").font(Slyy.font(15, .semibold))
                 Text("Switch back to that account to read and answer it.").foregroundStyle(Slyy.muted)
-            }
-            .font(Slyy.body)
-            .foregroundStyle(Slyy.ink)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.white)
-            .navigationTitle(summary.subject)
+            }.font(Slyy.body).foregroundStyle(Slyy.ink).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.white).navigationTitle(summary.subject)
         } else { conversation }
     }
 
@@ -70,8 +66,7 @@ struct ThreadWindow: View {
                     // Subject left, Reply · Reply all · Forward (newest message) right of it.
                     HStack(alignment: .center, spacing: 6) {
                         Text(MessageBody.displaySubject(summary.subject))
-                            .font(Slyy.font(22, .semibold))
-                            .textSelection(.enabled)
+                            .font(Slyy.font(22, .semibold)).textSelection(.enabled)
                         if !single, messages.count > 1 {
                             Text("\(messages.count) messages").font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.leading, 6)
                         }
@@ -84,8 +79,7 @@ struct ThreadWindow: View {
                         ReplyButtons(shortcuts: true, forwarding: messages.last.map { model.completing.contains($0.id) } ?? false) { k in
                             // The newest message, or just the text selected in it; a forward loads its attachments first.
                             if let m = latest, let s = messages.last { model.answer(k, m, of: s, present: compose) }
-                        }
-                            .disabled(latest == nil)
+                        }.disabled(latest == nil)
                         Spacer(minLength: 16)
                         MessageListActions(list: targets, trashShortcut: nil,
                                            flagged: { flag, on in
@@ -94,23 +88,17 @@ struct ThreadWindow: View {
                                                }
                                            }, gone: { dismiss() })
                             .disabled(messages.isEmpty)
-                    }
-                    .buttonStyle(.slyyOutline)
+                    }.buttonStyle(.slyyOutline)
                     if loading { ProgressView().controlSize(.small) }
                     ForEach(messages) { m in
                         ThreadMessage(summary: m, parsed: bodies[m.id], onCompose: compose, single: single,
                                       open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id); loadOnClick(m) },
                                       failed: failed.contains(m.id), onRetry: { loadOnClick(m) })
                     }
-                }
-                .padding(Slyy.mailColumnPadding)
+                }.padding(Slyy.mailColumnPadding)
                 .mailColumn(zoom: model.bodyZoom) // the reader's column: centred, widening with ⌘+
             }
-        }
-        .background(Color.white)
-        .foregroundStyle(Slyy.ink)
-        .font(Slyy.body)
-        .navigationTitle(summary.subject)
+        }.background(Color.white).foregroundStyle(Slyy.ink).font(Slyy.body).navigationTitle(summary.subject)
         .sheet(item: $draft, onDismiss: { model.openNextRecovered() }) { d in ComposeView(draft: d).environment(model) }
         .task(id: summary.id) {
             if accountID == nil { accountID = model.account?.id }
@@ -183,8 +171,6 @@ struct ThreadMessage: View {
                     MessageBodyBlock(summary: summary, parsed: p, spacing: 10, onCompose: onCompose)
                 } else if failed { BodyLoadFailed(retry: onRetry) } else { ProgressView().controlSize(.small) }
             }
-        }
-        .padding(open ? 14 : 0)
-        .hairlineBorder()
+        }.padding(open ? 14 : 0).hairlineBorder()
     }
 }

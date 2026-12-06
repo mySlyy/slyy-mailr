@@ -35,18 +35,15 @@ struct MessageListView: View {
                             // Click: only the unread mail of this folder; again: all.
                             Button { model.toggleUnreadOnly() } label: {
                                 Text(model.unreadOnly ? String(localized: "Unread only · show all") : statusLine)
-                                    .font(Slyy.font(12))
-                                    .foregroundStyle(model.unreadOnly ? Slyy.accent : Slyy.muted)
+                                    .font(Slyy.font(12)).foregroundStyle(model.unreadOnly ? Slyy.accent : Slyy.muted)
                                     .underline(model.unreadOnly)
-                            }
-                            .buttonStyle(.plain)
+                            }.buttonStyle(.plain)
                             .help(model.unreadOnly ? String(localized: "Show all mail") : String(localized: "Show only unread mail"))
                         } else { Text(statusLine).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
                     }
                 }
                 TextField("Search subject, sender, text", text: $model.searchText)
-                    .textFieldStyle(SlyyFieldStyle(padding: 8))
-                    .focused($searchFocused)
+                    .textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
                     .onChange(of: searchFocused) { _, f in model.typingInField = f }
                     .onSubmit { Task { await model.search() } }
                     .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }
@@ -58,17 +55,10 @@ struct MessageListView: View {
                             Text("Ask Haven this question across your mail").font(Slyy.font(13)).lineLimit(1)
                             Spacer(minLength: 4)
                             Text("⌘↩").font(Slyy.mono(10)).foregroundStyle(Slyy.ink2)
-                        }
-                        .padding(.horizontal, 10)
-                        .frame(height: 32)
-                        .background(Slyy.tint)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.return, modifiers: .command)
+                        }.padding(.horizontal, 10).frame(height: 32).background(Slyy.tint).contentShape(Rectangle())
+                    }.buttonStyle(.plain).keyboardShortcut(.return, modifiers: .command)
                 }
-            }
-            .headerBar(iOSTop: 14, bottom: 10)
+            }.headerBar(iOSTop: 14, bottom: 10)
 
             ScrollViewReader { proxy in
             ScrollView {
@@ -104,18 +94,13 @@ struct MessageListView: View {
                     }
                     if model.canLoadMore {
                         Button("Load more") { Task { await model.loadMore() } }
-                            .buttonStyle(.slyyOutline)
-                            .padding(12)
-                            .onAppear { Task { await model.loadMore() } }
+                            .buttonStyle(.slyyOutline).padding(12).onAppear { Task { await model.loadMore() } }
                     }
                 }
-            }
-            .overlay { EmptyListNote() }
-            .refreshable { await model.refresh() }
+            }.overlay { EmptyListNote() }.refreshable { await model.refresh() }
             .onChange(of: scrollTarget) { _, key in if let key { proxy.scrollTo(key) } }
             }
-        }
-        .background(Color.white)
+        }.background(Color.white)
         #if os(macOS)
         .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
         .background {
@@ -171,10 +156,8 @@ struct MessageListView: View {
     /// A row: a click selects `m`, a double-click opens it; drag and right-click act on `list`.
     func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary]) -> some View {
         row.contentShape(Rectangle())
-            .onTapGesture { select(m) }
-            .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
-            .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }
-            .contextMenu { MessageActions(list: list) }
+            .onTapGesture { select(m) }.simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
+            .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }.contextMenu { MessageActions(list: list) }
     }
 
     /// The rows ↓ / ↑ step through, top to bottom as shown: a conversation, then its unfolded messages.
@@ -277,16 +260,9 @@ struct MailDragTag: View {
         HStack(spacing: 4) {
             Image(systemName: "envelope.fill").font(.system(size: 10, weight: .semibold))
             if count > 1 { Text("\(count)").font(Slyy.mono(11)) }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 6)
-        .frame(height: 18)
-        .background(Slyy.accent)
+        }.foregroundStyle(.white).padding(.horizontal, 6).frame(height: 18).background(Slyy.accent)
         // Transparent room above and to the left: the pointer's tip stays free.
-        .padding(.leading, 28)
-        .padding(.top, 22)
-        .padding(.trailing, 4)
-        .padding(.bottom, 4)
+        .padding(.leading, 28).padding(.top, 22).padding(.trailing, 4).padding(.bottom, 4)
     }
 }
 
@@ -302,14 +278,10 @@ struct MentionsDivider: View {
                 Text("Mentioned in the text")
                 Text("\(model.searchMentionIDs.count)").font(Slyy.mono(11))
                 Spacer()
-            }
-            .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+            }.font(Slyy.font(12)).foregroundStyle(Slyy.muted).contentShape(Rectangle())
+        }.buttonStyle(.plain)
         .help(model.mentionsFolded ? LocalizedStringKey("Show these results") : LocalizedStringKey("Hide these results"))
-        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-        .bottomHairline()
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6).bottomHairline()
     }
 }
 
@@ -393,16 +365,13 @@ struct MessageRow: View {
                 if message.isInvite { MonoTag(text: "INVITE") }
                 Text(MessageBody.subjectLine(message.subject))
                     .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
-                    .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink)
-                    .lineLimit(1)
+                    .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink).lineLimit(1)
             }
             if message.hasAttachments || message.isAnswered || message.isFlagged {
                 HStack(spacing: 6) { StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged) }
-                .font(Slyy.font(13))
-                .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+                .font(Slyy.font(13)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
             }
-        }
-        .mailRowChrome(unread: !message.isSeen, selected: selected, phone: phone)
+        }.mailRowChrome(unread: !message.isSeen, selected: selected, phone: phone)
     }
 
     var people: String {
@@ -444,24 +413,18 @@ struct PhoneInboxView: View {
                 ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f); endSelecting() } } }
             } label: {
                 VStack(spacing: 3) { Image(systemName: "folder"); Text("Move").font(Slyy.font(11)) }.frame(maxWidth: .infinity, minHeight: 50)
-            }
-            .disabled(list.isEmpty)
+            }.disabled(list.isEmpty)
             bulkButton("Archive", icon: "archivebox") { await model.archive(list); endSelecting() }
             bulkButton("Delete", icon: "trash", role: .destructive) { await model.delete(list, undo: undoManager); endSelecting() }
-        }
-        .foregroundStyle(Slyy.ink)
-        .background(Color.white)
+        }.foregroundStyle(Slyy.ink).background(Color.white)
         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 
     func bulkButton(_ title: LocalizedStringKey, icon: String, role: ButtonRole? = nil, action: @escaping () async -> Void) -> some View {
         Button(role: role) { Task { await action() } } label: {
             VStack(spacing: 3) { Image(systemName: icon); Text(title).font(Slyy.font(11)) }
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .foregroundStyle(role == .destructive ? Slyy.danger : Slyy.ink)
-        }
-        .buttonStyle(.plain)
-        .disabled(selection.isEmpty)
+                .frame(maxWidth: .infinity, minHeight: 50).foregroundStyle(role == .destructive ? Slyy.danger : Slyy.ink)
+        }.buttonStyle(.plain).disabled(selection.isEmpty)
     }
 
     func endSelecting() {
@@ -489,8 +452,7 @@ struct PhoneInboxView: View {
                                     if a.id == model.account?.id {
                                         Label(model.label(of: a), systemImage: "checkmark")
                                     } else { Text(n > 0 ? "\(model.label(of: a)) (\(n))" : model.label(of: a)) }
-                                }
-                                .disabled(a.id == model.account?.id)
+                                }.disabled(a.id == model.account?.id)
                             }
                         }
                     }
@@ -499,8 +461,7 @@ struct PhoneInboxView: View {
                         Circle().fill(model.account.map { model.color(of: $0) } ?? Slyy.accent).frame(width: 14, height: 14)
                         Text(model.currentFolderInfo?.name ?? String(localized: "Inbox")).font(Slyy.font(20, .bold))
                         Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Slyy.muted)
-                    }
-                    .foregroundStyle(Slyy.ink)
+                    }.foregroundStyle(Slyy.ink)
                 }
                 Spacer()
                 if selecting {
@@ -508,49 +469,31 @@ struct PhoneInboxView: View {
                     Button("Done") { endSelecting() }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                 } else {
                     Button("Select") { selecting = true }
-                        .buttonStyle(.plain)
-                        .font(Slyy.font(15))
-                        .frame(minHeight: 44)
-                        .disabled(model.messages.isEmpty)
+                        .buttonStyle(.plain).font(Slyy.font(15)).frame(minHeight: 44).disabled(model.messages.isEmpty)
                     IconOutlineButton(icon: SlyyIcon.video, label: "Meet now", size: 44) { model.meetNow() }
                     Button { model.compose(.new) } label: {
                         Image(systemName: SlyyIcon.compose).foregroundStyle(.white).frame(width: 44, height: 44).background(Slyy.ink)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("New message")
+                    }.buttonStyle(.plain).accessibilityLabel("New message")
                 }
-            }
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
+            }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 8)
 
             TextField("Search", text: $model.searchText)
-                .textFieldStyle(SlyyFieldStyle())
-                .font(Slyy.bodyPhone)
-                .onSubmit { Task { await model.search() } }
-                .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }
-                .padding(.horizontal, 18)
+                .textFieldStyle(SlyyFieldStyle()).font(Slyy.bodyPhone).onSubmit { Task { await model.search() } }
+                .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }.padding(.horizontal, 18)
                 .padding(.bottom, 10)
 
             if let e = nextEvent {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(e.start > Date() ? String(localized: "Next · in \(Int(e.start.timeIntervalSinceNow / 60) + 1) min") : String(localized: "Now"))
-                            .font(Slyy.font(11, .medium))
-                            .tracking(0.66)
-                            .textCase(.uppercase)
-                            .foregroundStyle(Slyy.ink2)
+                            .font(Slyy.font(11, .medium)).tracking(0.66).textCase(.uppercase).foregroundStyle(Slyy.ink2)
                         Text("\(e.summary), \(e.start.formatted(date: .omitted, time: .shortened))").font(Slyy.font(15, .semibold)).lineLimit(1)
                     }
                     Spacer()
                     if let v = e.videoURL {
                         Button("Join") { model.join(v) }.buttonStyle(.slyyAccent(height: 32))
                     }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .background(Slyy.tint)
-                .padding(.horizontal, 18)
+                }.padding(.horizontal, 14).padding(.vertical, 12).background(Slyy.tint).padding(.horizontal, 18)
                 .padding(.bottom, 12)
             }
 
@@ -558,8 +501,7 @@ struct PhoneInboxView: View {
                 if model.showsThreads {
                     ForEach(model.threads) { t in
                         NavigationLink(value: t.latest) { ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: true) }
-                        .modifier(PhoneRow(list: model.actionable(t.messages)))
-                        .tag(t.id)
+                        .modifier(PhoneRow(list: model.actionable(t.messages))).tag(t.id)
                     }
                 } else {
                     let mentionID = model.firstMentionID
@@ -567,30 +509,23 @@ struct PhoneInboxView: View {
                         if m.id == mentionID { MentionsDivider().listRowSeparator(.hidden) }
                         if !model.foldedMention(m) {
                             NavigationLink(value: m) { MessageRow(message: m, showRecipients: false, phone: true) }
-                            .modifier(PhoneRow(list: [m]))
-                            .tag(m.id)
+                            .modifier(PhoneRow(list: [m])).tag(m.id)
                         }
                     }
                 }
                 if model.canLoadMore && !selecting {
                     Button("Load more") { Task { await model.loadMore() } }
-                        .buttonStyle(.slyyOutline)
-                        .padding(12)
-                        .frame(maxWidth: .infinity)
-                        .listRowSeparator(.hidden)
+                        .buttonStyle(.slyyOutline).padding(12).frame(maxWidth: .infinity).listRowSeparator(.hidden)
                         .onAppear { Task { await model.loadMore() } }
                 }
-            }
-            .listStyle(.plain)
+            }.listStyle(.plain)
             #if os(iOS)
             .environment(\.editMode, Binding(get: { selecting ? .active : .inactive }, set: { selecting = $0.isEditing }))
             #endif
-            .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
-            .overlay { EmptyListNote() }
+            .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.overlay { EmptyListNote() }
             .refreshable { await model.refresh() }
             if selecting { bulkBar }
-        }
-        .background(Color.white)
+        }.background(Color.white)
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
@@ -621,48 +556,34 @@ struct ThreadRow: View {
                     if let onToggle {
                         Button(action: onToggle) {
                             Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(Slyy.ink2)
-                                .frame(width: 16, height: 16)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(expanded ? "Fold conversation" : "Unfold conversation")
+                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.ink2)
+                                .frame(width: 16, height: 16).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityLabel(expanded ? "Fold conversation" : "Unfold conversation")
                     }
                     Text(thread.participants(mine: mine).map { $0 == "Me" ? String(localized: "Me") : $0 }.joined(separator: ", "))
-                        .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
-                        .lineLimit(1)
+                        .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular)).lineLimit(1)
                     Text("\(thread.count + queued)")
-                        .font(Slyy.mono(10))
-                        .foregroundStyle(Slyy.ink2)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
+                        .font(Slyy.mono(10)).foregroundStyle(Slyy.ink2).padding(.horizontal, 5).padding(.vertical, 1)
                         .hairlineBorder(Slyy.lineStrong)
                     Spacer(minLength: 6)
                     Text(MessageRow.shortDate(thread.date))
-                        .font(Slyy.font(12))
-                        .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+                        .font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
                 }
                 HStack(spacing: 6) {
                     if thread.isInvite { MonoTag(text: "INVITE") }
                     Text(MessageBody.displaySubject(thread.subject))
                         .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
-                        .foregroundStyle(thread.unreadCount > 0 ? Slyy.ink : Slyy.ink2)
-                        .lineLimit(1)
+                        .foregroundStyle(thread.unreadCount > 0 ? Slyy.ink : Slyy.ink2).lineLimit(1)
                 }
                 HStack(spacing: 6) {
                     StatusIcons(attachment: thread.hasAttachments, replied: thread.messages.contains(where: \.isAnswered), flagged: thread.isFlagged)
                     Text(thread.unreadCount > 0 ? String(localized: "\(thread.unreadCount) unread · \(thread.count) messages") : String(localized: "\(thread.count) messages"))
                     if queued > 0 {
                         Label { Text("· \(queued) scheduled") } icon: { Image(systemName: "clock") }
-                            .labelStyle(.titleAndIcon)
-                            .help("A reply waits to be sent (Send later)")
+                            .labelStyle(.titleAndIcon).help("A reply waits to be sent (Send later)")
                     }
-                }
-                .font(Slyy.font(13))
-                .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
-            }
-            .mailRowChrome(unread: thread.unreadCount > 0, selected: selected, phone: phone)
+                }.font(Slyy.font(13)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+            }.mailRowChrome(unread: thread.unreadCount > 0, selected: selected, phone: phone)
         }
     }
 }
@@ -673,12 +594,8 @@ extension View {
         HStack(alignment: .top, spacing: 10) {
             Circle().fill(unread ? Slyy.accent : Color.clear).frame(width: 8, height: 8).padding(.top, 6)
             self
-        }
-        .padding(.horizontal, phone ? 18 : 16)
-        .padding(.vertical, 12)
-        .background(selected ? Slyy.tint : Color.white)
-        .bottomHairline()
-        .accessibilityElement(children: .combine)
+        }.padding(.horizontal, phone ? 18 : 16).padding(.vertical, 12).background(selected ? Slyy.tint : Color.white)
+        .bottomHairline().accessibilityElement(children: .combine)
     }
 }
 
@@ -697,18 +614,10 @@ struct QueuedChildRow: View {
                 Text(pending.draft.sendAt == nil ? LocalizedStringKey("Sending in \(pending.secondsLeft(at: ctx.date)) s") : "Sends \(SnoozeFormat.dayTime(pending.due))")
                     .font(Slyy.font(12))
                 Button("Stop send") { Task { await model.stopSend(pending.id) } }
-                    .buttonStyle(.plain)
-                    .font(Slyy.font(12, .semibold))
-                    .foregroundStyle(Slyy.accent)
+                    .buttonStyle(.plain).font(Slyy.font(12, .semibold)).foregroundStyle(Slyy.accent)
             }
-        }
-        .foregroundStyle(Slyy.muted)
-        .padding(.leading, 44)
-        .padding(.trailing, 16)
-        .padding(.vertical, 8)
-        .background(Slyy.sidebar)
-        .bottomHairline()
-        .help("Waits to be sent; Stop send keeps it in Drafts")
+        }.foregroundStyle(Slyy.muted).padding(.leading, 44).padding(.trailing, 16).padding(.vertical, 8)
+        .background(Slyy.sidebar).bottomHairline().help("Waits to be sent; Stop send keeps it in Drafts")
     }
 }
 
@@ -722,18 +631,12 @@ struct ThreadChildRow: View {
         HStack(spacing: 8) {
             Circle().fill(message.isSeen ? Color.clear : Slyy.accent).frame(width: 6, height: 6)
             Text(mine ? String(localized: "Me") : (message.from.first?.display ?? "?"))
-                .font(Slyy.font(13, message.isSeen ? .regular : .semibold))
-                .lineLimit(1)
+                .font(Slyy.font(13, message.isSeen ? .regular : .semibold)).lineLimit(1)
             StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged).foregroundStyle(Slyy.muted)
             Spacer(minLength: 6)
             Text(MessageRow.shortDate(message.date)).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-        }
-        .padding(.leading, 44)
-        .padding(.trailing, 16)
-        .padding(.vertical, 8)
-        .background(selected ? Slyy.tint : Slyy.sidebar)
-        .bottomHairline()
-        .accessibilityElement(children: .combine)
+        }.padding(.leading, 44).padding(.trailing, 16).padding(.vertical, 8).background(selected ? Slyy.tint : Slyy.sidebar)
+        .bottomHairline().accessibilityElement(children: .combine)
     }
 }
 
@@ -747,14 +650,11 @@ struct PhoneRow: ViewModifier {
         let seen = list.allSatisfy(\.isSeen)
         let flagged = list.allSatisfy(\.isFlagged)
         content
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.white)
+            .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.white)
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button { Task { await model.toggleFlag("\\Seen", for: list) } } label: {
                     Label(seen ? "Unread" : "Read", systemImage: seen ? "envelope.badge" : "envelope.open")
-                }
-                .tint(Slyy.accent)
+                }.tint(Slyy.accent)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive) { Task { await model.delete(list, undo: undoManager) } } label: { Label("Delete", systemImage: "trash") }
@@ -762,9 +662,7 @@ struct PhoneRow: ViewModifier {
                     .tint(Slyy.ink2)
                 Button { Task { await model.toggleFlag("\\Flagged", for: list) } } label: {
                     Label(flagged ? "Unflag" : "Flag", systemImage: flagged ? "flag.slash" : "flag")
-                }
-                .tint(.orange)
-            }
-            .contextMenu { MessageActions(list: list) }
+                }.tint(.orange)
+            }.contextMenu { MessageActions(list: list) }
     }
 }
