@@ -558,6 +558,34 @@ final class AppLogicTests: XCTestCase {
         XCTAssertLessThanOrEqual(AppModel.bodyTimeout, 60)
     }
 
+    /// A cancelled fetch is "not loaded yet", not "Couldn't load this mail": the card loads again, and a stale
+    /// "interrupted" does when its conversation is shown again; only a real failure keeps Try again. A body of a mail
+    /// linked to the conversation still being looked up is kept, not dropped.
+    func testCancelledBodyLoadsAgainInsteadOfFailing() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first), other = try XCTUnwrap(m.messages.dropFirst().first)
+        let interrupted = AppModel.ReaderError.interrupted.userText, failed = AppModel.ReaderError.notConnected.userText
+        m.showForTesting(s, message: nil, conversation: [s, other])
+        func cancelledUnfold(retry: Bool) async { let t = Task { await m.unfold(other, focusing: false, retry: retry) }; t.cancel(); await t.value }
+        func settled() async { for _ in 0..<40 where [nil, interrupted].contains(m.bodyErrors[other.id]) { try? await Task.sleep(for: .milliseconds(200)) } }
+        await cancelledUnfold(retry: true)
+        XCTAssertNil(m.bodyErrors[other.id], "loading again, not interrupted")
+        await settled()
+        XCTAssertEqual(m.bodyErrors[other.id], failed, "the new load's real failure (no server here) offers Try again")
+        await cancelledUnfold(retry: false)
+        XCTAssertEqual(m.bodyErrors[other.id], interrupted, "cancelled once more: no loop")
+        m.reloadCards() // the conversation is shown again
+        await settled()
+        XCTAssertEqual(m.bodyErrors[other.id], failed, "loaded again")
+        m.reloadCards()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(m.bodyErrors[other.id], failed, "a real failure is not retried by itself")
+        let original = try XCTUnwrap(m.messages.first { $0.uid == 6 }), reply = try XCTUnwrap(m.messages.first { $0.uid == 3 })
+        m.showForTesting(original, message: nil, conversation: []) // conversation still looked up
+        XCTAssertTrue(m.wanted(reply, since: -1), "its body is kept")
+        XCTAssertFalse(m.wanted(other, since: -1))
+    }
+
     /// An attached mail opens in Mailr (a window on the Mac): the window gets a reference, the model keeps the mail.
     func testAttachedMailIsKeptForItsWindow() throws {
         let m = AppModel.sample()
