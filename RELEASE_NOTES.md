@@ -1,5 +1,4 @@
-Slyy Mailr 0.14.2 — headings and lists
+Slyy Mailr 0.14.3 — Bcc and clearer send errors
 
-- Writer: a new Markdown menu in the footer offers bold, italic, link, bulleted and numbered lists, and headings 1 to 4, each with its shortcut.
-- Headings: ⌥⌘1 … ⌥⌘4 turn the selected lines into a heading; the same keys again turn it back into text. The mail shows them as headings (now also level 4).
-- Under the hood: leaner code, with no change in behaviour.
+- Bcc: now kept when a mail is saved in Drafts and sent from there (before, Bcc recipients were silently dropped).
+- Send errors: when the server refuses a mail, the message says why in plain words (e.g. the From address isn't allowed for this account), with the server's reply below, under the title "Mail not sent".
