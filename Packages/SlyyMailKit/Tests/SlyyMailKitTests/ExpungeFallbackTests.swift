@@ -84,14 +84,9 @@ final class ExpungeFallbackTests: XCTestCase {
     func testWithoutUIDPLUSNothingIsCopiedOrRemoved() async throws {
         let box = Mailbox()
         let (c, server) = try await client(box)
-        do {
-            try await c.move(folder: "INBOX", uids: [2], to: "Archive")
-            XCTFail("expected unsupported")
-        } catch IMAPError.unsupported {}
-        do {
-            try await c.expunge(folder: "INBOX", uids: [1, 3])
-            XCTFail("expected unsupported")
-        } catch IMAPError.unsupported {}
+        let moved = await assertThrows { try await c.move(folder: "INBOX", uids: [2], to: "Archive") }
+        let expunged = await assertThrows { try await c.expunge(folder: "INBOX", uids: [1, 3]) }
+        for e in [moved, expunged] { guard case IMAPError.unsupported? = e else { return XCTFail("expected unsupported: \(String(describing: e))") } }
         XCTAssertEqual(box.copied, [], "the destination stays empty")
         XCTAssertEqual(box.flags.keys.sorted(), [1, 2, 3, 4, 5])
         XCTAssertEqual(box.flags[1], [])

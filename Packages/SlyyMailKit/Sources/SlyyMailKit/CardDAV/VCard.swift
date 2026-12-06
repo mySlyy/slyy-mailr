@@ -12,12 +12,8 @@ public enum VCard {
         /// Lower-cased TYPE values (bare 2.1 parameters and PREF=n included as types).
         var types: [String] {
             var out: [String] = []
-            for t in params["TYPE"] ?? [] {
-                for part in t.split(separator: ",") {
-                    let v = part.trimmingCharacters(in: .whitespaces).lowercased()
-                    if !v.isEmpty && !out.contains(v) { out.append(v) }
-                }
-            }
+            for v in (params["TYPE"] ?? []).flatMap({ $0.split(separator: ",") }).map({ $0.trimmingCharacters(in: .whitespaces).lowercased() })
+            where !v.isEmpty && !out.contains(v) { out.append(v) }
             if params["PREF"] != nil && !out.contains("pref") { out.append("pref") }
             return out
         }
@@ -180,8 +176,7 @@ public enum VCard {
     /// fractions or an offset) or a plain date.
     static func revisionDate(_ raw: String) -> Date? {
         let v = raw.trimmingCharacters(in: .whitespaces)
-        for f in revisionFormats { if let d = f.date(from: v) { return d } }
-        return nil
+        return revisionFormats.lazy.compactMap { $0.date(from: v) }.first
     }
     private static let revisionFormats: [DateFormatter] = ["yyyyMMdd'T'HHmmssX", "yyyyMMdd'T'HHmmss", "yyyy-MM-dd'T'HH:mm:ssXXXXX",
                                                           "yyyy-MM-dd'T'HH:mm:ss.SSSXXXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyyMMdd", "yyyy-MM-dd"].map { DateFormatter.posix($0) }

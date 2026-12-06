@@ -95,9 +95,7 @@ extension Color {
         self.init(rgb: v)
     }
 
-    static func isHex(_ s: String) -> Bool {
-        s.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil
-    }
+    static func isHex(_ s: String) -> Bool { s.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil }
 
     /// The colour as "#RRGGBB" (sRGB).
     var hexString: String {
@@ -236,9 +234,7 @@ struct SlyyCheckboxStyle: ToggleStyle {
                 ZStack {
                     Rectangle().fill(configuration.isOn ? Slyy.accent : Color.white).frame(width: 16, height: 16)
                         .overlay(Rectangle().stroke(configuration.isOn ? Slyy.accent : Slyy.lineStrong, lineWidth: 1))
-                    if configuration.isOn {
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                    }
+                    if configuration.isOn { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white) }
                 }
                 configuration.label
             }
@@ -255,9 +251,7 @@ struct SlyyCheckboxStyle: ToggleStyle {
 struct SectionLabel: View {
     let text: LocalizedStringKey
 
-    init(_ text: LocalizedStringKey) {
-        self.text = text
-    }
+    init(_ text: LocalizedStringKey) { self.text = text }
 
     var body: some View {
         Text(text)
@@ -331,9 +325,7 @@ enum SlyyIcon {
 
 extension View {
     /// Hairline bottom border.
-    func bottomHairline() -> some View {
-        overlay(alignment: .bottom) { Rectangle().fill(Slyy.line).frame(height: 1) }
-    }
+    func bottomHairline() -> some View { overlay(alignment: .bottom) { Rectangle().fill(Slyy.line).frame(height: 1) } }
 
     /// The bar at the top of a pane: room for the macOS title bar above, a hairline below.
     func headerBar(iOSTop: CGFloat, bottom: CGFloat, horizontal: CGFloat = 16) -> some View {
@@ -354,13 +346,9 @@ extension View {
     }
 
     /// Hairline trailing border.
-    func trailingHairline() -> some View {
-        overlay(alignment: .trailing) { Rectangle().fill(Slyy.line).frame(width: 1) }
-    }
+    func trailingHairline() -> some View { overlay(alignment: .trailing) { Rectangle().fill(Slyy.line).frame(width: 1) } }
 
-    func hairlineBorder(_ color: Color = Slyy.line) -> some View {
-        overlay(Rectangle().stroke(color, lineWidth: 1))
-    }
+    func hairlineBorder(_ color: Color = Slyy.line) -> some View { overlay(Rectangle().stroke(color, lineWidth: 1)) }
 }
 
 /// Square icon button with a hairline: the writer toolbar (34 pt) and Meet now on the phone (44 pt).
@@ -397,9 +385,7 @@ func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, 
 
 extension Text {
     /// A small muted hint under a field or a form: 12 pt, muted.
-    func hint() -> some View {
-        font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-    }
+    func hint() -> some View { font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
 }
 
 extension View {
@@ -416,9 +402,7 @@ extension View {
 struct NotesText: View {
     let text: String
 
-    var body: some View {
-        Text(text).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).lineSpacing(3).textSelection(.enabled)
-    }
+    var body: some View { Text(text).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).lineSpacing(3).textSelection(.enabled) }
 }
 
 /// Small outlined button with a symbol, a spinner while busy (Fetch mail, Reload contacts).

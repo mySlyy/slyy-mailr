@@ -41,10 +41,7 @@ public enum AccountCheck {
         public let outcome: Outcome
 
         public init(accountID: UUID, kind: Kind, host: String, outcome: Outcome) {
-            self.accountID = accountID
-            self.kind = kind
-            self.host = host
-            self.outcome = outcome
+            (self.accountID, self.kind, self.host, self.outcome) = (accountID, kind, host, outcome)
         }
 
         public var id: String { accountID.uuidString + "." + kind.rawValue }
@@ -95,10 +92,7 @@ public enum AccountCheck {
                     smtp: @escaping @Sendable (AccountSettings, String) async throws -> Void,
                     calendars: @escaping @Sendable (URL, AccountSettings, String) async throws -> Int,
                     addressBooks: @escaping @Sendable (URL, AccountSettings, String) async throws -> Int) {
-            self.imap = imap
-            self.smtp = smtp
-            self.calendars = calendars
-            self.addressBooks = addressBooks
+            (self.imap, self.smtp, self.calendars, self.addressBooks) = (imap, smtp, calendars, addressBooks)
         }
 
         /// The real servers, with the same clients and rules (TLS, STARTTLS, XOAUTH2) as sign-in (`MailService.verify`).

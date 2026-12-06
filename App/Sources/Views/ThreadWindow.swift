@@ -60,9 +60,7 @@ struct ThreadWindow: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.white)
             .navigationTitle(summary.subject)
-        } else {
-            conversation
-        }
+        } else { conversation }
     }
 
     var conversation: some View {
@@ -98,9 +96,7 @@ struct ThreadWindow: View {
                             .disabled(messages.isEmpty)
                     }
                     .buttonStyle(.slyyOutline)
-                    if loading {
-                        ProgressView().controlSize(.small)
-                    }
+                    if loading { ProgressView().controlSize(.small) }
                     ForEach(messages) { m in
                         ThreadMessage(summary: m, parsed: bodies[m.id], onCompose: compose, single: single,
                                       open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id); loadOnClick(m) },
@@ -189,11 +185,7 @@ struct ThreadMessage: View {
             if open {
                 if let p = parsed {
                     MessageBodyBlock(summary: summary, parsed: p, spacing: 10, onCompose: onCompose)
-                } else if failed {
-                    BodyLoadFailed(retry: onRetry)
-                } else {
-                    ProgressView().controlSize(.small)
-                }
+                } else if failed { BodyLoadFailed(retry: onRetry) } else { ProgressView().controlSize(.small) }
             }
         }
         .padding(open ? 14 : 0)

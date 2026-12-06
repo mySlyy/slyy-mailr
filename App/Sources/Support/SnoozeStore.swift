@@ -52,9 +52,7 @@ enum SnoozeStore {
     static func save(_ list: [SnoozeEntry], account: UUID, store: UserDefaults = .standard) {
         if list.isEmpty {
             store.removeObject(forKey: defaultsKey(account))
-        } else if let data = try? JSONEncoder().encode(list) {
-            store.set(data, forKey: defaultsKey(account))
-        }
+        } else if let data = try? JSONEncoder().encode(list) { store.set(data, forKey: defaultsKey(account)) }
     }
 
     /// Adds (or moves) snoozes; returns all of the account's snoozes.

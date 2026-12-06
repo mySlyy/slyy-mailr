@@ -3,15 +3,12 @@ import XCTest
 
 final class DateMentionsTests: XCTestCase {
     var cal: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        var c = Calendar.gregorian(TimeZone(identifier: "Europe/Amsterdam")!)
         c.locale = Locale(identifier: "en_US_POSIX")
         return c
     }()
 
-    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
-        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
-    }
+    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date { cal.day(y, m, d, h, min) }
 
     /// Friday 27 November 2026, 10:00.
     var sent: Date { day(2026, 11, 27, 10) }

@@ -1,9 +1,9 @@
 import Foundation
 
-/// ⌘B, ⌘I, ⇧⌘8 and ⇧⌘7 in the writer: the Markdown for my selection, as one replacement (one undo step).
+/// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 in the writer: the Markdown for my selection, as one replacement (one undo step).
 /// Ranges are UTF-16, like NSTextView's. Pressing the same key again takes the markers away.
 public enum MarkdownEdit {
-    public enum Action: Sendable { case bold, italic, bullets, numbers }
+    public enum Action: Sendable, Equatable { case bold, italic, bullets, numbers, heading(Int) }
 
     public struct Change: Equatable, Sendable {
         /// Replace this part of the text …
@@ -20,8 +20,9 @@ public enum MarkdownEdit {
         switch action {
         case .bold: return emphasis(2, ns, sel)
         case .italic: return emphasis(1, ns, sel)
-        case .bullets: return list(numbered: false, ns, sel)
-        case .numbers: return list(numbered: true, ns, sel)
+        case .bullets: return lines(ns, sel, listMarker, { $0[1].isEmpty == false }) { _ in "- " }
+        case .numbers: return lines(ns, sel, listMarker, { $0[1].isEmpty }) { "\($0). " }
+        case .heading(let n): return lines(ns, sel, headingMarker, { $0[1].count == n }) { _ in String(repeating: "#", count: n) + " " }
         }
     }
 
@@ -75,26 +76,29 @@ public enum MarkdownEdit {
     }
 
     /// Indentation, quote markers and a list or heading marker at the start of a line.
-    private static let linePrefix = NSRegularExpression(constant: "^[ \\t]*(?:>[ \\t]?)*(?:[-*+] +|[0-9]{1,3}[.)] +|#{1,3} +)?")
+    private static let linePrefix = NSRegularExpression(constant: "^[ \\t]*(?:>[ \\t]?)*(?:[-*+] +|[0-9]{1,3}[.)] +|#{1,4} +)?")
     private static let listMarker = NSRegularExpression(constant: "^(?:([-*+])|[0-9]{1,3}[.)]) +")
+    private static let headingMarker = NSRegularExpression(constant: "^(#{1,6}) +")
 
-    /// "- " or "1. ", "2. " … on the selected lines (blank lines left alone); off again when all have that kind.
-    /// A bullet becomes a number and back.
-    private static func list(numbered: Bool, _ ns: NSString, _ sel: NSRange) -> Change {
+    /// A line marker (`marker(n)` for the n-th filled line: "- ", "1. ", "## ") on the selected lines, blank lines left
+    /// alone; off again when all already carry that kind (`same`). Another marker of `rx` is replaced: a bullet
+    /// becomes a number, an H1 an H2, and back.
+    private static func lines(_ ns: NSString, _ sel: NSRange, _ rx: NSRegularExpression, _ same: ([String]) -> Bool,
+                              marker: (Int) -> String) -> Change {
         // Whole lines selected with their line break: not the next line too.
         let ends = sel.length > 0 && ns.character(at: NSMaxRange(sel) - 1) == 10
         var range = ns.lineRange(for: NSRange(location: sel.location, length: sel.length - (ends ? 1 : 0)))
         if range.length > 0, ns.character(at: NSMaxRange(range) - 1) == 10 { range.length -= 1 }
         let lines = ns.substring(with: range).components(separatedBy: "\n")
         let filled = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let off = !filled.isEmpty && filled.allSatisfy { listMarker.groups($0).map { $0[1].isEmpty == numbered } ?? false }
+        let off = !filled.isEmpty && filled.allSatisfy { rx.groups($0).map(same) ?? false }
         var number = 0
         let out = lines.map { line -> String in
             if !filled.isEmpty && line.trimmingCharacters(in: .whitespaces).isEmpty { return line }
-            let bare = String(line.dropFirst(listMarker.groups(line)?[0].count ?? 0))
+            let bare = String(line.dropFirst(rx.groups(line)?[0].count ?? 0))
             if off { return bare }
             number += 1
-            return (numbered ? "\(number). " : "- ") + bare
+            return marker(number) + bare
         }.joined(separator: "\n")
         let delta = ((out.components(separatedBy: "\n").first ?? "") as NSString).length - ((lines.first ?? "") as NSString).length
         let selection = sel.length == 0

@@ -45,9 +45,7 @@ struct MessageListView: View {
                             }
                             .buttonStyle(.plain)
                             .help(model.unreadOnly ? String(localized: "Show all mail") : String(localized: "Show only unread mail"))
-                        } else {
-                            Text(statusLine).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                        }
+                        } else { Text(statusLine).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
                     }
                 }
                 TextField("Search subject, sender, text", text: $model.searchText)
@@ -258,9 +256,7 @@ struct MessageListView: View {
         return model.actionable(model.threads.filter { $0.messages.contains { sel.contains($0.id) } }.flatMap(\.messages))
     }
 
-    func targets(_ m: MessageSummary) -> [MessageSummary] {
-        model.selectedMessageIDs.contains(m.id) ? model.selectedMessages : [m]
-    }
+    func targets(_ m: MessageSummary) -> [MessageSummary] { model.selectedMessageIDs.contains(m.id) ? model.selectedMessages : [m] }
 }
 
 /// "No results" / "No messages" over an empty list (desktop and phone).
@@ -274,9 +270,7 @@ struct EmptyListNote: View {
 /// Dragging mail onto a folder: the payload names every dragged message (a conversation, or the selection).
 enum MailDrag {
     static func payload(_ list: [MessageSummary]) -> String { list.map(\.id).joined(separator: "\n") }
-    static func ids(_ items: [String]) -> Set<String> {
-        Set(items.flatMap { $0.split(separator: "\n").map(String.init) })
-    }
+    static func ids(_ items: [String]) -> Set<String> { Set(items.flatMap { $0.split(separator: "\n").map(String.init) }) }
 }
 
 /// The drag image: a small tag below and to the right of the pointer, so the folder under the pointer stays visible
@@ -336,9 +330,7 @@ struct MessageActions: View {
         if list.contains(where: model.isInJunk) {
             Button("Not Junk") { Task { await model.notJunk(list) } }
             Divider()
-        } else if model.junkFolder != nil {
-            Button("Move to Junk") { Task { await model.junk(list) } }
-        }
+        } else if model.junkFolder != nil { Button("Move to Junk") { Task { await model.junk(list) } } }
         Button(list.allSatisfy(\.isSeen) ? LocalizedStringKey("Mark as Unread") : "Mark as Read") { Task { await model.toggleFlag("\\Seen", for: list) } }
         Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { Task { await model.toggleFlag("\\Flagged", for: list) } }
         Divider()
@@ -364,9 +356,7 @@ struct MessageActions: View {
         }
         if list.count == 1, let only = list.first {
             Button("Edit as New Message") { model.compose(.again(only)) }
-            if let first = only.from.first {
-                Button("Video call with \(first.display)") { model.call([first]) }
-            }
+            if let first = only.from.first { Button("Video call with \(first.display)") { model.call([first]) } }
         }
         Divider()
         Button("Move to Trash", role: .destructive) { Task { await model.delete(list, undo: undoManager) } }
@@ -452,9 +442,7 @@ struct PhoneInboxView: View {
     @State private var selecting = false
 
     var selectedList: [MessageSummary] {
-        if model.showsThreads {
-            return model.actionable(model.threads.filter { selection.contains($0.id) }.flatMap(\.messages))
-        }
+        if model.showsThreads { return model.actionable(model.threads.filter { selection.contains($0.id) }.flatMap(\.messages)) }
         return model.messages.filter { selection.contains($0.id) }
     }
 
@@ -518,9 +506,7 @@ struct PhoneInboxView: View {
                                     let n = model.otherUnread[a.id] ?? 0
                                     if a.id == model.account?.id {
                                         Label(model.label(of: a), systemImage: "checkmark")
-                                    } else {
-                                        Text(n > 0 ? "\(model.label(of: a)) (\(n))" : model.label(of: a))
-                                    }
+                                    } else { Text(n > 0 ? "\(model.label(of: a)) (\(n))" : model.label(of: a)) }
                                 }
                                 .disabled(a.id == model.account?.id)
                             }
@@ -591,9 +577,7 @@ struct PhoneInboxView: View {
             List(selection: $selection) {
                 if model.showsThreads {
                     ForEach(model.threads) { t in
-                        NavigationLink(value: t.latest) {
-                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: true)
-                        }
+                        NavigationLink(value: t.latest) { ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: true) }
                         .modifier(PhoneRow(list: model.actionable(t.messages)))
                         .tag(t.id)
                     }
@@ -602,9 +586,7 @@ struct PhoneInboxView: View {
                     ForEach(model.messages) { m in
                         if m.id == mentionID { MentionsDivider().listRowSeparator(.hidden) }
                         if !model.foldedMention(m) {
-                            NavigationLink(value: m) {
-                                MessageRow(message: m, showRecipients: false, phone: true)
-                            }
+                            NavigationLink(value: m) { MessageRow(message: m, showRecipients: false, phone: true) }
                             .modifier(PhoneRow(list: [m]))
                             .tag(m.id)
                         }

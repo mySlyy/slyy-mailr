@@ -111,9 +111,7 @@ struct ComposeDraft: Identifiable, Codable {
     var isEmpty: Bool { to.isEmpty && cc.isEmpty && subject.isEmpty && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && attachments.isEmpty && videoURL == nil && meeting == nil }
 
     /// The signature as it goes below my text ("-- " line, then the signature); empty without one.
-    static func signatureBlock(_ signature: String) -> String {
-        signature.isEmpty ? "" : "\n\n" + signatureDelimiter + signature
-    }
+    static func signatureBlock(_ signature: String) -> String { signature.isEmpty ? "" : "\n\n" + signatureDelimiter + signature }
     static let signatureDelimiter = "-- \n"
 
     /// Changes the sender to `id` of the account `accountID` (another account's address: the mail goes out through,
@@ -123,9 +121,7 @@ struct ComposeDraft: Identifiable, Codable {
         let delimiter = Self.signatureDelimiter
         if !oldSignature.isEmpty, body.contains(delimiter + oldSignature) {
             body = body.replacingOccurrences(of: delimiter + oldSignature, with: newSignature.isEmpty ? "" : delimiter + newSignature)
-        } else if oldSignature.isEmpty, !newSignature.isEmpty, !body.contains(delimiter) {
-            body += Self.signatureBlock(newSignature)
-        }
+        } else if oldSignature.isEmpty, !newSignature.isEmpty, !body.contains(delimiter) { body += Self.signatureBlock(newSignature) }
         from = id
         if let accountID, accountID != self.accountID {
             self.accountID = accountID
@@ -313,9 +309,7 @@ final class AppModel {
 
     /// A message's text without marking it as read (a reply to a mail Haven cited), on the reader connection.
     /// Text first: attachments may be left out (`isComplete`); a forward or reopen uses `completeMessage` instead.
-    func parsedMessage(_ s: MessageSummary) async -> ParsedMessage? {
-        try? await mail?.messageText(s, priority: .interactive)
-    }
+    func parsedMessage(_ s: MessageSummary) async -> ParsedMessage? { try? await mail?.messageText(s, priority: .interactive) }
 
     /// A text field has the keyboard: shortcuts like ⌘A (select all mail) and U step aside for the field's own.
     var typingInField = false
@@ -377,13 +371,9 @@ final class AppModel {
         junkChecked = junkFolder // what is left in Junk was just checked
     }
 
-    func loadsImages(from m: ParsedMessage) -> Bool {
-        m.from.first.map { imageSenders.contains($0.address.lowercased()) } ?? false
-    }
+    func loadsImages(from m: ParsedMessage) -> Bool { m.from.first.map { imageSenders.contains($0.address.lowercased()) } ?? false }
 
-    func alwaysLoadImages(from m: ParsedMessage) {
-        if let a = m.from.first?.address.lowercased(), !a.isEmpty { imageSenders.insert(a) }
-    }
+    func alwaysLoadImages(from m: ParsedMessage) { if let a = m.from.first?.address.lowercased(), !a.isEmpty { imageSenders.insert(a) } }
 
     /// My reply colour (#RRGGBB); default the Slyy dot blue.
     var replyColorHex: String = UserDefaults.standard.string(forKey: "replyColor").flatMap { Color.isHex($0) ? $0 : nil } ?? Slyy.replyDefaultHex {
@@ -546,9 +536,7 @@ final class AppModel {
         return nil
     }
 
-    var currentFolderInfo: IMAPFolder? {
-        folders.first { $0.serverPath == currentFolder }
-    }
+    var currentFolderInfo: IMAPFolder? { folders.first { $0.serverPath == currentFolder } }
 
     /// Events of the calendars switched on, without accounts switched off.
     var visibleEvents: [CalendarEvent] {
@@ -586,9 +574,7 @@ final class AppModel {
             try await updateAccount(a, password: password)
             passwordFor = nil
             return nil
-        } catch {
-            return SignInError.explain(error, settings: a)
-        }
+        } catch { return SignInError.explain(error, settings: a) }
     }
 
     /// A folder was renamed or deleted on the server (e.g. in webmail): reload the folder list; if the open folder
@@ -678,9 +664,7 @@ final class AppModel {
     func openSettingsFile(_ url: URL) {
         do {
             importRequest = SettingsImportRequest(transfer: try SettingsFile.read(url), url: url)
-        } catch {
-            errorMessage = SettingsFile.explain(error)
-        }
+        } catch { errorMessage = SettingsFile.explain(error) }
     }
 
     /// The app preferences as they travel in a settings file.
@@ -695,9 +679,7 @@ final class AppModel {
     /// (v1, clear text) the passwords from the Keychain. No snoozes, no mail.
     func exportTransfer(recentRecipients: Bool) -> SettingsTransfer {
         var passwords: [String: String] = [:]
-        for a in accounts {
-            if let pw = Keychain.password(for: a.id) { passwords[a.id.uuidString] = pw }
-        }
+        for a in accounts { if let pw = Keychain.password(for: a.id) { passwords[a.id.uuidString] = pw } }
         let local = SettingsTransfer.LocalLists(imageSenders: imageSenders.sorted(), notJunkSenders: notJunkSenders.sorted(),
                                                 recentRecipients: recentRecipients ? contacts.contacts : [])
         let payload = SettingsTransfer.Payload(accounts: accounts, defaultAccount: account?.id, preferences: currentPreferences,
@@ -730,9 +712,7 @@ final class AppModel {
                 importFailures.append(String(localized: "\(email) was not imported: the password could not be stored (\(error.localizedDescription))."))
                 if let mine = accounts.first(where: { $0.id == localID }) {
                     r.accounts = r.accounts.map { $0.id == localID ? mine : $0 }
-                } else {
-                    r.accounts.removeAll { $0.id == localID }
-                }
+                } else { r.accounts.removeAll { $0.id == localID } }
                 for k in [\SettingsMerge.Result.imported, \.added, \.replaced] { r[keyPath: k].removeAll { $0 == localID } }
                 r.idMap[fileID] = nil
                 if r.active == localID { r.active = account?.id ?? r.imported.first ?? r.accounts.first?.id }
@@ -1068,9 +1048,7 @@ final class AppModel {
             await rescueFromJunk()
             await learnOtherFolderCounts()
             await loadSection(sidebarSelection, force: true, releaseSnoozes: false) // snoozes released above
-        } catch {
-            report(error)
-        }
+        } catch { report(error) }
         if accounts.count > 1 { Task { await checkOtherAccounts() } }
     }
 
@@ -1128,11 +1106,7 @@ final class AppModel {
             haven = client
             havenState = .connected
             await client.onStatus { s in Task { @MainActor [weak self] in self?.havenLink = s } }
-        } catch HavenClient.Failure.notInstalled {
-            havenState = .notInstalled
-        } catch {
-            havenState = .failed(error.localizedDescription)
-        }
+        } catch HavenClient.Failure.notInstalled { havenState = .notInstalled } catch { havenState = .failed(error.localizedDescription) }
         #else
         havenState = .notInstalled
         #endif
@@ -1193,9 +1167,7 @@ final class AppModel {
         defer { load.cancel() } // no-op once it finished
         return await withTaskCancellationHandler {
             try? await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
-        } onCancel: {
-            load.cancel()
-        }
+        } onCancel: { load.cancel() }
     }
 
     /// The one place the reader and conversation windows fetch a mail's body: its text first (attachments and large
@@ -1247,17 +1219,13 @@ final class AppModel {
             do {
                 let full = try await completeMessage(s)
                 write(.forward(full))
-            } catch {
-                report(error)
-            }
+            } catch { report(error) }
         }
     }
 
     /// Whether answering `m` this way needs the whole message first: only a forward (it takes the files along) of a
     /// text-first body; a reply quotes just the text, and a selection (`quoting`) carries no attachments.
-    static func needsCompleteMessage(_ kind: ReplyKind, _ m: ParsedMessage) -> Bool {
-        kind == .forward && !m.isComplete
-    }
+    static func needsCompleteMessage(_ kind: ReplyKind, _ m: ParsedMessage) -> Bool { kind == .forward && !m.isComplete }
 
     /// A part a text-first fetch left out (its attachment chip was clicked), loaded now on the reader connection.
     func pendingAttachment(_ p: AttachmentInfo, of s: MessageSummary) async throws -> Attachment {
@@ -1274,9 +1242,7 @@ final class AppModel {
     }
 
     /// The attached mail of a window; nil after a restart (or once five newer ones were opened).
-    func attachedMail(_ ref: AttachedMailRef) -> Attachment? {
-        attachedMails.value(for: ref.id.uuidString)
-    }
+    func attachedMail(_ ref: AttachedMailRef) -> Attachment? { attachedMails.value(for: ref.id.uuidString) }
 
     /// The unread messages a conversation unfolds by itself: the newest `autoUnfoldLimit` (oldest first, as listed).
     static func autoUnfolded(_ conversation: [MessageSummary]) -> [MessageSummary] {
@@ -1415,9 +1381,7 @@ final class AppModel {
             contacts.add(r.messages.flatMap(\.from))
             if reset { await loadCompanions(for: folder) }
             if reset, folder == "INBOX", let a = account { await MailNotifier.process(inbox: r.messages, account: a.id) }
-        } catch {
-            report(error)
-        }
+        } catch { report(error) }
     }
 
     private func loadCompanions(for folder: String) async {
@@ -1484,9 +1448,7 @@ final class AppModel {
     }
 
     /// The unread mail of a folder as "Unread only" lists it: newest first, without what the list hides.
-    func unreadShown(_ unread: [MessageSummary]) -> [MessageSummary] {
-        SearchResults(query: "", hits: listable(unread)).all
-    }
+    func unreadShown(_ unread: [MessageSummary]) -> [MessageSummary] { SearchResults(query: "", hits: listable(unread)).all }
 
     /// Learns a folder's unread number from the same query "Unread only" shows, so the two always agree.
     /// Only when the server's count changed since, or `force` (snoozes changed what the list hides).
@@ -1639,9 +1601,7 @@ final class AppModel {
 
     /// A snooze ended (timer or its notification): show the messages again.
     func snoozeDue() async {
-        if await releaseDueSnoozes(), currentFolder != nil, !isSearchActive {
-            await loadMessages(reset: true)
-        }
+        if await releaseDueSnoozes(), currentFolder != nil, !isSearchActive { await loadMessages(reset: true) }
         scheduleSnoozeWake()
     }
 
@@ -1721,9 +1681,7 @@ final class AppModel {
             let r = SearchResults(query: q, hits: listable(unreadOnly ? hits.filter { !$0.isSeen } : hits))
             searchMentionIDs = Set(r.mentions.map(\.id))
             messages = r.all
-        } catch {
-            report(error)
-        }
+        } catch { report(error) }
     }
 
     private func endSearch() {
@@ -1842,11 +1800,7 @@ final class AppModel {
 
     /// Folds/unfolds one message of the open conversation, loading its body the first time.
     func toggleFold(_ m: MessageSummary) async {
-        if expandedMessages.contains(m.id) {
-            expandedMessages.remove(m.id)
-        } else {
-            await unfold(m)
-        }
+        if expandedMessages.contains(m.id) { expandedMessages.remove(m.id) } else { await unfold(m) }
     }
 
     func unfold(_ m: MessageSummary, focusing: Bool = true) async {
@@ -1884,9 +1838,7 @@ final class AppModel {
     }
 
     /// The message is shown in the reader: the open one or one of the open conversation.
-    func isShown(_ id: String) -> Bool {
-        openSummary?.id == id || openConversation.contains { $0.id == id }
-    }
+    func isShown(_ id: String) -> Bool { openSummary?.id == id || openConversation.contains { $0.id == id } }
 
     /// Makes a message of the open conversation the target of Reply/Archive/Delete.
     func focus(_ m: MessageSummary) {
@@ -1922,9 +1874,7 @@ final class AppModel {
     func setQuoteSelection(_ text: String, for id: String) {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if quoteSelection[id] != nil { quoteSelection[id] = nil }
-        } else if quoteSelection[id] != text {
-            quoteSelection[id] = text
-        }
+        } else if quoteSelection[id] != text { quoteSelection[id] = text }
     }
 
     /// The message to answer or forward: just the selected text when some is selected in it.
@@ -2016,9 +1966,7 @@ final class AppModel {
         }
     }
 
-    func toggleThread(_ id: String) {
-        if expandedThreads.contains(id) { expandedThreads.remove(id) } else { expandedThreads.insert(id) }
-    }
+    func toggleThread(_ id: String) { if expandedThreads.contains(id) { expandedThreads.remove(id) } else { expandedThreads.insert(id) } }
 
     /// → / ← in the list: the selected (or open) conversation unfolds or folds its messages.
     func setSelectedThread(open: Bool) {
@@ -2028,9 +1976,7 @@ final class AppModel {
         if open { expandedThreads.insert(t.id) } else { expandedThreads.remove(t.id) }
     }
 
-    var selectedMessages: [MessageSummary] {
-        messages.filter { selectedMessageIDs.contains($0.id) }
-    }
+    var selectedMessages: [MessageSummary] { messages.filter { selectedMessageIDs.contains($0.id) } }
 
     /// What an action on this message (the open one, the reader's buttons, ⌫/#) acts on: the selection when it is
     /// several messages or includes this one, else just this message; without a message, the selection.
@@ -2063,9 +2009,7 @@ final class AppModel {
         if m != messages { messages = m }
         if c != companions { companions = c }
         if o != openConversation { openConversation = o }
-        if let s = openSummary, ids.contains(s.id) {
-            if on { openSummary?.flags.insert(flag) } else { openSummary?.flags.remove(flag) }
-        }
+        if let s = openSummary, ids.contains(s.id) { if on { openSummary?.flags.insert(flag) } else { openSummary?.flags.remove(flag) } }
         if flag == "\\Seen", let f = folders.firstIndex(where: { $0.serverPath == folder }) {
             let after = messages.filter { $0.folder == folder && !$0.isSeen }.count
             folders[f].unseen = max(0, folders[f].unseen + after - before)
@@ -2219,9 +2163,7 @@ final class AppModel {
         do {
             let back = try await service.restoreFromTrash(list)
             if back < list.count { errorMessage = String(localized: "\(list.count - back) of the messages are no longer in the Trash and could not be restored.") }
-        } catch {
-            report(error)
-        }
+        } catch { report(error) }
         guard service === mail else { return }
         if list.contains(where: { $0.folder == currentFolder }) || activeSearch != nil { await loadMessages(reset: true) }
         try? await reloadFolders()
@@ -2229,9 +2171,7 @@ final class AppModel {
 
     #if os(macOS)
     /// A text (field or editor) has the keyboard in the front window: ⌘Z is its undo, not Mailr's.
-    static var textHasKeyboard: Bool {
-        (NSApp.keyWindow?.firstResponder as? NSTextView).map { $0.isEditable } ?? false
-    }
+    static var textHasKeyboard: Bool { (NSApp.keyWindow?.firstResponder as? NSTextView).map { $0.isEditable } ?? false }
     #endif
 
     func archive(_ list: [MessageSummary]) async {
@@ -2489,9 +2429,7 @@ final class AppModel {
     }
 
     /// Sends a mail whose delay is over; once it is out its crash copy goes. A failed send is reported and the mail kept.
-    func deliver(_ draft: ComposeDraft) async {
-        if await send(draft) { journal.remove(draft.id) } else { await keepUnsent(draft) }
-    }
+    func deliver(_ draft: ComposeDraft) async { if await send(draft) { journal.remove(draft.id) } else { await keepUnsent(draft) } }
 
     /// Stop send: the mail does not go out and is kept in Drafts to edit later.
     func stopSend(_ id: UUID) async {
@@ -2509,11 +2447,7 @@ final class AppModel {
     private func keepUnsent(_ draft: ComposeDraft) async {
         if await storeDraft(draft) != nil {
             journal.remove(draft.id)
-        } else if composeDraft == nil {
-            present(draft)
-        } else {
-            recovered.append(draft)
-        }
+        } else if composeDraft == nil { present(draft) } else { recovered.append(draft) }
     }
 
     /// Sends a mail now; a problem goes to `errorMessage`.
@@ -2596,9 +2530,7 @@ final class AppModel {
         guard let c = connection(account: d.accountID) else { return }
         do {
             try await c.mail.deleteDraft(messageID: d.message(from: c.account.address).messageID, uid: d.draftUID)
-        } catch {
-            if !c.temporary { report(error) }
-        }
+        } catch { if !c.temporary { report(error) } }
         if c.temporary { await c.mail.disconnect() } else { draftsChanged() }
     }
 
@@ -2611,9 +2543,7 @@ final class AppModel {
             let use = currentFolderInfo?.specialUse
             if use == .drafts || (sent && use == .sent), !isSearchActive, !unreadOnly {
                 await loadMessages(reset: true)
-            } else {
-                try? await reloadFolders()
-            }
+            } else { try? await reloadFolders() }
         }
     }
 
@@ -2641,9 +2571,7 @@ final class AppModel {
     }
 
     /// Saves to Drafts; returns the draft with its new UID.
-    func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft {
-        await storeDraft(draft) ?? draft
-    }
+    func saveDraft(_ draft: ComposeDraft) async -> ComposeDraft { await storeDraft(draft) ?? draft }
 
     /// Saves to Drafts: the draft with its new UID, nil when it could not be saved (empty, no connection, server error).
     private func storeDraft(_ draft: ComposeDraft) async -> ComposeDraft? {
@@ -2699,9 +2627,7 @@ final class AppModel {
 
     /// The account a calendar record or contact belongs to; for untagged ones (an invitation in a mail, samples) and
     /// those of an account no longer here, the shown account.
-    func owner(_ id: UUID?) -> AccountSettings? {
-        id.flatMap { id in accounts.first { $0.id == id } } ?? account
-    }
+    func owner(_ id: UUID?) -> AccountSettings? { id.flatMap { id in accounts.first { $0.id == id } } ?? account }
 
     /// The account a record shows (its label and colour); nil with a single calendar account or for untagged records.
     func accountTag(_ id: UUID?) -> (label: String, color: Color)? {
@@ -2751,9 +2677,7 @@ final class AppModel {
         tasks.removeAll { $0.accountID == id }
         if selectedEvent?.accountID == id { selectedEvent = nil }
         if selectedTask?.accountID == id { selectedTask = nil }
-        if addressBookContacts.contains(where: { $0.accountID == id }) {
-            setAddressBook(addressBookContacts.filter { $0.accountID != id })
-        }
+        if addressBookContacts.contains(where: { $0.accountID == id }) { setAddressBook(addressBookContacts.filter { $0.accountID != id }) }
         if hadEvents { Task { await ReminderScheduler.schedule(visibleEvents) } }
     }
 
@@ -3076,9 +3000,7 @@ final class AppModel {
         let generation = calendarGeneration
         let loaded = await withTaskGroup(of: (UUID, Result<[Contact], Error>).self) { group in
             for (id, service) in sources {
-                group.addTask {
-                    do { return (id, .success(try await service.contacts())) } catch { return (id, .failure(error)) }
-                }
+                group.addTask { do { return (id, .success(try await service.contacts())) } catch { return (id, .failure(error)) } }
             }
             return await group.reduce(into: [(UUID, Result<[Contact], Error>)]()) { $0.append($1) }
         }
@@ -3117,9 +3039,7 @@ final class AppModel {
     }
 
     /// Whether the address is already in an address book on the server, of any account (case ignored).
-    func isInAddressBook(_ address: String) -> Bool {
-        addressBookEmails.contains(address.lowercased())
-    }
+    func isInAddressBook(_ address: String) -> Bool { addressBookEmails.contains(address.lowercased()) }
 
     /// Adds a mail address as a new contact on the server (CardDAV), in the shown account's address book;
     /// it shows in Contacts at once.
@@ -3132,9 +3052,7 @@ final class AppModel {
             await contactsLoad?.value // a load started meanwhile may not have the new card: merged after it
             guard service === contactsService, !addressBookContacts.contains(where: { $0.key == c.key }) else { return }
             setAddressBook(Contact.sortedByNewest(addressBookContacts + [c]))
-        } catch {
-            report(error)
-        }
+        } catch { report(error) }
     }
 
     /// The account Contacts is filtered to; nil for all of them (also when that account is gone or the only one).
@@ -3193,9 +3111,7 @@ final class AppModel {
     // MARK: Agenda (#195)
 
     /// The Agenda over the main window (⇧⌘A or the sidebar's Agenda; Esc or a click outside the list closes it).
-    var agendaShown = false {
-        didSet { if agendaShown && !oldValue { refreshAgenda() } }
-    }
+    var agendaShown = false { didSet { if agendaShown && !oldValue { refreshAgenda() } } }
     /// Its lines: built when it opens, when a source changes (`agendaSignature`) and once a minute while it shows;
     /// never per redraw.
     private(set) var agenda: [AgendaItem] = []
@@ -3208,9 +3124,7 @@ final class AppModel {
         if agendaShown, loadedRange == nil, !calendarAccounts.isEmpty || hasCalendar { Task { await loadEvents(force: false) } }
     }
 
-    func refreshAgenda(now: Date = Date()) {
-        agenda = AgendaBuilder.items(now: now, input: agendaInput())
-    }
+    func refreshAgenda(now: Date = Date()) { agenda = AgendaBuilder.items(now: now, input: agendaInput()) }
 
     /// Changes when what the Agenda reads changes (lists, flags, events, tasks, sends, snoozes); read by the open Agenda only.
     var agendaSignature: [Int] {
@@ -3296,9 +3210,7 @@ final class AppModel {
             if let url = item.videoURL {
                 agendaShown = false
                 join(url)
-            } else {
-                await openAgendaItem(item)
-            }
+            } else { await openAgendaItem(item) }
         case .answerInvitation, .checkSend:
             await openAgendaItem(item)
         case .call:
@@ -3308,16 +3220,10 @@ final class AppModel {
             agendaShown = false
             if case .task(let t) = item.target, t.messageID != nil {
                 if let s = await openTaskMail(t), let m = await body(of: s) { compose(.reply(m)) }
-            } else if let a = item.address {
-                compose(.to(a))
-            }
+            } else if let a = item.address { compose(.to(a)) }
         case .finish:
             agendaShown = false
-            if let a = item.address {
-                compose(.to(a))
-            } else if case .task(let t) = item.target {
-                await toggleDone(t)
-            }
+            if let a = item.address { compose(.to(a)) } else if case .task(let t) = item.target { await toggleDone(t) }
         }
     }
 
@@ -3430,9 +3336,7 @@ struct AccountCalendarLoad: Sendable {
             if reload { r.calendars = try await service.calendars() }
             r.events = try await service.events(from: from, to: to)
             r.tasks = try? await service.tasks(from: from, to: to)
-        } catch {
-            r.error = error
-        }
+        } catch { r.error = error }
         return r
     }
 }
@@ -3498,9 +3402,7 @@ struct RecentCache<Value> {
     /// Keys, least recently used first.
     private var order: [String] = []
 
-    init(limit: Int) {
-        self.limit = limit
-    }
+    init(limit: Int) { self.limit = limit }
 
     var count: Int { values.count }
 

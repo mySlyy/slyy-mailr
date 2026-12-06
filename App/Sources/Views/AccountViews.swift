@@ -149,9 +149,7 @@ struct AccountSetupView: View {
                 Text(adding ? LocalizedStringKey("The mail window shows one account at a time; switch at the bottom of the sidebar.") : LocalizedStringKey("Mail, calendar and video calls on our own servers."))
                     .foregroundStyle(Slyy.muted)
             }
-            settingsField("Your name", font: Slyy.font(14, .semibold)) {
-                TextField("", text: $name)
-            }
+            settingsField("Your name", font: Slyy.font(14, .semibold)) { TextField("", text: $name) }
             settingsField("Email address", font: Slyy.font(14, .semibold)) {
                 TextField("you@slyy.ai", text: $email)
                     .serverField()
@@ -607,13 +605,9 @@ struct SettingsView: View {
                             ScrollView { SettingsSectionView(section: s).padding(18) }
                                 .background(Color.white)
                                 .navigationTitle(Text(s.title))
-                        } label: {
-                            Text(s.title).font(Slyy.font(15))
-                        }
+                        } label: { Text(s.title).font(Slyy.font(15)) }
                     }
-                } header: {
-                    if let title = group.title { Text(title) }
-                }
+                } header: { if let title = group.title { Text(title) } }
             }
         }
         .listStyle(.plain)
@@ -665,9 +659,7 @@ struct SectionSaveBar: View {
                 }
                 .buttonStyle(.slyyPrimary(height: 40))
                 .disabled(!changed || state.saving)
-                if state.saved && !changed {
-                    Label("Saved", systemImage: "checkmark").font(Slyy.font(13)).foregroundStyle(Slyy.muted)
-                }
+                if state.saved && !changed { Label("Saved", systemImage: "checkmark").font(Slyy.font(13)).foregroundStyle(Slyy.muted) }
             }
             if let e = state.error { Text(e).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
         }
@@ -691,11 +683,7 @@ func saveSection(_ model: AppModel, state: Binding<SaveState>, reconnect: Bool, 
     apply(&s)
     state.wrappedValue = SaveState(saving: true)
     do {
-        if reconnect || !(password ?? "").isEmpty {
-            try await model.updateAccount(s, password: password)
-        } else {
-            model.saveSettings(s)
-        }
+        if reconnect || !(password ?? "").isEmpty { try await model.updateAccount(s, password: password) } else { model.saveSettings(s) }
         state.wrappedValue = SaveState(saved: true)
         return true
     } catch {
@@ -749,16 +737,10 @@ struct AccountsForm: View {
                     .id(a.id)
             }
         }
-        .sheet(isPresented: $adding) {
-            AccountSetupView(adding: true).environment(model)
-        }
-        .sheet(isPresented: $testing) {
-            ConnectionTestSheet().environment(model)
-        }
+        .sheet(isPresented: $adding) { AccountSetupView(adding: true).environment(model) }
+        .sheet(isPresented: $testing) { ConnectionTestSheet().environment(model) }
         #if os(macOS)
-        .sheet(isPresented: $exporting) {
-            ExportSettingsView().environment(model)
-        }
+        .sheet(isPresented: $exporting) { ExportSettingsView().environment(model) }
         #endif
     }
 
@@ -784,15 +766,11 @@ struct AccountsForm: View {
                     Text(a.email).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
                 Spacer(minLength: 6)
-                if shown && model.passwordRejected {
-                    MonoTag(text: String(localized: "PASSWORD REJECTED"), background: Slyy.danger)
-                }
+                if shown && model.passwordRejected { MonoTag(text: String(localized: "PASSWORD REJECTED"), background: Slyy.danger) }
                 if shown {
                     MonoTag(text: String(localized: "SHOWN · DEFAULT"), background: Slyy.ink2)
                         .help("Shown in the mail window; new mail is written from it")
-                } else if let n = model.otherUnread[a.id], n > 0 {
-                    Text("\(n) unread").hint()
-                }
+                } else if let n = model.otherUnread[a.id], n > 0 { Text("\(n) unread").hint() }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
@@ -839,9 +817,7 @@ struct AccountDetailForm: View {
                         .buttonStyle(SlyyOutlineButtonStyle(strong: true))
                 }
             }
-            settingsField("Name in the sidebar") {
-                TextField(fallbackLabel, text: $label).textFieldStyle(SlyyFieldStyle(padding: 8))
-            }
+            settingsField("Name in the sidebar") { TextField(fallbackLabel, text: $label).textFieldStyle(SlyyFieldStyle(padding: 8)) }
             settingsField("Colour") {
                 HStack(spacing: 10) {
                     ForEach(AccountList.palette, id: \.self) { hex in
@@ -1003,9 +979,7 @@ struct ReadingForm: View {
             Toggle("Group messages by conversation", isOn: Binding(get: { model.threaded }, set: { model.threaded = $0 }))
             Toggle("Notify me about new mail", isOn: $notifyNewMail)
             HStack(spacing: 10) {
-                Toggle(isOn: Binding(get: { model.blueReplies }, set: { model.blueReplies = $0 })) {
-                    Text("Write my text in colour")
-                }
+                Toggle(isOn: Binding(get: { model.blueReplies }, set: { model.blueReplies = $0 })) { Text("Write my text in colour") }
                 ColorPicker("Reply colour", selection: Binding(get: { model.replyColor }, set: { model.replyColorHex = $0.hexString }), supportsOpacity: false)
                     .labelsHidden()
                     .disabled(!model.blueReplies)
@@ -1287,9 +1261,7 @@ struct AliasesEditor: View {
                             .accessibilityLabel("Remove \(a.email)")
                     }
                     TextField("Signature for this address (optional)", text: $a.signature, axis: .vertical)
-                    if let problem = problem(a) {
-                        Text(problem).font(Slyy.font(12)).foregroundStyle(Slyy.danger)
-                    }
+                    if let problem = problem(a) { Text(problem).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }
                 }
                 .padding(10)
                 .hairlineBorder()
@@ -1371,9 +1343,7 @@ struct AppPasswordGuide: View {
             }
             Button {
                 openExternally(provider.appPasswordURL)
-            } label: {
-                Label("Open Google app passwords", systemImage: "arrow.up.right.square")
-            }
+            } label: { Label("Open Google app passwords", systemImage: "arrow.up.right.square") }
             .buttonStyle(.plain)
             .foregroundStyle(Slyy.accent)
             if workspace {
@@ -1444,8 +1414,6 @@ struct WindowFinder: NSViewRepresentable {
         DispatchQueue.main.async { found(v.window) }
         return v
     }
-    func updateNSView(_ v: NSView, context: Context) {
-        DispatchQueue.main.async { if v.window != nil { found(v.window) } }
-    }
+    func updateNSView(_ v: NSView, context: Context) { DispatchQueue.main.async { if v.window != nil { found(v.window) } } }
 }
 #endif

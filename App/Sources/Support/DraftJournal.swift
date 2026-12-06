@@ -22,9 +22,7 @@ struct DraftJournal {
         try? data.write(to: url(draft.id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    func remove(_ id: UUID) {
-        try? FileManager.default.removeItem(at: url(id))
-    }
+    func remove(_ id: UUID) { try? FileManager.default.removeItem(at: url(id)) }
 
     /// Unsent drafts left behind, newest first.
     func leftovers() -> [ComposeDraft] {
@@ -39,7 +37,5 @@ struct DraftJournal {
             .map(\.0)
     }
 
-    func clear() {
-        try? FileManager.default.removeItem(at: directory)
-    }
+    func clear() { try? FileManager.default.removeItem(at: directory) }
 }

@@ -37,9 +37,7 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func delete(for account: UUID) {
-        SecItemDelete(baseQuery(account) as CFDictionary)
-    }
+    static func delete(for account: UUID) { SecItemDelete(baseQuery(account) as CFDictionary) }
 
     struct KeychainError: LocalizedError {
         let status: OSStatus

@@ -55,10 +55,8 @@ final class ITIPSenderTests: XCTestCase {
                                         attendees: [Attendee(email: "org@example.com"), Attendee(email: "r2@example.com", status: .accepted)])
             _ = try await client.put(ics: ICalendarWriter.object(invited), uid: invited.uid, calendarURL: cal.url)
             let cancel = ICalendarWriter.cancel(invited)
-            do {
-                try await service.apply(itip: cancel, from: "mallory@example.com")
-                XCTFail("forged CANCEL was applied")
-            } catch ITIPError.cancelNotFromOrganizer {}
+            let refused = await assertThrows("forged CANCEL was applied") { try await service.apply(itip: cancel, from: "mallory@example.com") }
+            XCTAssertEqual(refused as? ITIPError, .cancelNotFromOrganizer)
             let still = try await service.findObject(uid: invited.uid)
             XCTAssertNotNil(still, "a CANCEL from a stranger must not delete the event")
             try await service.apply(itip: cancel, from: "Org@example.com")
@@ -71,10 +69,8 @@ final class ITIPSenderTests: XCTestCase {
                                      attendees: [Attendee(email: "r2@example.com", status: .accepted), Attendee(email: "att@example.com")])
             _ = try await client.put(ics: ICalendarWriter.object(mine), uid: mine.uid, calendarURL: cal.url)
             let reply = ICalendarWriter.reply(to: mine, attendee: EmailAddress(name: "", address: "att@example.com"), status: .declined)
-            do {
-                try await service.apply(itip: reply, from: "mallory@example.com")
-                XCTFail("forged REPLY was applied")
-            } catch ITIPError.replyNotFromAttendee {}
+            let forged = await assertThrows("forged REPLY was applied") { try await service.apply(itip: reply, from: "mallory@example.com") }
+            XCTAssertEqual(forged as? ITIPError, .replyNotFromAttendee)
             let unchanged = try await service.findObject(uid: mine.uid)
             XCTAssertEqual(unchanged?.events.first?.status(of: "att@example.com"), .needsAction)
             try await service.apply(itip: reply, from: "att@example.com")

@@ -10,14 +10,10 @@ struct SnoozeRequest: Identifiable {
 
 enum SnoozeFormat {
     /// "Mon 7 Dec"
-    static func day(_ d: Date) -> String {
-        d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-    }
+    static func day(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) }
 
     /// "Mon 7 Dec, 09:00"
-    static func dayTime(_ d: Date) -> String {
-        d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-    }
+    static func dayTime(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()) }
 
     static func label(_ m: DateMention) -> String {
         switch m.kind {
@@ -61,9 +57,7 @@ enum SnoozeFormat {
     }
 
     /// "9:00 AM" / "09:00"
-    static func time(_ d: Date) -> String {
-        d.formatted(date: .omitted, time: .shortened)
-    }
+    static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 
     /// The second line of a quick choice: "Today, 17:00" or "Wed 2 Dec, 09:00".
     static func line(_ d: Date, now: Date = Date()) -> String {
@@ -369,9 +363,7 @@ struct WhenPicker: View {
         return min(Self.lastPage, max(0, days / 14))
     }
 
-    func dayAt(_ offset: Int, _ today: Date) -> Date {
-        cal.date(byAdding: .day, value: offset, to: today) ?? today
-    }
+    func dayAt(_ offset: Int, _ today: Date) -> Date { cal.date(byAdding: .day, value: offset, to: today) ?? today }
 
     // MARK: Result
 
@@ -407,9 +399,7 @@ struct WhenPicker: View {
 
     func choices(_ now: Date) -> some View {
         VStack(spacing: 6) {
-            if let s = suggestion {
-                suggestionButton(s, SnoozeFormat.defaultTime(s, now: now), now)
-            }
+            if let s = suggestion { suggestionButton(s, SnoozeFormat.defaultTime(s, now: now), now) }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                 ForEach(SnoozeFormat.quickChoices(now: now), id: \.self) { c in
                     reminderChoice(c.title, SnoozeFormat.line(c.date, now: now), selected: isPicked(c.date), dimmed: c.weekend) { pick(c.date) }

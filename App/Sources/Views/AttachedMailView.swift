@@ -28,18 +28,14 @@ struct AttachedMailView: View {
             } else if attachment == nil {
                 emptyPane("envelope", .system(size: 28), Text("This attached mail is no longer open. Open it again from its message."))
                     .padding(24)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         .background(Color.white)
         .foregroundStyle(Slyy.ink)
         .navigationTitle(parsed.map { MessageBody.subjectLine($0.subject) } ?? title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-        }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         #endif
         .task {
             guard parsed == nil, let data = attachment?.data else { return }
@@ -103,9 +99,7 @@ struct BodyLoadFailed: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if large {
-                Image(systemName: "exclamationmark.triangle").font(.system(size: 28)).foregroundStyle(Slyy.lineStrong)
-            }
+            if large { Image(systemName: "exclamationmark.triangle").font(.system(size: 28)).foregroundStyle(Slyy.lineStrong) }
             HStack(spacing: 6) {
                 Text("Couldn't load this mail").foregroundStyle(Slyy.muted)
                 Text(verbatim: "·").foregroundStyle(Slyy.muted)

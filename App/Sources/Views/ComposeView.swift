@@ -307,9 +307,9 @@ struct ComposeView: View {
         return tv
     }
 
-    /// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 (see `WriterKeyCatcher`): Markdown for the selection in my text, one undo step
-    /// (insertText registers it). False outside my text: the key goes on as usual.
-    func applyMarkdown(_ action: MarkdownEdit.Action) -> Bool {
+    /// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7, ⌥⌘1 … ⌥⌘4 (see `WriterKeyCatcher`) and the footer's Markdown menu: Markdown for the selection
+    /// in my text, one undo step (insertText registers it). False outside my text: the key goes on as usual.
+    @discardableResult func applyMarkdown(_ action: MarkdownEdit.Action) -> Bool {
         guard !previewing, let tv = bodyTextView() else { return false }
         let c = MarkdownEdit.apply(action, to: tv.string, selection: tv.selectedRange())
         tv.insertText(c.text, replacementRange: c.range)
@@ -716,10 +716,7 @@ struct ComposeView: View {
                         .lineLimit(1)
                 }
                 #if os(macOS)
-                if !previewing { // the shortcuts of `applyMarkdown` and ⌘K; the rest in the tooltip
-                    Text(verbatim: "Markdown  ⌘B ⌘I ⌘K")
-                        .help("Bold ⌘B, italic ⌘I, link ⌘K, bulleted list ⇧⌘8, numbered list ⇧⌘7; shown formatted in the Preview")
-                }
+                if !previewing { markdownMenu }
                 #endif
                 Button { previewHTML = previewing ? nil : draft.html } label: {
                     Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: hasKeyboard ? "  ⇧⌘P" : "").foregroundColor(Slyy.muted)
@@ -735,6 +732,25 @@ struct ComposeView: View {
             .padding(.vertical, 8)
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
+
+    #if os(macOS)
+    /// The formatting `applyMarkdown` and ⌘K offer, with their keys; for the selection in my text.
+    var markdownMenu: some View {
+        let items: [(LocalizedStringKey, String, MarkdownEdit.Action?)] = [("Bold", "⌘B", .bold), ("Italic", "⌘I", .italic), ("Link", "⌘K", nil),
+            ("Bulleted list", "⇧⌘8", .bullets), ("Numbered list", "⇧⌘7", .numbers)]
+            + (1...4).map { n -> (LocalizedStringKey, String, MarkdownEdit.Action?) in ("Heading \(n)", "⌥⌘\(n)", .heading(n)) }
+        return Menu {
+            ForEach(items.indices, id: \.self) { i in
+                Button { if let a = items[i].2 { applyMarkdown(a) } else { markLink() } } label: { Text(items[i].0) + Text(verbatim: "  " + items[i].1) }
+                if i == 2 || i == 4 { Divider() }
+            }
+        } label: { Text(verbatim: "Markdown") }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Formatting for the selection; shown formatted in the Preview")
+    }
+    #endif
 
     func send(at: Date? = nil) async {
         sending = true
@@ -1206,8 +1222,8 @@ struct MeetingEditor: View {
 /// (an NSTextView keeps Esc for word completion, so the Cancel button's shortcut wouldn't fire).
 /// ⌘V in the mail text asks `onPaste` first: true means it attached what is on the clipboard (an image); false leaves
 /// the key to the text view, so text pastes as always (the Edit menu's Paste, ⇧⌘V and ⌘K are not touched).
-/// ⌘B, ⌘I, ⇧⌘8 and ⇧⌘7 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on.
-/// ⇧⌘7 / ⇧⌘8 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German).
+/// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on.
+/// ⇧⌘7 / ⇧⌘8 and ⌥⌘1 … ⌥⌘4 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German).
 /// Popovers and sheets are other windows and keep their own keys; so does text being composed in an input method.
 struct WriterKeyCatcher: NSViewRepresentable {
     var onEscape: () -> Void
@@ -1264,7 +1280,8 @@ struct WriterKeyCatcher: NSViewRepresentable {
                 }
                 let key = event.charactersIgnoringModifiers?.lowercased()
                 let action: MarkdownEdit.Action? = mods == .command ? (key == "b" ? .bold : key == "i" ? .italic : nil)
-                    : mods == [.command, .shift] ? (event.keyCode == 28 ? .bullets : event.keyCode == 26 ? .numbers : nil) : nil // 8, 7
+                    : mods == [.command, .shift] ? (event.keyCode == 28 ? .bullets : event.keyCode == 26 ? .numbers : nil) // 8, 7
+                    : mods == [.command, .option] ? [18, 19, 20, 21].firstIndex(of: event.keyCode).map { .heading($0 + 1) } : nil // 1 … 4
                 if let action, self.onMarkdown(action) { return nil }
                 return event
             }

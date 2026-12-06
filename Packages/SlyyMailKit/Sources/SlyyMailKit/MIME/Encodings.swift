@@ -7,12 +7,8 @@ public enum Charset {
     /// Decodes bytes in the named charset; falls back to UTF-8, then Latin-1 (never fails).
     public static func decode(_ data: Data, charset: String?) -> String {
         let name = (charset ?? "utf-8").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "\" "))
-        if let enc = encoding(for: name), let s = String(data: data, encoding: enc) {
-            return s
-        }
-        if let s = String(data: data, encoding: .utf8) { return s }
-        if let s = String(data: data, encoding: .windowsCP1252) { return s }
-        return String(decoding: data, as: UTF8.self)
+        if let enc = encoding(for: name), let s = String(data: data, encoding: enc) { return s }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .windowsCP1252) ?? String(decoding: data, as: UTF8.self)
     }
 
     static func encoding(for name: String) -> String.Encoding? {
@@ -62,11 +58,8 @@ public enum QuotedPrintable {
                 }
                 out.append(b)
                 i += 1
-            } else if header && b == UInt8(ascii: "_") {
-                out.append(0x20)
-                i += 1
             } else {
-                out.append(b)
+                out.append(header && b == UInt8(ascii: "_") ? 0x20 : b)
                 i += 1
             }
         }
@@ -81,15 +74,9 @@ public enum QuotedPrintable {
             var current = ""
             let bytes = Array(line.utf8)
             for (bi, b) in bytes.enumerated() {
-                let isLast = bi == bytes.count - 1
-                var piece: String
-                if (b == 0x20 || b == 0x09) && isLast {
-                    piece = String(format: "=%02X", b)
-                } else if (b >= 33 && b <= 126 && b != UInt8(ascii: "=")) || b == 0x20 || b == 0x09 {
-                    piece = String(UnicodeScalar(b))
-                } else {
-                    piece = String(format: "=%02X", b)
-                }
+                // Printable ASCII but "=", and blanks except at the end of the line, stay as they are.
+                let plain = (b >= 33 && b <= 126 && b != UInt8(ascii: "=")) || ((b == 0x20 || b == 0x09) && bi < bytes.count - 1)
+                let piece = plain ? String(UnicodeScalar(b)) : String(format: "=%02X", b)
                 if current.count + piece.count > 75 {
                     out += current + "=\r\n"
                     current = ""

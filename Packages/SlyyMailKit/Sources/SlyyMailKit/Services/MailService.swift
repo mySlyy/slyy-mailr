@@ -20,10 +20,7 @@ public actor MailService {
     public let cache: MessageCache?
 
     public init(account: AccountSettings, password: String, cache: MessageCache? = nil, tokenSource: (@Sendable () async throws -> String)? = nil) {
-        self.account = account
-        self.password = password
-        self.cache = cache
-        self.tokenSource = tokenSource
+        (self.account, self.password, self.cache, self.tokenSource) = (account, password, cache, tokenSource)
     }
 
     /// The password, or for OAuth accounts a current access token.
@@ -52,15 +49,9 @@ public actor MailService {
     }
 
     func imap(_ priority: ReadPriority = .background) async throws -> IMAPClient {
-        if priority == .interactive {
-            if let readerClient, await readerClient.isConnected { return readerClient }
-            let c = try await Self.connectIMAP(account, password: password, tokenSource: tokenSource)
-            readerClient = c
-            return c
-        }
-        if let client, await client.isConnected { return client }
+        if let open = priority == .interactive ? readerClient : client, await open.isConnected { return open }
         let c = try await Self.connectIMAP(account, password: password, tokenSource: tokenSource)
-        client = c
+        if priority == .interactive { readerClient = c } else { client = c }
         return c
     }
 
@@ -148,16 +139,8 @@ public actor MailService {
     /// Inbox, as on Courier and Dovecot with an INBOX. namespace prefix, which refuse folders beside it).
     public func folderPath(_ use: SpecialUse) async throws -> String {
         if let f = try await folder(use) { return f.serverPath }
-        var name: String
-        switch use {
-        case .sent: name = "Sent"
-        case .drafts: name = "Drafts"
-        case .trash: name = "Trash"
-        case .junk: name = "Junk"
-        case .archive: name = "Archive"
-        case .inbox: return "INBOX"
-        case .all, .flagged: name = use.rawValue.capitalized
-        }
+        guard use != .inbox else { return "INBOX" }
+        var name = use.rawValue.capitalized // Sent, Drafts, Trash, Junk, Archive, All, Flagged
         let others = folderCache.filter { $0.specialUse != .inbox }
         if let d = folderCache.first(where: { $0.specialUse == .inbox })?.delimiter, !d.isEmpty, !others.isEmpty,
            others.allSatisfy({ $0.path.uppercased().hasPrefix("INBOX" + d) }) {
@@ -344,10 +327,7 @@ public actor MailService {
         let inTrash = messages.filter { $0.folder == trash }
         let others = messages.filter { $0.folder != trash }
         if !others.isEmpty { try await move(others, to: trash) }
-        if !inTrash.isEmpty {
-            let uids = inTrash.map(\.uid)
-            try await withIMAP(retry: false) { try await $0.expunge(folder: trash, uids: uids) }
-        }
+        if !inTrash.isEmpty { try await withIMAP(retry: false) { try await $0.expunge(folder: trash, uids: inTrash.map(\.uid)) } }
     }
 
     /// Undo of `delete`: moves messages that were moved to the Trash back to the folder they came from
@@ -376,10 +356,7 @@ public actor MailService {
 
     /// Archive folder; on Gmail (no \\Archive, but \\All) archiving means moving to All Mail, which removes the Inbox label.
     public func archive(_ messages: [MessageSummary]) async throws {
-        if try await folder(.archive) == nil, let all = try await folder(.all) {
-            try await move(messages, to: all.serverPath)
-            return
-        }
+        if try await folder(.archive) == nil, let all = try await folder(.all) { return try await move(messages, to: all.serverPath) }
         try await move(messages, to: try await folderPath(.archive))
     }
 
@@ -508,9 +485,7 @@ public actor MailWatcher {
     var healthyAfter: TimeInterval = 60
 
     public init(account: AccountSettings, password: String, tokenSource: (@Sendable () async throws -> String)? = nil) {
-        self.account = account
-        self.password = password
-        self.tokenSource = tokenSource
+        (self.account, self.password, self.tokenSource) = (account, password, tokenSource)
     }
 
     /// `onLoginRejected`: the server refused the password (changed elsewhere). The watcher stops instead of

@@ -46,11 +46,8 @@ final class AppleTLSTests: XCTestCase {
 
     func testWrongPasswordIsAReadableError() async throws {
         let c = IMAPClient(endpoint: ServerEndpoint(host: "imap.gmail.com", port: 993, security: .tls))
-        do {
-            try await c.connect(user: "slyy-mailr-ci-check@gmail.com", password: "not-a-password")
-            XCTFail("login should fail")
-        } catch IMAPError.authenticationFailed {
-        }
+        let e = await assertThrows("login should fail") { try await c.connect(user: "slyy-mailr-ci-check@gmail.com", password: "not-a-password") }
+        guard case IMAPError.authenticationFailed? = e else { return XCTFail("unexpected \(String(describing: e))") }
     }
 
     func testMXLookupForSlyyAI() async {

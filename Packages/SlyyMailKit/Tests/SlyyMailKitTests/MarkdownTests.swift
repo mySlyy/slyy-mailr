@@ -53,7 +53,7 @@ final class MarkdownHTMLTests: XCTestCase {
         XCTAssertEqual(md("3. drei\n4. vier"), "<ol start=\"3\" style=\"margin:0;padding-left:1.5em\"><li>drei</li><li>vier</li></ol>")
         XCTAssertEqual(md("1. a\n- b"), "<ol style=\"margin:0;padding-left:1.5em\"><li>a</li></ol>\(ul)<li>b</li></ul>")
         XCTAssertEqual(md("* *wichtig* und **mehr**"), "\(ul)<li><em>wichtig</em> und <strong>mehr</strong></li></ul>", "a * bullet, not italics")
-        for s in ["-nicht", "-- \nSignatur", "2026 war gut", "1.5 Liter", "#hashtag", "#### vier", "- "] {
+        for s in ["-nicht", "-- \nSignatur", "2026 war gut", "1.5 Liter", "#hashtag", "##### fünf", "- "] {
             XCTAssertFalse(md(s).contains("<ul") || md(s).contains("<ol") || md(s).contains("<h"), s)
         }
     }
@@ -62,6 +62,7 @@ final class MarkdownHTMLTests: XCTestCase {
         XCTAssertEqual(md("# Eins\n\nText\n## Zwei\n### Drei"),
                        "<h1 style=\"font-size:20px;margin:0.6em 0 0.3em\">Eins</h1>Text<br>"
                        + "<h2 style=\"font-size:17px;margin:0.6em 0 0.3em\">Zwei</h2><h3 style=\"font-size:15px;margin:0.6em 0 0.3em\">Drei</h3>")
+        XCTAssertEqual(md("#### Vier"), "<h4 style=\"font-size:14px;margin:0.6em 0 0.3em\">Vier</h4>")
         XCTAssertEqual(md("Hallo\n\n## *Plan*"), "Hallo<br><h2 style=\"font-size:17px;margin:0.6em 0 0.3em\"><em>Plan</em></h2>")
     }
 
@@ -132,5 +133,13 @@ final class MarkdownEditTests: XCTestCase {
         XCTAssertEqual(run(.bullets, "[1. a\n* b]"), "[- a\n- b]", "numbers become bullets")
         XCTAssertEqual(run(.numbers, "[- a\nb]"), "[1. a\n2. b]")
         XCTAssertEqual(run(.bullets, "Ü|ber"), "- Ü|ber")
+    }
+
+    func testHeadingsToggle() {
+        XCTAssertEqual(run(.heading(1), "Ti|tel"), "# Ti|tel")
+        XCTAssertEqual(run(.heading(1), "# Ti|tel"), "Ti|tel", "again: off")
+        XCTAssertEqual(run(.heading(4), "## Ti|tel"), "#### Ti|tel", "another level replaces it")
+        XCTAssertEqual(run(.heading(2), "x\n[a\n\nb]"), "x\n[## a\n\n## b]", "blank lines skipped")
+        XCTAssertEqual(run(.bold, "### [Titel]"), "### **[Titel]**", "the marker stays outside")
     }
 }

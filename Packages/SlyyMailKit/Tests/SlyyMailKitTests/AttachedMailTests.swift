@@ -247,8 +247,7 @@ final class AttachedMailTests: XCTestCase {
             c.readTimeout = readTimeout
             return c
         }
-        let account = AccountSettings(email: "r9@example.com", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                      smtp: ServerEndpoint(host: "smtp.test", port: 587, security: .plain))
+        let account = AccountSettings.test("r9@example.com", smtpPort: 587)
         return MailService(account: account, password: "secret")
     }
 
@@ -296,26 +295,22 @@ final class AttachedMailTests: XCTestCase {
     func testDeadlineReturnsTheResultInTime() async throws {
         let v = try await Deadline.run(seconds: 5) { 42 }
         XCTAssertEqual(v, 42)
-        do {
-            _ = try await Deadline.run(seconds: 5) { () async throws -> Int in throw IMAPError.protocolError("x") }
-            XCTFail()
-        } catch let e as IMAPError { XCTAssertEqual(e, .protocolError("x")) }
+        let e = await assertThrows { try await Deadline.run(seconds: 5) { () async throws -> Int in throw IMAPError.protocolError("x") } }
+        XCTAssertEqual(e as? IMAPError, .protocolError("x"))
     }
 
     func testDeadlineEndsTheWaitButNotTheWork() async throws {
         final class Flag: @unchecked Sendable { var done = false }
         let flag = Flag()
         let start = Date()
-        do {
-            _ = try await Deadline.run(seconds: 0.2) { () async throws -> Int in
+        let e = await assertThrows("must time out") {
+            try await Deadline.run(seconds: 0.2) { () async throws -> Int in
                 try? await Task.sleep(nanoseconds: 800_000_000)
                 flag.done = true
                 return 1
             }
-            XCTFail("must time out")
-        } catch let e as Deadline.Exceeded {
-            XCTAssertEqual(e.seconds, 0.2)
         }
+        XCTAssertEqual((e as? Deadline.Exceeded)?.seconds, 0.2)
         XCTAssertLessThan(Date().timeIntervalSince(start), 0.7)
         try await Task.sleep(nanoseconds: 1_200_000_000)
         XCTAssertTrue(flag.done, "the operation ran to its end (a late body can still be kept)")

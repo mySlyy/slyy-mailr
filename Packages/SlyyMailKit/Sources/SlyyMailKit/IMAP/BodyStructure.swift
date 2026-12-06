@@ -67,10 +67,8 @@ public struct BodyStructure: Sendable, Equatable {
     private static func pairs(_ value: IMAPValue) -> [String: String] {
         guard let l = value.list else { return [:] }
         var out: [String: String] = [:]
-        var k = 0
-        while k + 1 < l.count {
+        for k in stride(from: 0, to: l.count - 1, by: 2) {
             if let key = l[k].text?.lowercased(), let v = l[k + 1].text { out[key] = v }
-            k += 2
         }
         return out
     }
@@ -116,12 +114,8 @@ public struct AttachmentInfo: Sendable, Hashable, Identifiable {
     public var id: String { part }
 
     public init(part: String, filename: String, mimeType: String, size: Int, contentID: String? = nil, isInline: Bool = false) {
-        self.part = part
-        self.filename = filename
-        self.mimeType = mimeType
-        self.size = size
-        self.contentID = contentID
-        self.isInline = isInline
+        (self.part, self.filename, self.mimeType, self.size) = (part, filename, mimeType, size)
+        (self.contentID, self.isInline) = (contentID, isInline)
     }
 
     /// An attached mail: open it with `ParsedMessage(data:)` once loaded.
@@ -179,9 +173,7 @@ enum TextFirst {
             guard wanted.contains(n.section) else { return nil }
             guard let raw = bodies[n.section.uppercased()] else { missing = true; return nil }
             var headers = MessageHeaders()
-            if let d = n.disposition {
-                headers.add("Content-Disposition", d + BodyStructure.header(n.dispositionParams))
-            }
+            if let d = n.disposition { headers.add("Content-Disposition", d + BodyStructure.header(n.dispositionParams)) }
             if let id = n.id { headers.add("Content-ID", id) }
             return MIMEPart(headers: headers, contentType: n.type, params: BodyStructure.decoded(n.params),
                             body: MIMEParser.decodeTransfer(raw, encoding: n.encoding), children: [])

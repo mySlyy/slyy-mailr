@@ -76,10 +76,7 @@ public struct HeaderValue: Sendable {
             // RFC 2231: name*0*=..., name*1=..., name*=charset''value
             let segs = key.split(separator: "*", omittingEmptySubsequences: false).map(String.init)
             if segs.count >= 2 {
-                let base = segs[0]
-                let extended = key.hasSuffix("*")
-                let index = segs.count >= 2 ? Int(segs[1]) ?? 0 : 0
-                continuations[base, default: []].append((index, val, extended))
+                continuations[segs[0], default: []].append((Int(segs[1]) ?? 0, val, key.hasSuffix("*")))
             } else {
                 params[key] = EncodedWord.decode(val)
             }
@@ -210,7 +207,6 @@ public enum MIMEParser {
         var parts: [Data] = []
         var lineStart = 0
         var partStart: Int?
-        var i = 0
         func lineEnd(from: Int) -> Int {
             var j = from
             while j < bytes.count, bytes[j] != 0x0A { j += 1 }
@@ -233,7 +229,6 @@ public enum MIMEParser {
                 partStart = min(end + 1, bytes.count)
             }
             lineStart = end + 1
-            i += 1
         }
         if let ps = partStart, ps < bytes.count { parts.append(Data(bytes[ps...])) }
         return parts
@@ -319,23 +314,15 @@ public struct ParsedMessage: Sendable {
         messageID = MessageID.normalize(root.headers["Message-ID"])
         inReplyTo = MessageID.normalize(root.headers["In-Reply-To"])
         references = MessageThreads.ids(in: root.headers["References"] ?? "")
-        var text: String?
-        var html: String?
-        var atts: [Attachment] = []
-        var cals: [String] = []
-        ParsedMessage.walk(root, text: &text, html: &html, attachments: &atts, calendars: &cals)
-        textBody = text
-        htmlBody = html
-        attachments = atts
-        calendarParts = cals
+        attachments = []
+        calendarParts = []
+        ParsedMessage.walk(root, text: &textBody, html: &htmlBody, attachments: &attachments, calendars: &calendarParts)
     }
 
     private static func walk(_ part: MIMEPart, text: inout String?, html: inout String?, attachments: inout [Attachment], calendars: inout [String]) {
         if part.contentType == "multipart/alternative" {
             // Prefer the richest alternative we understand; still collect calendar parts.
-            for child in part.children where child.contentType == "text/calendar" {
-                calendars.append(child.text)
-            }
+            calendars += part.children.filter { $0.contentType == "text/calendar" }.map(\.text)
             if let h = part.children.last(where: { $0.contentType == "text/html" || $0.isMultipart }) , h.isMultipart {
                 walk(h, text: &text, html: &html, attachments: &attachments, calendars: &calendars)
                 if text == nil, let t = part.children.first(where: { $0.contentType == "text/plain" }) { text = t.text }
@@ -368,14 +355,8 @@ public struct ParsedMessage: Sendable {
             return
         }
         let name = part.filename ?? defaultName(part.contentType, index: attachments.count)
-        attachments.append(Attachment(
-            id: attachments.count,
-            filename: name,
-            mimeType: part.contentType,
-            data: part.body,
-            contentID: part.contentID,
-            isInline: part.disposition?.value == "inline" || (part.contentID != nil && !isAttachment)
-        ))
+        attachments.append(Attachment(id: attachments.count, filename: name, mimeType: part.contentType, data: part.body, contentID: part.contentID,
+                                      isInline: part.disposition?.value == "inline" || (part.contentID != nil && !isAttachment)))
     }
 
     /// An attached mail without a file name (Outlook sends none): its subject + ".eml", else "message.eml".

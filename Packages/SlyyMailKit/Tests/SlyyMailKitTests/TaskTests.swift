@@ -8,15 +8,9 @@ import FoundationNetworking
 final class TaskTests: XCTestCase {
     let berlin = TimeZone(identifier: "Europe/Berlin")!
 
-    var gregorian: Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = berlin
-        return c
-    }
+    var gregorian: Calendar { .gregorian(berlin) }
 
-    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
-        gregorian.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
-    }
+    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date { gregorian.day(y, m, d, h, min) }
 
     func roundTrip(_ t: CalendarTask, keeping original: String? = nil) throws -> (CalendarTask, String) {
         let ics = ICalendarWriter.object(t, keeping: original.flatMap(ICalComponent.parse))

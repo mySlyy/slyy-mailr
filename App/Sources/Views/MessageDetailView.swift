@@ -31,9 +31,7 @@ struct MessageDetailView: View {
                         VStack(alignment: .leading, spacing: 16) {
                             header(m, s)
                             DateMentionLine(summary: s, parsed: m)
-                            if let invite = r.invite {
-                                InviteCard(invite: invite.event, method: invite.method, phone: phone)
-                            }
+                            if let invite = r.invite { InviteCard(invite: invite.event, method: invite.method, phone: phone) }
                             if !r.files.isEmpty || !r.pendingFiles.isEmpty {
                                 AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: s)
                             }
@@ -73,9 +71,7 @@ struct MessageDetailView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.isLoadingMessage {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                emptyPane("envelope", .system(size: 28), Text("No message selected"))
-            }
+            } else { emptyPane("envelope", .system(size: 28), Text("No message selected")) }
         }
         .background(Color.white)
     }
@@ -309,9 +305,7 @@ struct InviteCard: View {
         }
     }
 
-    var current: ParticipationStatus? {
-        answered ?? model.myStatus(in: invite)
-    }
+    var current: ParticipationStatus? { answered ?? model.myStatus(in: invite) }
 
     var statusText: String {
         switch current {
@@ -322,9 +316,7 @@ struct InviteCard: View {
         }
     }
 
-    var rsvpButtons: some View {
-        ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) }
-    }
+    var rsvpButtons: some View { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
 
     func footerNote(_ text: Text) -> some View {
         text.font(Slyy.font(13))
@@ -346,17 +338,11 @@ struct AttachmentDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.data] }
     var data: Data
 
-    init(data: Data) {
-        self.data = data
-    }
+    init(data: Data) { self.data = data }
 
-    init(configuration: ReadConfiguration) throws {
-        data = configuration.file.regularFileContents ?? Data()
-    }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
 
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
-    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
 /// Shares an attachment as a file with its real name.
@@ -476,9 +462,7 @@ struct ConversationAccordion: View {
                     Button(allOpen ? LocalizedStringKey("Fold all") : "Unfold all") {
                         if allOpen {
                             model.expandedMessages = model.openSummary.map { [$0.id] } ?? []
-                        } else {
-                            Task { for m in model.openConversation { await model.unfold(m, focusing: false) } }
-                        }
+                        } else { Task { for m in model.openConversation { await model.unfold(m, focusing: false) } } }
                     }
                     .buttonStyle(.plain)
                     .font(Slyy.font(13))
@@ -522,9 +506,7 @@ struct AccordionSection: View {
                         }
                     } else if let detail = model.bodyErrors[summary.id] {
                         BodyLoadFailed(detail: detail) { Task { await model.unfold(summary, focusing: false) } }
-                    } else {
-                        ProgressView().controlSize(.small).padding(8)
-                    }
+                    } else { ProgressView().controlSize(.small).padding(8) }
                 }
                 .padding(12)
                 .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
@@ -600,9 +582,7 @@ struct MessageHeaderRow: View {
                     if let onFold { onFold() } else { toggleHeaders() }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        if foldable {
-                            Circle().fill(summary.isSeen ? Color.clear : Slyy.accent).frame(width: 7, height: 7)
-                        }
+                        if foldable { Circle().fill(summary.isSeen ? Color.clear : Slyy.accent).frame(width: 7, height: 7) }
                         Text(sender)
                             .font(Slyy.font(14, .semibold))
                             .lineLimit(1)
@@ -658,9 +638,7 @@ struct MessageBodyBlock: View {
         let r = model.rendered(summary.id, parsed)
         let remote = allowImages || model.loadsImages(from: parsed)
         VStack(alignment: .leading, spacing: spacing) {
-            if let inv = r.invite {
-                InviteCard(invite: inv.event, method: inv.method, phone: phone)
-            }
+            if let inv = r.invite { InviteCard(invite: inv.event, method: inv.method, phone: phone) }
             if !r.files.isEmpty || !r.pendingFiles.isEmpty {
                 AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: summary)
             }
@@ -724,9 +702,7 @@ struct MessageMoreMenu: View {
             if onCompose == nil {
                 Divider()
                 MessageActions(list: [summary], parsed: parsed)
-            } else {
-                Button("Edit as New Message") { model.compose(.again(summary)) }
-            }
+            } else { Button("Edit as New Message") { model.compose(.again(summary)) } }
         } label: {
             Image(systemName: "ellipsis")
                 .rotationEffect(.degrees(90)) // vertical dots
@@ -814,11 +790,7 @@ struct AttachmentChips: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(chips) { c in chip(c) }
-                }
-            }
+            ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(chips) { c in chip(c) } } }
             ForEach(chips.filter { failure($0) != nil }) { c in
                 Text("Couldn't load \(c.filename): \(failure(c) ?? "")")
                     .font(Slyy.font(12))
@@ -845,11 +817,7 @@ struct AttachmentChips: View {
 
     func chip(_ c: AttachmentChip) -> some View {
         Menu {
-            if c.isMessage {
-                Button("Open") { use(c) { open($0) } }
-            } else {
-                Button("Quick Look") { use(c) { preview($0) } }
-            }
+            if c.isMessage { Button("Open") { use(c) { open($0) } } } else { Button("Quick Look") { use(c) { preview($0) } } }
             Button("Save…") { use(c) { exporting = $0 } }
             if let a = c.file {
                 ShareLink(item: AttachmentFile(attachment: a), preview: SharePreview(a.filename))
@@ -857,17 +825,13 @@ struct AttachmentChips: View {
                 ShareLink(item: PendingAttachmentFile(info: p, summary: summary, mail: mail), preview: SharePreview(p.filename))
             }
             #if os(macOS)
-            if !c.isMessage {
-                Button("Open") { use(c) { a in if let url = Self.temporaryFile(a) { NSWorkspace.shared.open(url) } } }
-            }
+            if !c.isMessage { Button("Open") { use(c) { a in if let url = Self.temporaryFile(a) { NSWorkspace.shared.open(url) } } } }
             #endif
         } label: {
             HStack(spacing: 6) {
                 if c.part.map({ loads[$0.part] != nil }) == true {
                     ProgressView().controlSize(.mini)
-                } else {
-                    Image(systemName: c.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small)
-                }
+                } else { Image(systemName: c.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small) }
                 Text("\(c.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(c.size), countStyle: .file))").lineLimit(1)
             }
             .font(Slyy.font(13))
@@ -875,9 +839,7 @@ struct AttachmentChips: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(Slyy.panel)
-        } primaryAction: {
-            if c.isMessage { use(c) { open($0) } } else { use(c) { preview($0) } }
-        }
+        } primaryAction: { if c.isMessage { use(c) { open($0) } } else { use(c) { preview($0) } } }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .fixedSize()
@@ -908,9 +870,7 @@ struct AttachmentChips: View {
         }
     }
 
-    func preview(_ a: Attachment) {
-        previewURL = Self.temporaryFile(a)
-    }
+    func preview(_ a: Attachment) { previewURL = Self.temporaryFile(a) }
 
     /// An attached mail, read in Mailr (its own attachments are chips again).
     func open(_ a: Attachment) {
@@ -1014,9 +974,7 @@ struct AddressActions: View {
         Button("Copy address") { model.copyToClipboard(address.address) }
         if model.isInAddressBook(address.address) {
             Button("In address book") {}.disabled(true)
-        } else if model.hasCalendar {
-            Button("Add to address book") { Task { await model.addToAddressBook(address) } }
-        }
+        } else if model.hasCalendar { Button("Add to address book") { Task { await model.addToAddressBook(address) } } }
     }
 }
 
@@ -1037,9 +995,7 @@ struct MessageListActions: View {
     var body: some View {
         // U (no modifier, not while typing): read ↔ unread.
         hiddenShortcut(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read", model.typingInField ? nil : KeyboardShortcut("u", modifiers: [])) { toggle("\\Seen") }
-        if list.contains(where: model.isInJunk) {
-            Button("Not Junk") { Task { await model.notJunk(list); gone() } }
-        }
+        if list.contains(where: model.isInJunk) { Button("Not Junk") { Task { await model.notJunk(list); gone() } } }
         Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { toggle("\\Flagged") }
         Button("Archive") { Task { await model.archive(list); gone() } }
             .help("Archive (Y)")

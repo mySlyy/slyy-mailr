@@ -33,11 +33,8 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
 
         public init(accounts: [AccountSettings], defaultAccount: UUID? = nil, preferences: Preferences = Preferences(),
                     local: LocalLists = LocalLists(), secrets: Secrets? = nil) {
-            self.accounts = accounts
-            self.defaultAccount = defaultAccount
-            self.preferences = preferences
-            self.local = local
-            self.secrets = secrets
+            (self.accounts, self.defaultAccount, self.preferences) = (accounts, defaultAccount, preferences)
+            (self.local, self.secrets) = (local, secrets)
         }
     }
 
@@ -56,14 +53,9 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
 
         public init(threaded: Bool? = nil, bodyZoom: Double? = nil, blueReplies: Bool? = nil, replyColor: String? = nil,
                     autoSave: Bool? = nil, sendDelay: Int? = nil, notifyNewMail: Bool? = nil, hiddenCalendarAccounts: [UUID]? = nil) {
-            self.threaded = threaded
-            self.bodyZoom = bodyZoom
-            self.blueReplies = blueReplies
-            self.replyColor = replyColor
-            self.autoSave = autoSave
-            self.sendDelay = sendDelay
-            self.notifyNewMail = notifyNewMail
-            self.hiddenCalendarAccounts = hiddenCalendarAccounts
+            (self.threaded, self.bodyZoom, self.blueReplies) = (threaded, bodyZoom, blueReplies)
+            (self.replyColor, self.autoSave, self.sendDelay) = (replyColor, autoSave, sendDelay)
+            (self.notifyNewMail, self.hiddenCalendarAccounts) = (notifyNewMail, hiddenCalendarAccounts)
         }
 
         enum CodingKeys: String, CodingKey, CaseIterable {
@@ -92,7 +84,6 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
             skippedKeys = try decoder.container(keyedBy: AnyKey.self).allKeys.filter { !known.contains($0.stringValue) }.count
         }
 
-
         /// Nothing set.
         public var isEmpty: Bool {
             threaded == nil && bodyZoom == nil && blueReplies == nil && replyColor == nil && autoSave == nil
@@ -107,8 +98,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         public var recentRecipients: [EmailAddress]
 
         public init(imageSenders: [String] = [], notJunkSenders: [String] = [], recentRecipients: [EmailAddress] = []) {
-            self.imageSenders = imageSenders
-            self.notJunkSenders = notJunkSenders
+            (self.imageSenders, self.notJunkSenders) = (imageSenders, notJunkSenders)
             self.recentRecipients = recentRecipients
         }
 
@@ -134,10 +124,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
     public init(payload: Payload, appVersion: String, platform: String?, exportedAt: Date = Date()) {
         format = Self.formatName
         version = Self.currentVersion
-        self.exportedAt = exportedAt
-        self.appVersion = appVersion
-        self.platform = platform
-        self.payload = payload
+        (self.exportedAt, self.appVersion, self.platform, self.payload) = (exportedAt, appVersion, platform, payload)
     }
 
     /// The stored password of an account in the file, if any.
@@ -185,9 +172,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         guard let format = json["format"] as? String, format == formatName || format == typeIdentifier else { throw FileError.notSettingsFile }
         guard let version = json["version"] as? Int, version >= 1 else { throw FileError.damaged("version") }
         guard version <= currentVersion else { throw FileError.newerVersion(version) }
-        if version < currentVersion {
-            json = migrate(json, from: version)
-        }
+        if version < currentVersion { json = migrate(json, from: version) }
         guard json["payload"] is [String: Any] else { throw FileError.damaged("payload") }
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
@@ -205,13 +190,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
     /// One step per older version (none yet: version 1 is the first). Each step rewrites the JSON to the next version.
     static func migrate(_ json: [String: Any], from version: Int) -> [String: Any] {
         var out = json
-        var v = version
-        while v < currentVersion {
-            switch v {
-            default: break // future: e.g. case 1: rename a key for version 2
-            }
-            v += 1
-        }
+        // Future: a step per `version ..< currentVersion`, e.g. for 1 rename a key for version 2.
         out["version"] = currentVersion
         return out
     }
@@ -280,36 +259,30 @@ public enum SettingsMerge {
         for a in incoming {
             let choice = choices[a.id]
             if choice == .skip { continue }
-            if let local = match(a, in: out) {
-                // Also a second account with the same address in the file: it meets the first one here.
-                if choice == .replace, !r.replaced.contains(local.id), !r.added.contains(local.id) {
-                    var s = a
-                    s.id = local.id
-                    if !AccountList.isHex(s.colorHex) { s.colorHex = AccountList.colorHex(of: a, in: incoming) }
-                    out = AccountList.upsert(s, into: out)
-                    r.replaced.append(local.id)
-                    r.imported.append(local.id)
-                    r.idMap[a.id] = local.id
-                } else if !r.added.contains(local.id) && !r.replaced.contains(local.id) {
-                    r.kept.append(local.id)
-                }
-                continue
-            }
             var s = a
-            if out.contains(where: { $0.id == s.id }) { s.id = UUID() }
             // The colour it showed on the other device (a palette colour by its place there when it had none).
             if !AccountList.isHex(s.colorHex) { s.colorHex = AccountList.colorHex(of: a, in: incoming) }
-            out.append(s)
-            r.added.append(s.id)
+            if let local = match(a, in: out) {
+                // Also a second account with the same address in the file: it meets the first one here.
+                let taken = r.replaced.contains(local.id) || r.added.contains(local.id)
+                guard choice == .replace, !taken else {
+                    if !taken { r.kept.append(local.id) }
+                    continue
+                }
+                s.id = local.id
+                out = AccountList.upsert(s, into: out)
+                r.replaced.append(local.id)
+            } else {
+                if out.contains(where: { $0.id == s.id }) { s.id = UUID() }
+                out.append(s)
+                r.added.append(s.id)
+            }
             r.imported.append(s.id)
             r.idMap[a.id] = s.id
         }
         r.accounts = out
-        if existing.isEmpty || currentActive == nil || !out.contains(where: { $0.id == currentActive }) {
-            r.active = fileDefault.flatMap { r.idMap[$0] } ?? r.imported.first ?? out.first?.id
-        } else {
-            r.active = currentActive
-        }
+        let keepActive = !existing.isEmpty && currentActive != nil && out.contains { $0.id == currentActive }
+        r.active = keepActive ? currentActive : fileDefault.flatMap { r.idMap[$0] } ?? r.imported.first ?? out.first?.id
         return r
     }
 

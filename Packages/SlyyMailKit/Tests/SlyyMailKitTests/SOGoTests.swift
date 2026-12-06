@@ -39,8 +39,7 @@ final class SOGoTests: XCTestCase {
     /// Events: create, read back, change (ETag, stale ETag refused), a weekly series across the DST change, delete.
     func calendarSteps(_ me: TestAccount, caldav: CalDAVClient, calendar: CalDAVCalendar) async throws {
         let tz = TimeZone(identifier: "Europe/Berlin")!
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = tz
+        let cal = Calendar.gregorian(tz)
         let start = cal.date(bySettingHour: 10, minute: 0, second: 0, of: Date().addingTimeInterval(3 * 86400))!
         var e = CalendarEvent(summary: me.tagged("single"), location: "Raum 2", notes: "Umlaute: äöü ß", start: start, end: start.addingTimeInterval(1800), timeZoneID: tz.identifier)
         let stored = try await caldav.put(ics: ICalendarWriter.object(e), uid: e.uid, calendarURL: calendar.url)
@@ -57,11 +56,10 @@ final class SOGoTests: XCTestCase {
         e.sequence = 1
         let changed = try await caldav.put(ics: ICalendarWriter.object(e), uid: e.uid, calendarURL: calendar.url, objectURL: stored.url, etag: stored.etag)
         if let old = stored.etag, changed.etag != nil {
-            do {
-                _ = try await caldav.put(ics: ICalendarWriter.object(e), uid: e.uid, calendarURL: calendar.url, objectURL: stored.url, etag: old)
-                XCTFail("SOGo accepted a stale ETag")
-            } catch CalDAVError.conflict {
+            let conflict = await assertThrows("SOGo accepted a stale ETag") {
+                try await caldav.put(ics: ICalendarWriter.object(e), uid: e.uid, calendarURL: calendar.url, objectURL: stored.url, etag: old)
             }
+            XCTAssertEqual(conflict as? CalDAVError, .conflict)
         }
         let reread = try await caldav.object(at: changed.url)
         XCTAssertEqual(reread.events.first?.summary, me.tagged("single changed"))

@@ -33,9 +33,7 @@ enum ClipboardAttachment {
     /// PNG, JPEG and GIF are sent as they are (a photo as PNG would be several times larger, a GIF would stop moving);
     /// TIFF (Preview, Safari and screenshots on the Mac), HEIC and other image types become PNG.
     static func pick(_ types: [String]) -> (type: String, convert: Bool)? {
-        for keep in [UTType.png, .jpeg, .gif] {
-            if let t = types.first(where: { UTType($0) == keep }) { return (t, false) }
-        }
+        for keep in [UTType.png, .jpeg, .gif] { if let t = types.first(where: { UTType($0) == keep }) { return (t, false) } }
         if let t = types.first(where: { UTType($0)?.conforms(to: .image) == true }) { return (t, true) }
         return nil
     }
@@ -63,7 +61,5 @@ enum ClipboardAttachment {
         return (png, .png)
     }
 
-    static func fileExtension(_ type: UTType) -> String {
-        type == .jpeg ? "jpg" : type.preferredFilenameExtension ?? "png"
-    }
+    static func fileExtension(_ type: UTType) -> String { type == .jpeg ? "jpg" : type.preferredFilenameExtension ?? "png" }
 }

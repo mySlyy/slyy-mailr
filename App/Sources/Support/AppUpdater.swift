@@ -22,16 +22,12 @@ final class AppUpdater {
         do {
             try u.start()
             updater = u
-        } catch {
-            updater = nil
-        }
+        } catch { updater = nil }
     }
 
     var isAvailable: Bool { updater != nil }
 
-    func checkForUpdates() {
-        updater?.checkForUpdates()
-    }
+    func checkForUpdates() { updater?.checkForUpdates() }
 
     /// Download and install updates without asking (installed when the app quits or relaunches).
     var installsAutomatically: Bool {

@@ -94,13 +94,8 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
 
     /// FN → N → ORG → first email.
     public var displayName: String {
-        let fn = fullName.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !fn.isEmpty { return fn }
-        let n = structuredName
-        if !n.isEmpty { return n }
-        let org = organization.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !org.isEmpty { return org }
-        return emails.first?.value ?? ""
+        [fullName.trimmingCharacters(in: .whitespacesAndNewlines), structuredName, organization.trimmingCharacters(in: .whitespacesAndNewlines)]
+            .first { !$0.isEmpty } ?? emails.first?.value ?? ""
     }
 
     /// The preferred email (PREF), else the first.
@@ -167,8 +162,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
             let x = a.displayName, y = b.displayName
             if x.isEmpty != y.isEmpty { return !x.isEmpty }
             let r = x.compare(y, options: [.caseInsensitive, .diacriticInsensitive, .numeric])
-            if r != .orderedSame { return r == .orderedAscending }
-            return a.key < b.key
+            return r == .orderedSame ? a.key < b.key : r == .orderedAscending
         }
     }
 }

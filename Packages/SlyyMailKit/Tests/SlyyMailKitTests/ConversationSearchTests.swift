@@ -5,8 +5,7 @@ import XCTest
 final class ConversationSearchTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    let account = AccountSettings(email: "r5@example.com", displayName: "", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                  smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain), caldavURL: "")
+    let account = AccountSettings.test("r5@example.com")
 
     func testUniqueKeepsOrderAndCollapsesCaseAndWhitespace() {
         XCTAssertEqual(MessageID.unique(["<r@x>", " <A@X> ", "<a@x>", "", "<b@x>", "<R@x>"]), ["<r@x>", "<A@X>", "<b@x>"])

@@ -51,9 +51,7 @@ final class HavenRun {
 
     var hasResult: Bool { !answer.isEmpty || !proposals.isEmpty || error != nil || !steps.isEmpty }
 
-    func clear() {
-        answer = ""; steps = []; sources = []; proposals = []; toolNote = nil; error = nil; actionResults = [:]
-    }
+    func clear() { answer = ""; steps = []; sources = []; proposals = []; toolNote = nil; error = nil; actionResults = [:] }
 
     func start(_ prompt: String, context: AssistantContext, model: AppModel) {
         stop()
@@ -82,9 +80,7 @@ final class HavenRun {
             } catch is CancellationError {
             } catch HavenClient.Failure.notAvailable {
                 error = String(localized: "Ask Haven is not available yet.")
-            } catch {
-                self.error = error.localizedDescription
-            }
+            } catch { self.error = error.localizedDescription }
         }
     }
 
@@ -103,9 +99,7 @@ final class HavenRun {
         actionResults[id] = String(localized: "Running…")
         do {
             actionResults[id] = "✓ " + (try await assistant.perform(a))
-        } catch {
-            actionResults[id] = String(localized: "Not done: \(error.localizedDescription)")
-        }
+        } catch { actionResults[id] = String(localized: "Not done: \(error.localizedDescription)") }
     }
 
     /// "odoo__create_task" → "odoo · create task…"
@@ -145,9 +139,7 @@ struct AskHavenBar: View {
         .sheet(item: $reviewing) { e in
             EventEditorView(event: e).environment(model)
         }
-        .onAppear {
-            if let seed, !run.hasResult { run.answer = seed.answer; run.proposals = seed.proposals }
-        }
+        .onAppear { if let seed, !run.hasResult { run.answer = seed.answer; run.proposals = seed.proposals } }
         .onDisappear { run.stop() }
     }
 
@@ -210,9 +202,7 @@ struct AskHavenBar: View {
                 Text("HAVEN").font(Slyy.mono(10)).tracking(0.8).foregroundStyle(Slyy.accent)
                 if let note = run.toolNote {
                     Text(note).font(Slyy.mono(10)).foregroundStyle(Slyy.muted).lineLimit(1).truncationMode(.middle)
-                } else if run.running {
-                    Text("Working…").font(Slyy.mono(10)).foregroundStyle(Slyy.muted)
-                }
+                } else if run.running { Text("Working…").font(Slyy.mono(10)).foregroundStyle(Slyy.muted) }
                 Spacer()
                 Button { run.stop(); run.clear() } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
                     .buttonStyle(.plain)
@@ -263,9 +253,7 @@ struct HavenResultBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !run.answer.isEmpty {
-                MarkdownAnswer(text: run.answer)
-            }
+            if !run.answer.isEmpty { MarkdownAnswer(text: run.answer) }
             if !run.steps.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(Array(run.steps.enumerated()), id: \.offset) { _, s in
@@ -294,9 +282,7 @@ struct HavenResultBody: View {
                 }
             }
             ForEach(run.proposals) { p in proposalRow(p) }
-            if let e = run.error {
-                Text(e).font(Slyy.font(12)).foregroundStyle(Slyy.danger)
-            }
+            if let e = run.error { Text(e).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -312,9 +298,7 @@ struct HavenResultBody: View {
                         ForEach(Array(draftButtons.enumerated()), id: \.offset) { i, b in
                             if i == 0 {
                                 Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
-                            } else {
-                                Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyOutline)
-                            }
+                            } else { Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyOutline) }
                         }
                         Button("Discard") { run.dismiss(p) }.buttonStyle(.slyyOutline)
                     }
@@ -540,11 +524,7 @@ extension AssistantContext {
 extension ComposeDraft {
     /// Puts proposed text in place of what I wrote, keeping the signature block and the quote.
     mutating func apply(_ p: DraftProposal) {
-        if let r = body.range(of: "\n-- \n") {
-            body = p.body + "\n" + String(body[r.lowerBound...])
-        } else {
-            body = p.body
-        }
+        if let r = body.range(of: "\n-- \n") { body = p.body + "\n" + String(body[r.lowerBound...]) } else { body = p.body }
         if let s = p.subject, !s.isEmpty, subject.isEmpty { subject = s }
         if !p.to.isEmpty { to = p.to.map(\.headerValue).joined(separator: ", ") + ", " }
         if !p.cc.isEmpty { cc = p.cc.map(\.headerValue).joined(separator: ", ") + ", "; showCcBcc = true }

@@ -73,8 +73,7 @@ final class CalendarTests: XCTestCase {
         let from = date("20261201T000000")
         let to = date("20270501T000000")
         let occ = ICalendarReader.expand([e], from: from, to: to)
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = berlin
+        let cal = Calendar.gregorian(berlin)
         // Every Friday 10:00 Berlin time, both in winter (CET) and after the March DST switch (CEST).
         XCTAssertTrue(occ.allSatisfy { cal.component(.hour, from: $0.start) == 10 && cal.component(.weekday, from: $0.start) == 6 })
         XCTAssertFalse(occ.contains { cal.dateComponents([.month, .day], from: $0.start) == DateComponents(month: 12, day: 25) })
@@ -213,10 +212,8 @@ final class CalDAVIntegrationTests: XCTestCase {
             XCTAssertEqual(reread.events.first?.summary, alice.tagged("Live test (moved)"))
 
             // A stale ETag must be rejected.
-            do {
-                try await client.put(ics: ICalendarWriter.object(changed), uid: e.uid, calendarURL: cal.url, objectURL: obj.url, etag: "\"stale\"")
-                XCTFail("expected conflict")
-            } catch CalDAVError.conflict {}
+            let conflict = await assertThrows { try await client.put(ics: ICalendarWriter.object(changed), uid: e.uid, calendarURL: cal.url, objectURL: obj.url, etag: "\"stale\"") }
+            XCTAssertEqual(conflict as? CalDAVError, .conflict)
 
             try await client.delete(objectURL: obj.url, etag: reread.etag)
             let after = try await client.objects(in: cal, from: start.addingTimeInterval(-86400), to: start.addingTimeInterval(5 * 86400))

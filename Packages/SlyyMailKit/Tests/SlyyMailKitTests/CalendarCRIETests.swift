@@ -250,7 +250,7 @@ final class AliasOrganizerTests: XCTestCase {
 /// Calendar grids split events by day once per redraw; each day's slice equals the old per-cell filter (CRIE CR29).
 final class EventsByDayTests: XCTestCase {
     let berlin = TimeZone(identifier: "Europe/Berlin")!
-    var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = berlin; return c }
+    var cal: Calendar { .gregorian(berlin) }
 
     func date(_ s: String) -> Date { ICalTime.parse(s, tzid: berlin.identifier)!.date }
 

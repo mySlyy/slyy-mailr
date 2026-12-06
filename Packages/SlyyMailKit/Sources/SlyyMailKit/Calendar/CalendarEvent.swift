@@ -18,11 +18,7 @@ public struct Attendee: Codable, Hashable, Sendable, Identifiable {
     public var id: String { email.lowercased() }
 
     public init(email: String, name: String = "", status: ParticipationStatus = .needsAction, role: String = "REQ-PARTICIPANT", rsvp: Bool = true) {
-        self.email = email
-        self.name = name
-        self.status = status
-        self.role = role
-        self.rsvp = rsvp
+        (self.email, self.name, self.status, self.role, self.rsvp) = (email, name, status, role, rsvp)
     }
 
     /// The organizer as attendee: accepted chair, no answer expected (as Outlook and Apple list it).
@@ -77,22 +73,10 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
     public var isCancelled: Bool { status.uppercased() == "CANCELLED" }
 
     public init(uid: String = UUID().uuidString.lowercased(), summary: String, location: String = "", notes: String = "", start: Date, end: Date, isAllDay: Bool = false, timeZoneID: String? = TimeZone.current.identifier, recurrence: RecurrenceRule? = nil, exceptionDates: [Date] = [], organizer: EmailAddress? = nil, attendees: [Attendee] = [], sequence: Int = 0, status: String = "CONFIRMED", videoURL: URL? = nil, recurrenceID: Date? = nil, alarmMinutes: Int? = 10) {
-        self.uid = uid
-        self.summary = summary
-        self.location = location
-        self.notes = notes
-        self.start = start
-        self.end = end
-        self.isAllDay = isAllDay
-        self.timeZoneID = timeZoneID
-        self.recurrence = recurrence
-        self.exceptionDates = exceptionDates
-        self.organizer = organizer
-        self.attendees = attendees
-        self.sequence = sequence
-        self.status = status
-        self.videoURL = videoURL
-        self.recurrenceID = recurrenceID
+        (self.uid, self.summary, self.location, self.notes, self.start) = (uid, summary, location, notes, start)
+        (self.end, self.isAllDay, self.timeZoneID, self.recurrence) = (end, isAllDay, timeZoneID, recurrence)
+        (self.exceptionDates, self.organizer, self.attendees) = (exceptionDates, organizer, attendees)
+        (self.sequence, self.status, self.videoURL, self.recurrenceID) = (sequence, status, videoURL, recurrenceID)
         self.alarmMinutes = alarmMinutes
     }
 
@@ -222,16 +206,10 @@ public enum ICalendarReader {
         for ch in str {
             if ch == "T" { inTime = true; continue }
             if ch.isNumber { num.append(ch); continue }
-            let n = Double(num) ?? 0
+            let units: [Character: Double] = ["W": 7 * 86400, "D": 86400, "H": 3600, "M": inTime ? 60 : 30 * 86400, "S": 1]
+            guard let unit = units[ch] else { return nil }
+            total += (Double(num) ?? 0) * unit
             num = ""
-            switch ch {
-            case "W": total += n * 7 * 86400
-            case "D": total += n * 86400
-            case "H": total += n * 3600
-            case "M": total += inTime ? n * 60 : n * 30 * 86400
-            case "S": total += n
-            default: return nil
-            }
         }
         return sign * total
     }

@@ -11,15 +11,7 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var model = model
-        Group {
-            if model.account == nil {
-                AccountSetupView()
-            } else if sizeClass == .compact {
-                PhoneShell()
-            } else {
-                DesktopShell()
-            }
-        }
+        Group { if model.account == nil { AccountSetupView() } else if sizeClass == .compact { PhoneShell() } else { DesktopShell() } }
         .font(Slyy.body)
         .foregroundStyle(Slyy.ink)
         .tint(Slyy.accent)
@@ -29,17 +21,11 @@ struct RootView: View {
         .alert("Mails to attendees not sent", isPresented: Binding(get: { model.unsentNotices != nil }, set: { if !$0 { model.unsentNotices = nil } })) {
             Button("Send Again") { Task { await model.sendUnsentNotices() } }
             Button("Not Now", role: .cancel) { model.unsentNotices = nil }
-        } message: {
-            Text(model.unsentNotices?.failure.localizedDescription ?? "")
-        }
+        } message: { Text(model.unsentNotices?.failure.localizedDescription ?? "") }
         .alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
-        .sheet(isPresented: $model.askPassword, onDismiss: { model.passwordFor = nil }) {
-            NewPasswordView().environment(model)
-        }
+        } message: { Text(model.errorMessage ?? "") }
+        .sheet(isPresented: $model.askPassword, onDismiss: { model.passwordFor = nil }) { NewPasswordView().environment(model) }
         // A settings file (#200): opened, AirDropped or picked. Closing the sheet shows the imported account.
         .sheet(item: $model.importRequest, onDismiss: { Task { await model.finishImport() } }) { request in
             ImportSettingsView(request: request).environment(model)
@@ -48,9 +34,7 @@ struct RootView: View {
             if case .success(let url) = result { model.openSettingsFile(url) }
         }
         #if os(macOS)
-        .sheet(isPresented: $model.showExport) {
-            ExportSettingsView().environment(model)
-        }
+        .sheet(isPresented: $model.showExport) { ExportSettingsView().environment(model) }
         #endif
         .sheet(item: $model.composeDraft, onDismiss: { model.openNextRecovered() }) { draft in
             ComposeView(draft: draft)
@@ -132,9 +116,7 @@ struct DesktopShell: View {
         }
         .background(Color.white)
         // The Agenda (#195) covers the whole window, sidebar included.
-        .overlay {
-            if model.agendaShown { AgendaOverlay() }
-        }
+        .overlay { if model.agendaShown { AgendaOverlay() } }
         #if os(macOS)
         .frame(minWidth: 1000, minHeight: 640)
         #endif
@@ -149,17 +131,13 @@ struct PhoneShell: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $tab) {
-            NavigationStack(path: $model.phonePath) {
-                PhoneInboxView()
-            }
+            NavigationStack(path: $model.phonePath) { PhoneInboxView() }
             .safeAreaInset(edge: .bottom, spacing: 0) { PendingSendBar(phone: true) } // Stop send, list and reader
             .tabItem { Label("Mail", systemImage: "envelope") }
             .badge(model.inboxUnread)
             .tag(0)
 
-            NavigationStack {
-                CalendarView()
-            }
+            NavigationStack { CalendarView() }
             .tabItem { Label("Calendar", systemImage: "calendar") }
             .tag(1)
 
@@ -174,9 +152,7 @@ struct PhoneShell: View {
                 .tag(3)
             }
 
-            NavigationStack {
-                SettingsView()
-            }
+            NavigationStack { SettingsView() }
             .tabItem { Label("Settings", systemImage: "gearshape") }
             .tag(2)
         }
@@ -185,9 +161,7 @@ struct PhoneShell: View {
                 model.select(.calendar)
             } else if t == 3 {
                 model.select(.contacts)
-            } else if t == 0, model.sidebarSelection == .calendar || model.sidebarSelection == .contacts {
-                model.select(.folder("INBOX"))
-            }
+            } else if t == 0, model.sidebarSelection == .calendar || model.sidebarSelection == .contacts { model.select(.folder("INBOX")) }
         }
         .sheet(item: $model.selectedEvent) { detailSheet(EventDetailView(event: $0)) }
         .sheet(item: $model.selectedTask) { detailSheet(TaskDetailView(task: $0)) }

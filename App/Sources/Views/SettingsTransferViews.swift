@@ -154,9 +154,7 @@ struct ConnectionChecklist: View {
     }
 
     static func failure(_ e: Error, kind: AccountCheck.Kind, host: String, account a: AccountSettings) -> String {
-        if case AccountCheck.Problem.noPassword = e {
-            return String(localized: "No password on this device; Fix asks for it.")
-        }
+        if case AccountCheck.Problem.noPassword = e { return String(localized: "No password on this device; Fix asks for it.") }
         switch kind {
         case .incoming, .outgoing:
             return SignInError.explain(e, settings: a, server: kind == .outgoing ? a.smtp : nil)
@@ -286,9 +284,7 @@ struct ExportSettingsView: View {
         problem = nil
         do {
             if let url = try SettingsFile.saveWithPanel(model.exportTransfer(recentRecipients: recentRecipients)) { saved = url }
-        } catch {
-            problem = String(localized: "The file could not be saved: \(error.userText)")
-        }
+        } catch { problem = String(localized: "The file could not be saved: \(error.userText)") }
     }
 }
 #endif
@@ -313,13 +309,7 @@ struct ImportSettingsView: View {
     var fileAccounts: [AccountSettings] { transfer.payload.accounts }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let imported {
-                results(imported)
-            } else {
-                preview
-            }
-        }
+        VStack(alignment: .leading, spacing: 14) { if let imported { results(imported) } else { preview } }
         .padding(24)
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 480, idealHeight: 600)
@@ -473,9 +463,7 @@ struct ImportSettingsView: View {
                     Text("It contains your passwords in readable form.").hint()
                 }
             }
-            if fileGone {
-                Label("The file is gone.", systemImage: "checkmark").font(Slyy.font(13))
-            }
+            if fileGone { Label("The file is gone.", systemImage: "checkmark").font(Slyy.font(13)) }
             if let trashProblem { Text(trashProblem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
             HStack {
                 Spacer()
@@ -491,8 +479,6 @@ struct ImportSettingsView: View {
             try SettingsFile.discard(url)
             fileGone = true
             trashProblem = nil
-        } catch {
-            trashProblem = String(localized: "The file could not be removed (\(error.userText)). Delete it yourself.")
-        }
+        } catch { trashProblem = String(localized: "The file could not be removed (\(error.userText)). Delete it yourself.") }
     }
 }

@@ -12,11 +12,7 @@ public struct MeetingInvite: Codable, Hashable, Sendable {
     public var timeZoneID: String
 
     public init(uid: String = UUID().uuidString.lowercased(), title: String, start: Date, minutes: Int = 30, videoURL: URL? = nil, timeZoneID: String = TimeZone.current.identifier) {
-        self.uid = uid
-        self.title = title
-        self.start = start
-        self.minutes = minutes
-        self.videoURL = videoURL
+        (self.uid, self.title, self.start, self.minutes, self.videoURL) = (uid, title, start, minutes, videoURL)
         self.timeZoneID = timeZoneID
     }
 

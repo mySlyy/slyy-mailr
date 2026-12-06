@@ -420,10 +420,10 @@ public enum HTMLText {
         ("(?<![\\p{L}\\p{N}*])\\*(?![\\s*])([^\\n*]*?[^\\s*])\\*(?![\\p{L}\\p{N}*])", "em"),
         ("(?<![\\p{L}\\p{N}_])_(?![\\s_])([^\\n_]*?[^\\s_])_(?![\\p{L}\\p{N}_])", "em"),
     ].map { (NSRegularExpression(constant: $0.0), $0.1) }
-    private static let heading = NSRegularExpression(constant: "^(#{1,3}) +(\\S.*)$")
+    private static let heading = NSRegularExpression(constant: "^(#{1,4}) +(\\S.*)$")
     private static let listItem = NSRegularExpression(constant: "^(?:([-*+])|([0-9]{1,3})[.)]) +(\\S.*)$")
 
-    /// Lines → HTML: "# " … "### " headings (small, inline-styled for mail programs; the blank line next to one is
+    /// Lines → HTML: "# " … "#### " headings (small, inline-styled for mail programs; the blank line next to one is
     /// its margin), "- " / "* " / "+ " and "1. " / "1) " lines as lists (consecutive lines; anything else ends one).
     /// Lists have no margins, so the lines around them keep their spacing; other lines stay lines.
     static func markdownBlocks(_ lines: [String]) -> String {
@@ -437,7 +437,7 @@ public enum HTMLText {
             let g = heading.groups(line), item = listItem.groups(line)
             if let g {
                 if run.last == "" { run.removeLast() }
-                let n = g[1].count, size = [20, 17, 15][n - 1]
+                let n = g[1].count, size = [20, 17, 15, 14][n - 1]
                 block("<h\(n) style=\"font-size:\(size)px;margin:0.6em 0 0.3em\">\(g[2])</h\(n)>")
                 afterHeading = true
                 continue

@@ -129,7 +129,7 @@ final class IMAPRetryTests: XCTestCase {
 
     func service(_ server: Server) -> MailService {
         Transport.factory = { _ in server.connect() }
-        let account = AccountSettings(email: "r6@example.com", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain), smtp: ServerEndpoint(host: "smtp.test", port: 587, security: .plain))
+        let account = AccountSettings.test("r6@example.com", smtpPort: 587)
         return MailService(account: account, password: "secret")
     }
 
@@ -139,10 +139,8 @@ final class IMAPRetryTests: XCTestCase {
         let server = Server(dropOn: "APPEND")
         let mail = service(server)
         let draft = OutgoingMessage(from: EmailAddress(name: "", address: "r6@example.com"), to: [], subject: "draft", text: "hi")
-        do {
-            _ = try await mail.saveDraft(draft, replacing: nil)
-            XCTFail("the dropped APPEND must surface as an error")
-        } catch is TransportError {}
+        let e = await assertThrows("the dropped APPEND must surface as an error") { try await mail.saveDraft(draft, replacing: nil) }
+        XCTAssertTrue(e is TransportError, "\(String(describing: e))")
         XCTAssertEqual(server.count("APPEND"), 1, "APPEND must not be sent again: the server may have stored it already")
         // The dead connection was discarded: the next call reconnects and works.
         let found = try await mail.search(in: "INBOX", text: "hi")
@@ -153,10 +151,8 @@ final class IMAPRetryTests: XCTestCase {
     func testDroppedMoveIsNotReplayed() async throws {
         let server = Server(dropOn: "UID MOVE")
         let mail = service(server)
-        do {
-            try await mail.move([summary], to: "Archive")
-            XCTFail("the dropped MOVE must surface as an error")
-        } catch is TransportError {}
+        let e = await assertThrows("the dropped MOVE must surface as an error") { try await mail.move([summary], to: "Archive") }
+        XCTAssertTrue(e is TransportError, "\(String(describing: e))")
         XCTAssertEqual(server.count("UID MOVE"), 1)
     }
 

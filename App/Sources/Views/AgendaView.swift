@@ -91,9 +91,7 @@ struct AgendaPanel: View {
         .padding(.bottom, 24)
     }
 
-    func lines(_ group: AgendaItem.Group) -> [AgendaItem] {
-        items.filter { item in item.group == group }
-    }
+    func lines(_ group: AgendaItem.Group) -> [AgendaItem] { items.filter { item in item.group == group } }
 
     /// Nothing now or today: one calm line, and the next thing ahead.
     var empty: some View {
@@ -169,9 +167,7 @@ struct AgendaLine: View {
                 .padding(.trailing, 12)
         }
         .background(hover ? Color.white.opacity(0.14) : (item.group == .now ? Color.white.opacity(0.05) : Color.clear))
-        .overlay(alignment: .leading) {
-            if let bar = barColor { Rectangle().fill(bar).frame(width: 3) }
-        }
+        .overlay(alignment: .leading) { if let bar = barColor { Rectangle().fill(bar).frame(width: 3) } }
         .onHover { hover = $0 }
     }
 
@@ -189,9 +185,7 @@ struct AgendaLine: View {
         let prominent = item.action == .meet && item.group == .now
         return Button { Task { await model.agendaAction(item) } } label: {
             HStack(spacing: 6) {
-                if item.action == .meet && item.videoURL != nil {
-                    Image(systemName: SlyyIcon.video).font(.system(size: 11))
-                }
+                if item.action == .meet && item.videoURL != nil { Image(systemName: SlyyIcon.video).font(.system(size: 11)) }
                 Text(AgendaFormat.button(item))
             }
             .font(Slyy.font(13, .semibold))
@@ -262,9 +256,7 @@ enum AgendaFormat {
     /// The sentence with the person in bold.
     static func attributed(_ i: AgendaItem) -> AttributedString {
         var a = AttributedString(sentence(i))
-        if !i.person.isEmpty, let r = a.range(of: i.person) {
-            a[r].inlinePresentationIntent = .stronglyEmphasized
-        }
+        if !i.person.isEmpty, let r = a.range(of: i.person) { a[r].inlinePresentationIntent = .stronglyEmphasized }
         return a
     }
 

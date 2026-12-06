@@ -19,11 +19,8 @@ final class MailIntegrationTests: XCTestCase {
 
     func testLoginFailure() async throws {
         let c = IMAPClient(endpoint: imapEndpoint)
-        do {
-            try await c.connect(user: "alice@example.com", password: "wrong")
-            XCTFail("expected failure")
-        } catch IMAPError.authenticationFailed {
-        }
+        let e = await assertThrows("expected failure") { try await c.connect(user: "alice@example.com", password: "wrong") }
+        guard case IMAPError.authenticationFailed? = e else { return XCTFail("unexpected \(String(describing: e))") }
     }
 
     func testFoldersAndSpecialUse() async throws {

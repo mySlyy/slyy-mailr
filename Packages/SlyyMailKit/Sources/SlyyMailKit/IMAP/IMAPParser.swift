@@ -146,8 +146,7 @@ public struct IMAPParser {
             return .atom(atom())
         default:
             let a = atom()
-            if a.uppercased() == "NIL" { return .nil_ }
-            return .atom(a)
+            return a.uppercased() == "NIL" ? .nil_ : .atom(a)
         }
     }
 
@@ -219,8 +218,7 @@ public struct IMAPParser {
 
     /// If a line ends with a literal announcement "{123}" / "{123+}", returns 123.
     public static func trailingLiteralLength(_ line: Data) -> Int? {
-        guard line.last == UInt8(ascii: "}") else { return nil }
-        guard let open = line.lastIndex(of: UInt8(ascii: "{")) else { return nil }
+        guard line.last == UInt8(ascii: "}"), let open = line.lastIndex(of: UInt8(ascii: "{")) else { return nil }
         var digits = line[(open + 1)..<(line.endIndex - 1)]
         if digits.last == UInt8(ascii: "+") { digits = digits.dropLast() }
         guard !digits.isEmpty, digits.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }

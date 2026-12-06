@@ -747,9 +747,7 @@ final class AppLogicTests: XCTestCase {
         let m = AppModel.sample()
         m.threaded = true
         let juergen = try XCTUnwrap(m.threads.first { $0.subject == "Angebot Wärmepumpe" })
-        for msg in juergen.messages {
-            XCTAssertEqual(m.thread(containing: msg).map(\.id), juergen.messages.map(\.id))
-        }
+        for msg in juergen.messages { XCTAssertEqual(m.thread(containing: msg).map(\.id), juergen.messages.map(\.id)) }
         XCTAssertEqual(Set(m.threads), Set(MessageThreads.group(m.messages)))
         let fewer = AppModel.offline(account: nil, messages: m.messages.filter { $0.id != juergen.messages[0].id })
         XCTAssertEqual(Set(fewer.threads), Set(MessageThreads.group(fewer.messages)))
@@ -1839,9 +1837,7 @@ final class CleanupTests: XCTestCase {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     }
 
-    override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: root)
-    }
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: root) }
 
     func touch(_ path: String, modified: Date = Date()) throws {
         let url = root.appendingPathComponent(path)

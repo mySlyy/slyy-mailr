@@ -6,9 +6,7 @@ final class OccurrenceITIPTests: XCTestCase {
     static let berlin = TimeZone(identifier: "Europe/Berlin")!
 
     static func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, zone: TimeZone = berlin) -> Date {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = zone
-        return cal.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+        Calendar.gregorian(zone).day(y, m, d, h)
     }
 
     /// Weekly Friday 10:00 Berlin, 6 times from 2027-01-08, with an override moving 2027-01-22 to 14:00.

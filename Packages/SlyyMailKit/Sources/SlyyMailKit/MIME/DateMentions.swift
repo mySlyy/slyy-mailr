@@ -2,7 +2,8 @@ import Foundation
 
 /// A date a mail talks about ("I'll be back on Monday December 7th", "bis spätestens 4.12.").
 public struct DateMention: Hashable, Sendable {
-    public enum Kind: String, Hashable, Sendable {
+    /// In the order of their rank (`DateMentions.rank`).
+    public enum Kind: String, Hashable, Sendable, CaseIterable {
         /// The sender is away and back on `date` (out-of-office replies).
         case returning
         /// Something is due on `date` ("by", "until", "bis zum", "spätestens", "Frist").
@@ -47,12 +48,8 @@ public enum DateMentions {
         var best: [Date: DateMention] = [:]
         var order: [Date] = []
         for m in scan.found where m.date >= lower && m.date <= upper {
-            if let existing = best[m.date] {
-                if rank(m.kind) < rank(existing.kind) { best[m.date] = m }
-            } else {
-                best[m.date] = m
-                order.append(m.date)
-            }
+            if best[m.date] == nil { order.append(m.date) }
+            if best[m.date].map({ rank(m.kind) < rank($0.kind) }) ?? true { best[m.date] = m }
         }
         return order.compactMap { best[$0] }.sorted { a, b in
             if rank(a.kind) != rank(b.kind), a.kind == .returning || b.kind == .returning { return a.kind == .returning }
@@ -60,13 +57,7 @@ public enum DateMentions {
         }
     }
 
-    static func rank(_ k: DateMention.Kind) -> Int {
-        switch k {
-        case .returning: return 0
-        case .deadline: return 1
-        case .other: return 2
-        }
-    }
+    static func rank(_ k: DateMention.Kind) -> Int { DateMention.Kind.allCases.firstIndex(of: k) ?? 2 }
 
     /// The text written in this mail: lines quoted with ">" are skipped, and everything from an
     /// "On … wrote:" / "Am … schrieb …:" / "-----Original Message-----" / "From: … Sent: …" header on is dropped.
@@ -267,9 +258,7 @@ public enum DateMentions {
         /// The next such weekday strictly after the mail's day.
         func nextWeekday(_ wd: Int) -> Date? {
             let today = cal.component(.weekday, from: sentDay)
-            var delta = (wd - today + 7) % 7
-            if delta == 0 { delta = 7 }
-            return cal.date(byAdding: .day, value: delta, to: sentDay)
+            return cal.date(byAdding: .day, value: (wd - today + 6) % 7 + 1, to: sentDay) // 1…7 days
         }
 
         mutating func add(_ date: Date?, _ range: NSRange) {

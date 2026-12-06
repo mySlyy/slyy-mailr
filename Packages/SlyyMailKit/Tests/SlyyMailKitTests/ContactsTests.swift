@@ -219,14 +219,8 @@ final class CardDAVDiscoveryTests: XCTestCase {
     func testNoPrincipalIsAContactsError() async {
         DAVStubProtocol.routes = [DAVStubProtocol.key("PROPFIND", "/dav/"): (207, [:], Self.multistatus(Self.ok("/dav/", "")))]
         let c = client("https://mail.example.de/dav/")
-        do {
-            _ = try await c.discover()
-            XCTFail("discovery should fail")
-        } catch let e as CardDAVError {
-            guard case .discoveryFailed = e else { return XCTFail("unexpected \(e)") }
-        } catch {
-            XCTFail("unexpected \(error)")
-        }
+        let e = await assertThrows("discovery should fail") { try await c.discover() }
+        guard case CardDAVError.discoveryFailed? = e else { return XCTFail("unexpected \(String(describing: e))") }
     }
 
     func testCalDAVDiscoveryUnchanged() async throws {

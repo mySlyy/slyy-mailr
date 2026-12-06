@@ -171,29 +171,10 @@ final class FakeIMAPStore: @unchecked Sendable {
 final class DraftTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    let account = AccountSettings(email: "r4@example.com", displayName: "", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                  smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain), caldavURL: "")
-
-    func smtpServer() -> ScriptedServer {
-        var inData = false
-        return ScriptedServer(greeting: "220 smtp.test ready") { line in
-            if inData {
-                if line == "." { inData = false; return ["250 queued"] }
-                return []
-            }
-            let cmd = line.split(separator: " ").first.map { String($0).uppercased() } ?? ""
-            switch cmd {
-            case "EHLO": return ["250-smtp.test", "250 AUTH PLAIN"]
-            case "AUTH": return ["235 ok"]
-            case "DATA": inData = true; return ["354 go ahead"]
-            case "QUIT": return ["221 bye"]
-            default: return ["250 ok"]
-            }
-        }
-    }
+    let account = AccountSettings.test("r4@example.com")
 
     func setUp(_ store: FakeIMAPStore) {
-        let smtp = smtpServer()
+        let smtp = ScriptedServer.smtp()
         Transport.factory = { ep in ep.host == "smtp.test" ? smtp : store.server() }
     }
 
@@ -277,8 +258,7 @@ final class DraftTests: XCTestCase {
 final class DraftExpungeTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    let account = AccountSettings(email: "r4@example.com", displayName: "", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                  smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain), caldavURL: "")
+    let account = AccountSettings.test("r4@example.com")
 
     func draft(_ id: String = "<draft-1@example.com>", text: String) -> OutgoingMessage {
         OutgoingMessage(from: EmailAddress(address: "r4@example.com"), to: [EmailAddress(address: "x@example.com")],

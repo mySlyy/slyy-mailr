@@ -22,7 +22,7 @@ final class SetFlagsTests: XCTestCase {
                 }
             }
         }
-        let account = AccountSettings(email: "r9@example.com", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain), smtp: ServerEndpoint(host: "smtp.test", port: 587, security: .plain))
+        let account = AccountSettings.test("r9@example.com", smtpPort: 587)
         let mail = MailService(account: account, password: "secret")
         func summary(_ uid: UInt32) -> MessageSummary {
             MessageSummary(uid: uid, folder: "Junk", flags: ["$Junk"], date: Date(), size: 1, from: [], to: [], cc: [], subject: "x", messageID: nil, hasAttachments: false, isInvite: false)

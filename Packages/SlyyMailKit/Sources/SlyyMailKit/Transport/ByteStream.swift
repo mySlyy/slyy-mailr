@@ -16,9 +16,7 @@ public struct ServerEndpoint: Codable, Hashable, Sendable {
     public var security: ConnectionSecurity
 
     public init(host: String, port: Int, security: ConnectionSecurity) {
-        self.host = host
-        self.port = port
-        self.security = security
+        (self.host, self.port, self.security) = (host, port, security)
     }
 }
 

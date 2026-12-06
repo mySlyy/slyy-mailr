@@ -179,9 +179,7 @@ struct TimeGridView: View {
             let byDay = CalendarEvent.byDay(model.visibleEvents, days: days)
             let tasksByDay = CalendarTask.byDay(model.visibleTasks, days: days)
             VStack(spacing: 0) {
-                if days.count > 1 {
-                    dayHeaders(colWidth)
-                }
+                if days.count > 1 { dayHeaders(colWidth) }
                 allDayStrip(colWidth, byDay: byDay, tasks: tasksByDay)
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
@@ -351,13 +349,9 @@ struct TimeGridView: View {
 
 extension AppModel {
     /// The colour of the event's calendar (calendars are told apart by account and URL).
-    func color(of event: CalendarEvent) -> Color {
-        Color(hex: calendars.first { $0.id == event.calendarKey }?.color) ?? Slyy.accent
-    }
+    func color(of event: CalendarEvent) -> Color { Color(hex: calendars.first { $0.id == event.calendarKey }?.color) ?? Slyy.accent }
 
-    func iDeclined(_ event: CalendarEvent) -> Bool {
-        myStatus(in: event) == .declined
-    }
+    func iDeclined(_ event: CalendarEvent) -> Bool { myStatus(in: event) == .declined }
 }
 
 /// Tinted block with a 3 px top border in the calendar colour; solid accent when selected.
@@ -492,9 +486,7 @@ struct MonthGridView: View {
                     .buttonStyle(.plain)
             }
             let hidden = max(0, list.count - 3) + tasks.count - shownTasks.count
-            if hidden > 0 {
-                Text("+\(hidden) more").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
-            }
+            if hidden > 0 { Text("+\(hidden) more").font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
             Spacer(minLength: 0)
         }
         .padding(6)
@@ -503,9 +495,7 @@ struct MonthGridView: View {
         .background(Calendar.current.isDateInWeekend(day) ? Slyy.sidebar : Color.white)
         .contentShape(Rectangle())
         .overlay(alignment: .topLeading) { Rectangle().stroke(Slyy.line, lineWidth: 0.5) }
-        .onTapGesture(count: 2) {
-            model.newEvent(at: Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: day))
-        }
+        .onTapGesture(count: 2) { model.newEvent(at: Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: day)) }
         .onTapGesture {
             model.calendarDate = day
             model.calendarMode = .day
@@ -559,9 +549,7 @@ struct AgendaListView: View {
                                 .contentShape(Rectangle())
                                 .onTapGesture { model.selectedEvent = nil; model.selectedTask = t }
                         }
-                    } header: {
-                        dayHeader(day.date)
-                    }
+                    } header: { dayHeader(day.date) }
                 }
                 Button("Next \(CalendarMode.agendaDays) days") { model.moveCalendar(by: 1) }
                     .buttonStyle(.slyyOutline)
@@ -615,9 +603,7 @@ struct AgendaRow: View {
                 if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
                     Text(event.location).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
-                if let tag = model.accountTag(event.accountID) {
-                    AccountTagLabel(tag: tag).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                }
+                if let tag = model.accountTag(event.accountID) { AccountTagLabel(tag: tag).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
             }
             Spacer(minLength: 8)
             if let v = event.videoURL, !event.isAllDay, event.end > Date() {
@@ -685,9 +671,7 @@ struct YearView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                    } else {
-                        Color.clear.frame(height: 27)
-                    }
+                    } else { Color.clear.frame(height: 27) }
                 }
             }
         }

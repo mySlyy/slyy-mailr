@@ -60,9 +60,7 @@ struct ContactListView: View {
                         // By `key`: one card can be in two accounts' lists (a shared login).
                         ForEach(list, id: \.key) { c in
                             if phone {
-                                NavigationLink(value: c) {
-                                    ContactRow(contact: c, phone: true, tag: model.accountTag(c.accountID))
-                                }
+                                NavigationLink(value: c) { ContactRow(contact: c, phone: true, tag: model.accountTag(c.accountID)) }
                                 .buttonStyle(.plain)
                             } else {
                                 ContactRow(contact: c, selected: model.selectedContactID == c.key, tag: model.accountTag(c.accountID))
@@ -116,9 +114,7 @@ struct ContactListView: View {
             HStack(spacing: 6) {
                 if let shown {
                     Circle().fill(model.color(of: shown)).frame(width: 8, height: 8)
-                } else {
-                    Circle().strokeBorder(Slyy.muted, lineWidth: 1).frame(width: 8, height: 8)
-                }
+                } else { Circle().strokeBorder(Slyy.muted, lineWidth: 1).frame(width: 8, height: 8) }
                 Text(title.count > 28 ? String(title.prefix(27)) + "…" : title)
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.ink)
@@ -172,9 +168,7 @@ struct ContactRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if let tag {
-                AccountTagLabel(tag: tag).font(Slyy.font(11)).foregroundStyle(Slyy.muted)
-            }
+            if let tag { AccountTagLabel(tag: tag).font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
         }
         .padding(.horizontal, phone ? 18 : 16)
         .padding(.vertical, 10)
@@ -199,9 +193,7 @@ struct ContactDetailPane: View {
                 #if os(macOS)
                 .onExitCommand { model.selectedContactID = nil }
                 #endif
-        } else {
-            ContactsOverview()
-        }
+        } else { ContactsOverview() }
     }
 }
 
@@ -230,9 +222,7 @@ struct ContactsOverview: View {
                 if !added.isEmpty {
                     VStack(alignment: .leading, spacing: 0) {
                         SectionLabel("Recently added").padding(.bottom, 8)
-                        AddressFlow(spacing: 8) {
-                            ForEach(added, id: \.key) { c in chip(c) }
-                        }
+                        AddressFlow(spacing: 8) { ForEach(added, id: \.key) { c in chip(c) } }
                         Text("The first five of the list (newest first). New people come from a mail: click the sender ▸ Add to address book. Cards are edited on the server.")
                             .hint()
                             .fixedSize(horizontal: false, vertical: true)
@@ -269,12 +259,8 @@ struct ContactsOverview: View {
             }
             .buttonStyle(.plain)
             .help("Show this contact")
-            iconButton(SlyyIcon.mail, help: "Write mail", label: Text("Write mail to \(name)")) {
-                model.compose(.to(r.address))
-            }
-            iconButton(SlyyIcon.video, help: "Video call", label: Text("Video call with \(name)")) {
-                model.call([r.address])
-            }
+            iconButton(SlyyIcon.mail, help: "Write mail", label: Text("Write mail to \(name)")) { model.compose(.to(r.address)) }
+            iconButton(SlyyIcon.video, help: "Video call", label: Text("Video call with \(name)")) { model.call([r.address]) }
         }
         .padding(.vertical, 7)
         .bottomHairline()
@@ -341,13 +327,9 @@ struct ContactDetailView: View {
             header
             if let first = contact.emailAddresses.first {
                 HStack(spacing: 8) {
-                    Button { model.compose(.to(first)) } label: {
-                        Label("Write mail", systemImage: SlyyIcon.mail)
-                    }
+                    Button { model.compose(.to(first)) } label: { Label("Write mail", systemImage: SlyyIcon.mail) }
                     .buttonStyle(.slyyPrimary(height: 36))
-                    Button { model.call([first]) } label: {
-                        Label("Video call", systemImage: SlyyIcon.video)
-                    }
+                    Button { model.call([first]) } label: { Label("Video call", systemImage: SlyyIcon.video) }
                     .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36))
                     .help("Start a video call and send the link to this contact")
                 }
@@ -362,9 +344,7 @@ struct ContactDetailView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                             Spacer(minLength: 8)
-                            Button { model.compose(.to(a)) } label: {
-                                Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle())
-                            }
+                            Button { model.compose(.to(a)) } label: { Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle()) }
                             .buttonStyle(.plain)
                             .foregroundStyle(Slyy.accent)
                         }
@@ -409,11 +389,7 @@ struct ContactDetailView: View {
                     }
                 }
             }
-            if let birthday = Self.birthdayText(contact) {
-                section("Birthday") {
-                    Text(birthday).textSelection(.enabled)
-                }
-            }
+            if let birthday = Self.birthdayText(contact) { section("Birthday") { Text(birthday).textSelection(.enabled) } }
             if !contact.urls.isEmpty {
                 section("Web") {
                     ForEach(Array(contact.urls.enumerated()), id: \.offset) { _, u in
@@ -422,9 +398,7 @@ struct ContactDetailView: View {
                                 .foregroundStyle(Slyy.accent)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
-                        } else {
-                            Text(u.value).textSelection(.enabled)
-                        }
+                        } else { Text(u.value).textSelection(.enabled) }
                     }
                 }
             }
@@ -463,9 +437,7 @@ struct ContactDetailView: View {
                         }
                     }
                 }
-            } else {
-                ProgressView().controlSize(.small)
-            }
+            } else { ProgressView().controlSize(.small) }
         }
         .task(id: contact.key) {
             threads = nil
@@ -523,9 +495,7 @@ struct ContactDetailView: View {
         #endif
         if let photo {
             photo.resizable().scaledToFill().frame(width: 52, height: 52).clipShape(Circle())
-        } else {
-            InitialsAvatar(name: contact.displayName, size: 52)
-        }
+        } else { InitialsAvatar(name: contact.displayName, size: 52) }
     }
 
     /// A section: muted label, its rows, a hairline below.
@@ -564,14 +534,10 @@ struct ContactDetailView: View {
     static func birthdayText(_ c: Contact) -> String? {
         guard let comps = c.birthdayComponents else { return c.birthday.isEmpty ? nil : c.birthday }
         let cal = Calendar(identifier: .gregorian)
-        if comps.year != nil, let d = cal.date(from: comps) {
-            return d.formatted(date: .long, time: .omitted)
-        }
+        if comps.year != nil, let d = cal.date(from: comps) { return d.formatted(date: .long, time: .omitted) }
         var noYear = comps
         noYear.year = 2000
-        if let d = cal.date(from: noYear) {
-            return d.formatted(.dateTime.day().month(.wide))
-        }
+        if let d = cal.date(from: noYear) { return d.formatted(.dateTime.day().month(.wide)) }
         return c.birthday
     }
 }

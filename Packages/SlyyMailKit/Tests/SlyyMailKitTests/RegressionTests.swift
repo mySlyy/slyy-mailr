@@ -146,12 +146,9 @@ final class SmallRegressionTests: XCTestCase {
 
         let stream = try await Transport.connect(ServerEndpoint(host: "127.0.0.1", port: port, security: .plain), timeout: 1)
         let start = Date()
-        do {
-            _ = try await BufferedStream(stream).readLine()
-            XCTFail("expected timeout")
-        } catch TransportError.timeout {
-            XCTAssertLessThan(Date().timeIntervalSince(start), 5)
-        }
+        let e = await assertThrows("expected timeout") { try await BufferedStream(stream).readLine() }
+        XCTAssertEqual(e as? TransportError, .timeout)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
         stream.close()
     }
     #endif

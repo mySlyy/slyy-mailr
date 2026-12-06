@@ -73,6 +73,61 @@ final class ScriptedServer: ByteStream, @unchecked Sendable {
 
     func startTLS() async throws {}
     func close() {}
+
+    /// A fake SMTP server: accepts the login, every RCPT (unless `rcpt` answers otherwise) and every message
+    /// (`endOfData` answers the n-th message's final "."); `log` sees every line.
+    static func smtp(rcpt: @escaping () -> String = { "250 ok" }, endOfData: @escaping (Int) -> String = { _ in "250 queued" },
+                     log: @escaping (String) -> Void = { _ in }) -> ScriptedServer {
+        var inData = false, messages = 0
+        return ScriptedServer(greeting: "220 smtp.test ready") { line in
+            log(line)
+            if inData {
+                guard line == "." else { return [] }
+                inData = false
+                messages += 1
+                return [endOfData(messages)]
+            }
+            switch line.split(separator: " ").first.map({ String($0).uppercased() }) ?? "" {
+            case "EHLO": return ["250-smtp.test", "250 AUTH PLAIN"]
+            case "AUTH": return ["235 ok"]
+            case "RCPT": return [rcpt()]
+            case "DATA": inData = true; return ["354 go ahead"]
+            case "QUIT": return ["221 bye"]
+            default: return ["250 ok"]
+            }
+        }
+    }
+}
+
+/// Awaits `body`, which must throw: its error, or nil after recording a failure with `message`.
+@discardableResult
+func assertThrows<T>(_ message: String = "expected an error", file: StaticString = #filePath, line: UInt = #line,
+                     _ body: () async throws -> T) async -> Error? {
+    do { _ = try await body() } catch { return error }
+    XCTFail(message, file: file, line: line)
+    return nil
+}
+
+extension AccountSettings {
+    /// An account on the fake servers "imap.test" (port 143) and "smtp.test" (`smtpPort`), all without TLS.
+    static func test(_ email: String, name: String = "", smtpPort: Int = 25) -> AccountSettings {
+        AccountSettings(email: email, displayName: name, imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
+                        smtp: ServerEndpoint(host: "smtp.test", port: smtpPort, security: .plain))
+    }
+}
+
+extension Calendar {
+    /// A Gregorian calendar in `zone`.
+    static func gregorian(_ zone: TimeZone) -> Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zone
+        return c
+    }
+
+    /// The date at `h`:`min` of that day.
+    func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
+        date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    }
 }
 
 final class XOAUTH2LoginTests: XCTestCase {
@@ -117,12 +172,9 @@ final class XOAUTH2LoginTests: XCTestCase {
         let server = imapServer()
         Transport.factory = { _ in server }
         let c = IMAPClient(endpoint: endpoint)
-        do {
-            try await c.connect(user: "anna@example.com", password: "EXPIRED", oauth: true)
-            XCTFail("expected authentication failure")
-        } catch IMAPError.authenticationFailed(let text) {
-            XCTAssertTrue(text.contains("Invalid credentials"))
-        }
+        let e = await assertThrows { try await c.connect(user: "anna@example.com", password: "EXPIRED", oauth: true) }
+        guard case IMAPError.authenticationFailed(let text)? = e else { return XCTFail("unexpected \(String(describing: e))") }
+        XCTAssertTrue(text.contains("Invalid credentials"))
     }
 
     func testSMTPLogsInWithXOAUTH2() async throws {
@@ -143,11 +195,7 @@ final class XOAUTH2LoginTests: XCTestCase {
         XCTAssertTrue(server.received.contains("AUTH XOAUTH2 \(good)"))
         server = makeServer() // a new connection gets a new greeting
         let bad = SMTPClient(endpoint: ServerEndpoint(host: "smtp.test", port: 587, security: .plain))
-        do {
-            try await bad.connect(user: "anna@example.com", password: "EXPIRED", oauth: true)
-            XCTFail("expected failure")
-        } catch {
-            XCTAssertTrue("\(error)".contains("535"), "\(error)")
-        }
+        let error = await assertThrows { try await bad.connect(user: "anna@example.com", password: "EXPIRED", oauth: true) }.map { "\($0)" } ?? ""
+        XCTAssertTrue(error.contains("535"), error)
     }
 }

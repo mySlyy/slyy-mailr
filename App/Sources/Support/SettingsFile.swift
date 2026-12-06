@@ -20,9 +20,7 @@ struct SettingsImportRequest: Identifiable {
 
 /// Reading, writing and discarding `.slyysettings` files.
 enum SettingsFile {
-    static func isSettingsFile(_ url: URL) -> Bool {
-        url.isFileURL && url.pathExtension.lowercased() == SettingsTransfer.fileExtension
-    }
+    static func isSettingsFile(_ url: URL) -> Bool { url.isFileURL && url.pathExtension.lowercased() == SettingsTransfer.fileExtension }
 
     /// Reads and checks a file (security-scoped when it came from a picker or another app).
     static func read(_ url: URL) throws -> SettingsTransfer {
@@ -42,9 +40,7 @@ enum SettingsFile {
         #if os(iOS)
         attributes[.protectionKey] = FileProtectionType.completeUntilFirstUserAuthentication
         #endif
-        guard fm.createFile(atPath: url.path, contents: data, attributes: attributes) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
+        guard fm.createFile(atPath: url.path, contents: data, attributes: attributes) else { throw CocoaError(.fileWriteUnknown) }
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 

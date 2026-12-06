@@ -49,14 +49,9 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
     }
 
     public init(id: UUID = UUID(), email: String, displayName: String = "", username: String? = nil, imap: ServerEndpoint, smtp: ServerEndpoint, caldavURL: String = "", jitsiURL: String = JitsiRoom.defaultServer, signature: String = "") {
-        self.id = id
-        self.email = email
-        self.displayName = displayName
+        (self.id, self.email, self.displayName) = (id, email, displayName)
         self.username = username ?? email
-        self.imap = imap
-        self.smtp = smtp
-        self.caldavURL = caldavURL
-        self.jitsiURL = jitsiURL
+        (self.imap, self.smtp, self.caldavURL, self.jitsiURL) = (imap, smtp, caldavURL, jitsiURL)
         self.signature = signature
     }
 
@@ -85,10 +80,7 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
         for h in ["Delivered-To", "X-Original-To", "Envelope-To"] { delivered += m.headers.all(h).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) } }
         let visible = (m.to + m.cc).map(\.address)
         func match(_ list: [SenderIdentity], in candidates: [String]) -> SenderIdentity? {
-            for c in candidates {
-                if let id = list.first(where: { $0.email.caseInsensitiveCompare(c) == .orderedSame }) { return id }
-            }
-            return nil
+            candidates.lazy.compactMap { c in list.first { $0.email.caseInsensitiveCompare(c) == .orderedSame } }.first
         }
         // Aliases first: the account address is a delivery target of every mail, so it only counts when the sender wrote to it.
         if let alias = match(Array(identities.dropFirst()), in: delivered + visible) { return alias }
@@ -232,12 +224,8 @@ public enum AutoConfig {
     public static func findCalDAV(domain: String, mailHost: String, session: URLSession = .shared) async -> String? {
         var hosts = [domain]
         if mailHost.lowercased() != domain { hosts.append(mailHost) }
-        for host in hosts {
-            if let u = URL(string: "https://\(host)/.well-known/caldav"), await davProbe(u, session) { return "https://\(host)/" }
-        }
-        for host in hosts {
-            if let u = URL(string: "https://\(host)/SOGo/dav/"), await davProbe(u, session) { return u.absoluteString }
-        }
+        for host in hosts { if let u = URL(string: "https://\(host)/.well-known/caldav"), await davProbe(u, session) { return "https://\(host)/" } }
+        for host in hosts { if let u = URL(string: "https://\(host)/SOGo/dav/"), await davProbe(u, session) { return u.absoluteString } }
         return nil
     }
 
@@ -253,8 +241,7 @@ public enum AutoConfig {
 
     /// "mail.mc1.example.de" → "example.de" (good enough for autoconfig.<domain> lookups).
     static func parentDomain(of host: String) -> String {
-        let parts = host.split(separator: ".")
-        return parts.suffix(2).joined(separator: ".")
+        host.split(separator: ".").suffix(2).joined(separator: ".")
     }
 
     /// Parses a Thunderbird autoconfig document.
@@ -299,21 +286,12 @@ public enum XMLTree {
 
         /// First descendant (depth-first) with this local name.
         public func first(_ name: String) -> Node? {
-            for c in children {
-                if c.name == name { return c }
-                if let hit = c.first(name) { return hit }
-            }
-            return nil
+            children.lazy.compactMap { $0.name == name ? $0 : $0.first(name) }.first
         }
 
         /// All descendants with this local name.
         public func all(_ name: String) -> [Node] {
-            var out: [Node] = []
-            for c in children {
-                if c.name == name { out.append(c) }
-                out += c.all(name)
-            }
-            return out
+            children.flatMap { ($0.name == name ? [$0] : []) + $0.all(name) }
         }
     }
 

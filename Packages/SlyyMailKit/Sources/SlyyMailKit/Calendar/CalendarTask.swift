@@ -34,17 +34,10 @@ public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
     public init(uid: String = UUID().uuidString.lowercased(), summary: String, due: Date, isAllDay: Bool = false,
                 timeZoneID: String? = TimeZone.current.identifier, notes: String = "", isDone: Bool = false, completedAt: Date? = nil,
                 messageID: String? = nil, mailSender: String = "", mailSubject: String = "") {
-        self.uid = uid
-        self.summary = summary
-        self.due = due
-        self.isAllDay = isAllDay
+        (self.uid, self.summary, self.due, self.isAllDay) = (uid, summary, due, isAllDay)
         self.timeZoneID = isAllDay ? nil : timeZoneID
-        self.notes = notes
-        self.isDone = isDone
-        self.completedAt = completedAt
-        self.messageID = messageID
-        self.mailSender = mailSender
-        self.mailSubject = mailSubject
+        (self.notes, self.isDone, self.completedAt, self.messageID) = (notes, isDone, completedAt, messageID)
+        (self.mailSender, self.mailSubject) = (mailSender, mailSubject)
     }
 
     /// A follow-up on a mail: linked to it by Message-ID, with "From <sender>: <subject>" in its description.

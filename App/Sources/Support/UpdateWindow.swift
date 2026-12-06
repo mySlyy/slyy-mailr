@@ -130,13 +130,9 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
         }
     }
 
-    func showDownloadDidStartExtractingUpdate() {
-        MainActor.assumeIsolated { prompt.phase = .extracting(0) }
-    }
+    func showDownloadDidStartExtractingUpdate() { MainActor.assumeIsolated { prompt.phase = .extracting(0) } }
 
-    func showExtractionReceivedProgress(_ progress: Double) {
-        MainActor.assumeIsolated { prompt.phase = .extracting(progress) }
-    }
+    func showExtractionReceivedProgress(_ progress: Double) { MainActor.assumeIsolated { prompt.phase = .extracting(progress) } }
 
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         MainActor.assumeIsolated {
@@ -153,17 +149,11 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
         MainActor.assumeIsolated { prompt.phase = .installing }
     }
 
-    func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) {
-        acknowledgement()
-    }
+    func showUpdateInstalledAndRelaunched(_ relaunched: Bool, acknowledgement: @escaping () -> Void) { acknowledgement() }
 
-    func showUpdateInFocus() {
-        MainActor.assumeIsolated { present() }
-    }
+    func showUpdateInFocus() { MainActor.assumeIsolated { present() } }
 
-    func dismissUpdateInstallation() {
-        MainActor.assumeIsolated { close() }
-    }
+    func dismissUpdateInstallation() { MainActor.assumeIsolated { close() } }
 }
 
 /// The window's content: header, Markdown notes, progress, Slyy buttons.
@@ -300,9 +290,7 @@ struct MarkdownNotes: View {
     static func blocks(_ text: String) -> [Block] {
         var out: [Block] = []
         var para: [String] = []
-        func flush() {
-            if !para.isEmpty { out.append(.paragraph(para.joined(separator: " "))); para = [] }
-        }
+        func flush() { if !para.isEmpty { out.append(.paragraph(para.joined(separator: " "))); para = [] } }
         for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { flush(); continue }
@@ -314,9 +302,7 @@ struct MarkdownNotes: View {
                 out.append(.bullet(String(line.dropFirst(2))))
             } else if case .bullet(let b)? = out.last, para.isEmpty, raw.hasPrefix("  ") {
                 out[out.count - 1] = .bullet(b + " " + line) // continuation of a wrapped bullet
-            } else {
-                para.append(line)
-            }
+            } else { para.append(line) }
         }
         flush()
         // The first paragraph is the release title ("Slyy Mailr 0.3.3 — …"): shown as a heading.

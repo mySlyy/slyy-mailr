@@ -36,20 +36,9 @@ public enum SpecialUse: String, Codable, Sendable, CaseIterable {
     /// Display order in the sidebar.
     public var order: Int { Self.allCases.firstIndex(of: self) ?? 99 }
 
+    /// The first special-use flag (\Sent, \Drafts …; there is no \Inbox flag).
     static func from(flags: [String]) -> SpecialUse? {
-        for f in flags.map({ $0.lowercased() }) {
-            switch f {
-            case "\\sent": return .sent
-            case "\\drafts": return .drafts
-            case "\\trash": return .trash
-            case "\\junk": return .junk
-            case "\\archive": return .archive
-            case "\\all": return .all
-            case "\\flagged": return .flagged
-            default: continue
-            }
-        }
-        return nil
+        flags.lazy.compactMap { f in allCases.dropFirst().first { "\\\($0.rawValue)" == f.lowercased() } }.first
     }
 
     /// Well-known names (English, German, common Outlook/Exchange and other localized names), lowercased,
@@ -89,14 +78,8 @@ public struct IMAPFolder: Codable, Hashable, Sendable, Identifiable {
     public var total: Int
 
     public init(path: String, serverPath: String, name: String, delimiter: String, flags: [String], specialUse: SpecialUse?, unseen: Int, total: Int) {
-        self.path = path
-        self.serverPath = serverPath
-        self.name = name
-        self.delimiter = delimiter
-        self.flags = flags
-        self.specialUse = specialUse
-        self.unseen = unseen
-        self.total = total
+        (self.path, self.serverPath, self.name, self.delimiter, self.flags) = (path, serverPath, name, delimiter, flags)
+        (self.specialUse, self.unseen, self.total) = (specialUse, unseen, total)
     }
 
     public var id: String { serverPath }
@@ -123,19 +106,9 @@ public struct MessageSummary: Codable, Hashable, Sendable, Identifiable {
     public var references: [String]?
 
     public init(uid: UInt32, folder: String, flags: Set<String>, date: Date, size: Int, from: [EmailAddress], to: [EmailAddress], cc: [EmailAddress], subject: String, messageID: String?, hasAttachments: Bool, isInvite: Bool, inReplyTo: String? = nil, references: [String]? = nil) {
-        self.inReplyTo = inReplyTo
-        self.references = references
-        self.uid = uid
-        self.folder = folder
-        self.flags = flags
-        self.date = date
-        self.size = size
-        self.from = from
-        self.to = to
-        self.cc = cc
-        self.subject = subject
-        self.messageID = messageID
-        self.hasAttachments = hasAttachments
+        (self.inReplyTo, self.references, self.uid, self.folder) = (inReplyTo, references, uid, folder)
+        (self.flags, self.date, self.size, self.from, self.to) = (flags, date, size, from, to)
+        (self.cc, self.subject, self.messageID, self.hasAttachments) = (cc, subject, messageID, hasAttachments)
         self.isInvite = isInvite
     }
 
@@ -346,11 +319,7 @@ public actor IMAPClient {
     }
 
     private func releaseSlot() {
-        if slotWaiters.isEmpty {
-            commandInFlight = false
-        } else {
-            slotWaiters.removeFirst().resume()
-        }
+        if slotWaiters.isEmpty { commandInFlight = false } else { slotWaiters.removeFirst().resume() }
     }
 
     private func sendLiteral(_ data: Data, before pending: inout Data, io: BufferedStream, nonSync: Bool) async throws {
@@ -381,25 +350,18 @@ public actor IMAPClient {
         while true {
             let line = try await io.readLine()
             raw.append(contentsOf: line)
-            if let n = IMAPParser.trailingLiteralLength(line) {
-                raw.append(contentsOf: [0x0D, 0x0A])
-                try await io.readExactly(n, appendingTo: &raw)
-                continue
-            }
-            break
+            guard let n = IMAPParser.trailingLiteralLength(line) else { break }
+            raw.append(contentsOf: [0x0D, 0x0A])
+            try await io.readExactly(n, appendingTo: &raw)
         }
         return IMAPParser.parse(raw)
     }
 
     private func track(_ values: [IMAPValue]) {
-        guard values.count >= 2, var sel = selected else { return }
-        if values[1].text?.uppercased() == "EXISTS", let n = values[0].int {
-            sel.exists = n
-            selected = sel
-        } else if values[1].text?.uppercased() == "EXPUNGE" {
-            sel.exists = max(0, sel.exists - 1)
-            selected = sel
-        }
+        guard values.count >= 2 else { return }
+        let kind = values[1].text?.uppercased()
+        if kind == "EXISTS", let n = values[0].int { selected?.exists = n }
+        if kind == "EXPUNGE", let e = selected?.exists { selected?.exists = max(0, e - 1) }
     }
 
     static func isSafeQuoted(_ s: String) -> Bool {
@@ -446,15 +408,9 @@ public actor IMAPClient {
             }
         }
         for idx in folders.indices {
-            if let s = status[folders[idx].serverPath] {
-                folders[idx].total = s.0
-                folders[idx].unseen = s.1
-            } else if !useListStatus, folders[idx].isSelectable {
-                if let s = try? await self.status(folders[idx].serverPath) {
-                    folders[idx].total = s.0
-                    folders[idx].unseen = s.1
-                }
-            }
+            var s = status[folders[idx].serverPath]
+            if s == nil, !useListStatus, folders[idx].isSelectable { s = try? await self.status(folders[idx].serverPath) }
+            if let s { (folders[idx].total, folders[idx].unseen) = s }
         }
         // Several folders with one use (mailcow marks "Sent", "Sent Items", "Gesendete Objekte" … all \Sent): the
         // well-known default name first, so every `first { $0.specialUse == use }` picks the one other clients use.
@@ -479,18 +435,8 @@ public actor IMAPClient {
     }
 
     static func statusCounts(_ v: IMAPValue) -> (Int, Int) {
-        let items = v.list ?? []
-        var messages = 0, unseen = 0
-        var k = 0
-        while k + 1 < items.count {
-            switch items[k].text?.uppercased() {
-            case "MESSAGES": messages = items[k + 1].int ?? 0
-            case "UNSEEN": unseen = items[k + 1].int ?? 0
-            default: break
-            }
-            k += 2
-        }
-        return (messages, unseen)
+        let map = fetchMap(v.list ?? [])
+        return (map["MESSAGES"]?.int ?? 0, map["UNSEEN"]?.int ?? 0)
     }
 
     public func createFolder(_ path: String) async throws {
@@ -792,18 +738,11 @@ public actor IMAPClient {
     // MARK: Helpers
 
     static func uidSet(_ uids: [UInt32]) -> String {
-        let sorted = Array(Set(uids)).sorted()
-        var ranges: [String] = []
-        var start = sorted.first ?? 0
-        var prev = start
-        for u in sorted.dropFirst() {
-            if u == prev + 1 { prev = u; continue }
-            ranges.append(start == prev ? "\(start)" : "\(start):\(prev)")
-            start = u
-            prev = u
+        var ranges: [(UInt32, UInt32)] = []
+        for u in Set(uids).sorted() {
+            if let last = ranges.last, u == last.1 + 1 { ranges[ranges.count - 1].1 = u } else { ranges.append((u, u)) }
         }
-        if !sorted.isEmpty { ranges.append(start == prev ? "\(start)" : "\(start):\(prev)") }
-        return ranges.joined(separator: ",")
+        return ranges.map { $0 == $1 ? "\($0)" : "\($0):\($1)" }.joined(separator: ",")
     }
 
     static func fetchMap(_ items: [IMAPValue]) -> [String: IMAPValue] {

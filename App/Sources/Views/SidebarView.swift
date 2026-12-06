@@ -25,9 +25,7 @@ struct SidebarView: View {
         model.folders.filter { $0.isSelectable && $0.specialUse != nil && $0.specialUse != .all && $0.specialUse != .flagged }
     }
 
-    var customFolders: [IMAPFolder] {
-        model.folders.filter { $0.isSelectable && $0.specialUse == nil }
-    }
+    var customFolders: [IMAPFolder] { model.folders.filter { $0.isSelectable && $0.specialUse == nil } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -37,14 +35,10 @@ struct SidebarView: View {
                 .padding(.top, 22) // room for the window buttons (hidden title bar)
                 #endif
             if model.sidebarSelection == .calendar {
-                Button { model.newEvent(at: nil) } label: {
-                    Label("New event", systemImage: "plus")
-                }
+                Button { model.newEvent(at: nil) } label: { Label("New event", systemImage: "plus") }
                 .buttonStyle(.slyyPrimary(fullWidth: true))
             } else {
-                Button { model.compose(.new) } label: {
-                    Label("New message", systemImage: SlyyIcon.compose)
-                }
+                Button { model.compose(.new) } label: { Label("New message", systemImage: SlyyIcon.compose) }
                 .buttonStyle(.slyyPrimary(fullWidth: true))
             }
             // Agenda (#195) instead of Meet now, which stays in File ▸ Meet Now (⌥⌘J) and the Calendar header.
@@ -69,14 +63,8 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    section("Mail", folded: $foldMail) {
-                        ForEach(specialFolders) { folderRow($0) }
-                    }
-                    if !customFolders.isEmpty {
-                        section("Folders", folded: $foldFolders) {
-                            ForEach(customFolders) { folderRow($0) }
-                        }
-                    }
+                    section("Mail", folded: $foldMail) { ForEach(specialFolders) { folderRow($0) } }
+                    if !customFolders.isEmpty { section("Folders", folded: $foldFolders) { ForEach(customFolders) { folderRow($0) } } }
                     // Calendar and Contacts under a hairline, no heading (#199); its chevron folds them.
                     VStack(alignment: .leading, spacing: 1) {
                         Button { foldCalendar.toggle() } label: {
@@ -106,9 +94,7 @@ struct SidebarView: View {
                             if model.showsAccountTags {
                                 // Several accounts: their calendars grouped under each account, which has its own switch.
                                 ForEach(model.calendarAccounts) { a in calendarAccountGroup(a) }
-                            } else {
-                                ForEach(model.calendars) { c in calendarRow(c) }
-                            }
+                            } else { ForEach(model.calendars) { c in calendarRow(c) } }
                         }
                         // Address books on the same DAV servers as the calendars (SOGo, Radicale, …), of every account.
                         if model.hasContacts {
@@ -188,9 +174,7 @@ struct SidebarView: View {
         // iPad: "Fix" in the connection checklist opens Settings on the section asked for.
         .onChange(of: model.settingsRequest) { _, request in if request != nil && !showSettings { showSettings = true } }
         #endif
-        .sheet(isPresented: $addingAccount) {
-            AccountSetupView(adding: true).environment(model)
-        }
+        .sheet(isPresented: $addingAccount) { AccountSetupView(adding: true).environment(model) }
     }
 
     /// Mac: the Settings window (same as ⌘,), resizable; iPad: a sheet. `section` opens it on that section.
@@ -203,9 +187,7 @@ struct SidebarView: View {
         #endif
     }
 
-    var nextEvent: CalendarEvent? {
-        model.visibleEvents.first { $0.start > Date() && !$0.isAllDay }
-    }
+    var nextEvent: CalendarEvent? { model.visibleEvents.first { $0.start > Date() && !$0.isAllDay } }
 
     /// One calendar's switch: its colour and name.
     func calendarRow(_ c: CalDAVCalendar) -> some View {
@@ -403,13 +385,9 @@ struct AccountSwitcher: View {
                             Text(a.email).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                         }
                         Spacer(minLength: 8)
-                        if unread > 0 {
-                            Text("\(unread)").font(Slyy.mono(11)).foregroundStyle(shown ? Slyy.accent : Slyy.muted)
-                        }
+                        if unread > 0 { Text("\(unread)").font(Slyy.mono(11)).foregroundStyle(shown ? Slyy.accent : Slyy.muted) }
                         #if os(macOS)
-                        if i < 9 {
-                            Text("\u{2303}\u{2318}\(i + 1)").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
-                        }
+                        if i < 9 { Text("\u{2303}\u{2318}\(i + 1)").font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
                         #endif
                     }
                     .contentShape(Rectangle())
@@ -452,9 +430,7 @@ struct PendingSendBar: View {
         if !model.pendingSends.isEmpty {
             // Each second only while a send-delay countdown shows; Send Later rows show a fixed day and time.
             TimelineView(.periodic(from: .now, by: model.pendingSends.contains { $0.draft.sendAt == nil } ? 1 : 60)) { ctx in
-                VStack(spacing: phone ? 6 : 2) {
-                    ForEach(model.pendingSends) { p in row(p, now: ctx.date) }
-                }
+                VStack(spacing: phone ? 6 : 2) { ForEach(model.pendingSends) { p in row(p, now: ctx.date) } }
             }
             .padding(.horizontal, phone ? 16 : 6)
             .padding(.vertical, 6)

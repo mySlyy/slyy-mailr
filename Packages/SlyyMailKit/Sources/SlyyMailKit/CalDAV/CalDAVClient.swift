@@ -31,11 +31,7 @@ public struct CalDAVCalendar: Codable, Hashable, Sendable, Identifiable {
     public var supportsTasks: Bool
 
     public init(url: String, name: String, color: String?, ctag: String?, isReadOnly: Bool, supportsTasks: Bool = true) {
-        self.url = url
-        self.name = name
-        self.color = color
-        self.ctag = ctag
-        self.isReadOnly = isReadOnly
+        (self.url, self.name, self.color, self.ctag, self.isReadOnly) = (url, name, color, ctag, isReadOnly)
         self.supportsTasks = supportsTasks
     }
 
@@ -109,12 +105,8 @@ public final class CalDAVClient: @unchecked Sendable {
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue(authHeader, forHTTPHeaderField: "Authorization")
-        if let body {
-            req.httpBody = Data(body.utf8)
-            if req.value(forHTTPHeaderField: "Content-Type") == nil {
-                req.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            }
-        }
+        req.httpBody = body.map { Data($0.utf8) }
+        if body != nil { req.setValue("application/xml; charset=utf-8", forHTTPHeaderField: "Content-Type") } // `headers` may override
         if let depth { req.setValue(depth, forHTTPHeaderField: "Depth") }
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         let (data, resp) = try await session.data(for: req)
@@ -166,8 +158,7 @@ public final class CalDAVClient: @unchecked Sendable {
             var props: [String: XMLTree.Node] = [:]
             var types = Set<String>()
             for ps in resp.children where ps.name == "propstat" {
-                guard (ps.first("status")?.text ?? "200").contains(" 200") else { continue }
-                guard let prop = ps.first("prop") else { continue }
+                guard (ps.first("status")?.text ?? "200").contains(" 200"), let prop = ps.first("prop") else { continue }
                 for p in prop.children {
                     props[p.name] = p
                     if p.name == "resourcetype" { types.formUnion(p.children.map(\.name)) }
@@ -338,14 +329,8 @@ public final class CalDAVClient: @unchecked Sendable {
     /// Creates (etag nil → If-None-Match) or updates (If-Match) a calendar object. Returns the new ETag if the server sent one.
     @discardableResult
     public func put(ics: String, uid: String, calendarURL: String, objectURL: String? = nil, etag: String? = nil) async throws -> (url: String, etag: String?) {
-        let target: URL
-        if let objectURL, let u = URL(string: objectURL) {
-            target = u
-        } else if let base = URL(string: calendarURL) {
-            target = base.appendingPathComponent("\(uid.davResourceName).ics")
-        } else {
-            throw CalDAVError.http(0, calendarURL)
-        }
+        guard let target = objectURL.flatMap({ URL(string: $0) }) ?? URL(string: calendarURL)?.appendingPathComponent("\(uid.davResourceName).ics")
+        else { throw CalDAVError.http(0, calendarURL) }
         var headers = ["Content-Type": "text/calendar; charset=utf-8"]
         if let etag { headers["If-Match"] = etag } else if objectURL == nil { headers["If-None-Match"] = "*" }
         let r = try await send("PUT", target, body: ics, headers: headers)
@@ -356,9 +341,7 @@ public final class CalDAVClient: @unchecked Sendable {
 
     public func delete(objectURL: String, etag: String?) async throws {
         guard let url = URL(string: objectURL) else { return }
-        var headers: [String: String] = [:]
-        if let etag { headers["If-Match"] = etag }
-        let r = try await send("DELETE", url, headers: headers)
+        let r = try await send("DELETE", url, headers: etag.map { ["If-Match": $0] } ?? [:])
         if r.status == 412 { throw CalDAVError.conflict }
         guard (200...299).contains(r.status) || r.status == 404 else { throw CalDAVError.http(r.status, objectURL) }
     }

@@ -173,9 +173,7 @@ final class AppDelegate: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         // A snooze ended while Mailr is open: the message shows again in the list.
-        if notification.request.content.userInfo["snooze"] != nil {
-            await AppModel.shared.snoozeDue()
-        }
+        if notification.request.content.userInfo["snooze"] != nil { await AppModel.shared.snoozeDue() }
         return [.banner, .sound, .list]
     }
 

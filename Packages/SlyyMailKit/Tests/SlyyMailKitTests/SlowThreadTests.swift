@@ -45,10 +45,8 @@ final class AsyncLockCancellationTests: XCTestCase {
         let next = Task { try await lock.run { 42 } }
         await until("second waiter queued") { await lock.waiting == 2 }
         cancelled.cancel()
-        do {
-            try await cancelled.value
-            XCTFail("expected CancellationError")
-        } catch is CancellationError {}
+        let e = await assertThrows("expected CancellationError") { try await cancelled.value }
+        XCTAssertTrue(e is CancellationError)
         let waiting = await lock.waiting
         XCTAssertEqual(waiting, 1, "the cancelled waiter left the queue")
         await lock.release()
@@ -160,9 +158,7 @@ final class ReaderTestServer: @unchecked Sendable {
     var sections: [String: String]
 
     init(structure: String, source: String, sections: [String: String]) {
-        self.structure = structure
-        self.source = source
-        self.sections = sections
+        (self.structure, self.source, self.sections) = (structure, source, sections)
     }
 
     var connections: Int { lock.withLock { _connections } }
@@ -359,7 +355,7 @@ final class TextFirstTests: XCTestCase {
 
     // MARK: MailService
 
-    let account = AccountSettings(email: "r7@example.com", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain), smtp: ServerEndpoint(host: "smtp.test", port: 587, security: .plain))
+    let account = AccountSettings.test("r7@example.com", smtpPort: 587)
     let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, from: [], to: [], cc: [], subject: "Rechnung", messageID: "<m1@example.com>", hasAttachments: true, isInvite: false)
 
     static let pdfBytes = Data("%PDF-1.4 test".utf8)
@@ -468,10 +464,8 @@ final class TextFirstTests: XCTestCase {
 
     func testInvalidPartIsRefused() async throws {
         let mail = service(outlookServer())
-        do {
-            _ = try await mail.attachmentData(summary, part: "2] BODY[")
-            XCTFail("expected an error")
-        } catch IMAPError.protocolError {}
+        let e = await assertThrows { try await mail.attachmentData(summary, part: "2] BODY[") }
+        guard case IMAPError.protocolError? = e else { return XCTFail("unexpected \(String(describing: e))") }
     }
 
     /// The reader's connection is not blocked by a long-running background command on the main connection.
@@ -503,17 +497,13 @@ final class TextFirstTests: XCTestCase {
         server.silentFetch = true
         server.readTimeout = 0.3
         let mail = service(server)
-        do {
-            _ = try await mail.messageText(summary)
-            XCTFail("expected a timeout")
-        } catch TransportError.timeout {}
+        let first = await assertThrows("expected a timeout") { try await mail.messageText(summary) }
+        XCTAssertEqual(first as? TransportError, .timeout)
         XCTAssertEqual(server.lines("UID FETCH").count, 1)
         XCTAssertEqual(server.connections, 1)
 
-        do {
-            _ = try await mail.message(summary, markSeen: false, priority: .background)
-            XCTFail("expected a timeout")
-        } catch TransportError.timeout {}
+        let background = await assertThrows("expected a timeout") { try await mail.message(summary, markSeen: false, priority: .background) }
+        XCTAssertEqual(background as? TransportError, .timeout)
         XCTAssertEqual(server.lines("UID FETCH").count, 3, "background: one retry on a new connection")
         XCTAssertEqual(server.connections, 3)
     }

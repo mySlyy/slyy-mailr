@@ -93,9 +93,7 @@ final class MailWatcherTests: XCTestCase {
     func testWatcherClosesConnectionWhenServerRefusesInbox() async throws {
         let ledger = ConnectionLedger()
         Transport.factory = { _ in RefusingIMAPConnection(ledger: ledger) }
-        let account = AccountSettings(email: "r9@example.com",
-                                      imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                      smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain))
+        let account = AccountSettings.test("r9@example.com")
         let watcher = MailWatcher(account: account, password: "secret")
         await watcher.setBackoffUnit(5_000_000)  // 5 ms per step instead of 1 s
         await watcher.start { _ in }

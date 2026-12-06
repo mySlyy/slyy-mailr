@@ -9,8 +9,7 @@ import Glibc
 final class LibraryLowCRIETests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    private let account = AccountSettings(email: "l1@example.com", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                          smtp: ServerEndpoint(host: "smtp.test", port: 587, security: .plain))
+    private let account = AccountSettings.test("l1@example.com", smtpPort: 587)
 
     private func summary(_ uid: UInt32, _ folder: String, id: String?) -> MessageSummary {
         MessageSummary(uid: uid, folder: folder, flags: [], date: Date(timeIntervalSince1970: Double(uid)), size: 1, from: [], to: [], cc: [],
@@ -133,10 +132,7 @@ final class LibraryLowCRIETests: XCTestCase {
         }
         try await writer.value
         XCTAssertEqual(got, payload)
-        do {
-            try await a.write(Data("x".utf8))
-            XCTFail("writing to a closed stream fails")
-        } catch {}
+        await assertThrows("writing to a closed stream fails") { try await a.write(Data("x".utf8)) }
         b.close()
     }
 

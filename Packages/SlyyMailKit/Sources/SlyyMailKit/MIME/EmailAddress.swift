@@ -78,8 +78,7 @@ public struct EmailAddress: Codable, Hashable, Sendable, Identifiable {
         }
         if let lt = s.lastIndex(of: "<"), let gt = s.lastIndex(of: ">"), lt < gt {
             let addr = String(s[s.index(after: lt)..<gt]).trimmingCharacters(in: .whitespaces)
-            var name = String(s[..<lt]).trimmingCharacters(in: .whitespaces)
-            name = unquote(name)
+            let name = unquote(String(s[..<lt]).trimmingCharacters(in: .whitespaces))
             return EmailAddress(name: EncodedWord.decode(name), address: addr)
         }
         // "a@b (Name)"
@@ -122,10 +121,7 @@ public enum RFC822Date {
         // Drop trailing comments like "(CET)".
         if let p = s.firstIndex(of: "(") { s = String(s[..<p]).trimmingCharacters(in: .whitespaces) }
         s = s.replacingOccurrences(of: "  ", with: " ")
-        for f in parsers {
-            if let d = f.date(from: s) { return d }
-        }
-        return nil
+        return parsers.lazy.compactMap { $0.date(from: s) }.first
     }
 
     public static func format(_ date: Date, timeZone: TimeZone = .current) -> String {

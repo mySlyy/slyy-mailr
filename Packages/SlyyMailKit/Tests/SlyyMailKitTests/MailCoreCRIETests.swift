@@ -5,29 +5,12 @@ import XCTest
 final class MailCoreCRIETests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    let account = AccountSettings(email: "r6@example.com", displayName: "", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                  smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain), caldavURL: "")
+    let account = AccountSettings.test("r6@example.com")
 
     final class SMTPLog: @unchecked Sendable { var lines: [String] = []; var failRcpt = false }
 
     func smtpServer(_ log: SMTPLog) -> ScriptedServer {
-        var inData = false
-        return ScriptedServer(greeting: "220 smtp.test ready") { line in
-            log.lines.append(line)
-            if inData {
-                if line == "." { inData = false; return ["250 queued"] }
-                return []
-            }
-            let cmd = line.split(separator: " ").first.map { String($0).uppercased() } ?? ""
-            switch cmd {
-            case "EHLO": return ["250-smtp.test", "250 AUTH PLAIN"]
-            case "AUTH": return ["235 ok"]
-            case "RCPT": return [log.failRcpt ? "550 no such user" : "250 ok"]
-            case "DATA": inData = true; return ["354 go ahead"]
-            case "QUIT": return ["221 bye"]
-            default: return ["250 ok"]
-            }
-        }
+        .smtp(rcpt: { log.failRcpt ? "550 no such user" : "250 ok" }, log: { log.lines.append($0) })
     }
 
     func use(_ store: FakeIMAPStore, smtp log: SMTPLog = SMTPLog()) {
@@ -146,10 +129,9 @@ final class MailCoreCRIETests: XCTestCase {
         XCTAssertEqual(log.lines.first { $0.hasPrefix("EHLO") }, "EHLO example.com")
         log.lines = []
         log.failRcpt = true
-        do {
+        await assertThrows("RCPT refused") {
             try await mail.sendCalendarMail(to: [EmailAddress(address: "x@example.com")], subject: "Invite", text: "hi", method: "REQUEST", ics: "")
-            XCTFail("RCPT refused")
-        } catch {}
+        }
         XCTAssertEqual(log.lines.last, "QUIT", "a failed send still quits, awaited")
     }
 

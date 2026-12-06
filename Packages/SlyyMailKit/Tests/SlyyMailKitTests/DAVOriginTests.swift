@@ -42,14 +42,8 @@ final class DAVOriginTests: XCTestCase {
         let cfg = URLSessionConfiguration.ephemeral
         cfg.protocolClasses = [Redirector.self]
         let client = CalDAVClient(baseURL: URL(string: "https://dav.example.com/")!, username: "u", password: "p", configuration: cfg)
-        do {
-            _ = try await client.send("PROPFIND", URL(string: "https://dav.example.com/")!, body: "<x/>")
-            XCTFail("expected notAllowed")
-        } catch let e as CalDAVError {
-            XCTAssertEqual(e, .notAllowed("https://evil.example.net/steal"))
-        } catch {
-            XCTFail("\(error)")
-        }
+        let e = await assertThrows("expected notAllowed") { try await client.send("PROPFIND", URL(string: "https://dav.example.com/")!, body: "<x/>") }
+        XCTAssertEqual(e as? CalDAVError, .notAllowed("https://evil.example.net/steal"), "\(String(describing: e))")
         XCTAssertEqual(Redirector.seen.map(\.url), ["https://dav.example.com/"], "nothing reached the other host")
     }
 }

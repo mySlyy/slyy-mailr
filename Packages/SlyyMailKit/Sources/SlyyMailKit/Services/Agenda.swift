@@ -151,13 +151,7 @@ public enum AgendaBuilder {
     public static let openThreadMaxDays = 30
     public static let maxOpenThreads = 3
     /// Lines per group at most.
-    public static func limit(_ g: AgendaItem.Group) -> Int {
-        switch g {
-        case .now: return 6
-        case .today: return 8
-        case .week: return 6
-        }
-    }
+    public static func limit(_ g: AgendaItem.Group) -> Int { g == .today ? 8 : 6 }
     /// Subjects longer than this are cut at a word.
     public static let subjectLength = 48
 
@@ -267,13 +261,8 @@ public enum AgendaBuilder {
             let person = EmailAddress.parseList(t.mailSender).first.flatMap { $0.address.isEmpty || isMine($0) ? nil : $0 }
             let name = who(person)
             let prefix = input.followUpPrefixes.first { t.summary.lowercased().hasPrefix($0.lowercased()) }
-            let subject: String
-            if let prefix {
-                let rest = String(t.summary.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
-                subject = shortSubject(t.mailSubject.isEmpty ? rest : t.mailSubject)
-            } else {
-                subject = shortSubject(t.summary)
-            }
+            let subject = shortSubject(prefix.map { p in
+                t.mailSubject.isEmpty ? String(t.summary.dropFirst(p.count)).trimmingCharacters(in: .whitespaces) : t.mailSubject } ?? t.summary)
             var keys = ["task:" + t.id]
             if let k = MessageID.key(t.messageID) { keys += mailKeys(id: k) }
             add(AgendaItem(id: "task:" + t.id, source: .task, action: prefix != nil ? .followUp : .finish, group: group, highlight: highlight,
@@ -294,7 +283,7 @@ public enum AgendaBuilder {
 
         // 6. Contacts with an open conversation: my mail is the last one, unanswered for days, newer than the oldest
         //    loaded Inbox mail (else an answer could be outside what is loaded). One per person, the newest few.
-        var open: [(MessageSummary, EmailAddress)] = []
+        var open: [(MessageSummary, EmailAddress, days: Int)] = []
         var people = Set<String>()
         for t in threads.sorted(by: { $0.date > $1.date }) {
             let m = t.latest
@@ -304,11 +293,10 @@ public enum AgendaBuilder {
                   let to = m.to.first(where: { !isMine($0) && !isAutomated($0) }),
                   input.contactEmails.map({ $0.contains(to.address.lowercased()) }) ?? true,
                   people.insert(to.address.lowercased()).inserted else { continue }
-            open.append((m, to))
+            open.append((m, to, days))
             if open.count == maxOpenThreads { break }
         }
-        for (m, to) in open {
-            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: m.date), to: startOfToday).day ?? 0
+        for (m, to, days) in open {
             let name = who(to)
             add(AgendaItem(id: "open:" + m.id, source: .contact, action: .call, group: .today, highlight: nil, time: .open(days: days),
                            person: name.sentence, shortPerson: name.button, address: to, subject: shortSubject(m.subject), date: m.date,
@@ -334,28 +322,14 @@ public enum AgendaBuilder {
     /// meetings, invitations, Send Later, contacts), then by time. Next 7 days: by time.
     static func order(_ a: AgendaItem, _ b: AgendaItem, _ g: AgendaItem.Group) -> Bool {
         switch g {
-        case .now:
-            let oa = a.highlight == .overdue ? 0 : 1, ob = b.highlight == .overdue ? 0 : 1
-            return oa != ob ? oa < ob : a.date < b.date
-        case .today:
-            let ra = rank(a), rb = rank(b)
-            return ra != rb ? ra < rb : a.date < b.date
-        case .week:
-            return a.date < b.date
+        case .now: return (a.highlight == .overdue ? 0 : 1, a.date) < (b.highlight == .overdue ? 0 : 1, b.date)
+        case .today: return (rank(a), a.date) < (rank(b), b.date)
+        case .week: return a.date < b.date
         }
     }
 
-    static func rank(_ i: AgendaItem) -> Int {
-        switch i.action {
-        case .reply: return 0
-        case .getBack: return 1
-        case .finish, .followUp: return 2
-        case .meet: return 3
-        case .answerInvitation: return 4
-        case .checkSend: return 5
-        case .call: return 6
-        }
-    }
+    static let ranks: [AgendaItem.Action: Int] = [.reply: 0, .getBack: 1, .finish: 2, .followUp: 2, .meet: 3, .answerInvitation: 4, .checkSend: 5, .call: 6]
+    static func rank(_ i: AgendaItem) -> Int { ranks[i.action] ?? 6 }
 
     /// Whole minutes until `date`, at least 1 ("IN 10 MIN" at 09:50 for 10:00).
     static func minutes(from now: Date, to date: Date) -> Int {
@@ -371,11 +345,7 @@ public enum AgendaBuilder {
     /// characters with "…".
     public static func shortSubject(_ subject: String) -> String {
         var s = MessageThreads.baseSubject(subject)
-        while true {
-            let next = MessageThreads.baseSubject(MessageThreads.stripPrefixes(s, invitationPrefixes))
-            if next == s { break }
-            s = next
-        }
+        while case let next = MessageThreads.baseSubject(MessageThreads.stripPrefixes(s, invitationPrefixes)), next != s { s = next }
         guard s.count > subjectLength else { return s }
         let cut = s.prefix(subjectLength)
         let word = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut

@@ -11,13 +11,9 @@ struct FollowUpRequest: Identifiable {
 
 enum TaskFormat {
     /// "Mon 7 Dec" for a day, "Mon 7 Dec, 09:00" for a time.
-    static func due(_ t: CalendarTask) -> String {
-        t.isAllDay ? SnoozeFormat.day(t.due) : SnoozeFormat.dayTime(t.due)
-    }
+    static func due(_ t: CalendarTask) -> String { t.isAllDay ? SnoozeFormat.day(t.due) : SnoozeFormat.dayTime(t.due) }
 
-    static func title(_ t: CalendarTask) -> String {
-        t.summary.isEmpty ? String(localized: "Task") : t.summary
-    }
+    static func title(_ t: CalendarTask) -> String { t.summary.isEmpty ? String(localized: "Task") : t.summary }
 }
 
 /// Picks when to follow up on a mail: the title, the date picker (WhenPicker, with All day), an optional note.
@@ -84,15 +80,11 @@ struct TaskChip: View {
         HStack(spacing: 4) {
             Image(systemName: task.isDone ? "checkmark.circle" : "circle")
                 .font(.system(size: 10))
-            if showTime && !task.isAllDay && !overdue {
-                Text(task.due.formatted(date: .omitted, time: .shortened)).font(Slyy.font(11))
-            }
+            if showTime && !task.isAllDay && !overdue { Text(task.due.formatted(date: .omitted, time: .shortened)).font(Slyy.font(11)) }
             Text(TaskFormat.title(task))
                 .strikethrough(task.isDone)
                 .lineLimit(1)
-            if overdue {
-                Text("overdue").font(Slyy.font(11)).foregroundStyle(Slyy.danger.opacity(0.8)).fixedSize()
-            }
+            if overdue { Text("overdue").font(Slyy.font(11)).foregroundStyle(Slyy.danger.opacity(0.8)).fixedSize() }
         }
         .font(Slyy.font(12))
         .foregroundStyle(Slyy.ink2)
@@ -140,11 +132,7 @@ struct AgendaTaskRow: View {
             Group {
                 if overdue {
                     Text("overdue").foregroundStyle(Slyy.danger.opacity(0.8))
-                } else if task.isAllDay {
-                    Text("all day")
-                } else {
-                    Text(task.due.formatted(date: .omitted, time: .shortened))
-                }
+                } else if task.isAllDay { Text("all day") } else { Text(task.due.formatted(date: .omitted, time: .shortened)) }
             }
             .font(Slyy.mono(11))
             .frame(width: 58, alignment: .trailing)
@@ -159,9 +147,7 @@ struct AgendaTaskRow: View {
                     .foregroundStyle(Slyy.ink2)
                     .strikethrough(task.isDone)
                     .lineLimit(2)
-                if let line = task.mailLine {
-                    Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
-                }
+                if let line = task.mailLine { Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1) }
             }
             Spacer(minLength: 8)
         }
@@ -202,9 +188,7 @@ struct TaskDetailView: View {
                     .foregroundStyle(Slyy.ink2)
                 if task.isOverdue() {
                     Text("· overdue").foregroundStyle(Slyy.danger.opacity(0.8))
-                } else if task.isDone, let done = task.completedAt {
-                    Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted)
-                }
+                } else if task.isDone, let done = task.completedAt { Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted) }
             }
             if let tag = model.accountTag(task.accountID) {
                 AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
@@ -215,9 +199,7 @@ struct TaskDetailView: View {
                     SectionLabel("Mail")
                     Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
                     if task.messageID != nil {
-                        Button { Task { await openMail() } } label: {
-                            Label("Open mail", systemImage: SlyyIcon.mail)
-                        }
+                        Button { Task { await openMail() } } label: { Label("Open mail", systemImage: SlyyIcon.mail) }
                         .buttonStyle(SlyyOutlineButtonStyle(strong: true))
                         .disabled(opening)
                     }

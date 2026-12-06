@@ -3,17 +3,12 @@ import XCTest
 
 /// The Agenda's fixed rules (#195): grouping, highlights, wording parts, dedupe, limits.
 final class AgendaTests: XCTestCase {
-    var cal: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "Europe/Berlin")!
-        return c
-    }()
+    var cal = Calendar.gregorian(TimeZone(identifier: "Europe/Berlin")!)
     let me = "anna@slyy.ai"
 
     /// Tuesday 1 December 2026, `h`:`m` in Berlin (plus `days`).
     func at(_ h: Int, _ m: Int = 0, days: Int = 0) -> Date {
-        let d = cal.date(from: DateComponents(year: 2026, month: 12, day: 1 + days, hour: h, minute: m))!
-        return d
+        cal.day(2026, 12, 1 + days, h, m)
     }
     var now: Date { at(9, 50) }
 

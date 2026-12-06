@@ -151,9 +151,7 @@ struct MailHTMLView: PlatformViewRepresentable {
         var parent: MailHTMLView
         var loaded: LoadedKey?
 
-        init(_ parent: MailHTMLView) {
-            self.parent = parent
-        }
+        init(_ parent: MailHTMLView) { self.parent = parent }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             guard message.name == MailHTMLView.selectionHandler else { return }
@@ -179,17 +177,13 @@ struct MailHTMLView: PlatformViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url else { return decisionHandler(.cancel) }
-            if action.navigationType == .other && (url.scheme == "about" || url.scheme == "data") {
-                return decisionHandler(.allow)
-            }
+            if action.navigationType == .other && (url.scheme == "about" || url.scheme == "data") { return decisionHandler(.allow) }
             if action.navigationType == .linkActivated {
                 if url.absoluteString == CleanCopy.toggleURL {
                     parent.onToggleQuote?()
                 } else if url.scheme?.lowercased() == "mailto" {
                     parent.onMailto(url)
-                } else if ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                    openExternally(url)
-                }
+                } else if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { openExternally(url) }
                 return decisionHandler(.cancel)
             }
             decisionHandler(url.scheme == "about" ? .allow : .cancel)
@@ -202,9 +196,7 @@ struct MailHTMLView: PlatformViewRepresentable {
 final class WeakScriptMessageHandler: NSObject, WKScriptMessageHandler {
     weak var target: WKScriptMessageHandler?
 
-    init(_ target: WKScriptMessageHandler) {
-        self.target = target
-    }
+    init(_ target: WKScriptMessageHandler) { self.target = target }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         target?.userContentController(userContentController, didReceive: message)
@@ -251,9 +243,7 @@ struct JitsiWebView: PlatformViewRepresentable {
     final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
         let host: String
 
-        init(host: String) {
-            self.host = host
-        }
+        init(host: String) { self.host = host }
 
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
             decisionHandler(origin.host == host ? .grant : .deny)
@@ -287,11 +277,7 @@ final class MailWebView: WKWebView {
     var passesScrollToPage = false
 
     override func scrollWheel(with event: NSEvent) {
-        if passesScrollToPage, let next = nextResponder {
-            next.scrollWheel(with: event)
-        } else {
-            super.scrollWheel(with: event)
-        }
+        if passesScrollToPage, let next = nextResponder { next.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
     }
     #endif
 }

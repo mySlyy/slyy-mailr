@@ -33,9 +33,7 @@ public actor CalendarService {
     public func calendars() async throws -> [CalDAVCalendar] {
         guard let caldav else { return [] }
         var list = try await caldav.calendars()
-        if list.isEmpty {
-            list = [try await caldav.makeCalendar(name: "Calendar")]
-        }
+        if list.isEmpty { list = [try await caldav.makeCalendar(name: "Calendar")] }
         list = AccountScope.tag(list, account.id)
         calendarsCache = list
         return list
@@ -85,9 +83,7 @@ public actor CalendarService {
             }
             // Time changed → attendees must answer again.
             if let prev = previous, prev.start != e.start || prev.end != e.end {
-                for i in e.attendees.indices where !account.isMine(e.attendees[i].email) {
-                    e.attendees[i].status = .needsAction
-                }
+                for i in e.attendees.indices where !account.isMine(e.attendees[i].email) { e.attendees[i].status = .needsAction }
             }
         }
         var calURL = e.calendarURL

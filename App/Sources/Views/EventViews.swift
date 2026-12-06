@@ -43,11 +43,7 @@ struct EventDetailView: View {
             }
             if !event.attendees.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    if let org = event.organizer {
-                        SectionLabel("People · organizer \(org.display)")
-                    } else {
-                        SectionLabel("People")
-                    }
+                    if let org = event.organizer { SectionLabel("People · organizer \(org.display)") } else { SectionLabel("People") }
                     ForEach(event.attendees) { a in
                         HStack {
                             Text(a.name.isEmpty ? a.email : a.name) + Text(model.owner(event.accountID)?.isMine(a.email) == true ? " (you)" : "")
@@ -59,9 +55,7 @@ struct EventDetailView: View {
                     }
                 }
             }
-            if !isMine, myStatus != nil {
-                HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
-            }
+            if !isMine, myStatus != nil { HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } } }
             if let m = event.alarmMinutes {
                 VStack(alignment: .leading, spacing: 4) {
                     SectionLabel("Reminder")
@@ -77,9 +71,7 @@ struct EventDetailView: View {
         }
         .confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
             Button(event.isRecurring ? LocalizedStringKey("Delete All Events") : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
-        } message: {
-            if !event.attendees.isEmpty && isMine { Text("Attendees will receive a cancellation.") }
-        }
+        } message: { if !event.attendees.isEmpty && isMine { Text("Attendees will receive a cancellation.") } }
     }
 
     func rsvp(_ title: LocalizedStringKey, _ status: ParticipationStatus) -> some View {
@@ -163,9 +155,7 @@ struct EventEditorView: View {
     var isMine: Bool { model.owner(event.accountID).map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
     var sendsInvites: Bool { !allPeople.isEmpty && isMine && notify }
 
-    var allPeople: [EmailAddress] {
-        people + EmailAddress.parseList(typing).filter(\.isValid)
-    }
+    var allPeople: [EmailAddress] { people + EmailAddress.parseList(typing).filter(\.isValid) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -201,9 +191,7 @@ struct EventEditorView: View {
 
                     HStack(spacing: 10) {
                         fieldRow("Repeat") {
-                            Picker("Repeat", selection: $repeatOption) {
-                                ForEach(RepeatOption.allCases) { Text($0.label).tag($0) }
-                            }
+                            Picker("Repeat", selection: $repeatOption) { ForEach(RepeatOption.allCases) { Text($0.label).tag($0) } }
                             .pickerStyle(.menu)
                         }
                         fieldRow("Reminder") {
@@ -217,17 +205,13 @@ struct EventEditorView: View {
                             .pickerStyle(.menu)
                         }
                     }
-                    if event.isRecurring && event.recurrenceID != nil {
-                        Text("Changes apply to all events in the series.").hint()
-                    }
+                    if event.isRecurring && event.recurrenceID != nil { Text("Changes apply to all events in the series.").hint() }
 
                     videoSection
                     peopleSection
 
                     HStack(spacing: 10) {
-                        labeled("Location") {
-                            TextField("Optional", text: $event.location).textFieldStyle(SlyyFieldStyle(padding: 9))
-                        }
+                        labeled("Location") { TextField("Optional", text: $event.location).textFieldStyle(SlyyFieldStyle(padding: 9)) }
                         let writable = model.calendars.filter { !$0.isReadOnly }
                         if writable.count > 1 && isNew {
                             fieldRow("Calendar") {
@@ -236,22 +220,14 @@ struct EventEditorView: View {
                                         // Grouped by account: the event is stored, and its invitations sent, by that account.
                                         ForEach(model.calendarAccounts) { a in
                                             let own = writable.filter { $0.accountID == a.id }
-                                            if !own.isEmpty {
-                                                Section(model.label(of: a)) {
-                                                    ForEach(own) { Text($0.name).tag($0.id) }
-                                                }
-                                            }
+                                            if !own.isEmpty { Section(model.label(of: a)) { ForEach(own) { Text($0.name).tag($0.id) } } }
                                         }
-                                    } else {
-                                        ForEach(writable) { Text($0.name).tag($0.id) }
-                                    }
+                                    } else { ForEach(writable) { Text($0.name).tag($0.id) } }
                                 }
                                 .pickerStyle(.menu)
                             }
                         } else if let tag = model.accountTag(event.accountID) {
-                            labeled("Account") {
-                                AccountTagLabel(tag: tag).padding(.vertical, 9)
-                            }
+                            labeled("Account") { AccountTagLabel(tag: tag).padding(.vertical, 9) }
                         }
                     }
                     labeled("Notes") {
@@ -293,20 +269,14 @@ struct EventEditorView: View {
     var dateTimeSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                fieldRow("Date") {
-                    DatePicker("Date", selection: startBinding, displayedComponents: [.date])
-                }
+                fieldRow("Date") { DatePicker("Date", selection: startBinding, displayedComponents: [.date]) }
                 if !event.isAllDay {
-                    fieldRow("Starts") {
-                        DatePicker("Starts", selection: startBinding, displayedComponents: [.hourAndMinute])
-                    }
+                    fieldRow("Starts") { DatePicker("Starts", selection: startBinding, displayedComponents: [.hourAndMinute]) }
                     fieldRow("Ends") {
                         DatePicker("Ends", selection: endBinding, in: event.start..., displayedComponents: [.date, .hourAndMinute])
                     }
                 } else {
-                    fieldRow("Until") {
-                        DatePicker("Until", selection: endBinding, in: event.start..., displayedComponents: [.date])
-                    }
+                    fieldRow("Until") { DatePicker("Until", selection: endBinding, in: event.start..., displayedComponents: [.date]) }
                 }
             }
             HStack {
@@ -361,9 +331,7 @@ struct EventEditorView: View {
             .padding(6)
             .hairlineBorder(Slyy.lineStrong)
             let shown = suggestions
-            if !shown.isEmpty {
-                ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: addPerson)
-            }
+            if !shown.isEmpty { ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: addPerson) }
             if !allPeople.isEmpty && isMine {
                 Toggle("Send invitations (work in Outlook, Google and Apple Calendar)", isOn: $notify)
                     .toggleStyle(SlyyCheckboxStyle())
@@ -391,9 +359,7 @@ struct EventEditorView: View {
         if isNew && event.videoURL == nil { setVideo(true) }
     }
 
-    func setVideo(_ on: Bool) {
-        event.videoURL = on ? (event.videoURL ?? model.newMeetingURL()) : nil
-    }
+    func setVideo(_ on: Bool) { event.videoURL = on ? (event.videoURL ?? model.newMeetingURL()) : nil }
 
     /// The calendar picked for a new event (by `CalDAVCalendar.id`); a calendar of another account moves the event
     /// to that account, which then organises it (when it was organised by the account before).
@@ -432,15 +398,11 @@ struct EventEditorView: View {
             e.start = Calendar.current.startOfDay(for: e.start)
             e.end = max(Calendar.current.startOfDay(for: e.end), e.start.addingTimeInterval(86400))
             e.timeZoneID = nil
-        } else if e.timeZoneID == nil {
-            e.timeZoneID = TimeZone.current.identifier
-        }
+        } else if e.timeZoneID == nil { e.timeZoneID = TimeZone.current.identifier }
         // Keep extra rule details (e.g. several weekdays) when the frequency is unchanged.
         if let f = repeatOption.frequency {
             if e.recurrence?.frequency != f { e.recurrence = RecurrenceRule(frequency: f) }
-        } else {
-            e.recurrence = nil
-        }
+        } else { e.recurrence = nil }
         let old = Dictionary(e.attendees.map { ($0.email.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
         let organizerEmail = e.organizer?.address.lowercased() ?? model.owner(e.accountID)?.email.lowercased() ?? ""
         e.attendees = people.filter { $0.address.lowercased() != organizerEmail }.map { a in
@@ -448,9 +410,7 @@ struct EventEditorView: View {
         }
         if e.attendees.isEmpty {
             e.organizer = isNew ? nil : e.organizer
-        } else if e.organizer == nil {
-            e.organizer = model.owner(e.accountID)?.address
-        }
+        } else if e.organizer == nil { e.organizer = model.owner(e.accountID)?.address }
         if await model.save(event: e, notify: notify) { dismiss() }
     }
 }

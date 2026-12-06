@@ -22,11 +22,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
     public init(frequency: Frequency, interval: Int = 1, count: Int? = nil, until: Date? = nil, byDay: [WeekdayNum] = [], byMonthDay: [Int] = [], byMonth: [Int] = []) {
         self.frequency = frequency
         self.interval = max(1, interval)
-        self.count = count
-        self.until = until
-        self.byDay = byDay
-        self.byMonthDay = byMonthDay
-        self.byMonth = byMonth
+        (self.count, self.until, self.byDay, self.byMonthDay, self.byMonth) = (count, until, byDay, byMonthDay, byMonth)
     }
 
     static let dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]

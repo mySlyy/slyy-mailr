@@ -6,24 +6,10 @@ import XCTest
 final class SentCopyTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    let account = AccountSettings(email: "sentcopy@example.com", displayName: "", imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                  smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain), caldavURL: "")
+    let account = AccountSettings.test("sentcopy@example.com")
 
     func setUp(_ store: FakeIMAPStore) {
-        var inData = false
-        let smtp = ScriptedServer(greeting: "220 smtp.test ready") { line in
-            if inData {
-                if line == "." { inData = false; return ["250 queued"] }
-                return []
-            }
-            switch line.split(separator: " ").first.map({ String($0).uppercased() }) ?? "" {
-            case "EHLO": return ["250-smtp.test", "250 AUTH PLAIN"]
-            case "AUTH": return ["235 ok"]
-            case "DATA": inData = true; return ["354 go ahead"]
-            case "QUIT": return ["221 bye"]
-            default: return ["250 ok"]
-            }
-        }
+        let smtp = ScriptedServer.smtp()
         Transport.factory = { ep in ep.host == "smtp.test" ? smtp : store.server() }
     }
 

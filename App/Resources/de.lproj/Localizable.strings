@@ -677,7 +677,12 @@
 "The server did not answer in time." = "Der Server hat nicht rechtzeitig geantwortet.";
 "Attached Mail" = "Angehängte E-Mail";
 "This attached mail is no longer open. Open it again from its message." = "Diese angehängte E-Mail ist nicht mehr geöffnet. Öffnen Sie sie erneut aus ihrer E-Mail.";
-"Bold ⌘B, italic ⌘I, link ⌘K, bulleted list ⇧⌘8, numbered list ⇧⌘7; shown formatted in the Preview" = "Fett ⌘B, kursiv ⌘I, Link ⌘K, Aufzählung ⇧⌘8, nummerierte Liste ⇧⌘7; formatiert zu sehen in der Vorschau";
+"Formatting for the selection; shown formatted in the Preview" = "Formatierung für die Auswahl; formatiert zu sehen in der Vorschau";
+"Bold" = "Fett";
+"Italic" = "Kursiv";
+"Bulleted list" = "Aufzählung";
+"Numbered list" = "Nummerierte Liste";
+"Heading %lld" = "Überschrift %lld";
 "Couldn't load %@: %@" = "%@ konnte nicht geladen werden: %@";
 "Sent, but the copy could not be saved in Sent: %@" = "Die E-Mail wurde gesendet, aber ihre Kopie konnte nicht im Ordner für gesendete E-Mails gespeichert werden: %@";
 "Show Calendar and Contacts" = "Kalender und Kontakte zeigen";

@@ -156,10 +156,7 @@ final class IdleClassificationTests: XCTestCase {
             }
         }
         let changes = LockedLines()
-        let watcher = MailWatcher(account: AccountSettings(email: "r2@example.com",
-                                                           imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                                           smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain)),
-                                  password: "secret")
+        let watcher = MailWatcher(account: AccountSettings.test("r2@example.com"), password: "secret")
         await watcher.start(onChange: { changes.append("\($0)") })
         let deadline = Date().addingTimeInterval(5)
         while changes.lines.count < 2, Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
@@ -173,9 +170,7 @@ final class IdleClassificationTests: XCTestCase {
 final class WatcherBackoffTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    let account = AccountSettings(email: "r4@example.com",
-                                  imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                  smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain))
+    let account = AccountSettings.test("r4@example.com")
 
     func connections(within seconds: TimeInterval, unit: UInt64, idle: @escaping (String) -> (lines: [String], close: Bool)) async throws -> Int {
         let ledger = ConnectionLedger()
@@ -320,9 +315,7 @@ final class CalDAVSessionTests: XCTestCase {
     }
 
     func testServicesAreReleased() {
-        var account = AccountSettings(email: "r5@example.com",
-                                      imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
-                                      smtp: ServerEndpoint(host: "smtp.test", port: 25, security: .plain))
+        var account = AccountSettings.test("r5@example.com")
         account.caldavURL = "https://dav.test/"
         weak var weakCalendar: CalendarService?
         weak var weakContacts: ContactsService?
