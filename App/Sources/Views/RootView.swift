@@ -22,8 +22,8 @@ struct RootView: View {
             Button("Send Again") { Task { await model.sendUnsentNotices() } }
             Button("Not Now", role: .cancel) { model.unsentNotices = nil }
         } message: { Text(model.unsentNotices?.failure.localizedDescription ?? "") }
-        .alert("Something went wrong", isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } })) {
-            Button("OK", role: .cancel) { model.errorMessage = nil }
+        .alert(model.errorTitle.map(Text.init) ?? Text("Something went wrong"), isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil; model.errorTitle = nil } })) {
+            Button("OK", role: .cancel) { model.errorMessage = nil; model.errorTitle = nil }
         } message: { Text(model.errorMessage ?? "") }
         .sheet(isPresented: $model.askPassword, onDismiss: { model.passwordFor = nil }) { NewPasswordView().environment(model) }
         // A settings file (#200): opened, AirDropped or picked. Closing the sheet shows the imported account.

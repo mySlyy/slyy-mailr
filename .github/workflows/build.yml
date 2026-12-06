@@ -26,10 +26,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Swift LoC cap (36000)
+      - name: Swift LoC cap (35900)
         run: |
           n=$(find . -name '*.swift' -not -path '*/.build/*' -print0 | xargs -0 cat | wc -l)
-          echo "Swift lines: $n / 36000"; test "$n" -le 36000
+          echo "Swift lines: $n / 35900"; test "$n" -le 35900
 
       - name: Select newest Xcode
         shell: bash

@@ -5,6 +5,8 @@ public enum SMTPError: Error, LocalizedError, Equatable {
     case startTLSRequired
     case noAuthMechanism
     case recipientRejected(String, String)
+    /// The server refused the From address (it belongs to someone else), at MAIL FROM or, as Postfix does, at RCPT TO.
+    case senderRejected(String, String)
 
     public var errorDescription: String? {
         switch self {
@@ -12,6 +14,7 @@ public enum SMTPError: Error, LocalizedError, Equatable {
         case .startTLSRequired: return "The SMTP server does not offer STARTTLS; refusing to send the password unencrypted."
         case .noAuthMechanism: return "The SMTP server offers no supported login method (PLAIN or LOGIN)."
         case .recipientRejected(let r, let t): return "Recipient \(r) was rejected: \(t)"
+        case .senderRejected(let f, let t): return "Sender \(f) was rejected: \(t)"
         }
     }
 }
@@ -109,7 +112,9 @@ public actor SMTPClient {
         try expect(try await send("MAIL FROM:<\(from)>\(size)\(body8)\(utf8)"), 250, "MAIL FROM")
         for r in recipients {
             let reply = try await send("RCPT TO:<\(r)>")
-            guard reply.code == 250 || reply.code == 251 else { throw SMTPError.recipientRejected(r, reply.text) }
+            guard reply.code == 250 || reply.code == 251 else {
+                throw reply.text.localizedCaseInsensitiveContains("sender") ? SMTPError.senderRejected(from, reply.text) : SMTPError.recipientRejected(r, reply.text)
+            }
         }
         try expect(try await send("DATA"), 354, "DATA")
         try await io.write(SMTPClient.dotStuff(data))

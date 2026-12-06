@@ -4,6 +4,11 @@
 "Refresh" = "Aktualisieren";
 "Video Call" = "Videoanruf";
 "Something went wrong" = "Etwas ist schiefgelaufen";
+"Mail not sent" = "Mail nicht gesendet";
+"Your mail server does not let this account send as %@. Choose another From address, or ask whoever runs the mail server to allow it for this mailbox. The mail is still in Drafts." = "Ihr Mailserver erlaubt diesem Konto nicht, als %@ zu senden. Wählen Sie einen anderen Absender oder bitten Sie den Betreiber des Mailservers, ihn für dieses Postfach freizugeben. Die Mail liegt weiter in den Entwürfen.";
+"The mail server did not accept the address %@. Check it for typos, or remove it and send again. The mail is still in Drafts." = "Der Mailserver hat die Adresse %@ nicht angenommen. Prüfen Sie sie auf Tippfehler oder entfernen Sie sie und senden Sie erneut. Die Mail liegt weiter in den Entwürfen.";
+"The mail server is busy or briefly unavailable. Please try again in a few minutes. The mail is still in Drafts." = "Der Mailserver ist ausgelastet oder kurz nicht erreichbar. Bitte versuchen Sie es in ein paar Minuten noch einmal. Die Mail liegt weiter in den Entwürfen.";
+"Server reply: %@" = "Antwort des Servers: %@";
 "OK" = "OK";
 "No event selected" = "Kein Termin ausgewählt";
 "Select an event or create a new one." = "Termin auswählen oder neu anlegen.";

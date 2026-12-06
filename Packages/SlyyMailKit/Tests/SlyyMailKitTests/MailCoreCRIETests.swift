@@ -135,6 +135,18 @@ final class MailCoreCRIETests: XCTestCase {
         XCTAssertEqual(log.lines.last, "QUIT", "a failed send still quits, awaited")
     }
 
+    /// A server refusing the From address at RCPT (Postfix: "Sender address rejected") blames the sender, not the recipient.
+    func testSenderRejectedAtRCPT() async throws {
+        for (reply, sender) in [("553 5.7.1 <info@x.com>: Sender address rejected: not owned by user c@y.de", true), ("550 5.1.1 no such user", false)] {
+            Transport.factory = { _ in ScriptedServer.smtp(rcpt: { reply }) }
+            let smtp = SMTPClient(endpoint: ServerEndpoint(host: "smtp.test", port: 25, security: .plain))
+            try await smtp.connect(user: "c@y.de", password: "pw")
+            let e = await assertThrows { try await smtp.send(from: "info@x.com", recipients: ["a@b.com"], data: Data("x".utf8)) } as? SMTPError
+            let text = String(reply.dropFirst(4)) // without the code
+            XCTAssertEqual(e, sender ? .senderRejected("info@x.com", text) : .recipientRejected("a@b.com", text))
+        }
+    }
+
     /// CRIE-CG-004: a UID outside 1 … UInt32.max is rejected (the line is skipped), never trapped on.
     func testMalformedFetchUIDIsRejected() {
         func line(_ uid: String) -> [IMAPValue] { [.atom("1"), .atom("FETCH"), .list([.atom("UID"), .atom(uid), .atom("FLAGS"), .list([])])] }

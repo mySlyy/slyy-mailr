@@ -517,6 +517,8 @@ final class AppModel {
     var videoCall: URL?
 
     var errorMessage: String?
+    /// The alert's title for `errorMessage`; nil: "Something went wrong".
+    var errorTitle: String?
 
     private init() {
         // The stored account and its cached Inbox from the first frame: the window opens on the mail view
@@ -2452,7 +2454,7 @@ final class AppModel {
 
     /// Sends a mail now; a problem goes to `errorMessage`.
     func send(_ draft: ComposeDraft) async -> Bool {
-        func fail(_ text: String) -> Bool { errorMessage = text; return false }
+        func fail(_ text: String) -> Bool { errorTitle = String(localized: "Mail not sent"); errorMessage = text; return false }
         let notConnected = String(localized: "The mail could not be sent because its account is not connected.")
         if let problem = sendProblem(draft) { return fail(problem) }
         guard let a = sendingAccount(draft) else { return fail(notConnected) }
