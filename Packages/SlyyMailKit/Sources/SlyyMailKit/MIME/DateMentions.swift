@@ -93,18 +93,10 @@ public enum DateMentions {
     // MARK: Words
 
     static let months: [String: Int] = [
-        "january": 1, "jan": 1, "januar": 1, "jänner": 1,
-        "february": 2, "feb": 2, "februar": 2,
-        "march": 3, "mar": 3, "märz": 3, "maerz": 3, "mär": 3,
-        "april": 4, "apr": 4,
-        "may": 5, "mai": 5,
-        "june": 6, "jun": 6, "juni": 6,
-        "july": 7, "jul": 7, "juli": 7,
-        "august": 8, "aug": 8,
-        "september": 9, "sept": 9, "sep": 9,
-        "october": 10, "oct": 10, "oktober": 10, "okt": 10,
-        "november": 11, "nov": 11,
-        "december": 12, "dec": 12, "dezember": 12, "dez": 12,
+        "january": 1, "jan": 1, "januar": 1, "jänner": 1, "february": 2, "feb": 2, "februar": 2,
+        "march": 3, "mar": 3, "märz": 3, "maerz": 3, "mär": 3, "april": 4, "apr": 4, "may": 5, "mai": 5, "june": 6, "jun": 6, "juni": 6,
+        "july": 7, "jul": 7, "juli": 7, "august": 8, "aug": 8, "september": 9, "sept": 9, "sep": 9,
+        "october": 10, "oct": 10, "oktober": 10, "okt": 10, "november": 11, "nov": 11, "december": 12, "dec": 12, "dezember": 12, "dez": 12,
     ]
 
     /// Calendar weekday numbers (1 = Sunday … 7 = Saturday).
@@ -118,9 +110,7 @@ public enum DateMentions {
         "so": 1, "mo": 2, "di": 3, "mi": 4, "do": 5, "fr": 6, "sa": 7,
     ]
 
-    static func alternation(_ words: some Sequence<String>) -> String {
-        words.sorted { $0.count > $1.count }.joined(separator: "|")
-    }
+    static func alternation(_ words: some Sequence<String>) -> String { words.sorted { $0.count > $1.count }.joined(separator: "|") }
 
     static let monthAlt = alternation(months.keys)
     static let fullWeekdayAlt = alternation(fullWeekdays.keys)
@@ -282,9 +272,7 @@ public enum DateMentions {
                         while cal.isDateInWeekend(day) { day = cal.date(byAdding: .day, value: 1, to: day) ?? day }
                     }
                 }
-            } else if has(DateMentions.deadlineCue, String(before.suffix(26))) {
-                kind = .deadline
-            }
+            } else if has(DateMentions.deadlineCue, String(before.suffix(26))) { kind = .deadline }
             let reminder = cal.date(bySettingHour: DateMentions.reminderHour, minute: 0, second: 0, of: day) ?? day
             found.append(DateMention(date: day, phrase: phrase, kind: kind, suggestedReminder: reminder))
         }

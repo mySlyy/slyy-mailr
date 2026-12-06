@@ -31,11 +31,8 @@ struct ServerSettingsForm: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(title)
             HStack(spacing: 10) {
-                TextField("Server", text: ep.host)
-                    .serverField()
-                    .frame(maxWidth: .infinity)
-                TextField("Port", value: ep.port, format: .number.grouping(.never))
-                    .frame(width: 70)
+                TextField("Server", text: ep.host).serverField().frame(maxWidth: .infinity)
+                TextField("Port", value: ep.port, format: .number.grouping(.never)).frame(width: 70)
                 Picker("Security", selection: ep.security) {
                     Text("TLS").tag(ConnectionSecurity.tls)
                     Text("STARTTLS").tag(ConnectionSecurity.startTLS)
@@ -151,19 +148,14 @@ struct AccountSetupView: View {
             }
             settingsField("Your name", font: Slyy.font(14, .semibold)) { TextField("", text: $name) }
             settingsField("Email address", font: Slyy.font(14, .semibold)) {
-                TextField("you@slyy.ai", text: $email)
-                    .serverField()
-                    .onSubmit { Task { await detect() } }
+                TextField("you@slyy.ai", text: $email).serverField().onSubmit { Task { await detect() } }
             }
             if let p = provider { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(email)) }
             settingsField(provider == nil ? "Password" : "App password", font: Slyy.font(14, .semibold)) {
-                SecureField("", text: $password)
-                    .onSubmit { Task { await signIn() } }
+                SecureField("", text: $password).onSubmit { Task { await signIn() } }
                 Text("Stored in the Keychain on this device only.").hint()
             }
-            Button {
-                Task { await signIn() }
-            } label: {
+            Button { Task { await signIn() } } label: {
                 HStack(spacing: 8) {
                     if working { ProgressView().controlSize(.small).tint(.white) }
                     Text(working ? status : String(localized: "Sign in"))
@@ -733,8 +725,7 @@ struct AccountsForm: View {
             #endif
             if let a = selected {
                 Divider().padding(.vertical, 4)
-                AccountDetailForm(account: a, onRemoved: { selectedID = nil })
-                    .id(a.id)
+                AccountDetailForm(account: a, onRemoved: { selectedID = nil }).id(a.id)
             }
         }
         .sheet(isPresented: $adding) { AccountSetupView(adding: true).environment(model) }
@@ -850,9 +841,7 @@ struct AccountDetailForm: View {
                     .foregroundStyle(Slyy.danger)
             }
             Divider().padding(.vertical, 6)
-            Button("Remove account…") { confirmRemove = true }
-                .buttonStyle(.plain)
-                .foregroundStyle(Slyy.danger)
+            Button("Remove account…") { confirmRemove = true }.buttonStyle(.plain).foregroundStyle(Slyy.danger)
             Text("Removing an account deletes its password, cached mail and snoozes from this device. Mail on the server is not touched.").hint()
         }
         .onAppear {
@@ -918,9 +907,7 @@ struct AccountForm: View {
                     }
                 }
                 Divider().padding(.vertical, 6)
-                Button("Remove account…") { confirmRemove = true }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.danger)
+                Button("Remove account…") { confirmRemove = true }.buttonStyle(.plain).foregroundStyle(Slyy.danger)
                 Text("Removing the account deletes its password and cached mail from this device. Mail on the server is not touched.").hint()
             }
             .onAppear { name = a.displayName; signature = a.signature }
@@ -985,8 +972,7 @@ struct ReadingForm: View {
                     .disabled(!model.blueReplies)
                 Text("Sample text").font(Slyy.font(14, .semibold)).foregroundStyle(model.blueReplies ? model.replyColor : Slyy.muted)
                 if model.replyColorHex != Slyy.replyDefaultHex {
-                    Button("Slyy blue") { model.replyColorHex = Slyy.replyDefaultHex }
-                        .buttonStyle(.slyyOutline)
+                    Button("Slyy blue") { model.replyColorHex = Slyy.replyDefaultHex }.buttonStyle(.slyyOutline)
                 }
             }
             Toggle("Auto-save mails while writing (also survives a crash)", isOn: Binding(get: { model.autoSave }, set: { model.autoSave = $0 }))
@@ -1218,9 +1204,7 @@ struct AliasesEditor: View {
     /// "Default" radio: one address is the sender of new mails.
     func defaultToggle(_ email: String) -> some View {
         let on = isDefault(email)
-        return Button {
-            defaultSender = email.caseInsensitiveCompare(primary) == .orderedSame ? nil : email.lowercased()
-        } label: {
+        return Button { defaultSender = email.caseInsensitiveCompare(primary) == .orderedSame ? nil : email.lowercased() } label: {
             HStack(spacing: 6) {
                 Image(systemName: on ? "largecircle.fill.circle" : "circle")
                     .foregroundStyle(on ? Slyy.accent : Slyy.lineStrong)
@@ -1248,8 +1232,7 @@ struct AliasesEditor: View {
             ForEach($aliases) { $a in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        TextField("Address", text: $a.email)
-                            .serverField()
+                        TextField("Address", text: $a.email).serverField()
                         TextField("Name (optional)", text: $a.name)
                         defaultToggle(a.email)
                         Button {

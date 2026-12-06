@@ -126,9 +126,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
                     let days: [Int]
                     if byDay.isEmpty && byMonthDay.isEmpty {
                         days = [base.day!]
-                    } else {
-                        days = daysInMonth(cal: cal, year: year, month: m, defaultDay: base.day!)
-                    }
+                    } else { days = daysInMonth(cal: cal, year: year, month: m, defaultDay: base.day!) }
                     candidates += days.compactMap { at(year, m, $0) }
                 }
             }
@@ -167,9 +165,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
                 if let ord = wd.ordinal, ord != 0 {
                     let idx = ord > 0 ? ord - 1 : all.count + ord
                     if all.indices.contains(idx) { days.append(all[idx]) }
-                } else {
-                    days += all
-                }
+                } else { days += all }
             }
         }
         if byMonthDay.isEmpty && byDay.isEmpty { days = defaultDay <= count ? [defaultDay] : [] }

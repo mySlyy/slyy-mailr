@@ -26,9 +26,7 @@ public struct BodyStructure: Sendable, Equatable {
     public var leaves: [BodyStructure] { isMultipart ? children.flatMap(\.leaves) : [self] }
 
     /// Parses the value after `BODYSTRUCTURE`; nil for anything unexpected (the caller then fetches the whole message).
-    public static func parse(_ value: IMAPValue) -> BodyStructure? {
-        node(value, section: "", depth: 0)
-    }
+    public static func parse(_ value: IMAPValue) -> BodyStructure? { node(value, section: "", depth: 0) }
 
     private static func node(_ value: IMAPValue, section: String, depth: Int) -> BodyStructure? {
         guard depth < 20, let items = value.list, !items.isEmpty else { return nil }
@@ -67,9 +65,7 @@ public struct BodyStructure: Sendable, Equatable {
     private static func pairs(_ value: IMAPValue) -> [String: String] {
         guard let l = value.list else { return [:] }
         var out: [String: String] = [:]
-        for k in stride(from: 0, to: l.count - 1, by: 2) {
-            if let key = l[k].text?.lowercased(), let v = l[k + 1].text { out[key] = v }
-        }
+        for k in stride(from: 0, to: l.count - 1, by: 2) { if let key = l[k].text?.lowercased(), let v = l[k + 1].text { out[key] = v } }
         return out
     }
 
@@ -79,9 +75,7 @@ public struct BodyStructure: Sendable, Equatable {
     }
 
     /// Parameters decoded like a header's (RFC 2231 continuations and charsets, encoded words).
-    static func decoded(_ params: [String: String]) -> [String: String] {
-        params.isEmpty ? [:] : HeaderValue("x" + header(params)).params
-    }
+    static func decoded(_ params: [String: String]) -> [String: String] { params.isEmpty ? [:] : HeaderValue("x" + header(params)).params }
 
     /// `; key="value"` for each parameter, as in a header.
     static func header(_ params: [String: String]) -> String {
@@ -89,9 +83,7 @@ public struct BodyStructure: Sendable, Equatable {
     }
 
     /// The decoded file name: disposition filename, else Content-Type name.
-    var filename: String? {
-        BodyStructure.decoded(dispositionParams)["filename"] ?? BodyStructure.decoded(params)["name"]
-    }
+    var filename: String? { BodyStructure.decoded(dispositionParams)["filename"] ?? BodyStructure.decoded(params)["name"] }
 
     /// Displayed inline (not a file chip), as `ParsedMessage` decides it.
     var isInline: Bool { disposition == "inline" || (id != nil && disposition != "attachment") }

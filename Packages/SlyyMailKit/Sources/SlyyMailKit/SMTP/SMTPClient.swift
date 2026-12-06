@@ -53,9 +53,7 @@ public actor SMTPClient {
             if let user, let password, !user.isEmpty {
                 if oauth {
                     try await authenticateXOAUTH2(user: user, token: password)
-                } else {
-                    try await authenticate(user: user, password: password)
-                }
+                } else { try await authenticate(user: user, password: password) }
             }
         } catch {
             close()
@@ -98,9 +96,7 @@ public actor SMTPClient {
             try expect(try await send("AUTH LOGIN"), 334, "AUTH LOGIN")
             try expect(try await send(Data(user.utf8).base64EncodedString(), redact: true), 334, "AUTH LOGIN")
             try expect(try await send(Data(password.utf8).base64EncodedString(), redact: true), 235, "AUTH LOGIN")
-        } else {
-            throw SMTPError.noAuthMechanism
-        }
+        } else { throw SMTPError.noAuthMechanism }
     }
 
     /// Sends one message. `recipients` must include Bcc addresses.
@@ -172,9 +168,7 @@ public actor SMTPClient {
             atLineStart = b == 0x0A
             prev = b
         }
-        if !(out.count >= 2 && out[out.count - 2] == 0x0D && out[out.count - 1] == 0x0A) {
-            out.append(contentsOf: [0x0D, 0x0A])
-        }
+        if !(out.count >= 2 && out[out.count - 2] == 0x0D && out[out.count - 1] == 0x0A) { out.append(contentsOf: [0x0D, 0x0A]) }
         return out
     }
 }

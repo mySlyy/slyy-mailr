@@ -19,32 +19,22 @@ public struct MessageHeaders: Sendable, Hashable {
             if let colon = line.firstIndex(of: ":") {
                 current = (String(line[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines),
                            String(line[line.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines))
-            } else {
-                current = nil
-            }
+            } else { current = nil }
         }
         if let c = current { fields.append((c.0, c.1)) }
     }
 
-    public subscript(name: String) -> String? {
-        fields.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value
-    }
+    public subscript(name: String) -> String? { fields.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }?.value }
 
-    public func all(_ name: String) -> [String] {
-        fields.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }.map(\.value)
-    }
+    public func all(_ name: String) -> [String] { fields.filter { $0.name.caseInsensitiveCompare(name) == .orderedSame }.map(\.value) }
 
-    public mutating func add(_ name: String, _ value: String) {
-        fields.append((name, value))
-    }
+    public mutating func add(_ name: String, _ value: String) { fields.append((name, value)) }
 
     public static func == (a: MessageHeaders, b: MessageHeaders) -> Bool {
         a.fields.map { "\($0.name):\($0.value)" } == b.fields.map { "\($0.name):\($0.value)" }
     }
 
-    public func hash(into hasher: inout Hasher) {
-        for f in fields { hasher.combine(f.name); hasher.combine(f.value) }
-    }
+    public func hash(into hasher: inout Hasher) { for f in fields { hasher.combine(f.name); hasher.combine(f.value) } }
 }
 
 /// "text/plain; charset=utf-8; name*=UTF-8''%C3%A4.pdf" → value + parameters (RFC 2045 + RFC 2231).
@@ -61,9 +51,7 @@ public struct HeaderValue: Sendable {
             if ch == ";" && !inQuotes {
                 parts.append(current)
                 current = ""
-            } else {
-                current.append(ch)
-            }
+            } else { current.append(ch) }
         }
         parts.append(current)
         value = parts.first?.trimmingCharacters(in: .whitespaces).lowercased() ?? ""
@@ -77,9 +65,7 @@ public struct HeaderValue: Sendable {
             let segs = key.split(separator: "*", omittingEmptySubsequences: false).map(String.init)
             if segs.count >= 2 {
                 continuations[segs[0], default: []].append((Int(segs[1]) ?? 0, val, key.hasSuffix("*")))
-            } else {
-                params[key] = EncodedWord.decode(val)
-            }
+            } else { params[key] = EncodedWord.decode(val) }
         }
         for (base, pieces) in continuations {
             let sorted = pieces.sorted { $0.0 < $1.0 }
@@ -93,9 +79,7 @@ public struct HeaderValue: Sendable {
                         v = String(v[v.index(after: second)...])
                     }
                     bytes.append(HeaderValue.percentDecode(v))
-                } else {
-                    bytes.append(Data(v.utf8))
-                }
+                } else { bytes.append(Data(v.utf8)) }
             }
             params[base] = Charset.decode(bytes, charset: charset.isEmpty ? "utf-8" : charset)
         }
@@ -109,9 +93,7 @@ public struct HeaderValue: Sendable {
             if c == UInt8(ascii: "%"), it.count >= 2, let v = UInt8(String(decoding: it.prefix(2), as: UTF8.self), radix: 16) {
                 out.append(v)
                 it = it.dropFirst(2)
-            } else {
-                out.append(c)
-            }
+            } else { out.append(c) }
         }
         return out
     }
@@ -127,21 +109,13 @@ public struct MIMEPart: Sendable {
 
     public var isMultipart: Bool { contentType.hasPrefix("multipart/") }
 
-    public var disposition: HeaderValue? {
-        headers["Content-Disposition"].map(HeaderValue.init)
-    }
+    public var disposition: HeaderValue? { headers["Content-Disposition"].map(HeaderValue.init) }
 
-    public var filename: String? {
-        disposition?.params["filename"] ?? params["name"]
-    }
+    public var filename: String? { disposition?.params["filename"] ?? params["name"] }
 
-    public var contentID: String? {
-        headers["Content-ID"].map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) }
-    }
+    public var contentID: String? { headers["Content-ID"].map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) } }
 
-    public var text: String {
-        Charset.decode(body, charset: params["charset"])
-    }
+    public var text: String { Charset.decode(body, charset: params["charset"]) }
 
     /// The part at an IMAP section number ("2", "1.3") below this multipart; nil if there is none
     /// (sections inside an attached message are not followed).
@@ -248,9 +222,7 @@ public struct Attachment: Identifiable, Sendable, Hashable {
 
     /// An attached mail (message/rfc822, or a .eml file sent as something else): the reader opens it itself
     /// (`ParsedMessage(data:)`) instead of handing it to Quick Look.
-    public var isMessage: Bool {
-        mimeType.lowercased() == "message/rfc822" || filename.lowercased().hasSuffix(".eml")
-    }
+    public var isMessage: Bool { mimeType.lowercased() == "message/rfc822" || filename.lowercased().hasSuffix(".eml") }
 }
 
 /// A message reduced to what the reader needs.
@@ -301,9 +273,7 @@ public struct ParsedMessage: Sendable {
         return pendingAttachments.filter { !inline.contains($0.part) }
     }
 
-    public init(data: Data) {
-        self.init(root: MIMEParser.parse(data))
-    }
+    public init(data: Data) { self.init(root: MIMEParser.parse(data)) }
 
     init(root: MIMEPart) {
         headers = root.headers

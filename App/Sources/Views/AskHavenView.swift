@@ -136,9 +136,7 @@ struct AskHavenBar: View {
             if run.hasResult || run.running { resultCard }
             bar
         }
-        .sheet(item: $reviewing) { e in
-            EventEditorView(event: e).environment(model)
-        }
+        .sheet(item: $reviewing) { e in EventEditorView(event: e).environment(model) }
         .onAppear { if let seed, !run.hasResult { run.answer = seed.answer; run.proposals = seed.proposals } }
         .onDisappear { run.stop() }
     }
@@ -314,8 +312,7 @@ struct HavenResultBody: View {
                         Text(Self.eventLine(e)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                     }
                     Spacer()
-                    Button("Review event") { onReview(e); run.dismiss(p) }
-                        .buttonStyle(.slyyAccent(height: 28))
+                    Button("Review event") { onReview(e); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
                     Button { run.dismiss(p) } label: { Image(systemName: "xmark").font(.system(size: 10)) }
                         .buttonStyle(.plain)
                         .foregroundStyle(Slyy.muted)
@@ -380,22 +377,29 @@ struct MarkdownAnswer: View {
     }
 }
 
-/// Markdown blocks for answers (same rules as the release notes, without promoting the first line to a title).
+/// Markdown blocks for answers and, with `releaseNotes`, for RELEASE_NOTES.md: paragraphs (hard-wrapped lines joined),
+/// bullets, "#" headings. Release notes take only "- "/"* " bullets, join indented lines to the bullet above and promote
+/// the first line to a title.
 enum MarkdownNotesShared {
     enum Block: Hashable { case heading(String), paragraph(String), bullet(String) }
 
-    static func blocks(_ text: String) -> [Block] {
+    static func blocks(_ text: String, releaseNotes: Bool = false) -> [Block] {
         var out: [Block] = []
         var para: [String] = []
         func flush() { if !para.isEmpty { out.append(.paragraph(para.joined(separator: " "))); para = [] } }
+        let bullets = releaseNotes ? ["- ", "* "] : ["- ", "* ", "• "]
         for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
             let line = raw.trimmingCharacters(in: .whitespaces)
             if line.isEmpty { flush(); continue }
             if line.hasPrefix("#") { flush(); out.append(.heading(line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces))) }
-            else if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("• ") { flush(); out.append(.bullet(String(line.dropFirst(2)))) }
-            else { para.append(line) }
+            else if bullets.contains(where: { line.hasPrefix($0) }) { flush(); out.append(.bullet(String(line.dropFirst(2)))) }
+            else if releaseNotes, case .bullet(let b)? = out.last, para.isEmpty, raw.hasPrefix("  ") {
+                out[out.count - 1] = .bullet(b + " " + line)
+            } else { para.append(line) }
         }
         flush()
+        // The first paragraph of release notes is the release title ("Slyy Mailr 0.3.3 — …"): shown as a heading.
+        if releaseNotes, case .paragraph(let p)? = out.first, out.count > 1 { out[0] = .heading(p) }
         return out
     }
 
@@ -437,8 +441,7 @@ struct HavenAnswerView: View {
                                 .buttonStyle(.slyyAccent(height: 34))
                             Button("Open all \(run.sources.count) mails") { for s in run.sources.prefix(6) { open(s.mail) } }
                                 .buttonStyle(.slyyOutline)
-                            Button("Copy answer") { model.copyToClipboard(run.answer) }
-                                .buttonStyle(.slyyOutline)
+                            Button("Copy answer") { model.copyToClipboard(run.answer) }.buttonStyle(.slyyOutline)
                         }
                         Text("Haven read these mails through Mailr on this device; nothing was changed.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                     }

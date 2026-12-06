@@ -25,9 +25,7 @@ final class FakeIMAPStore: @unchecked Sendable {
 
     init(uidplus: Bool) { self.uidplus = uidplus }
 
-    func server() -> ScriptedServer {
-        ScriptedServer(greeting: "* OK ready") { [self] line in handle(line) }
-    }
+    func server() -> ScriptedServer { ScriptedServer(greeting: "* OK ready") { [self] line in handle(line) } }
 
     func uids(_ folder: String) -> [UInt32] { (folders[folder] ?? []).map(\.uid) }
 
@@ -127,11 +125,7 @@ final class FakeIMAPStore: @unchecked Sendable {
                 if q.uppercased().hasPrefix("HEADER MESSAGE-ID") || q.uppercased().hasPrefix("OR HEADER MESSAGE-ID") {
                     let ids = FakeIMAPStore.allQuoted(q)
                     hits = (folders[f] ?? []).filter { m in ids.contains { m.messageID.lowercased().contains($0.lowercased()) } }.map(\.uid) // SEARCH ignores case
-                } else if q.uppercased() == "DELETED" {
-                    hits = (folders[f] ?? []).filter(\.deleted).map(\.uid)
-                } else {
-                    hits = []
-                }
+                } else if q.uppercased() == "DELETED" { hits = (folders[f] ?? []).filter(\.deleted).map(\.uid) } else { hits = [] }
                 return ["* SEARCH" + hits.map { " \($0)" }.joined(), "\(tag) OK"]
             case "STORE":
                 let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
@@ -173,9 +167,10 @@ final class DraftTests: XCTestCase {
 
     let account = AccountSettings.test("r4@example.com")
 
-    func setUp(_ store: FakeIMAPStore) {
+    func connect(_ store: FakeIMAPStore) -> MailService {
         let smtp = ScriptedServer.smtp()
         Transport.factory = { ep in ep.host == "smtp.test" ? smtp : store.server() }
+        return MailService(account: account, password: "secret")
     }
 
     func draft(_ id: String = "<draft-1@example.com>", text: String) -> OutgoingMessage {
@@ -185,8 +180,7 @@ final class DraftTests: XCTestCase {
 
     func testAutosavesWithoutUIDPLUSLeaveOneDraft() async throws {
         let store = FakeIMAPStore(uidplus: false)
-        setUp(store)
-        let mail = MailService(account: account, password: "secret")
+        let mail = connect(store)
         let first = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         XCTAssertNotNil(first, "UID found by Message-ID when APPEND reports none")
         let second = try await mail.saveDraft(draft(text: "two"), replacing: first)
@@ -203,8 +197,7 @@ final class DraftTests: XCTestCase {
 
     func testOtherDraftsStay() async throws {
         let store = FakeIMAPStore(uidplus: false)
-        setUp(store)
-        let mail = MailService(account: account, password: "secret")
+        let mail = connect(store)
         let other = try await mail.saveDraft(draft("<other@example.com>", text: "other"), replacing: nil)
         let a = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         let b = try await mail.saveDraft(draft(text: "two"), replacing: a)
@@ -215,8 +208,7 @@ final class DraftTests: XCTestCase {
 
     func testSendRemovesDraftWithoutUIDPLUS() async throws {
         let store = FakeIMAPStore(uidplus: false)
-        setUp(store)
-        let mail = MailService(account: account, password: "secret")
+        let mail = connect(store)
         let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         _ = try await mail.saveDraft(draft(text: "two"), replacing: uid)
         // The UID got lost (e.g. older app state): the draft is still found by its Message-ID.
@@ -230,8 +222,7 @@ final class DraftTests: XCTestCase {
     /// (left by a failed expunge); before, it stayed and showed in Drafts in place of the sent draft.
     func testSendRemovesEveryCopyOfTheDraft() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        setUp(store)
-        let mail = MailService(account: account, password: "secret")
+        let mail = connect(store)
         let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         store.folders["Drafts"]?.insert(.init(uid: 99, messageID: "<draft-1@example.com>", subject: "Draft"), at: 0) // a stray older copy
         try await mail.send(draft(text: "final"), replacingDraft: uid)
@@ -241,8 +232,7 @@ final class DraftTests: XCTestCase {
 
     func testUIDPLUSUsesAppendUID() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        setUp(store)
-        let mail = MailService(account: account, password: "secret")
+        let mail = connect(store)
         let first = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         let searched = store.log.count
         let second = try await mail.saveDraft(draft(text: "two"), replacing: first)

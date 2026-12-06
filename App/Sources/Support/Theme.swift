@@ -205,9 +205,7 @@ struct SlyyFieldStyle: TextFieldStyle {
 /// Square switch: blue track when on, grey when off.
 struct SlyySwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
+        Button { configuration.isOn.toggle() } label: {
             HStack {
                 configuration.label
                 Spacer(minLength: 8)
@@ -227,9 +225,7 @@ struct SlyySwitchStyle: ToggleStyle {
 /// Square checkbox with the accent colour.
 struct SlyyCheckboxStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
+        Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 8) {
                 ZStack {
                     Rectangle().fill(configuration.isOn ? Slyy.accent : Color.white).frame(width: 16, height: 16)
@@ -254,11 +250,7 @@ struct SectionLabel: View {
     init(_ text: LocalizedStringKey) { self.text = text }
 
     var body: some View {
-        Text(text)
-            .font(Slyy.font(11, .medium))
-            .tracking(0.66)
-            .textCase(.uppercase)
-            .foregroundStyle(Slyy.muted)
+        Text(text).font(Slyy.font(11, .medium)).tracking(0.66).textCase(.uppercase).foregroundStyle(Slyy.muted)
     }
 }
 
@@ -334,10 +326,7 @@ extension View {
         #else
         let top = iOSTop
         #endif
-        return padding(.horizontal, horizontal)
-            .padding(.top, top)
-            .padding(.bottom, bottom)
-            .bottomHairline()
+        return padding(.horizontal, horizontal).padding(.top, top).padding(.bottom, bottom).bottomHairline()
     }
 
     /// The mail column (reader, conversation window, writer): at most Slyy.mailColumnWidth(zoom:) wide, centred.
@@ -376,9 +365,7 @@ struct IconOutlineButton: View {
 /// An invisible button only there for its keyboard shortcut (nil: none right now, e.g. while typing in a field).
 @MainActor
 func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, action: @escaping () -> Void) -> some View {
-    Button(title, action: action)
-        .keyboardShortcut(shortcut)
-        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+    Button(title, action: action).keyboardShortcut(shortcut).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
 }
 
 // MARK: Shared view pieces (CRIE check 3)
@@ -391,10 +378,7 @@ extension Text {
 extension View {
     /// A control (picker, date) in a square box with a strong hairline, its own label hidden.
     func boxedControl() -> some View {
-        labelsHidden()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(4)
-            .hairlineBorder(Slyy.lineStrong)
+        labelsHidden().frame(maxWidth: .infinity, alignment: .leading).padding(4).hairlineBorder(Slyy.lineStrong)
     }
 }
 

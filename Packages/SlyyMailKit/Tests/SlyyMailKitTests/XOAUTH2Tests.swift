@@ -22,57 +22,91 @@ final class KnownProviderTests: XCTestCase {
     }
 }
 
-/// An in-memory server: every complete line the client writes goes to `handler`, whose replies the client reads.
-final class ScriptedServer: ByteStream, @unchecked Sendable {
+/// The plumbing of the fake connections: replies queue in `outbox` and are read back in chunks (`nextChunk`, under the
+/// lock); written bytes are split into lines for `handle` (under the lock).
+class FakeLineStream: ByteStream, @unchecked Sendable {
     var readTimeout: TimeInterval = 5
-    private let lock = NSLock()
-    private var outbox = Data()
-    private var inbox = Data()
-    private(set) var received: [String] = []
-    let handler: (String) -> [String]
+    let lock = NSLock()
+    var outbox: Data
+    var inbox = Data()
+    var closed = false
 
-    init(greeting: String, handler: @escaping (String) -> [String]) {
-        self.handler = handler
-        outbox = Data((greeting + "\r\n").utf8)
+    init(greeting: String?) { outbox = greeting.map { Data(($0 + "\r\n").utf8) } ?? Data() }
+
+    /// Takes up to `maxLength` queued bytes, nil if none.
+    func take(_ maxLength: Int) -> Data? {
+        guard !outbox.isEmpty else { return nil }
+        let c = outbox.prefix(maxLength)
+        outbox = Data(outbox.dropFirst(c.count))
+        return Data(c)
     }
+
+    /// What a read returns now: queued bytes first, then `closed` throws; nil waits.
+    func nextChunk(_ maxLength: Int) throws -> Data? {
+        if let c = take(maxLength) { return c }
+        if closed { throw TransportError.closed }
+        return nil
+    }
+
+    func pause() async throws { try await Task.sleep(nanoseconds: 2_000_000) }
 
     func read(maxLength: Int) async throws -> Data {
         let deadline = Date().addingTimeInterval(readTimeout)
         while Date() < deadline {
-            let chunk: Data? = lock.withLock {
-                guard !outbox.isEmpty else { return nil }
-                let c = outbox.prefix(maxLength)
-                outbox = Data(outbox.dropFirst(c.count))
-                return Data(c)
-            }
-            if let chunk { return chunk }
-            try await Task.sleep(nanoseconds: 5_000_000)
+            if let chunk = try lock.withLock({ try nextChunk(maxLength) }) { return chunk }
+            try await pause()
         }
         throw TransportError.timeout
     }
 
     func write(_ data: Data) async throws {
-        lock.withLock { feed(data) }
-    }
-
-    private func feed(_ data: Data) {
-        inbox.append(data)
-        while let nl = inbox.firstIndex(of: 0x0A) {
-            var line = String(decoding: inbox[inbox.startIndex..<nl], as: UTF8.self)
-            if line.hasSuffix("\r") { line.removeLast() }
-            inbox = Data(inbox[(nl + 1)...])
-            received.append(line)
-            for r in handler(line) { outbox.append(Data((r + "\r\n").utf8)) }
+        try lock.withLock {
+            if closed { throw TransportError.closed }
+            feed(data)
         }
     }
 
-    /// Sends lines the handler held back (e.g. a delayed reply).
-    func push(_ lines: [String]) {
-        lock.withLock { for r in lines { outbox.append(Data((r + "\r\n").utf8)) } }
+    func feed(_ data: Data) {
+        inbox.append(data)
+        while let line = nextLine() { handle(line) }
     }
 
+    /// The next complete line written (without CRLF), nil if none yet.
+    func nextLine() -> String? {
+        guard let nl = inbox.firstIndex(of: 0x0A) else { return nil }
+        var line = String(decoding: inbox[inbox.startIndex..<nl], as: UTF8.self)
+        if line.hasSuffix("\r") { line.removeLast() }
+        inbox = Data(inbox[(nl + 1)...])
+        return line
+    }
+
+    func handle(_ line: String) {}
+    func send(_ lines: [String]) { for r in lines { outbox.append(Data((r + "\r\n").utf8)) } }
     func startTLS() async throws {}
-    func close() {}
+    func close() { lock.withLock { closed = true } }
+}
+
+/// An in-memory server: every complete line the client writes goes to `handler`, whose replies the client reads.
+final class ScriptedServer: FakeLineStream, @unchecked Sendable {
+    private(set) var received: [String] = []
+    let handler: (String) -> [String]
+
+    init(greeting: String, handler: @escaping (String) -> [String]) {
+        self.handler = handler
+        super.init(greeting: greeting)
+    }
+
+    override func pause() async throws { try await Task.sleep(nanoseconds: 5_000_000) }
+
+    override func handle(_ line: String) {
+        received.append(line)
+        send(handler(line))
+    }
+
+    /// Sends lines the handler held back (e.g. a delayed reply).
+    func push(_ lines: [String]) { lock.withLock { send(lines) } }
+
+    override func close() {}
 
     /// A fake SMTP server: accepts the login, every RCPT (unless `rcpt` answers otherwise) and every message
     /// (`endOfData` answers the n-th message's final "."); `log` sees every line.

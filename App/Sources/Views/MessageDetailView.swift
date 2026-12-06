@@ -268,9 +268,7 @@ struct InviteCard: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 2)
                 .background(Slyy.accent)
-            Text(invite.start.formatted(.dateTime.day()))
-                .font(Slyy.font(22, .bold))
-                .padding(.vertical, 4)
+            Text(invite.start.formatted(.dateTime.day())).font(Slyy.font(22, .bold)).padding(.vertical, 4)
         }
         .frame(width: 56)
         .hairlineBorder()
@@ -281,8 +279,7 @@ struct InviteCard: View {
         switch method {
         case "REQUEST":
             if phone {
-                HStack(spacing: 0) { rsvpButtons }
-                    .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+                HStack(spacing: 0) { rsvpButtons }.overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
             } else {
                 HStack(spacing: 8) {
                     rsvpButtons
@@ -469,9 +466,7 @@ struct ConversationAccordion: View {
                     .foregroundStyle(Slyy.accent)
                 }
                 Text("\(model.openConversation.count) messages").font(Slyy.font(13)).foregroundStyle(Slyy.muted)
-                ForEach(model.openConversation) { m in
-                    AccordionSection(summary: m, phone: phone)
-                }
+                ForEach(model.openConversation) { m in AccordionSection(summary: m, phone: phone) }
             }
             .padding(.horizontal, phone ? 14 : Slyy.mailColumnPadding)
             .padding(.vertical, 18)
@@ -578,14 +573,10 @@ struct MessageHeaderRow: View {
                     .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
                     .accessibilityLabel(showHeaders ? LocalizedStringKey("Hide details") : "Show details")
                 }
-                Button {
-                    if let onFold { onFold() } else { toggleHeaders() }
-                } label: {
+                Button { if let onFold { onFold() } else { toggleHeaders() } } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         if foldable { Circle().fill(summary.isSeen ? Color.clear : Slyy.accent).frame(width: 7, height: 7) }
-                        Text(sender)
-                            .font(Slyy.font(14, .semibold))
-                            .lineLimit(1)
+                        Text(sender).font(Slyy.font(14, .semibold)).lineLimit(1)
                         if mine && summary.folder != model.currentFolder { MonoTag(text: "SENT", background: Slyy.ink2) }
                         Text(open ? Self.recipientLine(to: parsed?.to ?? summary.to, cc: parsed?.cc ?? summary.cc)
                                   : (parsed.map(MessageBody.preview) ?? summary.subject))
@@ -601,14 +592,11 @@ struct MessageHeaderRow: View {
                 .buttonStyle(.plain)
                 #if os(macOS)
                 // Double-click: just this message in its own window.
-                .simultaneousGesture(TapGesture(count: 2).onEnded {
-                    if !single { openWindow(value: SingleMessage(summary: summary)) }
-                })
+                .simultaneousGesture(TapGesture(count: 2).onEnded { if !single { openWindow(value: SingleMessage(summary: summary)) } })
                 #endif
                 // Outside the row's button, so these don't fold the message or show its headers.
                 if !single { OpenInWindowButton(summary: summary) }
-                MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose)
-                    .padding(.trailing, foldable ? 8 : 0)
+                MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose).padding(.trailing, foldable ? 8 : 0)
             }
             .background(foldable ? (open ? Slyy.sidebar : Color.white) : Color.clear)
             if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed).padding(.leading, foldable ? 34 : 0) }
@@ -801,8 +789,7 @@ struct AttachmentChips: View {
         .quickLookPreview($previewURL)
         #if os(iOS)
         .sheet(item: $openedMail) { a in
-            NavigationStack { AttachedMailView(attachment: a, title: a.filename) }
-                .environment(model)
+            NavigationStack { AttachedMailView(attachment: a, title: a.filename) }.environment(model)
         }
         #endif
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
@@ -997,8 +984,7 @@ struct MessageListActions: View {
         hiddenShortcut(list.allSatisfy(\.isSeen) ? "Mark as Unread" : "Mark as Read", model.typingInField ? nil : KeyboardShortcut("u", modifiers: [])) { toggle("\\Seen") }
         if list.contains(where: model.isInJunk) { Button("Not Junk") { Task { await model.notJunk(list); gone() } } }
         Button(list.allSatisfy(\.isFlagged) ? LocalizedStringKey("Unflag") : "Flag") { toggle("\\Flagged") }
-        Button("Archive") { Task { await model.archive(list); gone() } }
-            .help("Archive (Y)")
+        Button("Archive") { Task { await model.archive(list); gone() } }.help("Archive (Y)")
         Button {
             Task {
                 if let trash { await trash() } else { await model.delete(list, undo: undoManager) }

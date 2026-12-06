@@ -18,15 +18,12 @@ struct EventDetailView: View {
                     .font(Slyy.font(20, .semibold))
                     .textSelection(.enabled)
                 Spacer()
-                Button("Edit") { model.editingEvent = event }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.accent)
+                Button("Edit") { model.editingEvent = event }.buttonStyle(.plain).foregroundStyle(Slyy.accent)
                 Button { model.selectedEvent = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close")
             }
-            Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : ""))
-                .foregroundStyle(Slyy.ink2)
+            Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : "")).foregroundStyle(Slyy.ink2)
             if let tag = model.accountTag(event.accountID) {
                 AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
             }
@@ -160,15 +157,11 @@ struct EventEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Text(isNew ? (allPeople.isEmpty ? String(localized: "New event") : String(localized: "New meeting")) : String(localized: "Edit event"))
                     .font(Slyy.font(15, .semibold))
                     .frame(maxWidth: .infinity)
-                Button {
-                    Task { await save() }
-                } label: {
+                Button { Task { await save() } } label: {
                     if saving { ProgressView().controlSize(.small).tint(.white) } else { Text(sendsInvites ? (isNew ? LocalizedStringKey("Send invitations") : "Send update") : "Save") }
                 }
                 .buttonStyle(.slyyAccent(height: 36))
@@ -257,8 +250,7 @@ struct EventEditorView: View {
     }
 
     func labeled<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        settingsField(title, color: Slyy.ink2, content: content)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        settingsField(title, color: Slyy.ink2, content: content).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A labelled control (picker, date) in a square box, its own label hidden.

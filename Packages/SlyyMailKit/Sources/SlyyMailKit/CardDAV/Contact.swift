@@ -15,9 +15,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         public var isPreferred: Bool { types.contains("pref") }
 
         /// The type worth showing ("work", "home", "cell", "fax", …), nil if only technical types are given.
-        public var label: String? {
-            types.first { !["pref", "internet", "voice", "x400", "x-internet"].contains($0) }
-        }
+        public var label: String? { types.first { !["pref", "internet", "voice", "x400", "x-internet"].contains($0) } }
     }
 
     public struct PostalAddress: Hashable, Sendable, Codable {
@@ -99,9 +97,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
     }
 
     /// The preferred email (PREF), else the first.
-    public var primaryEmail: String? {
-        (emails.first { $0.isPreferred } ?? emails.first)?.value
-    }
+    public var primaryEmail: String? { (emails.first { $0.isPreferred } ?? emails.first)?.value }
 
     /// Emails as addresses with the contact's name, preferred first.
     public var emailAddresses: [EmailAddress] {

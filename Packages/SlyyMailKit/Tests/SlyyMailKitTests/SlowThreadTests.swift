@@ -114,11 +114,7 @@ final class AsyncLockCancellationTests: XCTestCase {
                         if i % 7 == 0 { await Task.yield() }
                         await c.leave()
                     }
-                } catch is CancellationError {
-                    await c.cancel()
-                } catch {
-                    XCTFail("unexpected \(error)")
-                }
+                } catch is CancellationError { await c.cancel() } catch { XCTFail("unexpected \(error)") }
             }
             tasks.append(t)
             if i % 2 == 1 { tasks[Int.random(in: 0...i)].cancel() }
@@ -197,9 +193,7 @@ final class ReaderTestServer: @unchecked Sendable {
             if line.contains("BODYSTRUCTURE") {
                 return (["* 1 FETCH (UID 7 BODYSTRUCTURE \(structure) BODY[HEADER] \(Self.literal(header)))", "\(tag) OK"], [])
             }
-            if line.contains("BODY.PEEK[]") {
-                return (["* 1 FETCH (UID 7 BODY[] \(Self.literal(source)))", "\(tag) OK"], [])
-            }
+            if line.contains("BODY.PEEK[]") { return (["* 1 FETCH (UID 7 BODY[] \(Self.literal(source)))", "\(tag) OK"], []) }
             if refuseSections { return (["\(tag) NO cannot fetch that"], []) }
             var items = ["UID 7"]
             var rest = Substring(line)
@@ -214,60 +208,34 @@ final class ReaderTestServer: @unchecked Sendable {
     }
 }
 
-final class ScriptedReaderConnection: ByteStream, @unchecked Sendable {
-    var readTimeout: TimeInterval = 5
-    private let lock = NSLock()
-    private var outbox = Data("* OK ready\r\n".utf8)
+final class ScriptedReaderConnection: FakeLineStream, @unchecked Sendable {
     private var held: [String] = []
-    private var inbox = Data()
-    private var closed = false
     private let server: ReaderTestServer
     private let handler: (String) -> (now: [String], held: [String])
 
     init(server: ReaderTestServer, handler: @escaping (String) -> (now: [String], held: [String])) {
         self.server = server
         self.handler = handler
+        super.init(greeting: "* OK ready")
     }
 
-    func read(maxLength: Int) async throws -> Data {
-        let deadline = Date().addingTimeInterval(readTimeout)
-        while Date() < deadline {
-            let chunk: Data? = try lock.withLock {
-                if !held.isEmpty, server.isSearchReleased {
-                    for r in held { outbox.append(Data((r + "\r\n").utf8)) }
-                    held = []
-                }
-                if !outbox.isEmpty {
-                    let c = outbox.prefix(maxLength)
-                    outbox = Data(outbox.dropFirst(c.count))
-                    return Data(c)
-                }
-                if closed { throw TransportError.closed }
-                return nil
-            }
-            if let chunk { return chunk }
-            if server.uncancellableReads { usleep(2000) } else { try await Task.sleep(nanoseconds: 2_000_000) }
+    override func nextChunk(_ maxLength: Int) throws -> Data? {
+        if !held.isEmpty, server.isSearchReleased {
+            send(held)
+            held = []
         }
-        throw TransportError.timeout
+        return try super.nextChunk(maxLength)
     }
 
-    func write(_ data: Data) async throws {
-        try lock.withLock {
-            if closed { throw TransportError.closed }
-            inbox.append(data)
-            while let nl = inbox.firstIndex(of: 0x0A) {
-                var line = String(decoding: inbox[inbox.startIndex..<nl], as: UTF8.self)
-                if line.hasSuffix("\r") { line.removeLast() }
-                inbox = Data(inbox[(nl + 1)...])
-                let r = handler(line)
-                for l in r.now { outbox.append(Data((l + "\r\n").utf8)) }
-                held += r.held
-            }
-        }
+    override func pause() async throws {
+        if server.uncancellableReads { usleep(2000) } else { try await Task.sleep(nanoseconds: 2_000_000) }
     }
 
-    func startTLS() async throws {}
-    func close() { lock.withLock { closed = true } }
+    override func handle(_ line: String) {
+        let r = handler(line)
+        send(r.now)
+        held += r.held
+    }
 }
 
 // MARK: - BODYSTRUCTURE, text first, reader connection
@@ -363,8 +331,7 @@ final class TextFirstTests: XCTestCase {
 
     func outlookServer() -> ReaderTestServer {
         ReaderTestServer(structure: Self.outlook, source: Self.outlookSource, sections: [
-            "1.1": "Hallo Welt=21\r\n",
-            "1.2": "<p>Hallo <b>Welt</b>=21</p>",
+            "1.1": "Hallo Welt=21\r\n", "1.2": "<p>Hallo <b>Welt</b>=21</p>",
             "2.MIME": "Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n",
             "2": Self.pdfBytes.base64EncodedString(),
         ])

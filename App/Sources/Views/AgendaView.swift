@@ -45,12 +45,8 @@ struct AgendaPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Agenda")
-                    .font(Slyy.font(26, .semibold))
-                    .foregroundStyle(.white)
-                Text(subtitle)
-                    .foregroundStyle(Color.white.opacity(0.62))
-                    .lineLimit(1)
+                Text("Agenda").font(Slyy.font(26, .semibold)).foregroundStyle(.white)
+                Text(subtitle).foregroundStyle(Color.white.opacity(0.62)).lineLimit(1)
                 Spacer(minLength: 0)
             }
             if lines(.now).isEmpty && lines(.today).isEmpty {
@@ -99,9 +95,7 @@ struct AgendaPanel: View {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: 26, weight: .light))
                 .foregroundStyle(Color.white.opacity(0.62))
-            Text("Nothing urgent")
-                .font(Slyy.font(22, .semibold))
-                .foregroundStyle(.white)
+            Text("Nothing urgent").font(Slyy.font(22, .semibold)).foregroundStyle(.white)
             Text("No mail waiting for your reply, no meeting in the next hour, no task due.")
                 .foregroundStyle(Color.white.opacity(0.62))
             if let next = lines(.week).first {
@@ -163,8 +157,7 @@ struct AgendaLine: View {
             }
             .buttonStyle(.plain)
             .help(AgendaFormat.opens(item))
-            action
-                .padding(.trailing, 12)
+            action.padding(.trailing, 12)
         }
         .background(hover ? Color.white.opacity(0.14) : (item.group == .now ? Color.white.opacity(0.05) : Color.clear))
         .overlay(alignment: .leading) { if let bar = barColor { Rectangle().fill(bar).frame(width: 3) } }

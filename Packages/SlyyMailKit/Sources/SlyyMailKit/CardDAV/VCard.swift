@@ -107,18 +107,14 @@ public enum VCard {
             } else if c == ";" {
                 parts.append(cur)
                 cur = ""
-            } else {
-                cur.append(c)
-            }
+            } else { cur.append(c) }
         }
         if escaped { cur.append("\\") }
         parts.append(cur)
         return parts.map { ContentLine.unescape($0).trimmingCharacters(in: .whitespaces) }
     }
 
-    private static func text(_ l: Line) -> String {
-        ContentLine.unescape(l.value).trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    private static func text(_ l: Line) -> String { ContentLine.unescape(l.value).trimmingCharacters(in: .whitespacesAndNewlines) }
 
     static func apply(_ l: Line, to c: inout Contact) {
         switch l.name {
@@ -184,9 +180,7 @@ public enum VCard {
     /// Inline photo bytes: ENCODING=b/BASE64 (3.0/2.1) or a data: URI (4.0). Linked photos give nil.
     private static func photoData(_ l: Line) -> Data? {
         let v = l.value.trimmingCharacters(in: .whitespaces)
-        if let enc = l.encoding, enc == "B" || enc == "BASE64" {
-            return Data(base64Encoded: v, options: .ignoreUnknownCharacters)
-        }
+        if let enc = l.encoding, enc == "B" || enc == "BASE64" { return Data(base64Encoded: v, options: .ignoreUnknownCharacters) }
         if v.lowercased().hasPrefix("data:"), let comma = v.firstIndex(of: ","), v[..<comma].lowercased().hasSuffix(";base64") {
             return Data(base64Encoded: String(v[v.index(after: comma)...]), options: .ignoreUnknownCharacters)
         }
@@ -196,7 +190,5 @@ public enum VCard {
 
 extension String {
     /// Without a leading URI `scheme` (lowercase, matched in any case), as some servers put before addresses ("mailto:", "tel:").
-    func droppingScheme(_ scheme: String) -> String {
-        lowercased().hasPrefix(scheme) ? String(dropFirst(scheme.count)) : self
-    }
+    func droppingScheme(_ scheme: String) -> String { lowercased().hasPrefix(scheme) ? String(dropFirst(scheme.count)) : self }
 }

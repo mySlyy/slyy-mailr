@@ -6,54 +6,26 @@ import FoundationNetworking
 
 /// A fake IMAP connection for watcher tests: `script` answers each command line; `close` in its answer drops the
 /// connection once those lines are read. Counts the connections opened.
-final class WatcherIMAPConnection: ByteStream, @unchecked Sendable {
-    var readTimeout: TimeInterval = 5
-    private let lock = NSLock()
-    private var outbox = Data("* OK ready\r\n".utf8)
-    private var inbox = Data()
+final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
     private var closeWhenDrained = false
-    private var closed = false
     let script: (String) -> (lines: [String], close: Bool)
 
     init(script: @escaping (String) -> (lines: [String], close: Bool)) {
         self.script = script
+        super.init(greeting: "* OK ready")
     }
 
-    func read(maxLength: Int) async throws -> Data {
-        let deadline = Date().addingTimeInterval(readTimeout)
-        while Date() < deadline {
-            let chunk: Data? = try lock.withLock {
-                if !outbox.isEmpty {
-                    let c = outbox.prefix(maxLength)
-                    outbox = Data(outbox.dropFirst(c.count))
-                    return Data(c)
-                }
-                if closed || closeWhenDrained { closed = true; throw TransportError.closed }
-                return nil
-            }
-            if let chunk { return chunk }
-            try await Task.sleep(nanoseconds: 2_000_000)
-        }
-        throw TransportError.timeout
+    override func nextChunk(_ maxLength: Int) throws -> Data? {
+        if let c = take(maxLength) { return c }
+        if closed || closeWhenDrained { closed = true; throw TransportError.closed }
+        return nil
     }
 
-    func write(_ data: Data) async throws {
-        try lock.withLock {
-            if closed { throw TransportError.closed }
-            inbox.append(data)
-            while let nl = inbox.firstIndex(of: 0x0A) {
-                var line = String(decoding: inbox[inbox.startIndex..<nl], as: UTF8.self)
-                if line.hasSuffix("\r") { line.removeLast() }
-                inbox = Data(inbox[(nl + 1)...])
-                let r = script(line)
-                for l in r.lines { outbox.append(Data((l + "\r\n").utf8)) }
-                if r.close { closeWhenDrained = true }
-            }
-        }
+    override func handle(_ line: String) {
+        let r = script(line)
+        send(r.lines)
+        if r.close { closeWhenDrained = true }
     }
-
-    func startTLS() async throws {}
-    func close() { lock.withLock { closed = true } }
 }
 
 /// Finding 2: IDLE tells new/removed mail (EXISTS, EXPUNGE) from flag changes (FETCH), so a flag change, e.g. the

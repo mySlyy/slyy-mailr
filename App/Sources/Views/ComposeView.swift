@@ -178,9 +178,7 @@ struct ComposeView: View {
         }
         .alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK", role: .cancel) { sendError = nil }
-        } message: {
-            Text(sendError ?? "")
-        }
+        } message: { Text(sendError ?? "") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             for url in urls { addAttachment(url) }
@@ -189,9 +187,7 @@ struct ComposeView: View {
         .onDrop(of: [.fileURL, .image], isTargeted: nil) { providers in
             for p in providers {
                 if p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                    _ = p.loadObject(ofClass: URL.self) { url, _ in
-                        if let url { Task { @MainActor in addAttachment(url) } }
-                    }
+                    _ = p.loadObject(ofClass: URL.self) { url, _ in if let url { Task { @MainActor in addAttachment(url) } } }
                 } else if let pick = ClipboardAttachment.pick(p.registeredTypeIdentifiers) {
                     let name = p.suggestedName
                     _ = p.loadDataRepresentation(forTypeIdentifier: pick.type) { data, _ in
@@ -215,10 +211,7 @@ struct ComposeView: View {
             Task { await addPhotos(items) }
         }
         .fullScreenCover(isPresented: $takingPhoto) {
-            CameraPicker { image in
-                if let data = PhotoAttachment.jpeg(image) { addPhoto(data) }
-            }
-            .ignoresSafeArea()
+            CameraPicker { image in if let data = PhotoAttachment.jpeg(image) { addPhoto(data) } }.ignoresSafeArea()
         }
         #endif
         .task { await autosave() }
@@ -339,9 +332,7 @@ struct ComposeView: View {
         if let sig = body.range(of: "\n-- \n") {
             let head = body[..<sig.lowerBound].trimmingCharacters(in: .newlines)
             draft.body = (head.isEmpty ? "" : head + "\n") + text + "\n" + body[sig.lowerBound...]
-        } else {
-            draft.body = body.isEmpty || body.hasSuffix("\n") ? body + text : body + "\n" + text
-        }
+        } else { draft.body = body.isEmpty || body.hasSuffix("\n") ? body + text : body + "\n" + text }
     }
 
     /// ⇧⌘V: the copied text (e.g. a passage of the original below) as a "> " quote at the cursor in my text, on lines
@@ -392,9 +383,7 @@ struct ComposeView: View {
             Button {
                 if !pasteAttachments() { attachNotice = String(localized: "No image on the clipboard.") }
             } label: { Label("Paste Image", systemImage: "doc.on.clipboard") }
-        } label: {
-            IconOutlineButton.outline(SlyyIcon.attach)
-        }
+        } label: { IconOutlineButton.outline(SlyyIcon.attach) }
         .accessibilityLabel("Attach")
         #else
         IconOutlineButton(icon: SlyyIcon.attach, label: "Attach file") { importing = true }
@@ -408,13 +397,9 @@ struct ComposeView: View {
                     .buttonStyle(SlyyOutlineButtonStyle(danger: true))
                     .help("Delete this draft")
             } else {
-                Button("Cancel") { cancelTapped() }
-                    .buttonStyle(.slyyOutline)
+                Button("Cancel") { cancelTapped() }.buttonStyle(.slyyOutline)
             }
-            Text(title)
-                .font(Slyy.font(15, .semibold))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
+            Text(title).font(Slyy.font(15, .semibold)).lineLimit(1).frame(maxWidth: .infinity)
             attachButton
                 #if os(macOS)
                 .background(hiddenShortcut("Insert link", KeyboardShortcut("k", modifiers: .command)) { markLink() })
@@ -437,13 +422,7 @@ struct ComposeView: View {
             }
             Button {
                 Task { await send() }
-            } label: {
-                if sending {
-                    ProgressView().controlSize(.small).tint(.white)
-                } else {
-                    Label("Send", systemImage: SlyyIcon.send)
-                }
-            }
+            } label: { if sending { ProgressView().controlSize(.small).tint(.white) } else { Label("Send", systemImage: SlyyIcon.send) } }
             .buttonStyle(.slyyAccent(height: 34))
             .keyboardShortcut(.return, modifiers: .command)
             .contextMenu { Button("Send Later…") { sendingLater = true } } // right-click / long-press
@@ -458,14 +437,10 @@ struct ComposeView: View {
         .bottomHairline()
     }
 
-    var currentIdentity: SenderIdentity? {
-        draft.from ?? model.sendingAccount(draft)?.defaultIdentity ?? model.identities.first
-    }
+    var currentIdentity: SenderIdentity? { draft.from ?? model.sendingAccount(draft)?.defaultIdentity ?? model.identities.first }
 
     /// The signature of the current sender (in the account the mail goes out through).
-    var currentSignature: String {
-        currentIdentity.map { model.signature(for: $0, in: model.sendingAccount(draft)) } ?? ""
-    }
+    var currentSignature: String { currentIdentity.map { model.signature(for: $0, in: model.sendingAccount(draft)) } ?? "" }
 
     /// "From" with every sender address: with several accounts grouped by account (its name and colour), and a note
     /// which account the mail goes out through; with one account its address and aliases, as before.
@@ -477,18 +452,12 @@ struct ComposeView: View {
             Menu {
                 if accounts.count > 1 {
                     ForEach(accounts) { a in
-                        Section(model.label(of: a)) {
-                            ForEach(a.identities) { id in senderButton(id, of: a, dot: model.color(of: a)) }
-                        }
+                        Section(model.label(of: a)) { ForEach(a.identities) { id in senderButton(id, of: a, dot: model.color(of: a)) } }
                     }
-                } else if let a = accounts.first {
-                    ForEach(a.identities) { id in senderButton(id, of: a, dot: nil) }
-                }
+                } else if let a = accounts.first { ForEach(a.identities) { id in senderButton(id, of: a, dot: nil) } }
             } label: {
                 HStack(spacing: 6) {
-                    if accounts.count > 1, let sending {
-                        Circle().fill(model.color(of: sending)).frame(width: 8, height: 8)
-                    }
+                    if accounts.count > 1, let sending { Circle().fill(model.color(of: sending)).frame(width: 8, height: 8) }
                     if let c = currentIdentity {
                         Text(c.name.isEmpty ? c.email : c.name).font(Slyy.font(14, .semibold))
                         if !c.name.isEmpty { Text(c.email).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
@@ -501,10 +470,7 @@ struct ComposeView: View {
             .buttonStyle(.plain)
             .fixedSize()
             if accounts.count > 1, let sending {
-                Text("sent via \(model.label(of: sending))")
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.muted)
-                    .lineLimit(1)
+                Text("sent via \(model.label(of: sending))").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
             }
             Spacer()
         }
@@ -515,15 +481,9 @@ struct ComposeView: View {
 
     /// One address in the From menu (with its account's colour dot when there are several accounts).
     func senderButton(_ id: SenderIdentity, of a: AccountSettings, dot: Color?) -> some View {
-        Button {
-            switchIdentity(to: id, of: a)
-        } label: {
+        Button { switchIdentity(to: id, of: a) } label: {
             let text = id.name.isEmpty ? id.email : "\(id.name) <\(id.email)>"
-            if let dot {
-                Label { Text(text) } icon: { Image(systemName: "circle.fill").foregroundStyle(dot) }
-            } else {
-                Text(text)
-            }
+            if let dot { Label { Text(text) } icon: { Image(systemName: "circle.fill").foregroundStyle(dot) } } else { Text(text) }
         }
     }
 
@@ -567,9 +527,7 @@ struct ComposeView: View {
         inviteCard(icon: SlyyIcon.video) {
             Text("Join video call / Videokonferenz beitreten").font(Slyy.font(14, .semibold))
             VideoLinkField(url: v) { draft.videoURL = $0 }
-        } buttons: {
-            Button("Remove") { draft.videoURL = nil }
-        }
+        } buttons: { Button("Remove") { draft.videoURL = nil } }
     }
 
     func meetingCard(_ m: MeetingInvite) -> some View {
@@ -578,14 +536,10 @@ struct ComposeView: View {
             Text(m.start.formatted(date: .complete, time: .shortened) + " – " + m.end.formatted(date: .omitted, time: .shortened))
                 .font(Slyy.font(13))
                 .foregroundStyle(Slyy.ink2)
-            if let v = m.videoURL {
-                VideoLinkField(url: v) { draft.meeting?.videoURL = $0 }
-            }
+            if let v = m.videoURL { VideoLinkField(url: v) { draft.meeting?.videoURL = $0 } }
             Text(MeetingEditor.inviteHint).hint()
         } buttons: {
-            if model.hasCalendar {
-                Button("Edit") { editingMeeting = true }
-            }
+            if model.hasCalendar { Button("Edit") { editingMeeting = true } }
             Button("Remove") { draft.meeting = nil }
         }
     }
@@ -628,23 +582,14 @@ struct ComposeView: View {
     /// "Save this message as a draft?" in Slyy's own style, over the dimmed editor.
     var closePrompt: some View {
         ZStack {
-            Color.black.opacity(0.18)
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture {}
+            Color.black.opacity(0.18).ignoresSafeArea().contentShape(Rectangle()).onTapGesture {}
             VStack(alignment: .leading, spacing: 16) {
-                Text("Save this message as a draft?")
-                    .font(Slyy.font(16, .semibold))
-                    .foregroundStyle(Slyy.ink)
-                Text("Saved drafts are in the Drafts folder.")
-                    .font(Slyy.font(13))
-                    .foregroundStyle(Slyy.ink2)
+                Text("Save this message as a draft?").font(Slyy.font(16, .semibold)).foregroundStyle(Slyy.ink)
+                Text("Saved drafts are in the Drafts folder.").font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
                 HStack(spacing: 8) {
-                    Button("Discard") { Task { await deleteDraft() } }
-                        .buttonStyle(SlyyOutlineButtonStyle(danger: true))
+                    Button("Discard") { Task { await deleteDraft() } }.buttonStyle(SlyyOutlineButtonStyle(danger: true))
                     Spacer(minLength: 16)
-                    Button("Keep Editing") { confirmClose = false }
-                        .buttonStyle(.slyyOutline)
+                    Button("Keep Editing") { confirmClose = false }.buttonStyle(.slyyOutline)
                     Button("Save Draft") { Task { await saveAndClose() } }
                         .buttonStyle(.slyyPrimary(height: 34))
                         .keyboardShortcut(.defaultAction)
@@ -678,9 +623,7 @@ struct ComposeView: View {
                 }
                 if let attachNotice {
                     Text(attachNotice).font(Slyy.font(12)).foregroundStyle(Slyy.accent).lineLimit(1)
-                } else {
-                    Text("Drop files anywhere to attach").hint()
-                }
+                } else { Text("Drop files anywhere to attach").hint() }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -706,9 +649,7 @@ struct ComposeView: View {
         return HStack(spacing: 12) {
                 if draft.recovered {
                     Text("Recovered after Mailr quit unexpectedly").foregroundStyle(Slyy.accent)
-                } else if let saved = draft.lastSaved {
-                    Text("Draft saved \(saved.formatted(date: .omitted, time: .shortened))")
-                }
+                } else if let saved = draft.lastSaved { Text("Draft saved \(saved.formatted(date: .omitted, time: .shortened))") }
                 Spacer()
                 if unencrypted {
                     Label("Not encrypted: this mail is sent without TLS", systemImage: "exclamationmark.triangle")
@@ -819,9 +760,7 @@ struct ComposeView: View {
 
     /// Side inset of the text editors: their text starts where the preview's (and the reader's) does, the mail's
     /// zoomed margin less the text view's own 5 pt line padding. iPhone: as before.
-    func editorInset(_ zoom: CGFloat) -> CGFloat {
-        compact ? 0 : Slyy.mailTextInset(zoom: zoom) - Slyy.mailViewInset - 5
-    }
+    func editorInset(_ zoom: CGFloat) -> CGFloat { compact ? 0 : Slyy.mailTextInset(zoom: zoom) - Slyy.mailViewInset - 5 }
 
     var currentKey: String { draft.contentKey(signature: currentSignature) }
 
@@ -901,9 +840,7 @@ struct AddressField<Trailing: View>: View {
     /// Finished addresses; while the field isn't being edited every entry is one (e.g. a reply's prefilled To).
     var chipTexts: [String] { editing ? AddressEntry.chips(text) : AddressEntry.entries(text) }
 
-    var chips: [EmailAddress] {
-        chipTexts.map { EmailAddress.parseList($0).first ?? EmailAddress(name: "", address: $0) }
-    }
+    var chips: [EmailAddress] { chipTexts.map { EmailAddress.parseList($0).first ?? EmailAddress(name: "", address: $0) } }
 
     var current: String { editing ? (AddressEntry.tokens(text).last ?? "") : "" }
 
@@ -929,9 +866,7 @@ struct AddressField<Trailing: View>: View {
                     TextField("", text: Binding(get: { current }, set: { setCurrent($0) }))
                         .textFieldStyle(.plain)
                         .focused(focus, equals: field)
-                        .onSubmit {
-                            if !ContactSuggestions.take(suggestions, at: highlighted, pick) { text = AddressEntry.commit(text) }
-                        }
+                        .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, pick) { text = AddressEntry.commit(text) } }
                         .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick)
                         .onKeyPress(.delete) {
                             // Backspace in an empty field deletes the last chip.
@@ -962,9 +897,7 @@ struct AddressField<Trailing: View>: View {
         .bottomHairline()
     }
 
-    func setCurrent(_ value: String) {
-        text = AddressEntry.typing(value, chips: chipTexts)
-    }
+    func setCurrent(_ value: String) { text = AddressEntry.typing(value, chips: chipTexts) }
 
     func remove(at index: Int) {
         var list = chipTexts
@@ -973,9 +906,7 @@ struct AddressField<Trailing: View>: View {
         text = editing ? AddressEntry.join(list, current: current) : list.joined(separator: ", ")
     }
 
-    func pick(_ a: EmailAddress) {
-        text = AddressEntry.join(chipTexts + [a.headerValue], current: "")
-    }
+    func pick(_ a: EmailAddress) { text = AddressEntry.join(chipTexts + [a.headerValue], current: "") }
 }
 
 /// The suggestions of the last query, kept until the query changes (`AddressField`).
@@ -1165,11 +1096,9 @@ struct MeetingEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(isNew ? "Add meeting invitation" : "Meeting invitation")
-                .font(Slyy.font(16, .semibold))
+            Text(isNew ? "Add meeting invitation" : "Meeting invitation").font(Slyy.font(16, .semibold))
             row("Title") {
-                TextField("Title", text: $meeting.title)
-                    .textFieldStyle(SlyyFieldStyle(padding: 8))
+                TextField("Title", text: $meeting.title).textFieldStyle(SlyyFieldStyle(padding: 8))
             }
             HStack(spacing: 10) {
                 row("Date") { DatePicker("Date", selection: $meeting.start, displayedComponents: [.date]).boxedControl() }
@@ -1181,15 +1110,11 @@ struct MeetingEditor: View {
                 }
                 .boxedControl()
             }
-            Toggle(isOn: $withVideo) { Text("Video link").font(Slyy.font(14)) }
-                .toggleStyle(SlyySwitchStyle())
-            Text(Self.inviteHint).hint()
-                .fixedSize(horizontal: false, vertical: true)
+            Toggle(isOn: $withVideo) { Text("Video link").font(Slyy.font(14)) }.toggleStyle(SlyySwitchStyle())
+            Text(Self.inviteHint).hint().fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer()
-                Button("Cancel", action: onCancel)
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel", action: onCancel).buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button(isNew ? "Add" : "Done") {
                     var m = meeting
                     m.videoURL = withVideo ? (m.videoURL ?? newVideoURL()) : nil
@@ -1243,9 +1168,7 @@ struct WriterKeyCatcher: NSViewRepresentable {
         context.coordinator.onMarkdown = onMarkdown
     }
 
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
-        coordinator.stop()
-    }
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.stop() }
 
     func makeCoordinator() -> Coordinator { Coordinator(onEscape: onEscape, onPaste: onPaste, onMarkdown: onMarkdown) }
 

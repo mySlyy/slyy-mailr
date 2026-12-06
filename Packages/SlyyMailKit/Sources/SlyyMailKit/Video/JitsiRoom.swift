@@ -62,9 +62,7 @@ public enum JitsiRoom {
     }
 
     /// Text block placed at the top of the event description so every calendar app shows the link.
-    public static func descriptionBlock(_ url: URL) -> String {
-        "Join video call / Videokonferenz beitreten:\n\(url.absoluteString)\n"
-    }
+    public static func descriptionBlock(_ url: URL) -> String { "Join video call / Videokonferenz beitreten:\n\(url.absoluteString)\n" }
 
     public static func stripDescriptionBlock(_ text: String) -> String {
         guard text.hasPrefix("Join video call") else { return text }

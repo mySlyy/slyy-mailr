@@ -20,8 +20,7 @@ struct ContactListView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("Contacts")
-                        .font(Slyy.font(20, .semibold))
+                    Text("Contacts").font(Slyy.font(20, .semibold))
                     Spacer()
                     pillButton("Reload", icon: "arrow.clockwise", busy: model.isLoadingContacts, help: "Load the contacts from the server again") {
                         Task { await model.loadContacts(force: true) }
@@ -32,10 +31,7 @@ struct ContactListView: View {
                         if model.showsAccountTags { accountFilter }
                         Spacer(minLength: 0)
                         if model.contactsLoaded {
-                            Text("\(list.count) contacts")
-                                .font(Slyy.font(12))
-                                .foregroundStyle(Slyy.muted)
-                                .lineLimit(1)
+                            Text("\(list.count) contacts").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                         }
                     }
                 }
@@ -84,9 +80,7 @@ struct ContactListView: View {
                 }
                 .refreshable { await model.loadContacts(force: true) }
                 // A contact picked in the overview: the list shows its row too.
-                .onChange(of: model.selectedContactID) { _, key in
-                    if !phone, let key { withAnimation { proxy.scrollTo(key) } }
-                }
+                .onChange(of: model.selectedContactID) { _, key in if !phone, let key { withAnimation { proxy.scrollTo(key) } } }
             }
         }
         .background(Color.white)
@@ -104,9 +98,7 @@ struct ContactListView: View {
         return Menu {
             Picker("Account", selection: Binding<UUID?>(get: { model.shownContactsAccount }, set: { model.contactsAccountFilter = $0 })) {
                 Text("All accounts").tag(UUID?.none)
-                ForEach(model.calendarAccounts) { a in
-                    Text(model.label(of: a)).tag(UUID?.some(a.id))
-                }
+                ForEach(model.calendarAccounts) { a in Text(model.label(of: a)).tag(UUID?.some(a.id)) }
             }
             .pickerStyle(.inline)
             .labelsHidden()
@@ -119,9 +111,7 @@ struct ContactListView: View {
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.ink)
                     .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Slyy.muted)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
             }
             .padding(.horizontal, 8)
             .frame(height: 26)
@@ -161,10 +151,7 @@ struct ContactRow: View {
                     .foregroundStyle(contact.displayName.isEmpty ? Slyy.muted : Slyy.ink)
                     .lineLimit(1)
                 if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(Slyy.font(12))
-                        .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
-                        .lineLimit(1)
+                    Text(subtitle).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -206,8 +193,7 @@ struct ContactsOverview: View {
         let recent = model.recentlyInTouch
         let added = Array(model.filteredContacts.prefix(5))
         if model.addressBookContacts.isEmpty || (recent.isEmpty && added.isEmpty) {
-            emptyPane("person.crop.circle", .system(size: 34, weight: .light), Text(verbatim: ""))
-                .background(Color.white)
+            emptyPane("person.crop.circle", .system(size: 34, weight: .light), Text(verbatim: "")).background(Color.white)
         } else {
             DetailPage(spacing: 26, maxWidth: 560, padding: 24, macTop: 16) {
                 if !recent.isEmpty {
@@ -241,19 +227,14 @@ struct ContactsOverview: View {
                 HStack(spacing: 10) {
                     InitialsAvatar(name: name, size: 24)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(name)
-                            .font(Slyy.font(14, .semibold))
-                            .lineLimit(1)
+                        Text(name).font(Slyy.font(14, .semibold)).lineLimit(1)
                         Text(MessageBody.subjectLine(r.message.subject))
                             .font(Slyy.font(12))
                             .foregroundStyle(Slyy.muted)
                             .lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    Text(MessageRow.shortDate(r.message.date))
-                        .font(Slyy.font(12))
-                        .foregroundStyle(Slyy.muted)
-                        .lineLimit(1)
+                    Text(MessageRow.shortDate(r.message.date)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
                 .contentShape(Rectangle())
             }
@@ -284,9 +265,7 @@ struct ContactsOverview: View {
         Button { model.selectedContactID = c.key } label: {
             HStack(spacing: 7) {
                 InitialsAvatar(name: c.displayName, size: 20)
-                Text(c.displayName.isEmpty ? String(localized: "No name") : c.displayName)
-                    .font(Slyy.font(13))
-                    .lineLimit(1)
+                Text(c.displayName.isEmpty ? String(localized: "No name") : c.displayName).font(Slyy.font(13)).lineLimit(1)
                 if let rev = c.revision {
                     Text(rev.formatted(.dateTime.day().month(.abbreviated)))
                         .font(Slyy.font(11))
@@ -339,10 +318,7 @@ struct ContactDetailView: View {
                     ForEach(Array(contact.emailAddresses.enumerated()), id: \.offset) { _, a in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             typeLabel(contact.emails.first { $0.value == a.address }?.label)
-                            Text(a.address)
-                                .textSelection(.enabled)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
+                            Text(a.address).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 8)
                             Button { model.compose(.to(a)) } label: { Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle()) }
                             .buttonStyle(.plain)
@@ -356,9 +332,7 @@ struct ContactDetailView: View {
                     ForEach(Array(contact.phones.enumerated()), id: \.offset) { _, p in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             typeLabel(p.label)
-                            Text(p.value)
-                                .font(Slyy.mono(13))
-                                .textSelection(.enabled)
+                            Text(p.value).font(Slyy.mono(13)).textSelection(.enabled)
                             Spacer(minLength: 8)
                             Button {
                                 model.copyToClipboard(p.value)
@@ -394,18 +368,14 @@ struct ContactDetailView: View {
                 section("Web") {
                     ForEach(Array(contact.urls.enumerated()), id: \.offset) { _, u in
                         if let url = URL(string: u.value), url.scheme?.lowercased().hasPrefix("http") == true {
-                            Link(u.value, destination: url)
-                                .foregroundStyle(Slyy.accent)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
+                            Link(u.value, destination: url).foregroundStyle(Slyy.accent).lineLimit(1).truncationMode(.middle)
                         } else { Text(u.value).textSelection(.enabled) }
                     }
                 }
             }
             if !contact.note.isEmpty {
                 section("Note") {
-                    NotesText(text: contact.note)
-                        .fixedSize(horizontal: false, vertical: true)
+                    NotesText(text: contact.note).fixedSize(horizontal: false, vertical: true)
                 }
             }
             if !contact.emails.isEmpty { correspondence }
@@ -453,17 +423,13 @@ struct ContactDetailView: View {
                     .font(Slyy.font(phone ? 22 : 24, .semibold))
                     .textSelection(.enabled)
                 if !orgLine.isEmpty {
-                    Text(orgLine)
-                        .foregroundStyle(Slyy.ink2)
-                        .textSelection(.enabled)
+                    Text(orgLine).foregroundStyle(Slyy.ink2).textSelection(.enabled)
                 }
                 if let tag = model.accountTag(contact.accountID) {
                     AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 }
                 if !contact.nickname.isEmpty && contact.nickname != contact.displayName {
-                    Text(contact.nickname)
-                        .font(Slyy.font(13))
-                        .foregroundStyle(Slyy.muted)
+                    Text(contact.nickname).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 }
             }
             Spacer(minLength: phone ? 0 : 32) // room for the ×
@@ -511,10 +477,7 @@ struct ContactDetailView: View {
 
     /// "Work", "Mobile", … in a fixed-width muted column.
     func typeLabel(_ type: String?) -> some View {
-        Text(Self.typeName(type))
-            .font(Slyy.font(12))
-            .foregroundStyle(Slyy.muted)
-            .frame(width: 64, alignment: .leading)
+        Text(Self.typeName(type)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).frame(width: 64, alignment: .leading)
     }
 
     static func typeName(_ type: String?) -> String {

@@ -7,9 +7,7 @@ import dnssd
 public enum DNS {
     public static func mxHosts(for domain: String) async -> [String] {
         #if canImport(dnssd)
-        return await withCheckedContinuation { cont in
-            DispatchQueue.global().async { cont.resume(returning: queryMX(domain)) }
-        }
+        return await withCheckedContinuation { cont in DispatchQueue.global().async { cont.resume(returning: queryMX(domain)) } }
         #else
         return []
         #endif

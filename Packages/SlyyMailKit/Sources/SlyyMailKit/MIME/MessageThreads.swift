@@ -87,9 +87,7 @@ public enum MessageThreads {
     }
 
     /// "Re: AW: Fwd: Angebot" → "Angebot"
-    public static func baseSubject(_ subject: String) -> String {
-        stripPrefixes(subject, replyPrefixes + forwardPrefixes)
-    }
+    public static func baseSubject(_ subject: String) -> String { stripPrefixes(subject, replyPrefixes + forwardPrefixes) }
 
     /// The subject without the leading `prefixes` (and "Re[2]:" when replies are among them), repeatedly.
     static func stripPrefixes(_ subject: String, _ prefixes: [String]) -> String {
@@ -172,15 +170,11 @@ public enum MessageThreads {
             let hasHeaders = !(m.references ?? []).isEmpty || m.inReplyTo != nil
             if let existing = bySubject[base], isReply && !hasHeaders {
                 union(k, existing)
-            } else if bySubject[base] == nil {
-                bySubject[base] = k
-            }
+            } else if bySubject[base] == nil { bySubject[base] = k }
         }
         var groups: [String: [MessageSummary]] = [:]
         for m in messages { groups[find(m.identity), default: []].append(m) }
-        return groups.map { root, list in
-            MessageThread(id: root, messages: list.sorted(by: inConversationOrder))
-        }
+        return groups.map { root, list in MessageThread(id: root, messages: list.sorted(by: inConversationOrder)) }
         .sorted { $0.date > $1.date }
     }
 }

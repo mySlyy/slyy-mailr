@@ -61,9 +61,7 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
     public var accountID: UUID?
 
     /// Unique across accounts: an invitation between two of my accounts is in both calendars with one UID.
-    public var id: String {
-        AccountScope.prefix(accountID) + uid + (recurrenceID.map { "#\(Int($0.timeIntervalSince1970))" } ?? "")
-    }
+    public var id: String { AccountScope.prefix(accountID) + uid + (recurrenceID.map { "#\(Int($0.timeIntervalSince1970))" } ?? "") }
 
     /// Its calendar's `CalDAVCalendar.id` (account and URL).
     public var calendarKey: String { AccountScope.key(accountID, calendarURL ?? "") }
@@ -80,9 +78,7 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
         self.alarmMinutes = alarmMinutes
     }
 
-    public func overlaps(_ from: Date, _ to: Date) -> Bool {
-        start < to && (end > from || (end == start && start >= from))
-    }
+    public func overlaps(_ from: Date, _ to: Date) -> Bool { start < to && (end > from || (end == start && start >= from)) }
 
     /// The events on each of `days` (start-of-day dates, ascending), in one pass: `result[d]` is exactly
     /// `events.filter { $0.overlaps(d, d + 1 day) }`, input order kept. Lets a calendar grid split once per redraw.
@@ -148,9 +144,7 @@ public enum ICalendarReader {
             end = e.date
         } else if let dur = v.first("DURATION")?.value, let secs = parseDuration(dur) {
             end = start.date.addingTimeInterval(secs)
-        } else {
-            end = start.isAllDay ? start.date.addingTimeInterval(86400) : start.date
-        }
+        } else { end = start.isAllDay ? start.date.addingTimeInterval(86400) : start.date }
         if end < start.date { end = start.date }
         let zone = start.timeZone ?? defaultZone
         let exdates = exceptionDates(of: v, calendar: calendar, defaultZone: defaultZone)
@@ -246,9 +240,7 @@ public enum ICalendarReader {
                 if occ.overlaps(from, to) { out.append(occ) }
             }
             // Exceptions moved into the range from outside their original slot.
-            for ex in exceptions where !ex.isCancelled && ex.overlaps(from, to) && !startSet.contains(ex.recurrenceID!) {
-                out.append(ex)
-            }
+            for ex in exceptions where !ex.isCancelled && ex.overlaps(from, to) && !startSet.contains(ex.recurrenceID!) { out.append(ex) }
         }
         return out.sorted { $0.start < $1.start }
     }
@@ -394,9 +386,7 @@ public enum ICalendarWriter {
     /// Adds a VTIMEZONE for every TZID used, and drops unused ones.
     static func ensureTimeZones(_ cal: ICalComponent) {
         var used = Set<String>()
-        for v in cal.components where v.name != "VTIMEZONE" {
-            for p in v.properties { if let id = p.param("TZID") { used.insert(id) } }
-        }
+        for v in cal.components where v.name != "VTIMEZONE" { for p in v.properties { if let id = p.param("TZID") { used.insert(id) } } }
         let existing = Set(cal.children("VTIMEZONE").compactMap { $0.first("TZID")?.value })
         cal.components.removeAll { $0.name == "VTIMEZONE" && !used.contains($0.first("TZID")?.value ?? "") }
         for id in used.subtracting(existing).sorted() {
@@ -405,9 +395,7 @@ public enum ICalendarWriter {
     }
 
     /// METHOD:REQUEST for attendees (new or updated meeting).
-    public static func request(_ e: CalendarEvent) -> String {
-        object(e, method: "REQUEST")
-    }
+    public static func request(_ e: CalendarEvent) -> String { object(e, method: "REQUEST") }
 
     /// METHOD:CANCEL for the whole series (or one occurrence if `recurrenceID` is set).
     public static func cancel(_ e: CalendarEvent) -> String {

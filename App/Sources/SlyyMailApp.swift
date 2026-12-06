@@ -33,9 +33,7 @@ struct SlyyMailApp: App {
                     }
                 }
                 #if os(iOS)
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { BackgroundRefresh.schedule() }
-                }
+                .onChange(of: scenePhase) { _, phase in if phase == .background { BackgroundRefresh.schedule() } }
                 #endif
         }
         #if os(iOS)
@@ -55,10 +53,8 @@ struct SlyyMailApp: App {
             }
             #endif
             CommandGroup(replacing: .newItem) {
-                Button("New Message") { model.compose(.new) }
-                    .keyboardShortcut("n")
-                Button("New Event") { model.newEvent(at: nil) }
-                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                Button("New Message") { model.compose(.new) }.keyboardShortcut("n")
+                Button("New Event") { model.newEvent(at: nil) }.keyboardShortcut("e", modifiers: [.command, .shift])
                 Button("Meet Now") { model.meetNow() }
                     .keyboardShortcut("j", modifiers: [.command, .option]) // ⇧⌘J is Move to Junk
             }
@@ -66,22 +62,17 @@ struct SlyyMailApp: App {
             // File ▸ Import Settings… / Export Settings… (#200): one file to set up another Mac, iPhone or iPad.
             CommandGroup(after: .importExport) {
                 Button("Import Settings\u{2026}") { model.pickSettingsFile = true }
-                Button("Export Settings\u{2026}") { model.showExport = true }
-                    .disabled(model.accounts.isEmpty)
+                Button("Export Settings\u{2026}") { model.showExport = true }.disabled(model.accounts.isEmpty)
             }
             #endif
             CommandGroup(after: .toolbar) {
                 Button("Agenda") { model.toggleAgenda() } // what needs you now (#195); Esc closes it
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Fetch Mail") { Task { await model.refresh() } }
-                    .keyboardShortcut("n", modifiers: [.command, .shift])
+                Button("Fetch Mail") { Task { await model.refresh() } }.keyboardShortcut("n", modifiers: [.command, .shift])
                 Divider()
-                Button("Bigger Text") { model.zoomIn() }
-                    .keyboardShortcut("+", modifiers: .command)
-                Button("Smaller Text") { model.zoomOut() }
-                    .keyboardShortcut("-", modifiers: .command)
-                Button("Actual Text Size") { model.zoomReset() }
-                    .keyboardShortcut("0", modifiers: .command)
+                Button("Bigger Text") { model.zoomIn() }.keyboardShortcut("+", modifiers: .command)
+                Button("Smaller Text") { model.zoomOut() }.keyboardShortcut("-", modifiers: .command)
+                Button("Actual Text Size") { model.zoomReset() }.keyboardShortcut("0", modifiers: .command)
             }
             #if os(macOS)
             // ⌘Z / ⇧⌘Z: one owner in every window. Typing in a text: the text's own undo; else the last Move to
@@ -110,9 +101,7 @@ struct SlyyMailApp: App {
         // Double-click a message: the whole conversation in its own window.
         WindowGroup("Conversation", for: MessageSummary.self) { $summary in
             if let summary {
-                ThreadWindow(summary: summary)
-                    .environment(model)
-                    .frame(minWidth: 560, minHeight: 480)
+                ThreadWindow(summary: summary).environment(model).frame(minWidth: 560, minHeight: 480)
             }
         }
         .defaultSize(width: 900, height: 820)
@@ -120,9 +109,7 @@ struct SlyyMailApp: App {
         // Double-click a message's header (or "…" → Open in New Window): just that message.
         WindowGroup("Message", for: SingleMessage.self) { $message in
             if let message {
-                ThreadWindow(summary: message.summary, single: true)
-                    .environment(model)
-                    .frame(minWidth: 560, minHeight: 480)
+                ThreadWindow(summary: message.summary, single: true).environment(model).frame(minWidth: 560, minHeight: 480)
             }
         }
         .defaultSize(width: 860, height: 760)
@@ -139,23 +126,19 @@ struct SlyyMailApp: App {
 
         // A message being written: its own resizable window (iOS writes in a sheet).
         WindowGroup("New Message", id: "compose", for: UUID.self) { $id in
-            ComposeWindow(id: id)
-                .environment(model)
+            ComposeWindow(id: id).environment(model)
         }
         .defaultSize(width: 860, height: 700)
 
         WindowGroup("Video Call", for: URL.self) { $url in
             if let url {
-                VideoCallView(url: url)
-                    .environment(model)
-                    .frame(minWidth: 640, minHeight: 420)
+                VideoCallView(url: url).environment(model).frame(minWidth: 640, minHeight: 420)
             }
         }
         .defaultSize(width: 1100, height: 720)
 
         Settings {
-            SettingsView()
-                .environment(model)
+            SettingsView().environment(model)
                 // Opens at 880×680 (tabs, a 200 pt section pane, the form with even margins); can be made larger.
                 .frame(minWidth: 760, idealWidth: 880, maxWidth: .infinity, minHeight: 560, idealHeight: 680, maxHeight: .infinity)
         }

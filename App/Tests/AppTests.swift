@@ -950,14 +950,10 @@ final class AppLogicTests: XCTestCase {
             return c
         }
         let list = [
-            mail(7, 7, from: "mara@ilic-fliesen.de"),
-            mail(3, 3, from: "heiko@slyy.ai"),
-            mail(1, 1, from: "heiko@slyy.ai"),
+            mail(7, 7, from: "mara@ilic-fliesen.de"), mail(3, 3, from: "heiko@slyy.ai"), mail(1, 1, from: "heiko@slyy.ai"),
             mail(9, 0, from: "anna@slyy.ai", to: ["elif@kaya-elektro.de"], draft: true),
-            mail(2, 2, from: "anna@slyy.ai", to: ["bob@slyy.ai"]),
-            mail(4, 4, from: "unknown@example.com"),
-            mail(5, 5, from: "lena.weber@posteo.de"),
-            mail(6, 6, from: "j.schott@schott-haustechnik.de"),
+            mail(2, 2, from: "anna@slyy.ai", to: ["bob@slyy.ai"]), mail(4, 4, from: "unknown@example.com"),
+            mail(5, 5, from: "lena.weber@posteo.de"), mail(6, 6, from: "j.schott@schott-haustechnik.de"),
             mail(8, 8, from: "elif@kaya-elektro.de"),
         ]
         let m = AppModel.offline(account: work, messages: list)

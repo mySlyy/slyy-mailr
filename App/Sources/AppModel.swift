@@ -1023,9 +1023,7 @@ final class AppModel {
         watcher = w
         await w.start(folder: "INBOX", onChange: { change in
             await AppModel.shared.mailChanged(change)
-        }, onLoginRejected: {
-            await AppModel.shared.loginRejected()
-        })
+        }, onLoginRejected: { await AppModel.shared.loginRejected() })
         await ReminderScheduler.requestAuthorization()
         await connectHaven()
         recoverUnsentDrafts()
@@ -1756,9 +1754,7 @@ final class AppModel {
                 // Only the organizer may cancel, only the attendee may answer for themself; say so plainly otherwise.
                 do {
                     try await calendarService?.apply(itip: part.ics, from: m.from.first?.address ?? "")
-                } catch let refused as ITIPError {
-                    report(refused)
-                } catch {}
+                } catch let refused as ITIPError { report(refused) } catch {}
             }
         } catch {
             if error is CancellationError, openToken != token || bodyLoads[s.id] != nil { return } // a newer open() is in charge, or the fetch goes on and fills the card
@@ -2132,9 +2128,7 @@ final class AppModel {
         guard !undoable.isEmpty else { return }
         #if os(iOS)
         // iPhone/iPad: shake to undo (and ⌘Z on a keyboard) through the system's undo.
-        undo?.registerUndo(withTarget: self) { model in
-            Task { @MainActor in await model.undoLastTrash() }
-        }
+        undo?.registerUndo(withTarget: self) { model in Task { @MainActor in await model.undoLastTrash() } }
         undo?.setActionName(String(localized: "Move to Trash"))
         #else
         _ = undo

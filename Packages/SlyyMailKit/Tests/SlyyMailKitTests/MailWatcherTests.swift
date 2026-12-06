@@ -17,47 +17,21 @@ final class ConnectionLedger: @unchecked Sendable {
 }
 
 /// One connection to an IMAP server that logs in fine but refuses every SELECT/EXAMINE with NO.
-final class RefusingIMAPConnection: ByteStream, @unchecked Sendable {
-    var readTimeout: TimeInterval = 5
-    private let lock = NSLock()
-    private var outbox = Data("* OK ready\r\n".utf8)
-    private var inbox = Data()
-    private var closed = false
+final class RefusingIMAPConnection: FakeLineStream, @unchecked Sendable {
     private let ledger: ConnectionLedger
 
     init(ledger: ConnectionLedger) {
         self.ledger = ledger
+        super.init(greeting: "* OK ready")
         ledger.didOpen()
     }
 
-    func read(maxLength: Int) async throws -> Data {
-        let deadline = Date().addingTimeInterval(readTimeout)
-        while Date() < deadline {
-            let chunk: Data? = try lock.withLock {
-                if closed { throw TransportError.closed }
-                guard !outbox.isEmpty else { return nil }
-                let c = outbox.prefix(maxLength)
-                outbox = Data(outbox.dropFirst(c.count))
-                return Data(c)
-            }
-            if let chunk { return chunk }
-            try await Task.sleep(nanoseconds: 2_000_000)
-        }
-        throw TransportError.timeout
+    override func nextChunk(_ maxLength: Int) throws -> Data? {
+        if closed { throw TransportError.closed }
+        return take(maxLength)
     }
 
-    func write(_ data: Data) async throws {
-        try lock.withLock {
-            if closed { throw TransportError.closed }
-            inbox.append(data)
-            while let nl = inbox.firstIndex(of: 0x0A) {
-                var line = String(decoding: inbox[inbox.startIndex..<nl], as: UTF8.self)
-                if line.hasSuffix("\r") { line.removeLast() }
-                inbox = Data(inbox[(nl + 1)...])
-                for r in reply(to: line) { outbox.append(Data((r + "\r\n").utf8)) }
-            }
-        }
-    }
+    override func handle(_ line: String) { send(reply(to: line)) }
 
     private func reply(to line: String) -> [String] {
         let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
@@ -75,9 +49,7 @@ final class RefusingIMAPConnection: ByteStream, @unchecked Sendable {
         }
     }
 
-    func startTLS() async throws {}
-
-    func close() {
+    override func close() {
         let wasOpen = lock.withLock { () -> Bool in
             defer { closed = true }
             return !closed
@@ -99,9 +71,7 @@ final class MailWatcherTests: XCTestCase {
         await watcher.start { _ in }
 
         let deadline = Date().addingTimeInterval(10)
-        while ledger.selects < 4 && Date() < deadline {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
+        while ledger.selects < 4 && Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
         await watcher.stop()
         try await Task.sleep(nanoseconds: 50_000_000)
 

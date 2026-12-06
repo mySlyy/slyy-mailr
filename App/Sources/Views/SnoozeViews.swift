@@ -186,9 +186,7 @@ struct DateMentionLine: View {
             Image(systemName: icon).imageScale(.small)
             Text(text).lineLimit(1)
             Spacer(minLength: 8)
-            action()
-                .buttonStyle(.plain)
-                .foregroundStyle(Slyy.accent)
+            action().buttonStyle(.plain).foregroundStyle(Slyy.accent)
         }
         .font(Slyy.font(13))
         .foregroundStyle(Slyy.muted)
@@ -305,14 +303,10 @@ struct ReminderSheet<Content: View>: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).font(Slyy.font(17, .semibold))
             content()
-            Text(hint)
-                .hint()
-                .fixedSize(horizontal: false, vertical: true)
+            Text(hint).hint().fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer()
-                Button("Cancel", action: onCancel)
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel", action: onCancel).buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button(primary, action: onPrimary)
                     .buttonStyle(.slyyPrimary(height: 34))
                     .keyboardShortcut(.defaultAction)
@@ -369,11 +363,7 @@ struct WhenPicker: View {
 
     func result(_ now: Date) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verb)
-                .font(Slyy.font(10, .medium))
-                .tracking(0.6)
-                .textCase(.uppercase)
-                .foregroundStyle(Slyy.muted)
+            Text(verb).font(Slyy.font(10, .medium)).tracking(0.6).textCase(.uppercase).foregroundStyle(Slyy.muted)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(isAllDay ? String(localized: "\(SnoozeFormat.day(when)) · all day") : SnoozeFormat.dayTime(when))
                     .font(Slyy.font(20, .semibold))
@@ -421,11 +411,7 @@ struct WhenPicker: View {
                 Image(systemName: "calendar").imageScale(.small)
                 Text("Suggested").font(Slyy.font(13, .semibold))
                 Spacer(minLength: 8)
-                Text(line)
-                    .font(Slyy.mono(11))
-                    .opacity(0.75)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                Text(line).font(Slyy.mono(11)).opacity(0.75).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
@@ -465,9 +451,7 @@ struct WhenPicker: View {
                 pageButton("›", "Next two weeks") { page = min(Self.lastPage, page + 1) }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
-                ForEach(0..<14, id: \.self) { i in
-                    dayCell(page * 14 + i, today)
-                }
+                ForEach(0..<14, id: \.self) { i in dayCell(page * 14 + i, today) }
             }
             typedField(now)
         }
@@ -500,8 +484,7 @@ struct WhenPicker: View {
                 Text(isToday ? String(localized: "Today") : d.formatted(.dateTime.weekday(.abbreviated)))
                     .font(Slyy.font(11))
                     .opacity(0.8)
-                Text(number)
-                    .font(Slyy.font(15, on || isToday ? .semibold : .regular))
+                Text(number).font(Slyy.font(15, on || isToday ? .semibold : .regular))
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
@@ -535,9 +518,7 @@ struct WhenPicker: View {
         let typedDay = SnoozeFormat.typedDay(typed, now: now)
         let bad = !typed.isEmpty && typedDay == nil
         return HStack(spacing: 8) {
-            Image(systemName: "pencil")
-                .imageScale(.small)
-                .foregroundStyle(Slyy.muted)
+            Image(systemName: "pencil").imageScale(.small).foregroundStyle(Slyy.muted)
             TextField("Type a day: Friday, 7.12., 7 Dec, morgen…", text: $typed)
                 .textFieldStyle(.plain)
                 .font(Slyy.font(13))
@@ -546,10 +527,7 @@ struct WhenPicker: View {
                 .textInputAutocapitalization(.never)
                 #endif
             if bad {
-                Text("days only: Friday, 7.12.")
-                    .font(Slyy.mono(11))
-                    .foregroundStyle(Slyy.danger)
-                    .fixedSize()
+                Text("days only: Friday, 7.12.").font(Slyy.mono(11)).foregroundStyle(Slyy.danger).fixedSize()
             } else if let typedDay {
                 Text(verbatim: "→ " + SnoozeFormat.day(typedDay))
                     .font(Slyy.mono(11))
@@ -560,9 +538,7 @@ struct WhenPicker: View {
         .padding(.horizontal, 8)
         .frame(height: 32)
         .overlay(Rectangle().stroke(bad ? Slyy.danger : Slyy.lineStrong, lineWidth: 1))
-        .onChange(of: typed) { _, text in
-            if let d = SnoozeFormat.typedDay(text) { setDay(d) }
-        }
+        .onChange(of: typed) { _, text in if let d = SnoozeFormat.typedDay(text) { setDay(d) } }
     }
 
     // MARK: Time
@@ -575,14 +551,11 @@ struct WhenPicker: View {
                     Button("All day") { toggleAllDay(allDay) }
                         .buttonStyle(SlyyOutlineButtonStyle(height: 32, selected: allDay.wrappedValue, padding: 10))
                 }
-                ForEach(Self.presets, id: \.self) { hour in
-                    presetButton(hour, now)
-                }
+                ForEach(Self.presets, id: \.self) { hour in presetButton(hour, now) }
                 if other || (!isAllDay && !isPreset) {
                     stepper()
                 } else {
-                    Button("Other…") { other = true }
-                        .buttonStyle(SlyyOutlineButtonStyle(height: 32, padding: 10))
+                    Button("Other…") { other = true }.buttonStyle(SlyyOutlineButtonStyle(height: 32, padding: 10))
                 }
             }
         }

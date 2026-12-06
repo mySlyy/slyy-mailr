@@ -3,46 +3,16 @@ import XCTest
 
 /// One scripted IMAP connection that can drop: the handler returns nil to close the connection
 /// after a command arrived but before any reply (the server may already have carried it out).
-final class DroppingIMAPConnection: ByteStream, @unchecked Sendable {
-    var readTimeout: TimeInterval = 5
-    private let lock = NSLock()
-    private var outbox = Data()
-    private var inbox = Data()
+final class DroppingIMAPConnection: FakeLineStream, @unchecked Sendable {
     private var literalBytesToSkip = 0
-    private var closed = false
     let handler: (String) -> [String]?
 
     init(handler: @escaping (String) -> [String]?) {
         self.handler = handler
-        outbox = Data("* OK ready\r\n".utf8)
+        super.init(greeting: "* OK ready")
     }
 
-    func read(maxLength: Int) async throws -> Data {
-        let deadline = Date().addingTimeInterval(readTimeout)
-        while Date() < deadline {
-            let chunk: Data? = try lock.withLock {
-                if !outbox.isEmpty {
-                    let c = outbox.prefix(maxLength)
-                    outbox = Data(outbox.dropFirst(c.count))
-                    return Data(c)
-                }
-                if closed { throw TransportError.closed }
-                return nil
-            }
-            if let chunk { return chunk }
-            try await Task.sleep(nanoseconds: 2_000_000)
-        }
-        throw TransportError.timeout
-    }
-
-    func write(_ data: Data) async throws {
-        try lock.withLock {
-            if closed { throw TransportError.closed }
-            feed(data)
-        }
-    }
-
-    private func feed(_ data: Data) {
+    override func feed(_ data: Data) {
         inbox.append(data)
         while !closed {
             if literalBytesToSkip > 0 {
@@ -52,10 +22,7 @@ final class DroppingIMAPConnection: ByteStream, @unchecked Sendable {
                 literalBytesToSkip -= n
                 continue
             }
-            guard let nl = inbox.firstIndex(of: 0x0A) else { return }
-            var line = String(decoding: inbox[inbox.startIndex..<nl], as: UTF8.self)
-            if line.hasSuffix("\r") { line.removeLast() }
-            inbox = Data(inbox[(nl + 1)...])
+            guard let line = nextLine() else { return }
             // Non-synchronizing literal (LITERAL+): the message data follows; it is not a command.
             if line.hasSuffix("+}"), let open = line.lastIndex(of: "{"), let n = Int(line[line.index(after: open)..<line.index(line.endIndex, offsetBy: -2)]) {
                 literalBytesToSkip = n
@@ -65,12 +32,9 @@ final class DroppingIMAPConnection: ByteStream, @unchecked Sendable {
                 outbox = Data()
                 return
             }
-            for r in replies { outbox.append(Data((r + "\r\n").utf8)) }
+            send(replies)
         }
     }
-
-    func startTLS() async throws {}
-    func close() { lock.withLock { closed = true } }
 }
 
 /// After a dropped connection MailService reconnects, but replays only operations that are safe to repeat:
@@ -116,9 +80,7 @@ final class IMAPRetryTests: XCTestCase {
                 case "UID SEARCH": return ["* SEARCH 7", "\(tag) OK"]
                 case "UID FETCH":
                     let body = "Subject: hi\r\n\r\nhello\r\n"
-                    if line.contains("BODY.PEEK[]") {
-                        return ["* 1 FETCH (UID 7 BODY[] {\(body.utf8.count)}\r\n\(body))", "\(tag) OK"]
-                    }
+                    if line.contains("BODY.PEEK[]") { return ["* 1 FETCH (UID 7 BODY[] {\(body.utf8.count)}\r\n\(body))", "\(tag) OK"] }
                     return ["* 1 FETCH (UID 7 FLAGS () RFC822.SIZE 20 BODY[HEADER.FIELDS (SUBJECT)] {\(body.utf8.count)}\r\n\(body))", "\(tag) OK"]
                 case "LOGOUT": return ["* BYE", "\(tag) OK"]
                 default: return ["\(tag) OK"]

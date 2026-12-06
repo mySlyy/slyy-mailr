@@ -108,12 +108,8 @@ public enum AccountCheck {
                 try await smtp.connect(user: a.username, password: pw, oauth: a.usesOAuth)
                 await smtp.quit()
             },
-            calendars: { url, a, pw in
-                try await CalDAVClient(baseURL: url, username: a.username, password: pw).calendars().count
-            },
-            addressBooks: { url, a, pw in
-                try await CardDAVClient(baseURL: url, username: a.username, password: pw).addressBooks().count
-            }
+            calendars: { url, a, pw in try await CalDAVClient(baseURL: url, username: a.username, password: pw).calendars().count },
+            addressBooks: { url, a, pw in try await CardDAVClient(baseURL: url, username: a.username, password: pw).addressBooks().count }
         )
     }
 
@@ -150,9 +146,7 @@ public enum AccountCheck {
     /// All accounts at once; the rows come back in the accounts' order.
     public static func runAll(_ accounts: [(AccountSettings, String?)], timeout: TimeInterval = 15, probes: Probes = .live) async -> [UUID: [Result]] {
         await withTaskGroup(of: (UUID, [Result]).self) { group in
-            for (a, pw) in accounts {
-                group.addTask { (a.id, await run(a, password: pw, timeout: timeout, probes: probes)) }
-            }
+            for (a, pw) in accounts { group.addTask { (a.id, await run(a, password: pw, timeout: timeout, probes: probes)) } }
             var out: [UUID: [Result]] = [:]
             for await (id, rows) in group { out[id] = rows }
             return out

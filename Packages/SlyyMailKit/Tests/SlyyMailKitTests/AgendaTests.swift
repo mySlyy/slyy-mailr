@@ -7,9 +7,7 @@ final class AgendaTests: XCTestCase {
     let me = "anna@slyy.ai"
 
     /// Tuesday 1 December 2026, `h`:`m` in Berlin (plus `days`).
-    func at(_ h: Int, _ m: Int = 0, days: Int = 0) -> Date {
-        cal.day(2026, 12, 1 + days, h, m)
-    }
+    func at(_ h: Int, _ m: Int = 0, days: Int = 0) -> Date { cal.day(2026, 12, 1 + days, h, m) }
     var now: Date { at(9, 50) }
 
     var uid: UInt32 = 0
@@ -66,15 +64,10 @@ final class AgendaTests: XCTestCase {
         let items = build(input)
         let lines = items.map { "\($0.group) \($0.action) \($0.person) | \($0.subject)" }
         XCTAssertEqual(lines, [
-            "now finish Jürgen | Montage-Angebot",
-            "now meet Bob | Planung Q1",
-            "today reply Jürgen | Angebot Wärmepumpe",
-            "today getBack Brandt Logistik | Lieferavis KW 49",
-            "today meet Trisha | Website-Relaunch",
-            "today answerInvitation Heiko | ERP Wochenfazit",
-            "today call Andy | Lagerbestand Dezember",
-            "week followUp Heiko | Rechnung 2026-114",
-            "week checkSend Team | Wochenbericht KW 49",
+            "now finish Jürgen | Montage-Angebot", "now meet Bob | Planung Q1", "today reply Jürgen | Angebot Wärmepumpe",
+            "today getBack Brandt Logistik | Lieferavis KW 49", "today meet Trisha | Website-Relaunch",
+            "today answerInvitation Heiko | ERP Wochenfazit", "today call Andy | Lagerbestand Dezember",
+            "week followUp Heiko | Rechnung 2026-114", "week checkSend Team | Wochenbericht KW 49",
         ])
         XCTAssertEqual(items[0].highlight, .overdue)
         XCTAssertEqual(items[1].highlight, .soon(minutes: 10))
@@ -135,14 +128,11 @@ final class AgendaTests: XCTestCase {
         let mine = EmailAddress(name: "Anna", address: me)
         let answeredByMe = mail("Termin", from: bob, date: at(8))
         input.inbox = [
-            mail("Unread to me", from: juergen, date: at(9)),
-            mail("Read", from: juergen, date: at(9), flags: ["\\Seen"]),
-            mail("Answered", from: juergen, date: at(9), flags: ["\\Answered"]),
-            mail("Too old", from: juergen, date: at(9, days: -4)),
+            mail("Unread to me", from: juergen, date: at(9)), mail("Read", from: juergen, date: at(9), flags: ["\\Seen"]),
+            mail("Answered", from: juergen, date: at(9), flags: ["\\Answered"]), mail("Too old", from: juergen, date: at(9, days: -4)),
             mail("Robot", from: EmailAddress(address: "noreply@shop.de"), date: at(9)),
             mail("Only cc", from: juergen, to: [EmailAddress(address: "team@slyy.ai")], date: at(9)),
-            mail("Invitation: Meeting", from: heiko, date: at(9), invite: true),
-            answeredByMe,
+            mail("Invitation: Meeting", from: heiko, date: at(9), invite: true), answeredByMe,
         ]
         // My reply in Sent is newer: that conversation waits for no one.
         input.sent = [mail("Re: Termin", from: mine, to: [bob], date: at(8, 30), folder: "Sent", inReplyTo: answeredByMe.messageID)]
@@ -224,7 +214,5 @@ final class AgendaTests: XCTestCase {
         XCTAssertEqual(AgendaBuilder.names(display: "").sentence, "")
     }
 
-    func testEmptyInputIsEmpty() {
-        XCTAssertTrue(build(AgendaInput()).isEmpty)
-    }
+    func testEmptyInputIsEmpty() { XCTAssertTrue(build(AgendaInput()).isEmpty) }
 }

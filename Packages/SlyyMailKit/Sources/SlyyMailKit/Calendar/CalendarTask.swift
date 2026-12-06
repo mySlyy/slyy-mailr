@@ -55,15 +55,11 @@ public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
     // MARK: Placing tasks on days
 
     /// Not done and due before `today` began (a timed task due earlier today still shows at its time, not as overdue).
-    public func isOverdue(today: Date = Date(), calendar: Calendar = .current) -> Bool {
-        !isDone && due < calendar.startOfDay(for: today)
-    }
+    public func isOverdue(today: Date = Date(), calendar: Calendar = .current) -> Bool { !isDone && due < calendar.startOfDay(for: today) }
 
     /// Whether the task goes into the all-day strip of `day` (all-day tasks, and overdue ones moved to today)
     /// rather than at its time.
-    public func showsAllDay(on day: Date, calendar: Calendar = .current) -> Bool {
-        isAllDay || !calendar.isDate(due, inSameDayAs: day)
-    }
+    public func showsAllDay(on day: Date, calendar: Calendar = .current) -> Bool { isAllDay || !calendar.isDate(due, inSameDayAs: day) }
 
     /// The tasks shown on each of `days` (start-of-day dates): every task on its due day, done ones included;
     /// undone tasks due before `today` on today instead (when today is one of `days`). Per day: overdue first,

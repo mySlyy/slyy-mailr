@@ -274,9 +274,7 @@ final class CardDAVIntegrationTests: XCTestCase {
             XCTAssertEqual(j.phones.first?.label, "cell")
             XCTAssertTrue(j.note.hasSuffix("und weiter geht."), j.note)
             XCTAssertNotNil(j.etag)
-        } catch {
-            failure = error
-        }
+        } catch { failure = error }
         try await client.deleteAddressBook(book)
         let after = try await client.addressBooks()
         XCTAssertFalse(after.contains { $0.url == book.url }, "the test book is gone")

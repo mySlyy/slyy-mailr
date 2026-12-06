@@ -60,9 +60,7 @@ public enum SpecialUse: String, Codable, Sendable, CaseIterable {
     }
 
     /// Rank of a folder name among the well-known names of `use` (lower is preferred; unknown names last).
-    static func preference(_ name: String, for use: SpecialUse) -> Int {
-        names[use]?.firstIndex(of: name.lowercased()) ?? Int.max
-    }
+    static func preference(_ name: String, for use: SpecialUse) -> Int { names[use]?.firstIndex(of: name.lowercased()) ?? Int.max }
 }
 
 public struct IMAPFolder: Codable, Hashable, Sendable, Identifiable {
@@ -168,9 +166,7 @@ public actor IMAPClient {
     /// Callers waiting for the slot, served in order.
     private var slotWaiters: [CheckedContinuation<Void, Never>] = []
 
-    public init(endpoint: ServerEndpoint) {
-        self.endpoint = endpoint
-    }
+    public init(endpoint: ServerEndpoint) { self.endpoint = endpoint }
 
     public var isConnected: Bool { io != nil }
 
@@ -183,12 +179,8 @@ public actor IMAPClient {
             do {
                 if oauth {
                     _ = try await command([.text("AUTHENTICATE XOAUTH2 " + XOAUTH2.initialResponse(user: user, accessToken: password))], name: "AUTHENTICATE")
-                } else {
-                    _ = try await command([.text("LOGIN "), .astring(user), .text(" "), .astring(password)], name: "LOGIN")
-                }
-            } catch IMAPError.commandFailed(_, _, let text) {
-                throw IMAPError.authenticationFailed(text)
-            }
+                } else { _ = try await command([.text("LOGIN "), .astring(user), .text(" "), .astring(password)], name: "LOGIN") }
+            } catch IMAPError.commandFailed(_, _, let text) { throw IMAPError.authenticationFailed(text) }
             try await refreshCapabilities()
         } catch {
             disconnect()
@@ -271,9 +263,7 @@ public actor IMAPClient {
             case .astring(let s):
                 if IMAPClient.isSafeQuoted(s) {
                     pending.append(Data(IMAPClient.quote(s).utf8))
-                } else {
-                    try await sendLiteral(Data(s.utf8), before: &pending, io: io, nonSync: literalPlus)
-                }
+                } else { try await sendLiteral(Data(s.utf8), before: &pending, io: io, nonSync: literalPlus) }
             case .literal(let d):
                 try await sendLiteral(d, before: &pending, io: io, nonSync: literalPlus)
             }
@@ -294,9 +284,7 @@ public actor IMAPClient {
                     continue
                 case .tagged(let t, let status, let code, let text):
                     guard t == tag else { continue }
-                    if status != "OK" {
-                        throw IMAPError.commandFailed(command: name, status: status, text: text)
-                    }
+                    if status != "OK" { throw IMAPError.commandFailed(command: name, status: status, text: text) }
                     return Result(untagged: untagged, code: code, text: text)
                 }
             }
@@ -318,9 +306,7 @@ public actor IMAPClient {
         // The releasing holder handed the slot over without clearing `commandInFlight`.
     }
 
-    private func releaseSlot() {
-        if slotWaiters.isEmpty { commandInFlight = false } else { slotWaiters.removeFirst().resume() }
-    }
+    private func releaseSlot() { if slotWaiters.isEmpty { commandInFlight = false } else { slotWaiters.removeFirst().resume() } }
 
     private func sendLiteral(_ data: Data, before pending: inout Data, io: BufferedStream, nonSync: Bool) async throws {
         if nonSync {
@@ -396,9 +382,7 @@ public actor IMAPClient {
                 var special = SpecialUse.from(flags: flags)
                 if serverPath.uppercased() == "INBOX" { special = .inbox }
                 folders.append(IMAPFolder(path: serverPath.uppercased() == "INBOX" ? "INBOX" : path, serverPath: serverPath, name: serverPath.uppercased() == "INBOX" ? "Inbox" : name, delimiter: delimiter, flags: flags, specialUse: special, unseen: 0, total: 0))
-            } else if kind == "STATUS", line.count >= 3, let mailbox = line[1].text {
-                status[mailbox] = IMAPClient.statusCounts(line[2])
-            }
+            } else if kind == "STATUS", line.count >= 3, let mailbox = line[1].text { status[mailbox] = IMAPClient.statusCounts(line[2]) }
         }
         // Name-based special-use detection only where the server did not mark one.
         let marked = Set(folders.compactMap(\.specialUse))
@@ -654,9 +638,7 @@ public actor IMAPClient {
     public func append(folder serverPath: String, message: Data, flags: [String] = []) async throws -> UInt32? {
         let f = flags.isEmpty ? "" : "(\(flags.joined(separator: " "))) "
         let r = try await command([.text("APPEND "), .astring(serverPath), .text(" \(f)"), .literal(message)], name: "APPEND")
-        if let code = r.code, code.count >= 3, code[0].text?.uppercased() == "APPENDUID" {
-            return code[2].text.flatMap { UInt32($0) }
-        }
+        if let code = r.code, code.count >= 3, code[0].text?.uppercased() == "APPENDUID" { return code[2].text.flatMap { UInt32($0) } }
         if selected?.path == serverPath { selected = nil } // force re-select to see the new message
         return nil
     }
@@ -731,9 +713,7 @@ public actor IMAPClient {
     }
 
     /// Stops IDLE from outside the read loop (timer, change or cancellation).
-    public func stopIdle() async {
-        await idleDone?.send()
-    }
+    public func stopIdle() async { await idleDone?.send() }
 
     // MARK: Helpers
 
@@ -805,9 +785,7 @@ actor DoneSender {
     private var isIdling = false
     private var sent = false
 
-    init(io: BufferedStream) {
-        self.io = io
-    }
+    init(io: BufferedStream) { self.io = io }
 
     /// Asks to end the IDLE; deferred until the server has acknowledged it.
     func send() async {

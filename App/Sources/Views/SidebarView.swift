@@ -103,9 +103,7 @@ struct SidebarView: View {
                                     Text("Contacts")
                                     Spacer()
                                     if let count = model.contactsCount {
-                                        Text("\(count)")
-                                            .font(Slyy.mono(11))
-                                            .foregroundStyle(Slyy.muted)
+                                        Text("\(count)").font(Slyy.mono(11)).foregroundStyle(Slyy.muted)
                                     }
                                 }
                             }
@@ -168,8 +166,7 @@ struct SidebarView: View {
         }
         #if os(iOS)
         .sheet(isPresented: $showSettings) {
-            NavigationStack { SettingsView() }
-                .environment(model)
+            NavigationStack { SettingsView() }.environment(model)
         }
         // iPad: "Fix" in the connection checklist opens Settings on the section asked for.
         .onChange(of: model.settingsRequest) { _, request in if request != nil && !showSettings { showSettings = true } }
@@ -225,9 +222,7 @@ struct SidebarView: View {
             .padding(.top, 6)
             .padding(.bottom, 2)
             .help(on ? String(localized: "Hide all calendars of \(name)") : String(localized: "Show the calendars of \(name)"))
-            ForEach(model.calendars.filter { $0.accountID == a.id }) { c in
-                calendarRow(c).padding(.leading, 14)
-            }
+            ForEach(model.calendars.filter { $0.accountID == a.id }) { c in calendarRow(c).padding(.leading, 14) }
             .disabled(!on)
             .opacity(on ? 1 : 0.45)
         }
@@ -269,9 +264,7 @@ struct SidebarView: View {
                     .padding(.leading, CGFloat(f.specialUse == nil ? f.depth * 12 : 0))
                 Spacer()
                 if count > 0 {
-                    Text("\(count)")
-                        .font(Slyy.mono(11))
-                        .foregroundStyle(f.specialUse == .inbox ? Slyy.accent : Slyy.muted)
+                    Text("\(count)").font(Slyy.mono(11)).foregroundStyle(f.specialUse == .inbox ? Slyy.accent : Slyy.muted)
                 }
             }
         }
@@ -295,9 +288,7 @@ struct SidebarView: View {
             guard !list.isEmpty else { return false }
             Task { await model.move(list, to: f) }
             return true
-        } isTargeted: { over in
-            if over { dropTarget = f.serverPath } else if dropTarget == f.serverPath { dropTarget = nil }
-        }
+        } isTargeted: { over in if over { dropTarget = f.serverPath } else if dropTarget == f.serverPath { dropTarget = nil } }
     }
 
     var accountName: String {
@@ -328,10 +319,7 @@ struct SidebarView: View {
                         }
                         HStack(spacing: 5) {
                             Circle().fill(model.passwordRejected ? Slyy.danger : model.isRefreshing ? Slyy.orange : Color(rgb: 0x1F9D55)).frame(width: 6, height: 6)
-                            Text(model.account?.email ?? "")
-                                .font(Slyy.font(12))
-                                .foregroundStyle(Slyy.muted)
-                                .lineLimit(1)
+                            Text(model.account?.email ?? "").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                         }
                         .help(model.isRefreshing ? String(localized: "Syncing") : String(localized: "Synced"))
                     }

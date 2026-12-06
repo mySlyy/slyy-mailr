@@ -52,9 +52,7 @@ final class MIMETests: XCTestCase {
         ]
         let d = Date(timeIntervalSince1970: 1_795_707_600)
         DispatchQueue.concurrentPerform(iterations: 64) { i in
-            for (raw, want) in samples {
-                XCTAssertEqual(RFC822Date.parse(raw)?.timeIntervalSince1970, want, raw)
-            }
+            for (raw, want) in samples { XCTAssertEqual(RFC822Date.parse(raw)?.timeIntervalSince1970, want, raw) }
             let tz = i % 2 == 0 ? TimeZone(identifier: "Europe/Berlin")! : TimeZone(secondsFromGMT: -18000)!
             XCTAssertEqual(RFC822Date.format(d, timeZone: tz), i % 2 == 0 ? "Thu, 26 Nov 2026 16:40:00 +0100" : "Thu, 26 Nov 2026 10:40:00 -0500")
         }

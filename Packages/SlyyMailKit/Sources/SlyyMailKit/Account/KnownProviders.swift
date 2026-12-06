@@ -49,9 +49,7 @@ public struct KnownProvider: Sendable, Equatable {
     }
 
     /// Google Workspace (own domain) rather than a gmail.com address: the admin decides about IMAP and app passwords.
-    public static func isWorkspace(_ email: String) -> Bool {
-        !googleDomains.contains(EmailAddress(address: email).domain.lowercased())
-    }
+    public static func isWorkspace(_ email: String) -> Bool { !googleDomains.contains(EmailAddress(address: email).domain.lowercased()) }
 
     /// Does a login error look like "normal password refused, app password needed"?
     public static func needsAppPassword(_ serverText: String) -> Bool {

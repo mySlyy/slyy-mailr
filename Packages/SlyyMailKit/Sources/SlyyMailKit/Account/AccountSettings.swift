@@ -240,9 +240,7 @@ public enum AutoConfig {
     }
 
     /// "mail.mc1.example.de" → "example.de" (good enough for autoconfig.<domain> lookups).
-    static func parentDomain(of host: String) -> String {
-        host.split(separator: ".").suffix(2).joined(separator: ".")
-    }
+    static func parentDomain(of host: String) -> String { host.split(separator: ".").suffix(2).joined(separator: ".") }
 
     /// Parses a Thunderbird autoconfig document.
     public static func parse(_ data: Data, email: String) -> AccountSettings? {
@@ -285,14 +283,10 @@ public enum XMLTree {
         }
 
         /// First descendant (depth-first) with this local name.
-        public func first(_ name: String) -> Node? {
-            children.lazy.compactMap { $0.name == name ? $0 : $0.first(name) }.first
-        }
+        public func first(_ name: String) -> Node? { children.lazy.compactMap { $0.name == name ? $0 : $0.first(name) }.first }
 
         /// All descendants with this local name.
-        public func all(_ name: String) -> [Node] {
-            children.flatMap { ($0.name == name ? [$0] : []) + $0.all(name) }
-        }
+        public func all(_ name: String) -> [Node] { children.flatMap { ($0.name == name ? [$0] : []) + $0.all(name) } }
     }
 
     public static func parse(_ data: Data) -> Node? {
@@ -308,9 +302,7 @@ public enum XMLTree {
         let root = Node(name: "#document", attributes: [:])
         var current: Node
 
-        override init() {
-            current = root
-        }
+        override init() { current = root }
 
         func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
             let local = elementName.split(separator: ":").last.map(String.init) ?? elementName
@@ -325,12 +317,8 @@ public enum XMLTree {
             current = current.parent ?? root
         }
 
-        func parser(_ parser: XMLParser, foundCharacters string: String) {
-            current.text += string
-        }
+        func parser(_ parser: XMLParser, foundCharacters string: String) { current.text += string }
 
-        func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
-            current.text += String(decoding: CDATABlock, as: UTF8.self)
-        }
+        func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) { current.text += String(decoding: CDATABlock, as: UTF8.self) }
     }
 }

@@ -36,9 +36,7 @@ public final class CardDAVClient: @unchecked Sendable {
         self.init(dav: CalDAVClient(baseURL: baseURL, username: username, password: password))
     }
 
-    init(dav: CalDAVClient) {
-        self.dav = dav
-    }
+    init(dav: CalDAVClient) { self.dav = dav }
 
     public var baseURL: URL { dav.baseURL }
 
@@ -76,9 +74,7 @@ public final class CardDAVClient: @unchecked Sendable {
         if r.status == 207 {
             let found = contacts(from: dav.parseMultistatus(r.data, base: r.url), book: book)
             if !found.isEmpty { return found }
-        } else if r.status == 401 || r.status == 403 || r.status == 404 {
-            throw CardDAVError.http(r.status, url.absoluteString)
-        }
+        } else if r.status == 401 || r.status == 403 || r.status == 404 { throw CardDAVError.http(r.status, url.absoluteString) }
         // Fallback: list the cards, then fetch them in one multiget.
         let items = try await mapped { try await dav.propfind(url, depth: "1", props: "<d:resourcetype/><d:getetag/>", namespaces: Self.namespaces) }
         let hrefs = items.filter { $0.resourceTypes.isEmpty && $0.href.absoluteString != url.absoluteString }.map(\.href)
@@ -106,9 +102,7 @@ public final class CardDAVClient: @unchecked Sendable {
         }
     }
 
-    static func encodedPath(_ url: URL) -> String {
-        URLComponents(url: url, resolvingAgainstBaseURL: true)?.percentEncodedPath ?? url.path
-    }
+    static func encodedPath(_ url: URL) -> String { URLComponents(url: url, resolvingAgainstBaseURL: true)?.percentEncodedPath ?? url.path }
 
     // MARK: Writing (address books for tests, single cards)
 

@@ -28,9 +28,7 @@ public enum Charset {
         default:
             #if canImport(Darwin)
             let cf = CFStringConvertIANACharSetNameToEncoding(name as CFString)
-            if cf != kCFStringEncodingInvalidId {
-                return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf))
-            }
+            if cf != kCFStringEncodingInvalidId { return String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf)) }
             #endif
             // ISO-8859-15 differs from Latin-1 only in 8 code points; Latin-1 is a close fallback.
             if name == "iso-8859-15" || name == "latin-9" { return .isoLatin1 }
@@ -114,9 +112,7 @@ public enum Base64Lines {
     }
 
     public static func decode(_ data: Data) -> Data {
-        let cleaned = data.filter { b in
-            (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 43 || b == 47
-        }
+        let cleaned = data.filter { b in (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 43 || b == 47 }
         var s = String(decoding: cleaned, as: UTF8.self)
         while s.count % 4 != 0 { s += "=" }
         return Data(base64Encoded: s) ?? Data()
@@ -139,9 +135,7 @@ public enum EncodedWord {
                 continue
             }
             // Whitespace between two adjacent encoded words is dropped.
-            if !(lastWasEncoded && before.allSatisfy({ $0 == " " || $0 == "\t" || $0 == "\r" || $0 == "\n" })) {
-                result += before
-            }
+            if !(lastWasEncoded && before.allSatisfy({ $0 == " " || $0 == "\t" || $0 == "\r" || $0 == "\n" })) { result += before }
             result += decoded.text
             rest = rest[decoded.end...]
             lastWasEncoded = true
@@ -182,9 +176,7 @@ public enum EncodedWord {
             if Data(candidate.utf8).base64EncodedString().count > 45 {
                 words.append(chunk)
                 chunk = String(ch)
-            } else {
-                chunk = candidate
-            }
+            } else { chunk = candidate }
         }
         if !chunk.isEmpty { words.append(chunk) }
         return words.map { "=?UTF-8?B?\(Data($0.utf8).base64EncodedString())?=" }.joined(separator: "\r\n ")

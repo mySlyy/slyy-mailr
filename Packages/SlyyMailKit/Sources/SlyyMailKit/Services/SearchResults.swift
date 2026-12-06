@@ -53,11 +53,7 @@ public struct SearchQuery: Equatable, Sendable {
             if ch == "\"" || ch == "“" || ch == "”" || ch == "„" {
                 flush()
                 inQuotes.toggle()
-            } else if ch.isWhitespace && !inQuotes {
-                flush()
-            } else {
-                current.append(ch)
-            }
+            } else if ch.isWhitespace && !inQuotes { flush() } else { current.append(ch) }
         }
         flush()
         self.terms = terms

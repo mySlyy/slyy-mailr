@@ -45,16 +45,10 @@ public final class ICalComponent: @unchecked Sendable {
         properties.append(prop)
     }
 
-    public func set(_ name: String, _ value: String, params: [String: String] = [:]) {
-        set(ICalProperty(name, value, params: params))
-    }
+    public func set(_ name: String, _ value: String, params: [String: String] = [:]) { set(ICalProperty(name, value, params: params)) }
 
     public func setText(_ name: String, _ value: String?) {
-        if let value, !value.isEmpty {
-            set(name, ContentLine.escape(value))
-        } else {
-            remove(name)
-        }
+        if let value, !value.isEmpty { set(name, ContentLine.escape(value)) } else { remove(name) }
     }
 
     public func remove(_ name: String) {
@@ -67,9 +61,7 @@ public final class ICalComponent: @unchecked Sendable {
         return components.filter { $0.name == n }
     }
 
-    public func copy() -> ICalComponent {
-        ICalComponent(name, properties: properties, components: components.map { $0.copy() })
-    }
+    public func copy() -> ICalComponent { ICalComponent(name, properties: properties, components: components.map { $0.copy() }) }
 
     // MARK: Parse / serialise
 
@@ -86,9 +78,7 @@ public final class ICalComponent: @unchecked Sendable {
             } else if prop.name == "END" {
                 let c = stack.popLast()
                 if stack.isEmpty, root == nil { root = c }
-            } else {
-                stack.last?.properties.append(prop)
-            }
+            } else { stack.last?.properties.append(prop) }
         }
         return root ?? stack.first
     }

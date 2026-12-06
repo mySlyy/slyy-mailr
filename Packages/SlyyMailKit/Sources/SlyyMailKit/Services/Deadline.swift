@@ -15,9 +15,7 @@ public enum Deadline {
     public static func run<T: Sendable>(seconds: Double, timeout: Error? = nil, cancelsLateWork: Bool = false,
                                         _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         let once = Once<T>()
-        let work = Task {
-            do { once.finish(.success(try await operation())) } catch { once.finish(.failure(error)) }
-        }
+        let work = Task { do { once.finish(.success(try await operation())) } catch { once.finish(.failure(error)) } }
         let timer = Task {
             try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
             if !Task.isCancelled, once.finish(.failure(timeout ?? Exceeded(seconds: seconds))), cancelsLateWork { work.cancel() }
@@ -25,9 +23,7 @@ public enum Deadline {
         defer { timer.cancel() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { once.wait($0) }
-        } onCancel: {
-            once.finish(.failure(CancellationError()))
-        }
+        } onCancel: { once.finish(.failure(CancellationError())) }
     }
 
     /// The first result wins; the continuation is resumed exactly once.

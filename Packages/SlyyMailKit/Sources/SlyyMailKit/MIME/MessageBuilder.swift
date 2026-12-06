@@ -244,9 +244,7 @@ public enum LinkMarkup {
     }
 
     /// For the plain-text part: "text (https://…)".
-    public static func toPlain(_ text: String) -> String {
-        regex.replacing(in: text, with: "$1 ($2)")
-    }
+    public static func toPlain(_ text: String) -> String { regex.replacing(in: text, with: "$1 ($2)") }
 
     /// ⌘K in the writer: the selected words as a Markdown link, and where the cursor goes (UTF-16 offset
     /// from the start of the insert). No address: the cursor waits between the round brackets to type it;
@@ -362,9 +360,7 @@ public enum HTMLText {
                 rep = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
             } else if name.hasPrefix("#") {
                 rep = named[name] ?? UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
-            } else {
-                rep = named[name]
-            }
+            } else { rep = named[name] }
             out += rep ?? ns.substring(with: m.range)
             last = m.range.location + m.range.length
         }
@@ -473,9 +469,7 @@ public enum HTMLText {
             let text = depth > 0 ? String(line) : raw
             if let last = groups.last, last.depth == depth {
                 groups[groups.count - 1].lines.append(text)
-            } else {
-                groups.append((depth, [text]))
-            }
+            } else { groups.append((depth, [text])) }
         }
         guard groups.contains(where: { $0.depth > 0 }) else { return render(groups.flatMap(\.lines)) }
         var out = ""
@@ -493,9 +487,7 @@ public enum HTMLText {
 
 extension NSRegularExpression {
     /// A pattern written in the code: a typo is a programming error caught by the tests.
-    convenience init(constant pattern: String) {
-        try! self.init(pattern: pattern)
-    }
+    convenience init(constant pattern: String) { try! self.init(pattern: pattern) }
 
     /// Every match replaced by `template` ($0, $1 … for the groups), like String.replacingOccurrences(options: .regularExpression).
     func replacing(in s: String, with template: String) -> String {

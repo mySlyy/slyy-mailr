@@ -15,9 +15,7 @@ public struct ServerEndpoint: Codable, Hashable, Sendable {
     public var port: Int
     public var security: ConnectionSecurity
 
-    public init(host: String, port: Int, security: ConnectionSecurity) {
-        (self.host, self.port, self.security) = (host, port, security)
-    }
+    public init(host: String, port: Int, security: ConnectionSecurity) { (self.host, self.port, self.security) = (host, port, security) }
 }
 
 public enum TransportError: Error, LocalizedError, Equatable {
@@ -101,9 +99,7 @@ public final class BufferedStream: @unchecked Sendable {
     /// buffer[offset..<scanned] holds no LF, so the line search resumes here after more data arrives.
     private var scanned = 0
 
-    public init(_ stream: ByteStream) {
-        self.stream = stream
-    }
+    public init(_ stream: ByteStream) { self.stream = stream }
 
     /// Reads one line, without the trailing CRLF (or LF).
     public func readLine(limit: Int = 10 * 1024 * 1024) async throws -> Data {
@@ -146,13 +142,9 @@ public final class BufferedStream: @unchecked Sendable {
     static let keptCapacity = 1024 * 1024
     var bufferCapacity: Int { buffer.capacity }
 
-    public func write(_ data: Data) async throws {
-        try await stream.write(data)
-    }
+    public func write(_ data: Data) async throws { try await stream.write(data) }
 
-    public func write(_ string: String) async throws {
-        try await stream.write(Data(string.utf8))
-    }
+    public func write(_ string: String) async throws { try await stream.write(Data(string.utf8)) }
 
     /// STARTTLS must only happen with an empty read buffer (no injected plaintext after the upgrade).
     public func startTLS() async throws {
@@ -165,7 +157,5 @@ public final class BufferedStream: @unchecked Sendable {
         set { stream.readTimeout = newValue }
     }
 
-    public func close() {
-        stream.close()
-    }
+    public func close() { stream.close() }
 }

@@ -37,12 +37,10 @@ struct RootView: View {
         .sheet(isPresented: $model.showExport) { ExportSettingsView().environment(model) }
         #endif
         .sheet(item: $model.composeDraft, onDismiss: { model.openNextRecovered() }) { draft in
-            ComposeView(draft: draft)
-                .environment(model)
+            ComposeView(draft: draft).environment(model)
         }
         .sheet(item: $model.editingEvent) { event in
-            EventEditorView(event: event)
-                .environment(model)
+            EventEditorView(event: event).environment(model)
         }
         // "Snooze…" from a message menu: when should it come back?
         .sheet(item: $model.snoozeRequest) { request in
@@ -52,9 +50,7 @@ struct RootView: View {
         }
         // "Follow up…" from a message menu: when, and what.
         .sheet(item: $model.followUpRequest) { request in
-            FollowUpPicker(request: request) { model.followUpRequest = nil }
-                .environment(model)
-                .presentationDetents([.large])
+            FollowUpPicker(request: request) { model.followUpRequest = nil }.environment(model).presentationDetents([.large])
         }
         #if os(macOS)
         // New messages open in their own resizable windows.
@@ -68,8 +64,7 @@ struct RootView: View {
         #else
         .fullScreenCover(isPresented: Binding(get: { model.videoCall != nil }, set: { if !$0 { model.videoCall = nil } })) {
             if let url = model.videoCall {
-                VideoCallView(url: url)
-                    .environment(model)
+                VideoCallView(url: url).environment(model)
             }
         }
         #endif
@@ -82,12 +77,9 @@ struct DesktopShell: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            SidebarView()
-                .frame(width: 232)
-                .trailingHairline()
+            SidebarView().frame(width: 232).trailingHairline()
             if model.sidebarSelection == .calendar {
-                CalendarView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CalendarView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 Group {
                     if let e = model.selectedEvent { EventDetailView(event: e) } else if let t = model.selectedTask { TaskDetailView(task: t) }
                 }
@@ -98,19 +90,13 @@ struct DesktopShell: View {
                     .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
                     .clipped() // nothing in the list may draw over the sidebar
                     .trailingHairline()
-                ContactDetailPane()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ContactDetailPane().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                MessageListView()
-                    .frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
-                    .trailingHairline()
+                MessageListView().frame(minWidth: 300, idealWidth: 370, maxWidth: 400).trailingHairline()
                 if let q = model.havenQuestion {
-                    HavenAnswerView(question: q)
-                        .id(q)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    HavenAnswerView(question: q).id(q).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    MessageDetailView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    MessageDetailView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
@@ -137,24 +123,18 @@ struct PhoneShell: View {
             .badge(model.inboxUnread)
             .tag(0)
 
-            NavigationStack { CalendarView() }
-            .tabItem { Label("Calendar", systemImage: "calendar") }
-            .tag(1)
+            NavigationStack { CalendarView() }.tabItem { Label("Calendar", systemImage: "calendar") }.tag(1)
 
             if model.hasContacts {
                 NavigationStack {
                     ContactListView(phone: true)
-                        .navigationDestination(for: Contact.self) { c in
-                            ContactDetailView(contact: c, phone: true)
-                        }
+                        .navigationDestination(for: Contact.self) { c in ContactDetailView(contact: c, phone: true) }
                 }
                 .tabItem { Label("Contacts", systemImage: "person.crop.circle") }
                 .tag(3)
             }
 
-            NavigationStack { SettingsView() }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
-            .tag(2)
+            NavigationStack { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
         }
         .onChange(of: tab) { _, t in
             if t == 1 {
@@ -173,9 +153,7 @@ struct PhoneShell: View {
 
     /// Event or task details in a sheet, with their own navigation bar.
     func detailSheet(_ detail: some View) -> some View {
-        NavigationStack { detail }
-            .environment(model)
-            .presentationDetents([.medium, .large])
+        NavigationStack { detail }.environment(model).presentationDetents([.medium, .large])
     }
 }
 
@@ -214,8 +192,7 @@ struct VideoCallView: View {
             .background(Slyy.callBackground)
             .overlay(alignment: .bottom) { Rectangle().fill(Color(rgb: 0x2A2A2A)).frame(height: 1) }
 
-            JitsiWebView(url: url)
-                .background(Slyy.callBackground)
+            JitsiWebView(url: url).background(Slyy.callBackground)
         }
         .background(Slyy.callBackground)
         .preferredColorScheme(.dark)

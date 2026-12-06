@@ -127,9 +127,7 @@ final class LibraryLowCRIETests: XCTestCase {
         let payload = Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
         let writer = Task { try await a.write(payload); try await a.write(Data()); a.close() }
         var got = Data()
-        while true {
-            do { got += try await b.read(maxLength: 64 * 1024) } catch TransportError.closed { break }
-        }
+        while true { do { got += try await b.read(maxLength: 64 * 1024) } catch TransportError.closed { break } }
         try await writer.value
         XCTAssertEqual(got, payload)
         await assertThrows("writing to a closed stream fails") { try await a.write(Data("x".utf8)) }

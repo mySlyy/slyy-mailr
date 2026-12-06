@@ -58,9 +58,7 @@ public struct IMAPParser {
     private var i = 0
 
     /// A [UInt8] response is used as it is, without a copy.
-    public init<S: Sequence>(_ data: S) where S.Element == UInt8 {
-        bytes = Array(data)
-    }
+    public init<S: Sequence>(_ data: S) where S.Element == UInt8 { bytes = Array(data) }
 
     public static func parse<S: Sequence>(_ raw: S) -> IMAPResponse where S.Element == UInt8 {
         var p = IMAPParser(raw)
@@ -150,9 +148,7 @@ public struct IMAPParser {
         }
     }
 
-    mutating func skipSpaces() {
-        while i < bytes.count, bytes[i] == 0x20 { i += 1 }
-    }
+    mutating func skipSpaces() { while i < bytes.count, bytes[i] == 0x20 { i += 1 } }
 
     mutating func atom() -> String {
         let start = i
@@ -212,9 +208,7 @@ public struct IMAPParser {
         return out
     }
 
-    private func digit(_ b: UInt8) -> Int? {
-        (b >= 48 && b <= 57) ? Int(b - 48) : nil
-    }
+    private func digit(_ b: UInt8) -> Int? { (b >= 48 && b <= 57) ? Int(b - 48) : nil }
 
     /// If a line ends with a literal announcement "{123}" / "{123+}", returns 123.
     public static func trailingLiteralLength(_ line: Data) -> Int? {
@@ -243,9 +237,7 @@ public enum ModifiedUTF7 {
             if scalar.value >= 0x20 && scalar.value <= 0x7E {
                 flush()
                 out += scalar == "&" ? "&-" : String(scalar)
-            } else {
-                pending.append(contentsOf: Array(String(scalar).utf16))
-            }
+            } else { pending.append(contentsOf: Array(String(scalar).utf16)) }
         }
         flush()
         return out

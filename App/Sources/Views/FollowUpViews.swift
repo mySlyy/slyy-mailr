@@ -44,8 +44,7 @@ struct FollowUpPicker: View {
                       primary: "Add follow-up", disabled: saving, onCancel: onDone, onPrimary: { Task { await save() } }) {
             TextField("Title", text: $title)
             WhenPicker(when: $when, touched: $touched, allDay: $allDay, verb: "Due", suggestion: best)
-            TextField("Note (optional)", text: $note, axis: .vertical)
-                .lineLimit(2...5)
+            TextField("Note (optional)", text: $note, axis: .vertical).lineLimit(2...5)
         }
         .textFieldStyle(SlyyFieldStyle(padding: 8))
         .task {
@@ -78,12 +77,9 @@ struct TaskChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: task.isDone ? "checkmark.circle" : "circle")
-                .font(.system(size: 10))
+            Image(systemName: task.isDone ? "checkmark.circle" : "circle").font(.system(size: 10))
             if showTime && !task.isAllDay && !overdue { Text(task.due.formatted(date: .omitted, time: .shortened)).font(Slyy.font(11)) }
-            Text(TaskFormat.title(task))
-                .strikethrough(task.isDone)
-                .lineLimit(1)
+            Text(TaskFormat.title(task)).strikethrough(task.isDone).lineLimit(1)
             if overdue { Text("overdue").font(Slyy.font(11)).foregroundStyle(Slyy.danger.opacity(0.8)).fixedSize() }
         }
         .font(Slyy.font(12))
@@ -171,21 +167,15 @@ struct TaskDetailView: View {
     var body: some View {
         DetailPage(spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Label { Text("Task") } icon: { Image(systemName: "circle") }
-                    .font(Slyy.font(12))
-                    .foregroundStyle(Slyy.muted)
+                Label { Text("Task") } icon: { Image(systemName: "circle") }.font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                 Spacer()
                 Button { model.selectedTask = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Close")
             }
-            Text(TaskFormat.title(task))
-                .font(Slyy.font(20, .semibold))
-                .strikethrough(task.isDone)
-                .textSelection(.enabled)
+            Text(TaskFormat.title(task)).font(Slyy.font(20, .semibold)).strikethrough(task.isDone).textSelection(.enabled)
             HStack(spacing: 6) {
-                Text(String(localized: "Due \(TaskFormat.due(task))"))
-                    .foregroundStyle(Slyy.ink2)
+                Text(String(localized: "Due \(TaskFormat.due(task))")).foregroundStyle(Slyy.ink2)
                 if task.isOverdue() {
                     Text("· overdue").foregroundStyle(Slyy.danger.opacity(0.8))
                 } else if task.isDone, let done = task.completedAt { Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted) }

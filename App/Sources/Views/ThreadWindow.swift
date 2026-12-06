@@ -111,9 +111,7 @@ struct ThreadWindow: View {
         .foregroundStyle(Slyy.ink)
         .font(Slyy.body)
         .navigationTitle(summary.subject)
-        .sheet(item: $draft, onDismiss: { model.openNextRecovered() }) { d in
-            ComposeView(draft: d).environment(model)
-        }
+        .sheet(item: $draft, onDismiss: { model.openNextRecovered() }) { d in ComposeView(draft: d).environment(model) }
         .task(id: summary.id) {
             if accountID == nil { accountID = model.account?.id }
             loading = true
@@ -157,9 +155,7 @@ struct ThreadWindow: View {
         }
         bodies[m.id] = p
         if !p.pendingInlineImages.isEmpty { // the text is shown; its large inline images follow
-            imageLoads.append(Task {
-                if let full = await model.bodyWithInlineImages(m, p), !Task.isCancelled { bodies[m.id] = full }
-            })
+            imageLoads.append(Task { if let full = await model.bodyWithInlineImages(m, p), !Task.isCancelled { bodies[m.id] = full } })
         }
     }
 }

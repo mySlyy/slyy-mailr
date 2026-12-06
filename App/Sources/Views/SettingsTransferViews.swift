@@ -22,9 +22,7 @@ struct ConnectionChecklist: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(accounts) { a in
-                accountBlock(a)
-            }
+            ForEach(accounts) { a in accountBlock(a) }
             HStack(spacing: 10) {
                 Button("Test again") { Task { await run() } }
                     .buttonStyle(SlyyOutlineButtonStyle(strong: true))
@@ -56,9 +54,7 @@ struct ConnectionChecklist: View {
                 Text(a.email).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
             }
             if let rows = results[a.id] {
-                ForEach(rows) { r in
-                    row(r, account: a)
-                }
+                ForEach(rows) { r in row(r, account: a) }
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -177,14 +173,11 @@ struct ConnectionTestSheet: View {
             HStack {
                 Text("Test connections").font(Slyy.font(18, .semibold))
                 Spacer()
-                Button("Done") { dismiss() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
             }
             Text("Signs in to each server of every account. No mail is sent.").hint()
             ScrollView {
-                ConnectionChecklist(accounts: model.accounts, beforeFix: { dismiss() })
-                    .padding(.bottom, 4)
+                ConnectionChecklist(accounts: model.accounts, beforeFix: { dismiss() }).padding(.bottom, 4)
             }
         }
         .padding(24)
@@ -376,9 +369,7 @@ struct ImportSettingsView: View {
             }
             HStack(spacing: 10) {
                 Spacer()
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button("Import and test") { importNow() }
                     .buttonStyle(.slyyPrimary(height: 34))
                     .keyboardShortcut(.defaultAction)
@@ -446,8 +437,7 @@ struct ImportSettingsView: View {
             } else {
                 Text("The accounts are saved, also those with a red row: Fix opens the right settings.").hint()
                 ScrollView {
-                    ConnectionChecklist(accounts: accounts, beforeFix: { dismiss() })
-                        .padding(.bottom, 4)
+                    ConnectionChecklist(accounts: accounts, beforeFix: { dismiss() }).padding(.bottom, 4)
                 }
             }
             if let url = request.url, !fileGone {
@@ -467,9 +457,7 @@ struct ImportSettingsView: View {
             if let trashProblem { Text(trashProblem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }
-                    .buttonStyle(.slyyPrimary(height: 34))
-                    .keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
             }
         }
     }

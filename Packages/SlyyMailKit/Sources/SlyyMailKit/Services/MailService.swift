@@ -24,9 +24,7 @@ public actor MailService {
     }
 
     /// The password, or for OAuth accounts a current access token.
-    func secret() async throws -> String {
-        try await tokenSource?() ?? password
-    }
+    func secret() async throws -> String { try await tokenSource?() ?? password }
 
     /// Verifies IMAP and SMTP credentials (used by account setup). For OAuth accounts `password` is the access token.
     public static func verify(_ account: AccountSettings, password: String) async throws {
@@ -37,9 +35,7 @@ public actor MailService {
     }
 
     /// The name this app greets SMTP servers with (EHLO/HELO): the account's domain.
-    static func heloName(_ account: AccountSettings) -> String {
-        account.domain.isEmpty ? "slyy-mail.local" : account.domain
-    }
+    static func heloName(_ account: AccountSettings) -> String { account.domain.isEmpty ? "slyy-mail.local" : account.domain }
 
     /// A logged-in IMAP connection: with the password, or for OAuth accounts a fresh access token.
     static func connectIMAP(_ account: AccountSettings, password: String, tokenSource: (@Sendable () async throws -> String)?) async throws -> IMAPClient {
@@ -100,9 +96,7 @@ public actor MailService {
         do {
             return try await withTaskCancellationHandler {
                 try await op(c)
-            } onCancel: {
-                Task { await self.closeReader(c, op: id) }
-            }
+            } onCancel: { Task { await self.closeReader(c, op: id) } }
         } catch where Task.isCancelled {
             await c.disconnect() // a command may be half done (its answer still coming): never reuse the connection
             throw CancellationError()
@@ -163,14 +157,10 @@ public actor MailService {
 
     /// The Inbox's unread count from one STATUS command (no folder list): cheap enough to poll for accounts
     /// that are not shown (the account switcher's "3 unread in Privat").
-    public func inboxUnread() async throws -> Int {
-        try await withIMAP { try await $0.status("INBOX").1 }
-    }
+    public func inboxUnread() async throws -> Int { try await withIMAP { try await $0.status("INBOX").1 } }
 
     /// Unread messages of a folder (the "n unread" filter), newest first, each once.
-    public func unread(in folder: String) async throws -> [MessageSummary] {
-        try await withIMAP { try await $0.unread(folder: folder) }
-    }
+    public func unread(in folder: String) async throws -> [MessageSummary] { try await withIMAP { try await $0.unread(folder: folder) } }
 
     public func search(in folder: String, text: String) async throws -> [MessageSummary] {
         try await withIMAP { try await $0.search(folder: folder, text: text) }
@@ -232,9 +222,7 @@ public actor MailService {
             guard let plan = TextFirst.plan(structure) else { return nil }
             let bodies = try await c.fetchSections(folder: s.folder, uid: s.uid, sections: plan.fetch.map(\.section))
             return TextFirst.message(header: header, structure: structure, plan: plan, bodies: bodies)
-        } catch let e as IMAPError where !e.isMissingMailbox {
-            return nil
-        }
+        } catch let e as IMAPError where !e.isMissingMailbox { return nil }
     }
 
     /// The decoded content of one part (`AttachmentInfo.part`) of a message: from the cached source when there is one,
@@ -284,9 +272,7 @@ public actor MailService {
         guard !ids.isEmpty else { return [s] }
         // The message's folder, Sent (my replies) and the Inbox (their replies, when a Sent message is opened).
         var folders = [s.folder]
-        for use in [SpecialUse.sent, .inbox] {
-            if let f = try? await folderPath(use), !folders.contains(f) { folders.append(f) }
-        }
+        for use in [SpecialUse.sent, .inbox] { if let f = try? await folderPath(use), !folders.contains(f) { folders.append(f) } }
         func search(_ ids: [String]) async -> [MessageSummary] {
             var found: [MessageSummary] = []
             for f in folders { found += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: ids) }) ?? [] }
@@ -348,9 +334,7 @@ public actor MailService {
         for m in wanted {
             if let uid = m.threadKey.flatMap({ newest.removeValue(forKey: $0) }) { byFolder[m.folder, default: []].append(uid) }
         }
-        for (folder, uids) in byFolder {
-            try await withIMAP(retry: false) { try await $0.move(folder: trash, uids: uids, to: folder) }
-        }
+        for (folder, uids) in byFolder { try await withIMAP(retry: false) { try await $0.move(folder: trash, uids: uids, to: folder) } }
         return byFolder.values.reduce(0) { $0 + $1.count }
     }
 
@@ -360,18 +344,14 @@ public actor MailService {
         try await move(messages, to: try await folderPath(.archive))
     }
 
-    public func createFolder(_ name: String) async throws {
-        try await withIMAP(retry: false) { try await $0.createFolder(name) }
-    }
+    public func createFolder(_ name: String) async throws { try await withIMAP(retry: false) { try await $0.createFolder(name) } }
 
     public func renameFolder(_ f: IMAPFolder, to name: String) async throws {
         let newPath = f.delimiter.isEmpty || f.depth == 0 ? name : (f.path.components(separatedBy: f.delimiter).dropLast() + [name]).joined(separator: f.delimiter)
         try await withIMAP(retry: false) { try await $0.renameFolder(f.serverPath, to: newPath) }
     }
 
-    public func deleteFolder(_ f: IMAPFolder) async throws {
-        try await withIMAP(retry: false) { try await $0.deleteFolder(f.serverPath) }
-    }
+    public func deleteFolder(_ f: IMAPFolder) async throws { try await withIMAP(retry: false) { try await $0.deleteFolder(f.serverPath) } }
 
     // MARK: Sending
 
@@ -393,9 +373,7 @@ public actor MailService {
                     folderCache = [] // Sent renamed or deleted in another app since the folder list: find or create it anew
                     try await fileCopy()
                 }
-            } catch {
-                copyError = error
-            }
+            } catch { copyError = error }
         }
         // The draft this came from: its UID if known and every copy with its Message-ID (drafts keep one across
         // autosaves), so no older copy (a failed expunge, a lost UID) shows up in Drafts after sending.
@@ -528,9 +506,7 @@ public actor MailWatcher {
         }
     }
 
-    private func setClient(_ c: IMAPClient) {
-        client = c
-    }
+    private func setClient(_ c: IMAPClient) { client = c }
 
     func setBackoffUnit(_ nanoseconds: UInt64, healthyAfter: TimeInterval = 60) {
         backoffUnit = nanoseconds

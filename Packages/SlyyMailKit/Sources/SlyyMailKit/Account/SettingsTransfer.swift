@@ -116,9 +116,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         /// Password by account id (uuidString). v1: clear text.
         public var passwords: [String: String]
 
-        public init(passwords: [String: String] = [:]) {
-            self.passwords = passwords
-        }
+        public init(passwords: [String: String] = [:]) { self.passwords = passwords }
     }
 
     public init(payload: Payload, appVersion: String, platform: String?, exportedAt: Date = Date()) {
@@ -128,9 +126,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
     }
 
     /// The stored password of an account in the file, if any.
-    public func password(for id: UUID) -> String? {
-        payload.secrets?.passwords[id.uuidString].flatMap { $0.isEmpty ? nil : $0 }
-    }
+    public func password(for id: UUID) -> String? { payload.secrets?.passwords[id.uuidString].flatMap { $0.isEmpty ? nil : $0 } }
 
     public var containsPasswords: Bool { !(payload.secrets?.passwords.isEmpty ?? true) }
 
@@ -182,9 +178,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
             t.format = formatName
             t.version = currentVersion
             return t
-        } catch let e as DecodingError {
-            throw FileError.damaged(Self.describe(e))
-        }
+        } catch let e as DecodingError { throw FileError.damaged(Self.describe(e)) }
     }
 
     /// One step per older version (none yet: version 1 is the first). Each step rewrites the JSON to the next version.
@@ -287,7 +281,5 @@ public enum SettingsMerge {
     }
 
     /// Hidden calendar accounts of the file, as ids on this device (only imported accounts).
-    public static func remap(_ ids: [UUID], with idMap: [UUID: UUID]) -> [UUID] {
-        ids.compactMap { idMap[$0] }
-    }
+    public static func remap(_ ids: [UUID], with idMap: [UUID: UUID]) -> [UUID] { ids.compactMap { idMap[$0] } }
 }

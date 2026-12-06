@@ -73,9 +73,7 @@ public final class CalDAVClient: @unchecked Sendable {
         session = URLSession(configuration: cfg, delegate: SessionDelegate(onInvalidated: onInvalidated), delegateQueue: nil)
     }
 
-    deinit {
-        session.finishTasksAndInvalidate()
-    }
+    deinit { session.finishTasksAndInvalidate() }
 
     private final class SessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         let onInvalidated: (@Sendable () -> Void)?
@@ -86,9 +84,7 @@ public final class CalDAVClient: @unchecked Sendable {
             completionHandler(nil)
         }
 
-        func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) {
-            onInvalidated?()
-        }
+        func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) { onInvalidated?() }
     }
 
     // MARK: HTTP
@@ -347,9 +343,7 @@ public final class CalDAVClient: @unchecked Sendable {
     }
 
     /// Deletes a whole calendar with its events (used to clean up test calendars).
-    public func deleteCalendar(_ calendar: CalDAVCalendar) async throws {
-        try await delete(objectURL: calendar.url, etag: nil)
-    }
+    public func deleteCalendar(_ calendar: CalDAVCalendar) async throws { try await delete(objectURL: calendar.url, etag: nil) }
 }
 
 extension String {

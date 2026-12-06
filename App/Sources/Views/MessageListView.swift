@@ -21,14 +21,10 @@ struct MessageListView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(model.currentFolderInfo?.name ?? String(localized: "Mail"))
-                        .font(Slyy.font(20, .semibold))
+                    Text(model.currentFolderInfo?.name ?? String(localized: "Mail")).font(Slyy.font(20, .semibold))
                     if model.accounts.count > 1, let a = model.account {
                         // Several accounts: which one this list belongs to ("Inbox · Privat").
-                        Text("· \(model.label(of: a))")
-                            .font(Slyy.font(14))
-                            .foregroundStyle(Slyy.muted)
-                            .lineLimit(1)
+                        Text("· \(model.label(of: a))").font(Slyy.font(14)).foregroundStyle(Slyy.muted).lineLimit(1)
                     }
                     Spacer()
                     pillButton("Fetch mail", icon: "arrow.down.circle", busy: model.isRefreshing, help: "Fetch mail now (⇧⌘N)") { Task { await model.refresh() } }
@@ -349,11 +345,7 @@ struct MessageActions: View {
         if list.count == 1, let only = list.first, model.hasCalendar {
             Button("Follow up…") { model.requestFollowUp(only, parsed: parsed) }
         }
-        Menu("Move to") {
-            ForEach(model.moveTargets) { f in
-                Button(f.pickerLabel) { Task { await model.move(list, to: f) } }
-            }
-        }
+        Menu("Move to") { ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f) } } } }
         if list.count == 1, let only = list.first {
             Button("Edit as New Message") { model.compose(.again(only)) }
             if let first = only.from.first { Button("Video call with \(first.display)") { model.call([first]) } }
@@ -393,13 +385,9 @@ struct MessageRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
-                Text(people)
-                    .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
-                    .lineLimit(1)
+                Text(people).font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold)).lineLimit(1)
                 Spacer(minLength: 6)
-                Text(Self.shortDate(message.date))
-                    .font(Slyy.font(12))
-                    .foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+                Text(Self.shortDate(message.date)).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
             }
             HStack(spacing: 6) {
                 if message.isInvite { MonoTag(text: "INVITE") }
@@ -453,9 +441,7 @@ struct PhoneInboxView: View {
             bulkButton(list.allSatisfy(\.isSeen) && !list.isEmpty ? "Unread" : "Read", icon: "envelope.badge") { await model.toggleFlag("\\Seen", for: list) }
             bulkButton(list.allSatisfy(\.isFlagged) && !list.isEmpty ? "Unflag" : "Flag", icon: "flag") { await model.toggleFlag("\\Flagged", for: list) }
             Menu {
-                ForEach(model.moveTargets) { f in
-                    Button(f.pickerLabel) { Task { await model.move(list, to: f); endSelecting() } }
-                }
+                ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f); endSelecting() } } }
             } label: {
                 VStack(spacing: 3) { Image(systemName: "folder"); Text("Move").font(Slyy.font(11)) }.frame(maxWidth: .infinity, minHeight: 50)
             }
@@ -493,16 +479,12 @@ struct PhoneInboxView: View {
         VStack(spacing: 0) {
             HStack {
                 Menu {
-                    ForEach(model.folders.filter(\.isSelectable)) { f in
-                        Button(f.pickerLabel) { model.select(.folder(f.serverPath)) }
-                    }
+                    ForEach(model.folders.filter(\.isSelectable)) { f in Button(f.pickerLabel) { model.select(.folder(f.serverPath)) } }
                     if model.accounts.count > 1 {
                         // iPhone account switcher: the other accounts, with their unread mail.
                         Section("Accounts") {
                             ForEach(model.accounts) { a in
-                                Button {
-                                    Task { await model.switchAccount(a.id) }
-                                } label: {
+                                Button { Task { await model.switchAccount(a.id) } } label: {
                                     let n = model.otherUnread[a.id] ?? 0
                                     if a.id == model.account?.id {
                                         Label(model.label(of: a), systemImage: "checkmark")
@@ -523,8 +505,7 @@ struct PhoneInboxView: View {
                 Spacer()
                 if selecting {
                     Text("\(selection.count) selected").font(Slyy.font(14)).foregroundStyle(Slyy.muted)
-                    Button("Done") { endSelecting() }
-                        .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                    Button("Done") { endSelecting() }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                 } else {
                     Button("Select") { selecting = true }
                         .buttonStyle(.plain)
@@ -563,8 +544,7 @@ struct PhoneInboxView: View {
                     }
                     Spacer()
                     if let v = e.videoURL {
-                        Button("Join") { model.join(v) }
-                            .buttonStyle(.slyyAccent(height: 32))
+                        Button("Join") { model.join(v) }.buttonStyle(.slyyAccent(height: 32))
                     }
                 }
                 .padding(.horizontal, 14)
@@ -615,8 +595,7 @@ struct PhoneInboxView: View {
         .toolbar(.hidden, for: .navigationBar)
         #endif
         .navigationDestination(for: MessageSummary.self) { m in
-            MessageDetailView()
-                .task { model.selectedMessageIDs = [m.id]; await model.open(m) }
+            MessageDetailView().task { model.selectedMessageIDs = [m.id]; await model.open(m) }
         }
     }
 }

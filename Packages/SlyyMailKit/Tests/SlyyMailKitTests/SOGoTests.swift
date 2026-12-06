@@ -20,13 +20,9 @@ final class SOGoTests: XCTestCase {
                 try await calendarSteps(me, caldav: caldav, calendar: calendar)
                 if let alias = TestAccount.env["SLYY_SOGO_ALIAS"], !alias.isEmpty {
                     try await invitationSteps(me, alias: alias, mail: mail, calendar: calendar)
-                } else {
-                    print("SOGo: no SLYY_SOGO_ALIAS, invitation steps skipped")
-                }
+                } else { print("SOGo: no SLYY_SOGO_ALIAS, invitation steps skipped") }
             }
-        } catch {
-            failure = error
-        }
+        } catch { failure = error }
 
         let after = try await me.caldav().calendars()
         XCTAssertEqual(Set(after.map(\.url)), Set(before.map(\.url)), "the mailbox's own calendars are unchanged, the test calendar is gone")

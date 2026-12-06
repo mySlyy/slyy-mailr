@@ -113,9 +113,7 @@ struct TestAccount: Sendable {
     @discardableResult
     func cleanUp(_ mail: MailService) async -> Int {
         var folders = ["INBOX"]
-        for use in [SpecialUse.sent, .trash, .drafts] {
-            if let f = try? await mail.folder(use) { folders.append(f.serverPath) }
-        }
+        for use in [SpecialUse.sent, .trash, .drafts] { if let f = try? await mail.folder(use) { folders.append(f.serverPath) } }
         var count = 0
         for f in folders {
             let hits = ((try? await mail.search(in: f, text: token)) ?? []).filter { $0.subject.contains(token) }

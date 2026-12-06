@@ -6,28 +6,14 @@ public enum ICalTime {
 
     /// Windows zone names that Outlook/Exchange put in TZID (most common in DACH/EU + a few others).
     static let windowsZones: [String: String] = [
-        "W. Europe Standard Time": "Europe/Berlin",
-        "Central Europe Standard Time": "Europe/Budapest",
-        "Central European Standard Time": "Europe/Warsaw",
-        "Romance Standard Time": "Europe/Paris",
-        "GMT Standard Time": "Europe/London",
-        "Greenwich Standard Time": "Atlantic/Reykjavik",
-        "E. Europe Standard Time": "Europe/Chisinau",
-        "FLE Standard Time": "Europe/Kiev",
-        "GTB Standard Time": "Europe/Bucharest",
-        "Russian Standard Time": "Europe/Moscow",
-        "Turkey Standard Time": "Europe/Istanbul",
-        "Eastern Standard Time": "America/New_York",
-        "Central Standard Time": "America/Chicago",
-        "Mountain Standard Time": "America/Denver",
-        "Pacific Standard Time": "America/Los_Angeles",
-        "China Standard Time": "Asia/Shanghai",
-        "Tokyo Standard Time": "Asia/Tokyo",
-        "India Standard Time": "Asia/Kolkata",
-        "Arabian Standard Time": "Asia/Dubai",
-        "AUS Eastern Standard Time": "Australia/Sydney",
-        "UTC": "UTC",
-        "Coordinated Universal Time": "UTC",
+        "W. Europe Standard Time": "Europe/Berlin", "Central Europe Standard Time": "Europe/Budapest",
+        "Central European Standard Time": "Europe/Warsaw", "Romance Standard Time": "Europe/Paris", "GMT Standard Time": "Europe/London",
+        "Greenwich Standard Time": "Atlantic/Reykjavik", "E. Europe Standard Time": "Europe/Chisinau", "FLE Standard Time": "Europe/Kiev",
+        "GTB Standard Time": "Europe/Bucharest", "Russian Standard Time": "Europe/Moscow", "Turkey Standard Time": "Europe/Istanbul",
+        "Eastern Standard Time": "America/New_York", "Central Standard Time": "America/Chicago", "Mountain Standard Time": "America/Denver",
+        "Pacific Standard Time": "America/Los_Angeles", "China Standard Time": "Asia/Shanghai", "Tokyo Standard Time": "Asia/Tokyo",
+        "India Standard Time": "Asia/Kolkata", "Arabian Standard Time": "Asia/Dubai", "AUS Eastern Standard Time": "Australia/Sydney",
+        "UTC": "UTC", "Coordinated Universal Time": "UTC",
     ]
 
     /// Resolves a TZID: IANA name, Windows name, Outlook-style "(UTC+01:00) Amsterdam, Berlin..." or a VTIMEZONE in the same calendar.
@@ -111,9 +97,7 @@ public enum ICalTime {
 
     // MARK: Formatting
 
-    public static func formatUTC(_ date: Date) -> String {
-        format(date, zone: utc) + "Z"
-    }
+    public static func formatUTC(_ date: Date) -> String { format(date, zone: utc) + "Z" }
 
     public static func format(_ date: Date, zone: TimeZone) -> String {
         let c = gregorian(zone).dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)

@@ -52,9 +52,7 @@ struct AttachedMailView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(MessageBody.subjectLine(p.subject))
-                        .font(Slyy.font(20, .semibold))
-                        .textSelection(.enabled)
+                    Text(MessageBody.subjectLine(p.subject)).font(Slyy.font(20, .semibold)).textSelection(.enabled)
                     HStack(alignment: .firstTextBaseline) {
                         if let from = p.from.first {
                             Text(verbatim: from.name.isEmpty ? from.address : "\(from.name)  <\(from.address)>")
@@ -103,9 +101,7 @@ struct BodyLoadFailed: View {
             HStack(spacing: 6) {
                 Text("Couldn't load this mail").foregroundStyle(Slyy.muted)
                 Text(verbatim: "·").foregroundStyle(Slyy.muted)
-                Button("Try again", action: retry)
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.accent)
+                Button("Try again", action: retry).buttonStyle(.plain).foregroundStyle(Slyy.accent)
             }
             if !detail.isEmpty {
                 Text(detail)

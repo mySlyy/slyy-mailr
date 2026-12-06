@@ -209,9 +209,7 @@ struct UpdateView: View {
         switch prompt.phase {
         case .found(_, let notes, _):
             ScrollView {
-                MarkdownNotes(text: notes)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
+                MarkdownNotes(text: notes).frame(maxWidth: .infinity, alignment: .leading).padding(14)
             }
             .frame(height: 230)
             .background(Slyy.panel)
@@ -247,30 +245,22 @@ struct UpdateView: View {
                     .font(Slyy.font(13))
                     .foregroundStyle(Slyy.muted)
                 Spacer()
-                Button("Later") { prompt.choose(.dismiss) }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Later") { prompt.choose(.dismiss) }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button(downloaded ? "Restart and update" : "Install update") { prompt.choose(.install) }
                     .buttonStyle(.slyyPrimary(height: 36))
                     .keyboardShortcut(.defaultAction)
             case .ready:
                 Spacer()
-                Button("When I quit") { prompt.choose(.dismiss) }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("When I quit") { prompt.choose(.dismiss) }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button("Restart now") { prompt.choose(.install) }
                     .buttonStyle(.slyyPrimary(height: 36))
                     .keyboardShortcut(.defaultAction)
             case .checking, .downloading, .extracting:
                 Spacer()
-                Button("Cancel") { prompt.cancel() }
-                    .buttonStyle(.slyyOutline)
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel") { prompt.cancel() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
             case .upToDate, .failed:
                 Spacer()
-                Button("OK") { prompt.acknowledge() }
-                    .buttonStyle(.slyyPrimary(height: 36))
-                    .keyboardShortcut(.defaultAction)
+                Button("OK") { prompt.acknowledge() }.buttonStyle(.slyyPrimary(height: 36)).keyboardShortcut(.defaultAction)
             case .installing:
                 EmptyView()
             }
@@ -283,36 +273,9 @@ struct UpdateView: View {
 struct MarkdownNotes: View {
     let text: String
 
-    enum Block: Hashable {
-        case heading(String), paragraph(String), bullet(String)
-    }
-
-    static func blocks(_ text: String) -> [Block] {
-        var out: [Block] = []
-        var para: [String] = []
-        func flush() { if !para.isEmpty { out.append(.paragraph(para.joined(separator: " "))); para = [] } }
-        for raw in text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { flush(); continue }
-            if line.hasPrefix("#") {
-                flush()
-                out.append(.heading(line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)))
-            } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
-                flush()
-                out.append(.bullet(String(line.dropFirst(2))))
-            } else if case .bullet(let b)? = out.last, para.isEmpty, raw.hasPrefix("  ") {
-                out[out.count - 1] = .bullet(b + " " + line) // continuation of a wrapped bullet
-            } else { para.append(line) }
-        }
-        flush()
-        // The first paragraph is the release title ("Slyy Mailr 0.3.3 — …"): shown as a heading.
-        if case .paragraph(let p)? = out.first, out.count > 1 { out[0] = .heading(p) }
-        return out
-    }
-
-    static func inline(_ s: String) -> AttributedString {
-        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
-    }
+    typealias Block = MarkdownNotesShared.Block
+    static func blocks(_ text: String) -> [Block] { MarkdownNotesShared.blocks(text, releaseNotes: true) }
+    static func inline(_ s: String) -> AttributedString { MarkdownNotesShared.inline(s) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

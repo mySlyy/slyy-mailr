@@ -105,11 +105,7 @@ struct ContentLine {
             if escaped {
                 out.append(c == "n" || c == "N" ? "\n" : c)
                 escaped = false
-            } else if c == "\\" {
-                escaped = true
-            } else {
-                out.append(c)
-            }
+            } else if c == "\\" { escaped = true } else { out.append(c) }
         }
         if escaped { out.append("\\") }
         return out

@@ -254,9 +254,7 @@ public enum AgendaBuilder {
                 placed = (.now, .overdue)
             } else if t.isAllDay {
                 if t.due < endOfToday { placed = (.today, nil) } else if t.due < endOfWeek { placed = (.week, nil) } else { continue }
-            } else if let a = ahead(t.due) {
-                placed = a
-            } else { continue }
+            } else if let a = ahead(t.due) { placed = a } else { continue }
             let (group, highlight) = placed
             let person = EmailAddress.parseList(t.mailSender).first.flatMap { $0.address.isEmpty || isMine($0) ? nil : $0 }
             let name = who(person)
@@ -313,9 +311,7 @@ public enum AgendaBuilder {
                            date: p.due, target: .pendingSend(p.id)), keys: ["send:" + p.id.uuidString])
         }
 
-        return AgendaItem.Group.allCases.flatMap { g in
-            Array(out.filter { $0.group == g }.sorted { order($0, $1, g) }.prefix(limit(g)))
-        }
+        return AgendaItem.Group.allCases.flatMap { g in Array(out.filter { $0.group == g }.sorted { order($0, $1, g) }.prefix(limit(g))) }
     }
 
     /// Now: overdue first, then by time. Today: by kind as in the wireframe (mail to answer, mail coming back, tasks,
@@ -332,9 +328,7 @@ public enum AgendaBuilder {
     static func rank(_ i: AgendaItem) -> Int { ranks[i.action] ?? 6 }
 
     /// Whole minutes until `date`, at least 1 ("IN 10 MIN" at 09:50 for 10:00).
-    static func minutes(from now: Date, to date: Date) -> Int {
-        max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up)))
-    }
+    static func minutes(from now: Date, to date: Date) -> Int { max(1, Int((date.timeIntervalSince(now) / 60).rounded(.up))) }
 
     // MARK: Wording helpers
 
@@ -416,7 +410,5 @@ public enum AgendaBuilder {
         return name.isEmpty ? ("", "") : names(EmailAddress(name: name, address: ""))
     }
 
-    static func firstWord(_ s: String) -> String {
-        s.split(whereSeparator: { $0.isWhitespace || $0 == "," }).first.map(String.init) ?? s
-    }
+    static func firstWord(_ s: String) -> String { s.split(whereSeparator: { $0.isWhitespace || $0 == "," }).first.map(String.init) ?? s }
 }

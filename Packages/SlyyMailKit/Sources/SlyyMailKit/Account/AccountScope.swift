@@ -48,9 +48,7 @@ public enum AccountScope {
     }
 
     /// Whether a record shows when the accounts in `hidden` are switched off (untagged records always show).
-    public static func shows(_ account: UUID?, hiding hidden: Set<UUID>) -> Bool {
-        account.map { !hidden.contains($0) } ?? true
-    }
+    public static func shows(_ account: UUID?, hiding hidden: Set<UUID>) -> Bool { account.map { !hidden.contains($0) } ?? true }
 
     /// The records of the accounts not in `hidden` (empty: all).
     public static func shown<T: AccountScoped>(_ list: [T], hiding hidden: Set<UUID>) -> [T] {

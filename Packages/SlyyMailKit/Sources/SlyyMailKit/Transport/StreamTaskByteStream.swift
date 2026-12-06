@@ -30,17 +30,9 @@ final class StreamTaskByteStream: ByteStream, @unchecked Sendable {
         throw TransportError.timeout
     }
 
-    func write(_ data: Data) async throws {
-        do {
-            try await task.write(data, timeout: timeout)
-        } catch {
-            throw TransportError.wrap(error)
-        }
-    }
+    func write(_ data: Data) async throws { do { try await task.write(data, timeout: timeout) } catch { throw TransportError.wrap(error) } }
 
-    func startTLS() async throws {
-        task.startSecureConnection()
-    }
+    func startTLS() async throws { task.startSecureConnection() }
 
     func close() {
         task.closeWrite()

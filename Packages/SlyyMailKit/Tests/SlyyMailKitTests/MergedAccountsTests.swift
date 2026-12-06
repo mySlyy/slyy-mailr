@@ -215,9 +215,7 @@ final class MergedAccountsIntegrationTests: XCTestCase {
             XCTAssertEqual(only9.map(\.summary), [r9.tagged("event of r9@example.com")])
             XCTAssertEqual(AccountScope.shown(events, hiding: [r9.settings.id]).map(\.summary), [r8.tagged("event of r8@example.com")])
             XCTAssertEqual(AccountScope.only(contacts, account: r8.settings.id).map(\.displayName), [r8.tagged("Contact of r8@example.com")])
-        } catch {
-            failure = error
-        }
+        } catch { failure = error }
         for (client, cal) in calendars { try? await client.deleteCalendar(cal) }
         for (client, book) in books { try? await client.deleteAddressBook(book) }
         if let failure { throw failure }

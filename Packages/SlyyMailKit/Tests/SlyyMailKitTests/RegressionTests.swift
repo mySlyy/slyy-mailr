@@ -268,9 +268,7 @@ final class IMAPIdleSerializationTests: XCTestCase {
             } else if l == "DONE" {
                 XCTAssertTrue(idling, "DONE outside IDLE", file: file, line: line)
                 idling = false
-            } else {
-                XCTAssertFalse(idling, "\(l) between IDLE and DONE", file: file, line: line)
-            }
+            } else { XCTAssertFalse(idling, "\(l) between IDLE and DONE", file: file, line: line) }
         }
         XCTAssertFalse(idling, "IDLE never ended", file: file, line: line)
     }

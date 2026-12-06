@@ -226,8 +226,7 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { d in
                 VStack(spacing: 2) {
                     ForEach((byDay[d] ?? []).filter(\.isAllDay)) { e in
-                        Button { model.selectedEvent = e } label: { EventChip(event: e) }
-                            .buttonStyle(.plain)
+                        Button { model.selectedEvent = e } label: { EventChip(event: e) }.buttonStyle(.plain)
                     }
                     // Tasks due that day (and overdue ones on today), after the events.
                     ForEach((tasks[d] ?? []).filter { $0.showsAllDay(on: d) }) { t in
@@ -416,8 +415,7 @@ struct AccountStripe: View {
 
     var body: some View {
         if let tag = model.accountTag(account) {
-            Rectangle().fill(tag.color).frame(width: 3)
-                .accessibilityHidden(true)
+            Rectangle().fill(tag.color).frame(width: 3).accessibilityHidden(true)
         }
     }
 }
@@ -564,9 +562,7 @@ struct AgendaListView: View {
             Text(today ? String(localized: "Today") : d.formatted(.dateTime.weekday(.wide)))
                 .font(Slyy.font(13, .semibold))
                 .foregroundStyle(today ? Slyy.accent : Slyy.ink)
-            Text(d.formatted(.dateTime.day().month(.wide)))
-                .font(Slyy.font(13))
-                .foregroundStyle(Slyy.muted)
+            Text(d.formatted(.dateTime.day().month(.wide))).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
             Spacer()
         }
         .textCase(nil)
@@ -607,8 +603,7 @@ struct AgendaRow: View {
             }
             Spacer(minLength: 8)
             if let v = event.videoURL, !event.isAllDay, event.end > Date() {
-                Button("Join") { model.join(v) }
-                    .buttonStyle(.slyyAccent(height: 32))
+                Button("Join") { model.join(v) }.buttonStyle(.slyyAccent(height: 32))
             }
         }
         .padding(.horizontal, 18)
@@ -635,9 +630,7 @@ struct YearView: View {
         })
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 24)], spacing: 24) {
-                ForEach(0..<12, id: \.self) { i in
-                    month(cal.date(byAdding: .month, value: i, to: year)!, busy: busy)
-                }
+                ForEach(0..<12, id: \.self) { i in month(cal.date(byAdding: .month, value: i, to: year)!, busy: busy) }
             }
             .padding(24)
         }

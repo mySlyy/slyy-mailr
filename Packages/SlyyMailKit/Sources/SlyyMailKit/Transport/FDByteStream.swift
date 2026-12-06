@@ -71,9 +71,7 @@ final class FDByteStream: ByteStream, @unchecked Sendable {
         }
     }
 
-    func startTLS() async throws {
-        throw TransportError.tlsUnavailable
-    }
+    func startTLS() async throws { throw TransportError.tlsUnavailable }
 
     func close() {
         lock.lock()
@@ -99,9 +97,7 @@ public enum UnixSocketStream {
             raw[path.utf8.count] = 0
         }
         let len = socklen_t(MemoryLayout<sockaddr_un>.size)
-        let rc = withUnsafePointer(to: &addr) { p in
-            p.withMemoryRebound(to: sockaddr.self, capacity: 1) { sysConnect(fd, $0, len) }
-        }
+        let rc = withUnsafePointer(to: &addr) { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) { sysConnect(fd, $0, len) } }
         guard rc == 0 else {
             _ = sysClose(fd)
             throw TransportError.connectionFailed("nothing listening at \(path)")

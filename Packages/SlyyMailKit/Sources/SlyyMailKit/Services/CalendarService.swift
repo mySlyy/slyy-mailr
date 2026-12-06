@@ -226,9 +226,7 @@ public actor CalendarService {
         var mine = invite
         if let idx = mine.attendees.firstIndex(where: { account.isMine($0.email) }) {
             mine.attendees[idx].status = status
-        } else {
-            mine.attendees.append(Attendee(email: me.address, name: me.name, status: status))
-        }
+        } else { mine.attendees.append(Attendee(email: me.address, name: me.name, status: status)) }
         // Existing object: update in place. New: store in my default calendar.
         var calendarURL = ""
         if existing == nil {
@@ -325,9 +323,7 @@ private extension CalDAVClient {
     func removeOccurrence(_ rid: Date?, uid: String, of obj: CalendarObject) async throws {
         if let rid, let root = ICalComponent.parse(obj.ics), let rest = ICalendarWriter.cancelOccurrence(rid, uid: uid, in: root) {
             _ = try await put(ics: rest, uid: uid, calendarURL: "", objectURL: obj.url, etag: obj.etag)
-        } else {
-            try await delete(objectURL: obj.url, etag: obj.etag)
-        }
+        } else { try await delete(objectURL: obj.url, etag: obj.etag) }
     }
 }
 

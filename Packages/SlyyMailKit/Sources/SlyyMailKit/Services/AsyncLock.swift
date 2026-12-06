@@ -29,9 +29,7 @@ public actor AsyncLock {
                 // Cancelled between the check above and here: the handler below may already have run and found nothing.
                 if Task.isCancelled { c.resume(throwing: CancellationError()) } else { waiters.append((id, c)) }
             }
-        } onCancel: {
-            Task { await self.cancelWaiter(id) }
-        }
+        } onCancel: { Task { await self.cancelWaiter(id) } }
     }
 
     /// Removes a cancelled waiter. One that `release()` already resumed owns the lock and is left alone.

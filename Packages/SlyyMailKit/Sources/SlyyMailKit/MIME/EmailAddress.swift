@@ -33,9 +33,7 @@ public struct EmailAddress: Codable, Hashable, Sendable, Identifiable {
         return parts.count == 2 && !parts[0].isEmpty && parts[1].contains(".") && !address.contains(" ")
     }
 
-    public var domain: String {
-        address.split(separator: "@").last.map { String($0).lowercased() } ?? ""
-    }
+    public var domain: String { address.split(separator: "@").last.map { String($0).lowercased() } ?? "" }
 
     /// Parses an address list header ("A <a@x>, \"B, C\" <b@x>, c@x"), decoding encoded words.
     public static func parseList(_ header: String) -> [EmailAddress] {
@@ -100,13 +98,8 @@ public struct EmailAddress: Codable, Hashable, Sendable, Identifiable {
 
 public enum RFC822Date {
     private static let formats = [
-        "EEE, d MMM yyyy HH:mm:ss Z",
-        "d MMM yyyy HH:mm:ss Z",
-        "EEE, d MMM yyyy HH:mm Z",
-        "d MMM yyyy HH:mm Z",
-        "EEE, d MMM yy HH:mm:ss Z",
-        "EEE, d MMM yyyy HH:mm:ss zzz",
-        "d MMM yyyy HH:mm:ss zzz",
+        "EEE, d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm Z", "d MMM yyyy HH:mm Z", "EEE, d MMM yy HH:mm:ss Z",
+        "EEE, d MMM yyyy HH:mm:ss zzz", "d MMM yyyy HH:mm:ss zzz",
     ]
 
     /// Built once: a DateFormatter is expensive and parse runs per FETCH line and per parsed message.
