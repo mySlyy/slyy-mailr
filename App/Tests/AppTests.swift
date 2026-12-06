@@ -587,6 +587,14 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(again.draftUID, "Edit as New Message replaces no draft")
     }
 
+    func testReopenedDraftKeepsBcc() throws {
+        let a = try XCTUnwrap(AppModel.sample().account)
+        let p = ParsedMessage(data: Data("From: k@x.de\r\nTo: k@x.de\r\nBcc: Geheim <s@x.de>\r\nSubject: E\r\n\r\nHallo\r\n".utf8))
+        let draft = AppModel.reopened(p, uid: 7, asDraft: true, account: a)
+        XCTAssertEqual(draft.bcc, "Geheim <s@x.de>")
+        XCTAssertTrue(draft.showCcBcc, "Bcc alone shows the Cc/Bcc fields")
+    }
+
     func testAddressBookEmailsFollowTheContacts() {
         let m = AppModel.sample()
         var c = Contact(id: "https://dav.example.org/anna/book/1.vcf")

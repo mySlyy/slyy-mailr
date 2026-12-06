@@ -415,7 +415,7 @@ public actor MailService {
     /// whose UID was lost) older copies are found by the Message-ID too, so none stays behind in Drafts.
     public func saveDraft(_ message: OutgoingMessage, replacing oldUID: UInt32?) async throws -> UInt32? {
         let drafts = try await folderPath(.drafts)
-        var uid = try await withIMAP(retry: false) { try await $0.append(folder: drafts, message: message.render(), flags: ["\\Draft", "\\Seen"]) }
+        var uid = try await withIMAP(retry: false) { try await $0.append(folder: drafts, message: message.render(bcc: true), flags: ["\\Draft", "\\Seen"]) }
         var stale = oldUID.map { [$0] } ?? []
         if uid == nil || oldUID == nil {
             // Every copy of this draft; without UIDPLUS the newest (highest UID) is the one just appended.

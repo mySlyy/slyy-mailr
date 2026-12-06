@@ -2298,6 +2298,7 @@ final class AppModel {
         var d = ComposeDraft()
         d.to = ComposeDraft.headerList(m.to)
         d.cc = ComposeDraft.headerList(m.cc)
+        d.bcc = ComposeDraft.headerList(m.bcc)
         d.subject = m.subject
         // My text and the quoted original apart again (the quote stays in the normal colour).
         let parts = QuoteSplit.split(m.plainText)
@@ -2309,7 +2310,7 @@ final class AppModel {
             d.body = JitsiRoom.stripDescriptionBlock(d.body) // the card shows the link again
         }
         d.attachments = m.attachments.map(\.outgoing)
-        d.showCcBcc = !m.cc.isEmpty
+        d.showCcBcc = !(m.cc.isEmpty && m.bcc.isEmpty)
         d.inReplyTo = m.inReplyTo
         d.references = m.references
         // From my address it was written or sent from (an alias too); an address that is none of the account's

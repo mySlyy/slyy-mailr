@@ -260,6 +260,8 @@ public struct ParsedMessage: Sendable {
     public var from: [EmailAddress]
     public var to: [EmailAddress]
     public var cc: [EmailAddress]
+    /// Only in my own drafts (`render(bcc: true)`); sent mail carries none.
+    public var bcc: [EmailAddress]
     public var replyTo: [EmailAddress]
     public var date: Date?
     public var messageID: String?
@@ -309,6 +311,7 @@ public struct ParsedMessage: Sendable {
         from = EmailAddress.parseList(root.headers["From"] ?? "")
         to = EmailAddress.parseList(root.headers["To"] ?? "")
         cc = EmailAddress.parseList(root.headers["Cc"] ?? "")
+        bcc = EmailAddress.parseList(root.headers["Bcc"] ?? "")
         replyTo = EmailAddress.parseList(root.headers["Reply-To"] ?? "")
         date = root.headers["Date"].flatMap(RFC822Date.parse)
         messageID = MessageID.normalize(root.headers["Message-ID"])

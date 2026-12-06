@@ -170,6 +170,19 @@ final class MIMETests: XCTestCase {
         XCTAssertTrue(parsed.attachments.contains { $0.filename == "Ängebot.pdf" })
     }
 
+    func testDraftCopyKeepsBccSentMailDoesNot() {
+        let msg = OutgoingMessage(from: EmailAddress(address: "a@x.de"), to: [EmailAddress(address: "b@x.de")],
+                                  bcc: [EmailAddress(name: "Geheim Ö", address: "s@x.de")], subject: "Entwurf", text: "Hi")
+        XCTAssertFalse(String(decoding: msg.render(), as: UTF8.self).contains("Bcc:"), "sent mail: no Bcc header")
+        let draft = msg.render(bcc: true)
+        XCTAssertTrue(String(decoding: draft, as: UTF8.self).contains("\r\nBcc: "))
+        let parsed = ParsedMessage(data: draft)
+        XCTAssertEqual(parsed.bcc.map(\.address), ["s@x.de"])
+        XCTAssertEqual(parsed.bcc.first?.name, "Geheim Ö")
+        XCTAssertEqual(ParsedMessage(data: msg.render()).bcc, [])
+        XCTAssertEqual(msg.envelopeRecipients, ["b@x.de", "s@x.de"])
+    }
+
     func testReplyDraft() {
         let raw = "From: Bob <bob@example.com>\r\nTo: alice@example.com, carol@example.com\r\nCc: dave@example.com\r\nSubject: Plan\r\nMessage-ID: <m1@x>\r\n\r\nHi\r\n"
         let m = ParsedMessage(data: Data(raw.utf8))

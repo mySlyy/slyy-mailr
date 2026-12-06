@@ -75,13 +75,12 @@ public struct OutgoingMessage: Sendable {
         return (to + cc + bcc).map(\.address).filter { seen.insert($0.lowercased()).inserted }
     }
 
-    /// RFC 5322 bytes with CRLF line endings. Bcc is never written to the headers.
-    public func render() -> Data {
-        var h: [String] = []
-        h.append("Date: \(RFC822Date.format(date))")
-        h.append("From: \(from.headerValue)")
-        if !to.isEmpty { h.append("To: \(to.map(\.headerValue).joined(separator: ",\r\n "))") }
-        if !cc.isEmpty { h.append("Cc: \(cc.map(\.headerValue).joined(separator: ",\r\n "))") }
+    /// RFC 5322 bytes with CRLF line endings. Bcc only with `bcc` (the Drafts copy), never in what is sent.
+    public func render(bcc withBcc: Bool = false) -> Data {
+        var h = ["Date: \(RFC822Date.format(date))", "From: \(from.headerValue)"]
+        for (name, list) in [("To", to), ("Cc", cc), ("Bcc", withBcc ? bcc : [])] where !list.isEmpty {
+            h.append("\(name): \(list.map(\.headerValue).joined(separator: ",\r\n "))")
+        }
         h.append("Subject: \(EncodedWord.encodeIfNeeded(Self.oneLine(subject)))")
         h.append("Message-ID: \(messageID)")
         if let inReplyTo { h.append("In-Reply-To: \(inReplyTo)") }
