@@ -46,7 +46,9 @@ jobs:
         shell: bash
         env:
           SLYY_NET: "1"
-        run: swift test --package-path Packages/SlyyMailKit 2>&1 | tail -n 80
+        run: | # the last lines, plus every failure (tail alone hid which tests failed)
+          set -o pipefail
+          swift test --package-path Packages/SlyyMailKit 2>&1 | tee kit-tests.log | tail -n 80 || { grep -E ": error|' failed" kit-tests.log; exit 1; }
 
       - name: Generate Xcode project
         shell: bash
