@@ -172,10 +172,12 @@ jobs:
           cp -R "$APP" dmg/
           ln -s /Applications dmg/Applications
           NAME="slyy-mailr-$VERSION-mac-apple-silicon.dmg"
-          hdiutil create -volname "Slyy Mailr $VERSION" -srcfolder dmg -ov -format UDZO "dist/$NAME"
+          hdiutil create -volname "Slyy Mailr $VERSION" -srcfolder dmg -ov -format ULMO "dist/$NAME" # LZMA: smaller than UDZO
           (cd dist && shasum -a 256 "$NAME" > "$NAME.sha256")
           ls -la dist
           echo "DMG size: $(du -k "dist/$NAME" | cut -f1) KB"
+          BYTES=$(stat -f%z "dist/$NAME"); echo "DMG bytes: $BYTES / 6300000"
+          [ "$BYTES" -le 6300000 ] || { echo "::error::DMG over 6.3 MB"; exit 1; }
 
       - name: Notarize and staple DMG (when ASC_KEY_P8 is set)
         if: ${{ env.MACOS_CERT_P12 != '' && env.ASC_KEY_P8 != '' }}

@@ -111,6 +111,14 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_TESTABILITY: YES
         COMBINE_HIDPI_IMAGES: YES
+      # The shipped app: symbols stripped, unused code dropped, no test hooks (tests build Debug). Keeps the DMG small.
+      configs:
+        Release:
+          ENABLE_TESTABILITY: NO
+          DEAD_CODE_STRIPPING: YES
+          DEPLOYMENT_POSTPROCESSING: YES
+          STRIP_INSTALLED_PRODUCT: YES
+          STRIP_STYLE: all
   SlyyMail-iOS:
     templates: [MailrApp]
     platform: iOS

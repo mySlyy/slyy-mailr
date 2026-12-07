@@ -45,6 +45,14 @@ struct MailHTMLView: PlatformViewRepresentable {
         window.webkit.messageHandlers.\(MailHTMLView.selectionHandler).postMessage(String(window.getSelection() || ''));
     });
     """
+    /// A click on an image (not one inside a link) opens it full size (`ImageViewer`); same content world as above.
+    static let imageHandler = "slyyImage"
+    static let imageScript = """
+    document.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t.tagName === 'IMG' && !t.closest('a')) window.webkit.messageHandlers.\(MailHTMLView.imageHandler).postMessage(t.currentSrc || t.src);
+    });
+    """
 
     static func document(_ body: String, allowRemote: Bool, textSize: CGFloat? = nil, measure: CGFloat? = nil) -> String {
         let size = textSize.map { " font-size: \(Int($0))px;" } ?? ""
@@ -60,7 +68,8 @@ struct MailHTMLView: PlatformViewRepresentable {
         <style>
         html { -webkit-text-size-adjust: 100%; }
         body { font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif;\(size) margin: \(margin)px; word-wrap: break-word; overflow-wrap: anywhere; background: #fff; color: #111; }\(column)
-        img { max-width: 100%; height: auto; }
+        img { max-width: 100%; height: auto; cursor: pointer; }
+        a img { cursor: auto; }
         pre, code { white-space: pre-wrap; }
         blockquote { border-left: 3px solid #c8c8c8; margin-left: 0; padding-left: 12px; color: #555; }
         table { max-width: 100%; }
@@ -85,8 +94,12 @@ struct MailHTMLView: PlatformViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = Self.dataStore
         config.defaultWebpagePreferences.allowsContentJavaScript = false
+        let scripts = config.userContentController
+        #if os(macOS)
+        scripts.addUserScript(WKUserScript(source: Self.imageScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
+        scripts.add(WeakScriptMessageHandler(context.coordinator), contentWorld: .defaultClient, name: Self.imageHandler)
+        #endif
         if onSelection != nil {
-            let scripts = config.userContentController
             scripts.addUserScript(WKUserScript(source: Self.selectionScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
             // Through a weak proxy: the content controller keeps its handlers alive.
             scripts.add(WeakScriptMessageHandler(context.coordinator), contentWorld: .defaultClient, name: Self.selectionHandler)
@@ -154,6 +167,12 @@ struct MailHTMLView: PlatformViewRepresentable {
         init(_ parent: MailHTMLView) { self.parent = parent }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            #if os(macOS)
+            if message.name == MailHTMLView.imageHandler, let src = message.body as? String {
+                Task { @MainActor in ImageViewer.open(src) }
+                return
+            }
+            #endif
             guard message.name == MailHTMLView.selectionHandler else { return }
             let text = message.body as? String ?? ""
             DispatchQueue.main.async { [weak self] in self?.parent.onSelection?(text) }
