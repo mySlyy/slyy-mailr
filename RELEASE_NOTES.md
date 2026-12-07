@@ -1,3 +1,5 @@
-Slyy Mailr 0.14.4 — conversations load reliably
+Slyy Mailr 0.14.5 — images full size, smaller download
 
-- Conversations: an opened mail no longer gets stuck on "Couldn't load this mail · Loading was interrupted" (e.g. your own reply in a thread): a load that was cut short simply starts again, and Try again appears only when the server really fails.
+- Images in a mail open full size with one click, in their own window; ⌘+ / ⌘− zoom, ⌘0 back to 100 %, Esc closes.
+- The download is less than half the size (about 2.9 MB instead of 6.8 MB).
+- Under the hood: leaner code, with no change in behaviour.
