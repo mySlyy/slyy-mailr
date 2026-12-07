@@ -1,8 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// The exact connection code the Mac/iPhone app uses (URLSessionStreamTask, TLS and STARTTLS),
-/// against the real slyy.ai mail server and a public one. No logins. Run on CI with SLYY_NET=1.
+/// The app's own connection code (URLSessionStreamTask, TLS, STARTTLS) against slyy.ai and a public server. No logins. SLYY_NET=1.
 final class AppleTLSTests: XCTestCase {
     override func setUp() async throws {
         #if !canImport(Darwin)

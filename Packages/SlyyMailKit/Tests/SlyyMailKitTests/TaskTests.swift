@@ -1,7 +1,4 @@
 import XCTest
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 @testable import SlyyMailKit
 
 /// Follow-up tasks (VTODO): reading, writing, placing them on calendar days.
@@ -78,9 +75,9 @@ final class TaskTests: XCTestCase {
     }
 
     func testMailLinkAndEscaping() throws {
-        let mail = MessageSummary(uid: 7, folder: "INBOX", flags: [], date: Date(), size: 1,
-                                  from: [EmailAddress(name: "Jürgen, M.", address: "heiko@example.com")], to: [], cc: [],
-                                  subject: "Angebot; Termine, \\Lager", messageID: " <abc.123@example.com> ", hasAttachments: false, isInvite: false)
+        let mail = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1,
+                                  from: [EmailAddress(name: "Jürgen, M.", address: "heiko@example.com")],
+                                  subject: "Angebot; Termine, \\Lager", messageID: " <abc.123@example.com> ")
         let t = CalendarTask.followUp(on: mail, title: "Follow up: Angebot; Termine", due: day(2026, 12, 7), allDay: true,
                                       note: "Ask about\nthe price, again")
         XCTAssertEqual(t.messageID, "<abc.123@example.com>")

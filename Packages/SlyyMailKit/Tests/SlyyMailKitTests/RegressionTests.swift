@@ -1,8 +1,5 @@
 import XCTest
 @testable import SlyyMailKit
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 #if canImport(Glibc)
 import Glibc
 #endif
@@ -154,8 +151,7 @@ final class SmallRegressionTests: XCTestCase {
     #endif
 }
 
-/// Concurrent app activity on one account (list refresh, open message, folder counts, IDLE wake-ups)
-/// must not hang or mix up replies. Needs the dev servers (SLYY_IT=1).
+/// Concurrent activity on one account (list refresh, open message, folder counts, IDLE wake-ups) must not hang or mix replies. SLYY_IT=1.
 final class ConcurrencyRegressionTests: XCTestCase {
     func testParallelMailOperationsAllComplete() async throws {
         let alice = try TestAccount.local()

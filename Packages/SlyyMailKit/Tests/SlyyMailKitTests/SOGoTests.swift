@@ -75,8 +75,7 @@ final class SOGoTests: XCTestCase {
         XCTAssertFalse(afterDelete.contains { $0.events.contains { $0.uid == e.uid } })
     }
 
-    /// Invitations through SOGo: invite the alias, accept as the alias, the organizer applies the reply, cancel.
-    /// Counts the invitations per save, to show whether SOGo also sends its own.
+    /// SOGo invitations: invite the alias, accept as it, organizer applies reply, cancel. Counts invites per save (does SOGo send too?).
     func invitationSteps(_ me: TestAccount, alias: String, mail: MailService, calendar: CalDAVCalendar) async throws {
         let attendee = me.asAddress(alias)
         let attendeeMail = attendee.mail()

@@ -15,9 +15,8 @@ final class AgendaTests: XCTestCase {
               id: String? = nil, inReplyTo: String? = nil, invite: Bool = false) -> MessageSummary {
         uid += 1
         return MessageSummary(uid: uid, folder: folder, flags: flags, date: date, size: 1, from: [from],
-                              to: to ?? [EmailAddress(name: "Anna", address: me)], cc: [], subject: subject,
-                              messageID: id ?? "<m\(uid)@x>", hasAttachments: false, isInvite: invite,
-                              inReplyTo: inReplyTo, references: inReplyTo.map { [$0] })
+                              to: to ?? [EmailAddress(name: "Anna", address: me)], subject: subject, messageID: id ?? "<m\(uid)@x>",
+                              isInvite: invite, inReplyTo: inReplyTo, references: inReplyTo.map { [$0] })
     }
 
     func build(_ input: AgendaInput, now: Date? = nil) -> [AgendaItem] {

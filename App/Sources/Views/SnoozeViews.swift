@@ -142,8 +142,7 @@ enum SnoozeFormat {
         return list
     }
 
-    /// A typed day ("Friday", "7.12.", "7 Dec", "morgen"), read by DateMentions like a mail's "on …";
-    /// days only, never before today; nil when not understood.
+    /// A typed day ("Friday", "7.12.", "7 Dec", "morgen") read by DateMentions like a mail's "on …"; days only, not before today; else nil.
     static func typedDay(_ text: String, now: Date = Date()) -> Date? {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }
@@ -154,9 +153,8 @@ enum SnoozeFormat {
     }
 }
 
-/// One quiet line under the reader's header: the date the mail mentions and "Snooze & remind…",
-/// or, for a snoozed message (e.g. found by search), when it comes back and "Unsnooze".
-/// The check is local (DateMentions); a Slyy Haven based check could later enrich it, once Haven is available.
+/// One quiet line under the reader's header: the date the mail mentions and "Snooze & remind…", or, for a snoozed message (e.g. found by
+/// search), when it comes back and "Unsnooze". The check is local (DateMentions); Slyy Haven could later enrich it.
 struct DateMentionLine: View {
     @Environment(AppModel.self) private var model
     let summary: MessageSummary
@@ -170,11 +168,9 @@ struct DateMentionLine: View {
             }
         } else if let m = model.dateMentions(for: summary, parsed: parsed).first {
             line(icon: m.kind == .returning ? "calendar.badge.clock" : "calendar", text: SnoozeFormat.label(m)) {
-                Button("Snooze & remind…") { picking = true }
-                    .popover(isPresented: $picking, arrowEdge: .bottom) {
+                Button("Snooze & remind…") { picking = true }.popover(isPresented: $picking, arrowEdge: .bottom) {
                         // iPhone shows the popover as a sheet.
-                        SnoozePicker(messages: model.snoozeTargets(for: summary), suggestion: m) { picking = false }
-                            .environment(model)
+                        SnoozePicker(messages: model.snoozeTargets(for: summary), suggestion: m) { picking = false }.environment(model)
                     }
             }.help(m.phrase)
         }
@@ -216,8 +212,7 @@ struct SnoozePicker: View {
         ReminderSheet(title: "Snooze & remind", hint: "Hidden until then; comes back unread with a reminder.",
                       primary: "Snooze", onCancel: onDone, onPrimary: snooze) {
             WhenPicker(when: $when, touched: $touched, allDay: nil, verb: "Comes back", suggestion: best)
-        }
-        .task {
+        }.task {
             guard suggestion == nil, let first = messages.max(by: { $0.date < $1.date }) else { return }
             if let m = await model.dateSuggestion(for: first) {
                 found = m
@@ -234,16 +229,14 @@ struct SnoozePicker: View {
     }
 }
 
-/// A quick choice of the date picker: the title over the computed day ("Tomorrow morning" / "Wed 2 Dec, 09:00"),
-/// black while chosen, dimmer for a weekend day.
+/// A date picker quick choice: title over the computed day ("Tomorrow morning" / "Wed 2 Dec, 09:00"), black when chosen, dim on weekends.
 @MainActor
 func reminderChoice(_ title: String, _ detail: String, selected: Bool, dimmed: Bool = false, action: @escaping () -> Void) -> some View {
     Button(action: action) {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(Slyy.font(13, .semibold))
             Text(detail).font(Slyy.mono(11)).opacity(0.75)
-        }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+        }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
         .foregroundStyle(selected ? Color.white : (dimmed ? Slyy.muted : Slyy.ink))
         .background(selected ? Slyy.ink : (dimmed ? Slyy.sidebar : Color.white))
         .overlay(Rectangle().stroke(selected ? Slyy.ink : Slyy.line, lineWidth: 1)).contentShape(Rectangle())
@@ -282,8 +275,7 @@ struct ReminderSheet<Content: View>: View {
             #if os(macOS)
             form.frame(width: width)
             #else
-            ScrollView { form }
-                .frame(maxWidth: 420)
+            ScrollView { form }.frame(maxWidth: 420)
             #endif
         }.background(Color.white)
     }
@@ -296,17 +288,15 @@ struct ReminderSheet<Content: View>: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel", action: onCancel).buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
-                Button(primary, action: onPrimary)
-                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(disabled)
+                Button(primary, action: onPrimary).buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(disabled)
             }
         }.padding(18)
     }
 }
 
-/// When something happens (Send later, Snooze, Follow up), the same on Mac and iPhone: a result line ("Sends
-/// Wed 2 Dec, 09:00 · in 18 h"), the suggestion and quick choices, two weeks of days from today (‹ › page), time presets
-/// with Other… in 15-minute steps, and a typed day read by DateMentions. A day keeps the chosen time; today never
-/// takes a time already past. Every pick sets `touched` (a suggestion found later then leaves it alone).
+/// When something happens (Send later, Snooze, Follow up), alike on Mac and iPhone: a result line ("Sends Wed 2 Dec, 09:00 · in 18 h"), the
+/// suggestion and quick choices, two weeks of days from today (‹ › page), time presets with Other… in 15-minute steps, a typed day read by
+/// DateMentions. A day keeps the chosen time; today never takes a past time. Each pick sets `touched` (a later suggestion leaves it be).
 struct WhenPicker: View {
     @Binding var when: Date
     @Binding var touched: Bool
@@ -352,13 +342,11 @@ struct WhenPicker: View {
                 Text(isAllDay ? String(localized: "\(SnoozeFormat.day(when)) · all day") : SnoozeFormat.dayTime(when))
                     .font(Slyy.font(20, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
-                Text(SnoozeFormat.relative(when, now: now, allDay: isAllDay))
-                    .font(Slyy.mono(12)).foregroundStyle(Slyy.accent).fixedSize()
+                Text(SnoozeFormat.relative(when, now: now, allDay: isAllDay)).font(Slyy.mono(12)).foregroundStyle(Slyy.accent).fixedSize()
             }
         }.foregroundStyle(Slyy.ink).padding(.horizontal, 12).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading).background(Slyy.todayTint)
-        .overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 3) }
-        .accessibilityElement(children: .combine)
+        .overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 3) }.accessibilityElement(children: .combine)
     }
 
     // MARK: Quick choices
@@ -379,8 +367,7 @@ struct WhenPicker: View {
     /// "Suggested · Back on Thu 10 Dec, 09:00"; a date already past moves to the next half hour today.
     func suggestionButton(_ s: DateMention, _ date: Date, _ now: Date) -> some View {
         let on = isPicked(date)
-        let line = cal.isDate(date, inSameDayAs: s.date)
-            ? SnoozeFormat.label(s) + ", " + SnoozeFormat.time(date)
+        let line = cal.isDate(date, inSameDayAs: s.date) ? SnoozeFormat.label(s) + ", " + SnoozeFormat.time(date)
             : SnoozeFormat.label(s) + " → " + SnoozeFormat.line(date, now: now)
         return Button { pick(date) } label: {
             HStack(spacing: 8) {
@@ -391,8 +378,7 @@ struct WhenPicker: View {
             }.padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             .foregroundStyle(on ? Color.white : Slyy.ink).background(on ? Slyy.ink : Slyy.todayTint)
             .overlay(Rectangle().stroke(on ? Slyy.ink : Slyy.accent, lineWidth: 1)).contentShape(Rectangle())
-        }.buttonStyle(.plain).help(String(localized: "The mail says “\(s.phrase)”"))
-        .accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(.plain).help(String(localized: "The mail says “\(s.phrase)”")).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     func pick(_ date: Date) {
@@ -413,8 +399,7 @@ struct WhenPicker: View {
                 Text(verbatim: "· " + SnoozeFormat.range(dayAt(page * 14, today), dayAt(page * 14 + 13, today)))
                     .font(Slyy.font(11)).foregroundStyle(Slyy.muted).lineLimit(1)
                 Spacer(minLength: 0)
-                pageButton("‹", "Previous two weeks") { page = max(0, page - 1) }
-                    .disabled(page == 0).opacity(page == 0 ? 0.35 : 1)
+                pageButton("‹", "Previous two weeks") { page = max(0, page - 1) }.disabled(page == 0).opacity(page == 0 ? 0.35 : 1)
                 pageButton("›", "Next two weeks") { page = min(Self.lastPage, page + 1) }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
@@ -437,19 +422,16 @@ struct WhenPicker: View {
         let on = cal.isDate(d, inSameDayAs: when)
         let isToday = offset == 0
         let weekend = cal.isDateInWeekend(d)
-        let number = cal.component(.day, from: d) == 1 && !isToday
-            ? d.formatted(.dateTime.day().month(.abbreviated))
+        let number = cal.component(.day, from: d) == 1 && !isToday ? d.formatted(.dateTime.day().month(.abbreviated))
             : String(cal.component(.day, from: d))
         return Button { pickDay(d) } label: {
             VStack(spacing: 1) {
-                Text(isToday ? String(localized: "Today") : d.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(Slyy.font(11)).opacity(0.8)
+                Text(isToday ? String(localized: "Today") : d.formatted(.dateTime.weekday(.abbreviated))).font(Slyy.font(11)).opacity(0.8)
                 Text(number).font(Slyy.font(15, on || isToday ? .semibold : .regular))
             }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity, minHeight: 46)
             .foregroundStyle(on ? Color.white : (isToday ? Slyy.accent : (weekend ? Slyy.muted : Slyy.ink)))
             .background(on ? Slyy.ink : (weekend ? Slyy.sidebar : Color.white))
-            .overlay(Rectangle().stroke(on ? Slyy.ink : (isToday ? Slyy.accent : Slyy.line), lineWidth: 1))
-            .contentShape(Rectangle())
+            .overlay(Rectangle().stroke(on ? Slyy.ink : (isToday ? Slyy.accent : Slyy.line), lineWidth: 1)).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(SnoozeFormat.day(d)).accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -481,11 +463,9 @@ struct WhenPicker: View {
             if bad {
                 Text("days only: Friday, 7.12.").font(Slyy.mono(11)).foregroundStyle(Slyy.danger).fixedSize()
             } else if let typedDay {
-                Text(verbatim: "→ " + SnoozeFormat.day(typedDay))
-                    .font(Slyy.mono(11)).foregroundStyle(Slyy.accent).fixedSize()
+                Text(verbatim: "→ " + SnoozeFormat.day(typedDay)).font(Slyy.mono(11)).foregroundStyle(Slyy.accent).fixedSize()
             }
-        }.padding(.horizontal, 8).frame(height: 32)
-        .overlay(Rectangle().stroke(bad ? Slyy.danger : Slyy.lineStrong, lineWidth: 1))
+        }.padding(.horizontal, 8).frame(height: 32).overlay(Rectangle().stroke(bad ? Slyy.danger : Slyy.lineStrong, lineWidth: 1))
         .onChange(of: typed) { _, text in if let d = SnoozeFormat.typedDay(text) { setDay(d) } }
     }
 
@@ -550,8 +530,7 @@ struct WhenPicker: View {
 
     func step(_ minutes: Int, by direction: Int) {
         let m = direction > 0 ? (minutes / 15 + 1) * 15 : ((minutes + 14) / 15 - 1) * 15
-        guard m >= 0, m < 24 * 60,
-              let t = cal.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: when),
+        guard m >= 0, m < 24 * 60, let t = cal.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: when),
               t >= Date().addingTimeInterval(300) else { return }
         setTime(t, other: true)
     }

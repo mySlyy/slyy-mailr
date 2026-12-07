@@ -1,8 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// One scripted IMAP connection that can drop: the handler returns nil to close the connection
-/// after a command arrived but before any reply (the server may already have carried it out).
+/// A scripted IMAP connection that can drop: nil from the handler closes it after a command arrived, before any reply.
 final class DroppingIMAPConnection: FakeLineStream, @unchecked Sendable {
     private var literalBytesToSkip = 0
     let handler: (String) -> [String]?
@@ -95,7 +94,7 @@ final class IMAPRetryTests: XCTestCase {
         return MailService(account: account, password: "secret")
     }
 
-    let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, from: [], to: [], cc: [], subject: "x", messageID: nil, hasAttachments: false, isInvite: false)
+    let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, subject: "x")
 
     func testDroppedAppendIsNotReplayed() async throws {
         let server = Server(dropOn: "APPEND")

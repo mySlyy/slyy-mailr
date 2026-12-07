@@ -6,10 +6,9 @@ struct SingleMessage: Codable, Hashable {
     let summary: MessageSummary
 }
 
-/// A conversation in its own window (double-click a message in the list), oldest first: the newest message and the
-/// newest unread ones open, older ones folded (a click unfolds them), each open one with Reply / Reply all / Forward.
-/// ⌘R, ⇧⌘R (Reply all), ⌘F answer the newest message; ⌘+ / ⌘− change the text size.
-/// With `single`, just that one message.
+/// A conversation in its own window (double-click a message in the list), oldest first: the newest message and the newest unread ones open,
+/// older ones folded (a click unfolds them), each open one with Reply / Reply all / Forward. ⌘R, ⇧⌘R (Reply all), ⌘F answer the newest
+/// message; ⌘+ / ⌘− change the text size. With `single`, just that one message.
 struct ThreadWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -22,16 +21,14 @@ struct ThreadWindow: View {
     /// Messages shown open; the others are one folded line each (every open one is a web view).
     @State private var unfolded: Set<String> = []
     @State private var loading = true
-    /// Bodies being fetched (one fetch per message), and the fetches started by a click (unfold, Try again): the
-    /// window cancels them when it closes; those it started by itself end with its `.task`.
+    /// Bodies being fetched (one per message) and click-started fetches: cancelled when the window closes; its own end with `.task`.
     @State private var fetching: Set<String> = []
     @State private var clickLoads: [String: Task<Void, Never>] = [:]
     /// Whole messages fetched for their large inline images (`AppModel.bodyWithInlineImages`); cancelled on close.
     @State private var imageLoads: [Task<Void, Never>] = []
     /// The reply is written in a sheet on this window, not on the main window behind it.
     @State private var draft: ComposeDraft?
-    /// The account shown when the window opened. After switching accounts its messages are not shown: their UIDs
-    /// mean nothing in the other account, and replies would go out from it.
+    /// The account shown at opening. After a switch its messages hide: their UIDs mean nothing there, and replies would go out from it.
     @State private var accountID: UUID?
 
     func compose(_ kind: ComposeKind) {
@@ -65,29 +62,25 @@ struct ThreadWindow: View {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     // Subject left, Reply · Reply all · Forward (newest message) right of it.
                     HStack(alignment: .center, spacing: 6) {
-                        Text(MessageBody.displaySubject(summary.subject))
-                            .font(Slyy.font(22, .semibold)).textSelection(.enabled)
+                        Text(MessageBody.displaySubject(summary.subject)).font(Slyy.font(22, .semibold)).textSelection(.enabled)
                         if !single, messages.count > 1 {
                             Text("\(messages.count) messages").font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.leading, 6)
                         }
                         Spacer(minLength: 16)
                     }
-                    // The same actions as the reader: Reply · Reply all · Forward (newest message), then read/unread (U),
-                    // Flag, Archive, Move to Trash for the whole conversation, as on its row in the list (by click only: # deletes
-                    // one mail, never a whole conversation).
+                    // The same actions as the reader: Reply · Reply all · Forward (newest message), then read/unread (U), Flag, Archive,
+                    // Move to Trash for the whole conversation, as on its list row (click only: # deletes one mail, never a conversation).
                     HStack(spacing: 4) {
                         ReplyButtons(shortcuts: true, forwarding: messages.last.map { model.completing.contains($0.id) } ?? false) { k in
                             // The newest message, or just the text selected in it; a forward loads its attachments first.
                             if let m = latest, let s = messages.last { model.answer(k, m, of: s, present: compose) }
                         }.disabled(latest == nil)
                         Spacer(minLength: 16)
-                        MessageListActions(list: targets, trashShortcut: nil,
-                                           flagged: { flag, on in
+                        MessageListActions(list: targets, trashShortcut: nil, flagged: { flag, on in
                                                for i in messages.indices where targets.contains(where: { $0.id == messages[i].id }) {
                                                    if on { messages[i].flags.insert(flag) } else { messages[i].flags.remove(flag) }
                                                }
-                                           }, gone: { dismiss() })
-                            .disabled(messages.isEmpty)
+                                           }, gone: { dismiss() }).disabled(messages.isEmpty)
                     }.buttonStyle(.slyyOutline)
                     if loading { ProgressView().controlSize(.small) }
                     ForEach(messages) { m in
@@ -95,8 +88,7 @@ struct ThreadWindow: View {
                                       open: single || unfolded.contains(m.id), onUnfold: { unfolded.insert(m.id); loadOnClick(m) },
                                       failed: failed.contains(m.id), onRetry: { loadOnClick(m) })
                     }
-                }.padding(Slyy.mailColumnPadding)
-                .mailColumn(zoom: model.bodyZoom) // the reader's column: centred, widening with ⌘+
+                }.padding(Slyy.mailColumnPadding).mailColumn(zoom: model.bodyZoom) // the reader's column: centred, widening with ⌘+
             }
         }.background(Color.white).foregroundStyle(Slyy.ink).font(Slyy.body).navigationTitle(summary.subject)
         .sheet(item: $draft, onDismiss: { model.openNextRecovered() }) { d in ComposeView(draft: d).environment(model) }
@@ -112,8 +104,7 @@ struct ThreadWindow: View {
                 if Task.isCancelled { return }
                 await load(m)
             }
-        }
-        .onDisappear {
+        }.onDisappear {
             for t in clickLoads.values { t.cancel() }
             clickLoads = [:]
             for t in imageLoads { t.cancel() }
@@ -148,8 +139,7 @@ struct ThreadWindow: View {
     }
 }
 
-/// One message in the thread window: header (a click on the sender line shows the mail's headers), then the body.
-/// Folded: just the header line with the first words; a click on it unfolds the message.
+/// One message in the thread window: header (sender click: headers), then body. Folded: header and first words; a click unfolds.
 struct ThreadMessage: View {
     let summary: MessageSummary
     let parsed: ParsedMessage?

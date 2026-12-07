@@ -1,7 +1,6 @@
 import Foundation
 
-/// One node of an IMAP BODYSTRUCTURE (RFC 3501 7.4.2): the shape of a message without its content,
-/// so the reader can fetch the text parts first and the attachments only when asked.
+/// One IMAP BODYSTRUCTURE node (RFC 3501 7.4.2): a message's shape without content, so text parts load first, attachments on request.
 public struct BodyStructure: Sendable, Equatable {
     /// IMAP section of this part ("1", "1.2"); "" for a multipart message root.
     public var section: String
@@ -152,8 +151,7 @@ enum TextFirst {
         return plan.pending.isEmpty ? nil : plan
     }
 
-    /// The message from its header, structure and the fetched sections (raw, transfer-encoded);
-    /// nil when a planned section is missing.
+    /// The message from its header, structure and the fetched sections (raw, transfer-encoded); nil when a planned section is missing.
     static func message(header: Data, structure: BodyStructure, plan: Plan, bodies: [String: Data]) -> ParsedMessage? {
         let wanted = Set(plan.fetch.map(\.section))
         var missing = false

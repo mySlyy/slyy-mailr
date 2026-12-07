@@ -4,8 +4,7 @@ import SlyyMailKit
 import AppKit
 #endif
 
-// Settings export and import (backlog #200, docs/proposals/settings-transfer.md): export sheet (Mac), import preview
-// and the connection checklist (also Settings → Accounts → Test connections).
+// Settings export/import (#200, docs/proposals/settings-transfer.md): export sheet (Mac), import preview, connection checklist.
 
 /// The connection test of some accounts: incoming and outgoing mail, calendar and contacts, green / amber / red / grey,
 /// a one-line reason, and Fix for what is not green. Runs when shown; "Test again" runs it once more.
@@ -24,8 +23,7 @@ struct ConnectionChecklist: View {
         VStack(alignment: .leading, spacing: 12) {
             ForEach(accounts) { a in accountBlock(a) }
             HStack(spacing: 10) {
-                Button("Test again") { Task { await run() } }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true)).disabled(running)
+                Button("Test again") { Task { await run() } }.buttonStyle(SlyyOutlineButtonStyle(strong: true)).disabled(running)
                 if running {
                     ProgressView().controlSize(.small)
                     Text("Testing\u{2026}").hint()
@@ -67,8 +65,7 @@ struct ConnectionChecklist: View {
             HStack(alignment: .top, spacing: 8) {
                 Circle().fill(Self.color(r.status)).frame(width: 8, height: 8).padding(.top, 5)
                 Text(Self.title(r.kind)).font(Slyy.font(13, .semibold)).frame(width: 120, alignment: .leading)
-                Text(Self.reason(r, account: a))
-                    .font(Slyy.font(13)).foregroundStyle(r.status == .failed ? Slyy.danger : Slyy.ink2)
+                Text(Self.reason(r, account: a)).font(Slyy.font(13)).foregroundStyle(r.status == .failed ? Slyy.danger : Slyy.ink2)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 6)
                 if r.status == .failed || r.status == .warning {
@@ -193,8 +190,7 @@ struct PasswordWarning: View {
 }
 
 #if os(macOS)
-/// File ▸ Export Settings… and Settings → Accounts → Export settings… (Mac only in v1): what goes into the file,
-/// the password warning, then the Save panel.
+/// File ▸ Export Settings… and Settings → Accounts → Export settings… (Mac only in v1): file contents, password warning, Save panel.
 struct ExportSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -276,8 +272,7 @@ struct ImportSettingsView: View {
     var fileAccounts: [AccountSettings] { transfer.payload.accounts }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) { if let imported { results(imported) } else { preview } }
-        .padding(24)
+        VStack(alignment: .leading, spacing: 14) { if let imported { results(imported) } else { preview } }.padding(24)
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 480, idealHeight: 600)
         #endif
@@ -337,8 +332,7 @@ struct ImportSettingsView: View {
             HStack(spacing: 10) {
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
-                Button("Import and test") { importNow() }
-                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
+                Button("Import and test") { importNow() }.buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
                     .disabled(selected.isEmpty && !applyPreferences && !addLists)
             }
         }
@@ -359,10 +353,8 @@ struct ImportSettingsView: View {
             }.toggleStyle(SlyyCheckboxStyle())
             if let local, isOn {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(SettingsMerge.serversDiffer(a, local)
-                         ? LocalizedStringKey("Already on this device, with other servers.")
-                         : LocalizedStringKey("Already on this device."))
-                        .hint()
+                    Text(SettingsMerge.serversDiffer(a, local) ? LocalizedStringKey("Already on this device, with other servers.")
+                         : LocalizedStringKey("Already on this device.")).hint()
                     Picker("", selection: Binding(get: { replace.contains(a.id) }, set: { on in if on { replace.insert(a.id) } else { replace.remove(a.id) } })) {
                         Text("Keep mine").tag(false)
                         Text("Replace with imported").tag(true)

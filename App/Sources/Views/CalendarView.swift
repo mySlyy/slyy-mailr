@@ -31,8 +31,7 @@ struct CalendarView: View {
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
-        .task(id: model.account?.id) { await model.loadEvents(force: false) }
-        .refreshable { await model.loadEvents(force: true) }
+        .task(id: model.account?.id) { await model.loadEvents(force: false) }.refreshable { await model.loadEvents(force: true) }
         .onChange(of: model.selectedEvent?.id) { _, id in if id != nil { model.selectedTask = nil } }
     }
 
@@ -71,8 +70,7 @@ struct CalendarView: View {
             Spacer(minLength: 8)
             modeSegments(CalendarMode.available(compact: false), selection: model.calendarMode, height: 32) { m in
                 model.calendarMode = m; Task { await model.loadEvents(force: false) }
-            }.help("Keys: D day · W week · M month · Y year")
-            .background {
+            }.help("Keys: D day · W week · M month · Y year").background {
                 // d / w / m / y switch the view (no modifier; not while a text field has the keyboard). Year has no button.
                 ForEach([("d", CalendarMode.day), ("w", .week), ("m", .month), ("y", .year)], id: \.0) { key, mode in
                     hiddenShortcut(mode.title, model.typingInField ? nil : KeyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])) { model.showCalendar(mode) }
@@ -122,12 +120,10 @@ struct CalendarView: View {
                         }.frame(maxWidth: .infinity).padding(.vertical, 6)
                     }.buttonStyle(.plain)
                 }
-            }.padding(.horizontal, 10).padding(.bottom, 6)
-            .gesture(DragGesture(minimumDistance: 30).onEnded { v in
+            }.padding(.horizontal, 10).padding(.bottom, 6).gesture(DragGesture(minimumDistance: 30).onEnded { v in
                 model.calendarDate = Calendar.current.date(byAdding: .day, value: v.translation.width < 0 ? 7 : -7, to: model.calendarDate) ?? model.calendarDate
                 Task { await model.loadEvents(force: false) }
-            })
-            .bottomHairline()
+            }).bottomHairline()
         }
     }
 }
@@ -168,8 +164,7 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { d in
                 let today = Calendar.current.isDateInToday(d)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(d.formatted(.dateTime.weekday(.abbreviated)))
-                        .font(Slyy.font(12)).foregroundStyle(today ? Slyy.accent : Slyy.muted)
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(Slyy.font(12)).foregroundStyle(today ? Slyy.accent : Slyy.muted)
                     Text(d.formatted(.dateTime.day()))
                         .font(Slyy.font(18, today ? .bold : .medium)).foregroundStyle(today ? Slyy.accent : Slyy.ink)
                 }.padding(8).frame(width: w, alignment: .leading)
@@ -193,8 +188,7 @@ struct TimeGridView: View {
                             TaskChip(task: t, day: d, selected: model.selectedTask?.id == t.id)
                         }.buttonStyle(.plain)
                     }
-                }.padding(3).frame(width: w, alignment: .top)
-                .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+                }.padding(3).frame(width: w, alignment: .top).overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
             }
         }.frame(minHeight: 26).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.bottomHairline()
     }
@@ -203,8 +197,7 @@ struct TimeGridView: View {
         VStack(spacing: 0) {
             ForEach(0..<24, id: \.self) { h in
                 // Label sits just below its hour line; padding stays inside the fixed row height so rows never drift.
-                Text(String(format: "%02d:00", h))
-                    .font(Slyy.font(11)).foregroundStyle(Slyy.muted).padding(.top, 2).padding(.trailing, 6)
+                Text(String(format: "%02d:00", h)).font(Slyy.font(11)).foregroundStyle(Slyy.muted).padding(.top, 2).padding(.trailing, 6)
                     .frame(width: gutter, height: hourHeight, alignment: .topTrailing).id(h)
             }
         }
@@ -227,8 +220,7 @@ struct TimeGridView: View {
                     Rectangle().fill(columnBackground(day))
                         .frame(height: hourHeight).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
                 }
-            }.contentShape(Rectangle())
-            .onTapGesture(count: 2, coordinateSpace: .local) { p in
+            }.contentShape(Rectangle()).onTapGesture(count: 2, coordinateSpace: .local) { p in
                 let minutes = Int(p.y / hourHeight * 60) / 30 * 30
                 model.newEvent(at: Calendar.current.date(byAdding: .minute, value: minutes, to: day))
             }
@@ -254,8 +246,7 @@ struct TimeGridView: View {
                 let y = CGFloat(Date().timeIntervalSince(day) / 3600) * hourHeight
                 Rectangle().fill(Slyy.accent).frame(height: 2).offset(y: y).allowsHitTesting(false)
             }
-        }.frame(width: width, height: hourHeight * 24)
-        .overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+        }.frame(width: width, height: hourHeight * 24).overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
     }
 
     /// Column index and column count for overlapping events.
@@ -318,8 +309,7 @@ struct EventBlock: View {
                 }
             }
         }.foregroundStyle(selected ? Color.white : Slyy.ink).padding(.horizontal, 6).padding(.vertical, 3)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(selected ? Slyy.accent : color.opacity(0.14))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(selected ? Slyy.accent : color.opacity(0.14))
         .overlay(alignment: .leading) { AccountStripe(account: event.accountID) }
         .overlay(alignment: .top) { Rectangle().fill(selected ? Slyy.accent : color).frame(height: 3) }
         .overlay(selected ? Rectangle().stroke(Slyy.ink, lineWidth: 2).padding(-1) : nil).opacity(declined ? 0.55 : 1)
@@ -338,8 +328,7 @@ struct EventChip: View {
     }
 }
 
-/// With several accounts: a thin bar in the colour of the event's account along the left edge of its chip
-/// (the fill keeps the calendar's colour). Nothing with one account.
+/// With several accounts: a thin bar in the event account's colour along the chip's left edge (fill keeps the calendar colour).
 struct AccountStripe: View {
     @Environment(AppModel.self) private var model
     let account: UUID?
@@ -396,14 +385,12 @@ struct MonthGridView: View {
                             if let tag = model.accountTag(e.accountID) { Rectangle().fill(tag.color).frame(width: 2, height: 12) }
                             Rectangle().fill(model.color(of: e)).frame(width: 3, height: 12)
                         }
-                        Text(e.isAllDay ? e.summary : "\(e.start.formatted(date: .omitted, time: .shortened)) \(e.summary)")
-                            .lineLimit(1)
+                        Text(e.isAllDay ? e.summary : "\(e.start.formatted(date: .omitted, time: .shortened)) \(e.summary)").lineLimit(1)
                     }.font(Slyy.font(11)).foregroundStyle(Slyy.ink)
                 }.buttonStyle(.plain)
             }
             ForEach(shownTasks) { t in
-                Button { model.selectedEvent = nil; model.selectedTask = t } label: { TaskMonthLine(task: t, day: day) }
-                    .buttonStyle(.plain)
+                Button { model.selectedEvent = nil; model.selectedTask = t } label: { TaskMonthLine(task: t, day: day) }.buttonStyle(.plain)
             }
             let hidden = max(0, list.count - 3) + tasks.count - shownTasks.count
             if hidden > 0 { Text("+\(hidden) more").font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
@@ -438,8 +425,7 @@ struct AgendaListView: View {
         let tasksByDay = CalendarTask.byDay(tasks, days: all, today: today, calendar: cal)
         return all.compactMap { d in
             let end = cal.date(byAdding: .day, value: 1, to: d)!
-            let list = events.filter { $0.overlaps(d, end) }
-                .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
+            let list = events.filter { $0.overlaps(d, end) }.sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
             let dayTasks = tasksByDay[d] ?? []
             return list.isEmpty && dayTasks.isEmpty && !cal.isDate(d, inSameDayAs: today) ? nil : Day(date: d, events: list, tasks: dayTasks)
         }
@@ -456,8 +442,7 @@ struct AgendaListView: View {
                                 .padding(.horizontal, 18).padding(.vertical, 12)
                         }
                         ForEach(day.events) { e in
-                            AgendaRow(event: e, day: day.date)
-                                .contentShape(Rectangle()).onTapGesture { model.selectedEvent = e }
+                            AgendaRow(event: e, day: day.date).contentShape(Rectangle()).onTapGesture { model.selectedEvent = e }
                         }
                         ForEach(day.tasks) { t in
                             AgendaTaskRow(task: t, day: day.date)
@@ -465,8 +450,7 @@ struct AgendaListView: View {
                         }
                     } header: { dayHeader(day.date) }
                 }
-                Button("Next \(CalendarMode.agendaDays) days") { model.moveCalendar(by: 1) }
-                    .buttonStyle(.slyyOutline).padding(18)
+                Button("Next \(CalendarMode.agendaDays) days") { model.moveCalendar(by: 1) }.buttonStyle(.slyyOutline).padding(18)
             }
         }
     }

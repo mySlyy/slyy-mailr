@@ -25,9 +25,8 @@ public enum AccountScope {
         list.map { var r = $0; r.accountID = account; return r }
     }
 
-    /// One merged list from per-account loads, grouped in the order of `accounts` (each account's own order kept):
-    /// the records of an account in `fresh` replace its old ones (and are tagged with it); an account missing from
-    /// `fresh` (its load failed) keeps what it had; records of accounts not in `accounts` (removed) are dropped.
+    /// One merged list from per-account loads, grouped in `accounts` order (each account's order kept): an account's records in `fresh`
+    /// replace its old ones (tagged with it); one missing in `fresh` (load failed) keeps its own; removed accounts' records go.
     public static func merge<T: AccountScoped>(_ old: [T], fresh: [UUID: [T]], accounts: [UUID]) -> [T] {
         accounts.flatMap { id in fresh[id].map { tag($0, id) } ?? old.filter { $0.accountID == id } }
     }

@@ -16,9 +16,8 @@ private let sysConnect = Glibc.connect
 private let streamType = Int32(SOCK_STREAM.rawValue)
 #endif
 
-/// A connected socket file descriptor as a ByteStream (plain, no TLS): the Unix socket to Slyy Haven
-/// and, on Linux, plaintext TCP (`connectTCP`). A failed poll or a broken pipe ends the stream
-/// with `TransportError.closed` instead of a signal.
+/// A connected socket file descriptor as a ByteStream (plain, no TLS): the Unix socket to Slyy Haven and, on Linux, plaintext TCP
+/// (`connectTCP`). A failed poll or a broken pipe ends the stream with `TransportError.closed` instead of a signal.
 final class FDByteStream: ByteStream, @unchecked Sendable {
     private let fd: Int32
     private let writeQueue = DispatchQueue(label: "slyy.fd.write")

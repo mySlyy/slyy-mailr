@@ -18,9 +18,7 @@ final class PhoneScreenshotTests: XCTestCase {
     /// iPhone 15 size in points, rendered at 2x.
     func render<V: View>(_ view: V, _ name: String, width: CGFloat = 393, height: CGFloat = 852) throws {
         Slyy.registerFonts()
-        let host = UIHostingController(rootView: view
-            .environment(\.horizontalSizeClass, .compact)
-            .environment(\.colorScheme, .light))
+        let host = UIHostingController(rootView: view.environment(\.horizontalSizeClass, .compact).environment(\.colorScheme, .light))
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         let window = scene.map { UIWindow(windowScene: $0) } ?? UIWindow()
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)

@@ -1,9 +1,8 @@
 import Foundation
 
-/// FIFO async mutex. Actors are re-entrant at every `await`, so an actor alone does not keep a
-/// multi-step protocol exchange (SELECT then FETCH, or one command's request/response) together.
-/// Waiting is cancellable: a cancelled waiter leaves the queue and throws `CancellationError`;
-/// the lock is handed only to waiters still queued, so no wakeup is lost and none is resumed twice.
+/// FIFO async mutex. Actors are re-entrant at every `await`, so an actor alone does not keep a multi-step protocol exchange (SELECT then
+/// FETCH, or one command's request/response) together. Waiting is cancellable: a cancelled waiter leaves the queue and throws
+/// `CancellationError`; the lock is handed only to waiters still queued, so no wakeup is lost and none is resumed twice.
 public actor AsyncLock {
     private var locked = false
     private var waiters: [(id: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
@@ -14,8 +13,7 @@ public actor AsyncLock {
     /// Number of tasks waiting (tests).
     var waiting: Int { waiters.count }
 
-    /// Takes the lock, waiting in order. Throws `CancellationError` (without the lock) when the task is
-    /// cancelled before it got the lock; a task cancelled after that keeps the lock until `release()`.
+    /// Takes the lock in order. Cancelled before getting it: throws `CancellationError`; cancelled after: keeps it until `release()`.
     public func acquire() async throws {
         try Task.checkCancellation()
         if !locked {
@@ -47,8 +45,7 @@ public actor AsyncLock {
         }
     }
 
-    /// Runs `body` while holding the lock. A task cancelled while waiting, or by the time it got the lock,
-    /// throws `CancellationError` without running `body`.
+    /// Runs `body` holding the lock. A task cancelled while waiting, or once it got it, throws `CancellationError` without running `body`.
     public nonisolated func run<T>(_ body: () async throws -> T) async throws -> T {
         try await acquire()
         do {

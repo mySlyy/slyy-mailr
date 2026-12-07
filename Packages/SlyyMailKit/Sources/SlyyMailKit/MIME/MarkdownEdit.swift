@@ -80,9 +80,8 @@ public enum MarkdownEdit {
     private static let listMarker = NSRegularExpression(constant: "^(?:([-*+])|[0-9]{1,3}[.)]) +")
     private static let headingMarker = NSRegularExpression(constant: "^(#{1,6}) +")
 
-    /// A line marker (`marker(n)` for the n-th filled line: "- ", "1. ", "## ") on the selected lines, blank lines left
-    /// alone; off again when all already carry that kind (`same`). Another marker of `rx` is replaced: a bullet
-    /// becomes a number, an H1 an H2, and back.
+    /// A line marker (`marker(n)` for the n-th filled line: "- ", "1. ", "## ") on the selected lines, blank lines left alone; off again
+    /// when all already carry that kind (`same`). Another marker of `rx` is replaced: a bullet becomes a number, an H1 an H2, and back.
     private static func lines(_ ns: NSString, _ sel: NSRange, _ rx: NSRegularExpression, _ same: ([String]) -> Bool,
                               marker: (Int) -> String) -> Change {
         // Whole lines selected with their line break: not the next line too.
@@ -101,8 +100,7 @@ public enum MarkdownEdit {
             return marker(number) + bare
         }.joined(separator: "\n")
         let delta = ((out.components(separatedBy: "\n").first ?? "") as NSString).length - ((lines.first ?? "") as NSString).length
-        let selection = sel.length == 0
-            ? NSRange(location: max(range.location, sel.location + delta), length: 0)
+        let selection = sel.length == 0 ? NSRange(location: max(range.location, sel.location + delta), length: 0)
             : NSRange(location: range.location, length: (out as NSString).length)
         return Change(range: range, text: out, selection: selection)
     }

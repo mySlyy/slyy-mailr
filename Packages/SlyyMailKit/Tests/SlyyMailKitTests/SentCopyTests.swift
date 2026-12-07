@@ -1,8 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// "Why can't I find Drafts sent in the Sent folder?": where the copy of a sent mail goes, and that a copy the
-/// server refuses is reported instead of silently lost.
+/// "Why can't I find Drafts sent in the Sent folder?": where a sent mail's copy goes; a copy the server refuses is reported, not lost.
 final class SentCopyTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
@@ -97,8 +96,7 @@ final class SentCopyTests: XCTestCase {
         XCTAssertEqual(store.uids("Drafts"), [])
     }
 
-    /// Sent renamed or deleted in another app after the folder list was loaded: APPEND says [TRYCREATE]; the list is
-    /// read again and the copy filed where Sent is now.
+    /// Sent renamed or deleted elsewhere after folders loaded: APPEND says [TRYCREATE]; the list is reread, the copy filed in the new Sent.
     func testStaleSentIsLookedUpAgain() async throws {
         let store = FakeIMAPStore(uidplus: true)
         let mail = connect(store)

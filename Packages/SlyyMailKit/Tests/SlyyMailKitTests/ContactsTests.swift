@@ -1,8 +1,5 @@
 import XCTest
 @testable import SlyyMailKit
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 final class VCardTests: XCTestCase {
     func testFoldedLinesMultipleValuesUmlautsAndEscapes() throws {
@@ -160,8 +157,7 @@ final class CardDAVDiscoveryTests: XCTestCase {
         "<D:response><D:href>\(href)</D:href><D:propstat><D:prop>\(props)</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>"
     }
 
-    /// SOGo as mailcow serves it: /.well-known/carddav redirects to /SOGo/dav/, the principal names the home
-    /// (…/Contacts/) with "personal" and "collected" books; "collected" is empty.
+    /// mailcow's SOGo: /.well-known/carddav → /SOGo/dav/, the principal names the home (…/Contacts/), books "personal", empty "collected".
     func scriptSOGo() {
         let user = "/SOGo/dav/u%40example.de/"
         let card1 = "BEGIN:VCARD\nVERSION:3.0\nUID:1\nFN:Zoë Zander\nEMAIL;TYPE=work:zoe@example.de\nEND:VCARD"

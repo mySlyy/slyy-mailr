@@ -377,9 +377,8 @@ struct MarkdownAnswer: View {
     }
 }
 
-/// Markdown blocks for answers and, with `releaseNotes`, for RELEASE_NOTES.md: paragraphs (hard-wrapped lines joined),
-/// bullets, "#" headings. Release notes take only "- "/"* " bullets, join indented lines to the bullet above and promote
-/// the first line to a title.
+/// Markdown blocks for answers and, with `releaseNotes`, for RELEASE_NOTES.md: paragraphs (hard-wrapped lines joined), bullets, "#"
+/// headings. Release notes take only "- "/"* " bullets, join indented lines to the bullet above and promote the first line to a title.
 enum MarkdownNotesShared {
     enum Block: Hashable { case heading(String), paragraph(String), bullet(String) }
 

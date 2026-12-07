@@ -29,8 +29,7 @@ final class LibraryCRIE2Tests: XCTestCase {
             + part("Content-ID: <used@x>\r\nContent-Disposition: inline\r\n", "used.png")
             + part("Content-ID: <unused@x>\r\nContent-Disposition: inline\r\n", "unused.png")
             + part("Content-Disposition: inline; filename=\"plain.png\"\r\n", "plain.png")
-            + part("Content-Disposition: attachment\r\n", "file.png")
-            + "--b--\r\n"
+            + part("Content-Disposition: attachment\r\n", "file.png") + "--b--\r\n"
         let m = mail(body)
         XCTAssertEqual(m.attachments.count, 4)
         let expected = ["unused.png", "plain.png", "file.png"]

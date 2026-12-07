@@ -1,7 +1,6 @@
 import Foundation
 
-/// A meeting added to a mail being written: on Send it is stored in the sender's calendar
-/// and the mail itself carries the invitation (iTIP REQUEST) to its To and Cc recipients.
+/// A meeting added to a mail being written: on Send it goes into the sender's calendar and the mail invites To and Cc (iTIP REQUEST).
 public struct MeetingInvite: Codable, Hashable, Sendable {
     /// Calendar UID; stays the same while the mail is edited, so a retried Send updates the same event.
     public var uid: String
@@ -18,8 +17,7 @@ public struct MeetingInvite: Codable, Hashable, Sendable {
 
     public var end: Date { start.addingTimeInterval(TimeInterval(max(1, minutes)) * 60) }
 
-    /// The calendar event: `organizer` first as accepted chair (as CalendarService stores it),
-    /// then every other address once, waiting for an answer.
+    /// The calendar event: `organizer` first as accepted chair (as CalendarService stores it), then each other address once, needs-action.
     public func event(organizer: EmailAddress, attendees: [EmailAddress], fallbackTitle: String = "Meeting") -> CalendarEvent {
         var seen: Set<String> = [organizer.address.lowercased()]
         var list = [Attendee.chair(organizer)]
@@ -28,21 +26,14 @@ public struct MeetingInvite: Codable, Hashable, Sendable {
         }
         let summary = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return CalendarEvent(
-            uid: uid,
-            summary: summary.isEmpty ? fallbackTitle : summary,
-            start: start,
-            end: end,
-            timeZoneID: timeZoneID,
-            organizer: organizer,
-            attendees: list,
-            videoURL: videoURL
+            uid: uid, summary: summary.isEmpty ? fallbackTitle : summary, start: start, end: end, timeZoneID: timeZoneID,
+            organizer: organizer, attendees: list, videoURL: videoURL
         )
     }
 }
 
 extension OutgoingMessage {
-    /// This mail as the invitation to `event`: a when / where / join block above the text
-    /// and the iTIP REQUEST as text/calendar part (plus invite.ics), as CalendarService's invitation mails.
+    /// This mail as `event`'s invitation: when / where / join block above the text, iTIP REQUEST as text/calendar (+ invite.ics).
     public func invitation(for event: CalendarEvent) -> OutgoingMessage {
         var m = self
         let block = CalendarService.inviteText(event)

@@ -2,9 +2,8 @@ import Foundation
 #if os(macOS) && canImport(Sparkle)
 import Sparkle
 
-/// Automatic updates (Sparkle 2): checks the appcast on the Slyy Mailr releases page every few hours,
-/// downloads in the background and installs on quit. Every update must carry our EdDSA signature
-/// (SUPublicEDKey) and Apple's notarization. Builds without a public key have the updater switched off.
+/// Automatic updates (Sparkle 2): checks the appcast on the Slyy Mailr releases page every few hours, downloads in the background, installs
+/// on quit. Every update needs our EdDSA signature (SUPublicEDKey) and Apple's notarization. Builds without a public key turn it off.
 @MainActor
 @Observable
 final class AppUpdater {

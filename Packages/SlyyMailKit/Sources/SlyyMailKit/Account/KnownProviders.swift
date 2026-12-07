@@ -1,7 +1,6 @@
 import Foundation
 
-/// Big mail providers that need more than a normal password: their servers, and where users create an app password.
-/// Google (Gmail and Google Workspace) for now; Microsoft 365 follows.
+/// Big providers needing more than a password: their servers and where to make an app password. Google now; Microsoft 365 next.
 public struct KnownProvider: Sendable, Equatable {
     public enum Kind: String, Sendable { case google }
 
@@ -17,10 +16,8 @@ public struct KnownProvider: Sendable, Equatable {
     public var prerequisite: String
 
     public static let google = KnownProvider(
-        kind: .google, name: "Google",
-        imap: ServerEndpoint(host: "imap.gmail.com", port: 993, security: .tls),
-        smtp: ServerEndpoint(host: "smtp.gmail.com", port: 465, security: .tls),
-        caldavURL: "",
+        kind: .google, name: "Google", imap: ServerEndpoint(host: "imap.gmail.com", port: 993, security: .tls),
+        smtp: ServerEndpoint(host: "smtp.gmail.com", port: 465, security: .tls), caldavURL: "",
         appPasswordURL: URL(string: "https://myaccount.google.com/apppasswords")!,
         prerequisite: "2-Step Verification")
 

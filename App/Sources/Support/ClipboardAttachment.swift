@@ -6,9 +6,8 @@ import AppKit
 import UIKit
 #endif
 
-/// Images and files that come into the writer by ⌘V or drag and drop, not by the attach button:
-/// a screenshot copied to the clipboard (⌃⇧⌘4), an image copied in Preview, Safari or Slack, an image dragged
-/// from a browser. The text editors are plain text and take none of these themselves.
+/// Images and files that come into the writer by ⌘V or drag and drop, not the attach button: a screenshot copied to the clipboard (⌃⇧⌘4),
+/// an image copied in Preview, Safari or Slack, an image dragged from a browser. The text editors are plain text and take none of these.
 enum ClipboardAttachment {
     /// What ⌘V in the mail text does with what is on the clipboard.
     enum Kind: Equatable {
@@ -29,9 +28,8 @@ enum ClipboardAttachment {
         return utis.contains(where: { $0.conforms(to: .plainText) }) && !web ? .text : .image
     }
 
-    /// The image type to take from what is offered, and whether it is converted to PNG first.
-    /// PNG, JPEG and GIF are sent as they are (a photo as PNG would be several times larger, a GIF would stop moving);
-    /// TIFF (Preview, Safari and screenshots on the Mac), HEIC and other image types become PNG.
+    /// The image type to take from what is offered, and whether it becomes PNG first. PNG, JPEG and GIF go as they are (a photo as PNG
+    /// would be several times larger, a GIF would stop moving); TIFF (Preview, Safari, Mac screenshots), HEIC and other types become PNG.
     static func pick(_ types: [String]) -> (type: String, convert: Bool)? {
         for keep in [UTType.png, .jpeg, .gif] { if let t = types.first(where: { UTType($0) == keep }) { return (t, false) } }
         if let t = types.first(where: { UTType($0)?.conforms(to: .image) == true }) { return (t, true) }

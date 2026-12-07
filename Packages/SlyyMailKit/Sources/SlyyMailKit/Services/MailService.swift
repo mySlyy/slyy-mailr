@@ -53,20 +53,18 @@ public actor MailService {
 
     /// One IMAP operation at a time per connection: an operation is several commands (SELECT + FETCH) that must not interleave.
     private let lock = AsyncLock()
-    /// The reader's connection (`.interactive`): opened on first use, so opening a mail never waits behind list loads,
-    /// searches or syncs on the main connection. With the watcher's IDLE connection that makes 3 per account
-    /// (Dovecot allows 10 per user and IP by default, mail_max_userip_connections).
+    /// The reader's connection (`.interactive`): opened on first use, so opening a mail never waits behind list loads, searches or syncs.
+    /// With the watcher's IDLE that is 3 per account (Dovecot allows 10 per user and IP by default, mail_max_userip_connections).
     private var readerClient: IMAPClient?
     private let readerLock = AsyncLock()
 
-    /// Runs an IMAP operation exclusively on the connection for `priority`, reconnecting once if the connection dropped.
-    /// `retry: false` for operations that are not safe to repeat (APPEND, MOVE/COPY, EXPUNGE, folder CREATE/RENAME/DELETE):
-    /// the server may have carried them out before the connection dropped, so a replay could e.g. file a second Sent copy.
-    /// Those surface the error instead; the dropped connection is still discarded so the next call reconnects.
-    /// `.interactive` does not retry after a timeout (the reader offers Try again instead of waiting twice as long);
-    /// a connection found closed (e.g. the server's idle logout) is still reopened once.
-    /// Throws `CancellationError` when the calling task is cancelled while waiting for the connection, and (interactive)
-    /// while the operation runs: see `run(_:on:_:)`. A cancelled operation is never retried.
+    /// Runs an IMAP operation exclusively on the connection for `priority`, reconnecting once if the connection dropped. `retry: false` for
+    /// operations that are not safe to repeat (APPEND, MOVE/COPY, EXPUNGE, folder CREATE/RENAME/DELETE): the server may have carried them
+    /// out before the connection dropped, so a replay could e.g. file a second Sent copy. Those surface the error instead; the dropped
+    /// connection is still discarded so the next call reconnects. `.interactive` does not retry after a timeout (the reader offers Try
+    /// again instead of waiting twice as long); a connection found closed (e.g. the server's idle logout) is still reopened once. Throws
+    /// `CancellationError` when the calling task is cancelled while waiting for the connection, and (interactive) while the operation runs:
+    /// see `run(_:on:_:)`. A cancelled operation is never retried.
     func withIMAP<T>(retry: Bool = true, priority: ReadPriority = .background, _ op: (IMAPClient) async throws -> T) async throws -> T {
         try await (priority == .interactive ? readerLock : lock).run {
             do {
@@ -155,8 +153,7 @@ public actor MailService {
         return r
     }
 
-    /// The Inbox's unread count from one STATUS command (no folder list): cheap enough to poll for accounts
-    /// that are not shown (the account switcher's "3 unread in Privat").
+    /// The Inbox's unread count by one STATUS (no folder list): cheap to poll for accounts not shown ("3 unread in Privat").
     public func inboxUnread() async throws -> Int { try await withIMAP { try await $0.status("INBOX").1 } }
 
     /// Unread messages of a folder (the "n unread" filter), newest first, each once.
@@ -166,8 +163,7 @@ public actor MailService {
         try await withIMAP { try await $0.search(folder: folder, text: text) }
     }
 
-    /// Mail exchanged with these addresses across the given folders, newest first; a message found in two
-    /// folders (same Message-ID) once. A folder that fails is skipped.
+    /// Mail exchanged with these addresses in the given folders, newest first; one copy per Message-ID. A folder that fails is skipped.
     public func correspondence(with addresses: [String], in folders: [String], perFolder: Int = 50) async -> [MessageSummary] {
         var all: [MessageSummary] = []
         for f in folders {
@@ -182,19 +178,17 @@ public actor MailService {
         try await read(s, textFirst: false, markSeen: markSeen, priority: priority)
     }
 
-    /// The message's text first: headers, the text/plain, text/html and calendar parts, and inline cid images while
-    /// they are small (`TextFirst.inlineImageBudget`), without the attachments. Two FETCHes (BODYSTRUCTURE + header,
-    /// then only those sections). Parts left out are listed in `pendingAttachments` (metadata only; `isComplete` false);
-    /// load one with `attachmentData`, or everything with `message` (which caches the source).
-    /// A cached source, a single-part message, nothing to leave out, or anything unexpected (no usable BODYSTRUCTURE,
-    /// a section missing) gives the full message instead (cached like `message`; `isComplete` true).
-    /// Does not set \Seen unless `markSeen`.
+    /// The message's text first: headers, the text/plain, text/html and calendar parts, and inline cid images while they are small
+    /// (`TextFirst.inlineImageBudget`), without the attachments. Two FETCHes (BODYSTRUCTURE + header, then only those sections). Parts left
+    /// out are listed in `pendingAttachments` (metadata only; `isComplete` false); load one with `attachmentData`, or everything with
+    /// `message` (which caches the source). A cached source, a single-part message, nothing to leave out, or anything unexpected (no usable
+    /// BODYSTRUCTURE, a section missing) gives the full message instead (cached like `message`; `isComplete` true). Does not set \Seen
+    /// unless `markSeen`.
     public func messageText(_ s: MessageSummary, priority: ReadPriority = .interactive, markSeen: Bool = false) async throws -> ParsedMessage {
         try await read(s, textFirst: true, markSeen: markSeen, priority: priority)
     }
 
-    /// `message` and `messageText`: the cached source, else the text first (when asked) or the whole source (cached);
-    /// then \Seen when asked. Parsing happens outside the connection.
+    /// `message` and `messageText`: cached source, else text first (if asked) or whole (cached); then \Seen if asked. Parsed after.
     private func read(_ s: MessageSummary, textFirst wantsText: Bool, markSeen: Bool, priority: ReadPriority) async throws -> ParsedMessage {
         let m: ParsedMessage
         if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id) {
@@ -213,8 +207,7 @@ public actor MailService {
         return m
     }
 
-    /// The text-first message, or nil to fetch it whole. IMAP errors (a server refusing BODYSTRUCTURE or a section)
-    /// mean nil too; a missing folder and transport errors pass through to `withIMAP`.
+    /// The text-first message, or nil to fetch whole (also on IMAP errors); a missing folder or transport error passes to `withIMAP`.
     private func textFirst(_ c: IMAPClient, _ s: MessageSummary) async throws -> ParsedMessage? {
         do {
             guard let (structure, header) = try await c.fetchStructure(folder: s.folder, uid: s.uid) else { return nil }
@@ -228,8 +221,7 @@ public actor MailService {
     /// The decoded content of one part (`AttachmentInfo.part`) of a message: from the cached source when there is one,
     /// else `UID FETCH (BODY.PEEK[part.MIME] BODY.PEEK[part])`. An attached mail (message/rfc822) comes as its source.
     public func attachmentData(_ s: MessageSummary, part: String, priority: ReadPriority = .interactive) async throws -> Data {
-        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id),
-           let p = MIMEParser.parse(cached).section(part) {
+        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id), let p = MIMEParser.parse(cached).section(part) {
             return p.body
         }
         let sections = try await withIMAP(priority: priority) { try await $0.fetchSections(folder: s.folder, uid: s.uid, sections: [part + ".MIME", part]) }
@@ -242,16 +234,14 @@ public actor MailService {
         try? await withIMAP(priority: priority) { try await $0.setFlags(folder: s.folder, uids: [s.uid], add: ["\\Seen"]) }
     }
 
-    /// Cached UIDs belong to one UIDVALIDITY of a folder: when the server reports another one
-    /// (mailbox recreated or renumbered), the folder's cached bodies and list are dropped.
+    /// Cached UIDs belong to one UIDVALIDITY: when the server reports another (mailbox recreated), the folder's cache is dropped.
     private func checkValidity(_ c: IMAPClient, folder: String) async {
         guard let sel = await c.selected, sel.path == folder else { return }
         cache?.validate(uidValidity: sel.uidValidity, folder: folder, account: account.id)
     }
 
-    /// The message with this Message-ID (e.g. the mail a follow-up task links to), wherever it is now: `preferring`
-    /// first, then the Inbox, Archive, the other folders, Sent, and last Junk and Trash (Drafts are skipped).
-    /// nil when no folder has it; a folder that fails is skipped.
+    /// The message with this Message-ID (e.g. a follow-up task's mail), wherever it is now: `preferring` first, then Inbox, Archive, the
+    /// other folders, Sent, last Junk and Trash (Drafts are skipped). nil when no folder has it; a folder that fails is skipped.
     public func message(withID messageID: String, preferring: [String] = []) async throws -> MessageSummary? {
         guard let id = MessageID.normalize(messageID) else { return nil }
         let rank: [SpecialUse?: Int] = [.inbox: 0, .archive: 1, nil: 2, .sent: 3, .all: 4, .flagged: 4, .junk: 5, .trash: 6]
@@ -316,9 +306,8 @@ public actor MailService {
         if !inTrash.isEmpty { try await withIMAP(retry: false) { try await $0.expunge(folder: trash, uids: inTrash.map(\.uid)) } }
     }
 
-    /// Undo of `delete`: moves messages that were moved to the Trash back to the folder they came from
-    /// (`folder` of each summary), found in the Trash by Message-ID (the newest copy). Returns how many came back;
-    /// a message without Message-ID, or no longer in the Trash, is skipped.
+    /// Undo of `delete`: moves messages that were moved to the Trash back to the folder they came from (each summary's `folder`), found in
+    /// the Trash by Message-ID (newest copy). Returns how many came back; one without Message-ID, or no longer in the Trash, is skipped.
     @discardableResult
     public func restoreFromTrash(_ messages: [MessageSummary]) async throws -> Int {
         let trash = try await folderPath(.trash)
@@ -355,10 +344,9 @@ public actor MailService {
 
     // MARK: Sending
 
-    /// Sends via SMTP, then files a copy in Sent and removes the draft it came from.
-    /// Throws only when the mail did not go out. Returns why the copy could not be filed in Sent (the folder could
-    /// not be found or created, the server refused the APPEND, e.g. over quota), nil when it was filed (or the
-    /// server files it itself): the mail is out either way, but the user should know the copy is missing.
+    /// Sends via SMTP, then files a copy in Sent and removes the draft it came from. Throws only when the mail did not go out. Returns why
+    /// the copy could not be filed in Sent (the folder could not be found or created, the server refused the APPEND, e.g. over quota), nil
+    /// when it was filed (or the server files it itself): the mail is out either way, but the user should know the copy is missing.
     @discardableResult
     public func send(_ message: OutgoingMessage, replacingDraft draftUID: UInt32? = nil) async throws -> (any Error)? {
         let data = try await deliver(message)
@@ -387,9 +375,8 @@ public actor MailService {
         return copyError
     }
 
-    /// Saves a draft (replacing the previous version); returns the new UID.
-    /// Without UIDPLUS the APPEND reports no UID, so the copy is found by its Message-ID:
-    /// pass the same `messageID` for every save of one draft. Without a previous UID (a recovered or reopened draft
+    /// Saves a draft (replacing the previous version); returns the new UID. Without UIDPLUS the APPEND reports no UID, so the copy is found
+    /// by its Message-ID: pass the same `messageID` for every save of one draft. Without a previous UID (a recovered or reopened draft
     /// whose UID was lost) older copies are found by the Message-ID too, so none stays behind in Drafts.
     public func saveDraft(_ message: OutgoingMessage, replacing oldUID: UInt32?) async throws -> UInt32? {
         let drafts = try await folderPath(.drafts)
@@ -466,8 +453,7 @@ public actor MailWatcher {
         (self.account, self.password, self.tokenSource) = (account, password, tokenSource)
     }
 
-    /// `onLoginRejected`: the server refused the password (changed elsewhere). The watcher stops instead of
-    /// retrying with a password that can't work (which can also lock the account).
+    /// `onLoginRejected`: password refused (changed elsewhere); the watcher stops, not retrying a dead password (could lock the account).
     public func start(folder: String = "INBOX", onChange: @escaping @Sendable (MailChange) async -> Void,
                       onLoginRejected: (@Sendable () async -> Void)? = nil) {
         task?.cancel()
@@ -496,8 +482,7 @@ public actor MailWatcher {
                     // A login alone does not reset the backoff: a server that then refuses SELECT or IDLE would
                     // otherwise be hit every 2 s forever. Only an accepted IDLE or a long-lived connection does.
                     if let c, await c.idleAccepted || Date().timeIntervalSince(connectedAt) >= healthyAfter { backoff = 2 }
-                    // Every failed iteration (transport error, NO/BAD on SELECT or IDLE, cancellation) must
-                    // release its connection before retrying, or each retry leaks a logged-in connection.
+                    // Each failed iteration (transport error, NO/BAD, cancel) frees its connection before retrying, or a login leaks.
                     await c?.logout()
                     try? await Task.sleep(nanoseconds: backoff * backoffUnit)
                     backoff = min(backoff * 2, 300)

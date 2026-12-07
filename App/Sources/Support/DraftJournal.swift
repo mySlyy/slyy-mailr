@@ -1,9 +1,8 @@
 import Foundation
 import SlyyMailKit
 
-/// Crash safety for the mail editor: every open draft (new mail, reply, edited draft) is written to disk
-/// shortly after each change, and removed when the editor closes normally (sent, saved, discarded).
-/// Whatever is left after a crash is reopened on the next launch.
+/// Crash safety for the mail editor: every open draft (new mail, reply, edited draft) is written to disk shortly after each change, and
+/// removed when the editor closes normally (sent, saved, discarded). Whatever is left after a crash is reopened on the next launch.
 struct DraftJournal {
     let directory: URL
 
@@ -27,8 +26,7 @@ struct DraftJournal {
     /// Unsent drafts left behind, newest first.
     func leftovers() -> [ComposeDraft] {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return files.filter { $0.pathExtension == "json" }
-            .compactMap { f -> (ComposeDraft, Date)? in
+        return files.filter { $0.pathExtension == "json" }.compactMap { f -> (ComposeDraft, Date)? in
                 guard let data = try? Data(contentsOf: f), let d = try? JSONDecoder().decode(ComposeDraft.self, from: data) else { return nil }
                 let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
                 return (d, date)

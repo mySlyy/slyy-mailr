@@ -27,9 +27,9 @@ extension AppModel {
         folders[0].name = "Inbox"
         let now = Date()
         func summary(_ uid: UInt32, _ name: String, _ addr: String, _ subject: String, _ ago: TimeInterval, seen: Bool, flags: Set<String> = [], attach: Bool = false, invite: Bool = false, folder: String = "INBOX", refs: [String]? = nil) -> MessageSummary {
-            MessageSummary(uid: uid, folder: folder, flags: seen ? flags.union(["\\Seen"]) : flags, date: now.addingTimeInterval(-ago), size: 4000,
-                           from: [EmailAddress(name: name, address: addr)], to: [account.address], cc: [], subject: subject, messageID: "<\(uid)@slyy.ai>",
-                           hasAttachments: attach, isInvite: invite, inReplyTo: refs?.last, references: refs)
+            MessageSummary(uid: uid, folder: folder, flags: seen ? flags.union(["\\Seen"]) : flags, date: now.addingTimeInterval(-ago),
+                           size: 4000, from: [EmailAddress(name: name, address: addr)], to: [account.address], subject: subject,
+                           messageID: "<\(uid)@slyy.ai>", hasAttachments: attach, isInvite: invite, inReplyTo: refs?.last, references: refs)
         }
         let messages = [
             summary(5, "Heiko Meier", "heiko@slyy.ai", "ERP Wochenfazit", 1200, seen: false, invite: true),

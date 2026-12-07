@@ -1,8 +1,7 @@
 import Foundation
 
-/// What the reader shows of a parsed message, computed once per message (not on every redraw):
-/// the HTML for the web view (inline images as `data:` URIs, plain text escaped), the first invite,
-/// whether the HTML loads remote content, and the attachments shown as chips.
+/// What the reader shows of a parsed message, computed once per message (not on every redraw): the HTML for the web view (inline images as
+/// `data:` URIs, plain text escaped), the first invite, whether the HTML loads remote content, and the attachments shown as chips.
 public struct RenderedMessage: Sendable {
     public let html: String
     /// The invite / reply / cancellation carried in a text/calendar part, with its iTIP method ("PUBLISH" when none).

@@ -16,8 +16,7 @@ enum TaskFormat {
     static func title(_ t: CalendarTask) -> String { t.summary.isEmpty ? String(localized: "Task") : t.summary }
 }
 
-/// Picks when to follow up on a mail: the title, the date picker (WhenPicker, with All day), an optional note.
-/// The task goes into the account's calendar (SOGo: as a task of the personal calendar).
+/// Follow-up on a mail: title, date (WhenPicker, All day), optional note; a task in the account's calendar (SOGo: personal one).
 struct FollowUpPicker: View {
     @Environment(AppModel.self) private var model
     let request: FollowUpRequest
@@ -45,8 +44,7 @@ struct FollowUpPicker: View {
             TextField("Title", text: $title)
             WhenPicker(when: $when, touched: $touched, allDay: $allDay, verb: "Due", suggestion: best)
             TextField("Note (optional)", text: $note, axis: .vertical).lineLimit(2...5)
-        }.textFieldStyle(SlyyFieldStyle(padding: 8))
-        .task {
+        }.textFieldStyle(SlyyFieldStyle(padding: 8)).task {
             guard request.suggestion == nil, let m = await model.dateSuggestion(for: request.summary) else { return }
             found = m
             if !touched { when = SnoozeFormat.defaultTime(m) }
@@ -122,8 +120,7 @@ struct AgendaTaskRow: View {
                 Image(systemName: task.isDone ? "checkmark.circle" : "circle").foregroundStyle(Slyy.ink2)
             }.buttonStyle(.plain).accessibilityLabel(Text(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done"))
             VStack(alignment: .leading, spacing: 3) {
-                Text(TaskFormat.title(task))
-                    .font(Slyy.font(15)).foregroundStyle(Slyy.ink2).strikethrough(task.isDone).lineLimit(2)
+                Text(TaskFormat.title(task)).font(Slyy.font(15)).foregroundStyle(Slyy.ink2).strikethrough(task.isDone).lineLimit(2)
                 if let line = task.mailLine { Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1) }
             }
             Spacer(minLength: 8)
@@ -134,9 +131,7 @@ struct AgendaTaskRow: View {
 /// Task details (calendar aside on desktop, sheet on iPhone): title, due, note, the mail, done / delete.
 struct TaskDetailView: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     let task: CalendarTask
     @State private var confirmDelete = false
     @State private var opening = false
@@ -172,10 +167,8 @@ struct TaskDetailView: View {
             }
             Button(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done") { Task { await model.toggleDone(task) } }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true))
-            Button("Delete…", role: .destructive) { confirmDelete = true }
-                .buttonStyle(.plain).foregroundStyle(Slyy.danger).padding(.top, 8)
-        }
-        .confirmationDialog(String(localized: "Delete this task?"), isPresented: $confirmDelete) {
+            Button("Delete…", role: .destructive) { confirmDelete = true }.buttonStyle(.plain).foregroundStyle(Slyy.danger).padding(.top, 8)
+        }.confirmationDialog(String(localized: "Delete this task?"), isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) { Task { await model.deleteTask(task) } }
         }
     }

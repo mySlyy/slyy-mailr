@@ -44,8 +44,7 @@ enum SettingsFile {
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
-    /// After the import: the Mac moves the file to the Trash; iOS deletes it (an opened file is a copy in the app's
-    /// Inbox folder, a picked one the user's file).
+    /// After import the Mac moves the file to the Trash; iOS deletes it (an opened file is a copy in the app's Inbox, a picked one theirs).
     static func discard(_ url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }

@@ -22,8 +22,7 @@ final class KnownProviderTests: XCTestCase {
     }
 }
 
-/// The plumbing of the fake connections: replies queue in `outbox` and are read back in chunks (`nextChunk`, under the
-/// lock); written bytes are split into lines for `handle` (under the lock).
+/// Fake connection plumbing: replies queue in `outbox`, read back in chunks (`nextChunk`); written bytes go to `handle` as lines.
 class FakeLineStream: ByteStream, @unchecked Sendable {
     var readTimeout: TimeInterval = 5
     let lock = NSLock()
@@ -108,8 +107,7 @@ final class ScriptedServer: FakeLineStream, @unchecked Sendable {
 
     override func close() {}
 
-    /// A fake SMTP server: accepts the login, every RCPT (unless `rcpt` answers otherwise) and every message
-    /// (`endOfData` answers the n-th message's final "."); `log` sees every line.
+    /// Fake SMTP server: accepts login, every RCPT (unless `rcpt`) and message (`endOfData` answers the n-th "."); `log` sees all.
     static func smtp(rcpt: @escaping () -> String = { "250 ok" }, endOfData: @escaping (Int) -> String = { _ in "250 queued" },
                      log: @escaping (String) -> Void = { _ in }) -> ScriptedServer {
         var inData = false, messages = 0

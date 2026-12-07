@@ -45,9 +45,8 @@ enum Keychain {
     }
 }
 
-/// Recipients I've written to or received from, for address autocomplete. Kept in first-seen order (the order
-/// suggestions rank them in), at most `limit` of them: past it the ones seen longest ago go. Written to disk at most
-/// every `writeDelay` seconds, and when the app quits or goes to the background.
+/// Recipients I've written to or received from, for address autocomplete. In first-seen order (how suggestions rank them), at most `limit`:
+/// past it the oldest seen go. Written to disk at most every `writeDelay` seconds, and when the app quits or goes to the background.
 @MainActor
 final class ContactsStore {
     private(set) var contacts: [EmailAddress] = []
@@ -149,8 +148,7 @@ final class ContactsStore {
         if let data = try? JSONEncoder().encode(lastSeen) { try? data.write(to: seenURL, options: .atomic) }
     }
 
-    /// Addresses from the server's address books (CardDAV), kept in memory only: replaced on each load,
-    /// so contacts deleted on the server stop being suggested.
+    /// Addresses from the server's address books (CardDAV), in memory only: replaced on each load, so contacts deleted there stop showing.
     private(set) var directory: [EmailAddress] = []
 
     func setDirectory(_ addresses: [EmailAddress]) {

@@ -1,8 +1,5 @@
 import XCTest
 @testable import SlyyMailKit
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 /// CRIE-CG-001: DAV credentials go only to the configured server (same scheme, host and port, https).
 final class DAVOriginTests: XCTestCase {

@@ -1,7 +1,4 @@
 import XCTest
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 @testable import SlyyMailKit
 
 /// Recurring series are expanded from the visible range, not from their start (CRIE CR9).

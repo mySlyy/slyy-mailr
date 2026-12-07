@@ -1,8 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// Merged calendars and contacts of several accounts: every record tagged with its account, keys unique across
-/// accounts, merging per account and filtering by account.
+/// Merged calendars and contacts of several accounts: records tagged by account, keys unique, merged and filtered by account.
 final class MergedAccountsTests: XCTestCase {
     let a = UUID()
     let b = UUID()
@@ -139,9 +138,8 @@ final class MergedAccountsTests: XCTestCase {
     }
 }
 
-/// Two accounts on the local Radicale (r8, r9): each with a calendar and event and an address book and contact of
-/// this run. Loaded through each account's own services at once, merged: both there, each tagged with its account;
-/// filtering to one account leaves only its records.
+/// Two accounts on the local Radicale (r8, r9): each with a calendar and event and an address book and contact of this run. Loaded through
+/// each account's own services at once, merged: both there, each tagged with its account; filtering to one account leaves only its records.
 final class MergedAccountsIntegrationTests: XCTestCase {
     func testTwoAccountsMergedTaggedAndFiltered() async throws {
         let r8 = try TestAccount.local("r8@example.com")

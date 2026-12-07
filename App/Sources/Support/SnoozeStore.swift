@@ -26,13 +26,11 @@ struct SnoozeEntry: Codable, Hashable {
 
     /// Enough of a summary to set flags on the server (folder + UID).
     var summary: MessageSummary {
-        MessageSummary(uid: uid, folder: folder, flags: [], date: until, size: 0, from: [], to: [], cc: [],
-                       subject: subject, messageID: nil, hasAttachments: false, isInvite: false)
+        MessageSummary(uid: uid, folder: folder, date: until, subject: subject)
     }
 }
 
-/// Snoozed messages, kept in UserDefaults per account.
-/// Snoozes live on this device only: they are not synced to the server or to the user's other devices.
+/// Snoozed messages, kept in UserDefaults per account. Snoozes live on this device only, not synced to the server or other devices.
 enum SnoozeStore {
     static let prefix = "slyy.snooze."
 
@@ -82,8 +80,7 @@ enum SnoozeStore {
 
     // MARK: Reminders
 
-    /// The local notification for a snooze: "Reminder: <subject>", "From <sender>"; tapping it opens the message
-    /// (AppDelegate → `AppModel.openFromNotification`).
+    /// A snooze's local notification: "Reminder: <subject>", "From <sender>"; a tap opens the mail (AppDelegate → `openFromNotification`).
     static func scheduleReminder(for e: SnoozeEntry) async {
         let c = UNMutableNotificationContent()
         let subject = e.subject.isEmpty ? String(localized: "(no subject)") : e.subject

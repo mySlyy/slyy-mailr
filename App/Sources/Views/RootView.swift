@@ -5,9 +5,7 @@ import UniformTypeIdentifiers
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
 
     var body: some View {
         @Bindable var model = model
@@ -25,8 +23,7 @@ struct RootView: View {
         // A settings file (#200): opened, AirDropped or picked. Closing the sheet shows the imported account.
         .sheet(item: $model.importRequest, onDismiss: { Task { await model.finishImport() } }) { request in
             ImportSettingsView(request: request).environment(model)
-        }
-        .fileImporter(isPresented: $model.pickSettingsFile, allowedContentTypes: [.slyySettings]) { result in
+        }.fileImporter(isPresented: $model.pickSettingsFile, allowedContentTypes: [.slyySettings]) { result in
             if case .success(let url) = result { model.openSettingsFile(url) }
         }
         #if os(macOS)
@@ -34,8 +31,7 @@ struct RootView: View {
         #endif
         .sheet(item: $model.composeDraft, onDismiss: { model.openNextRecovered() }) { draft in
             ComposeView(draft: draft).environment(model)
-        }
-        .sheet(item: $model.editingEvent) { event in
+        }.sheet(item: $model.editingEvent) { event in
             EventEditorView(event: event).environment(model)
         }
         // "Snooze…" from a message menu: when should it come back?
@@ -49,8 +45,7 @@ struct RootView: View {
         }
         #if os(macOS)
         // New messages open in their own resizable windows.
-        .onAppear { model.openComposeWindow = { id in openWindow(id: "compose", value: id) } }
-        .onChange(of: model.videoCall) { _, url in
+        .onAppear { model.openComposeWindow = { id in openWindow(id: "compose", value: id) } }.onChange(of: model.videoCall) { _, url in
             if let url {
                 openWindow(value: url)
                 model.videoCall = nil
@@ -122,8 +117,7 @@ struct PhoneShell: View {
             }
 
             NavigationStack { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(2)
-        }
-        .onChange(of: tab) { _, t in
+        }.onChange(of: tab) { _, t in
             if t == 1 {
                 model.select(.calendar)
             } else if t == 3 {
@@ -157,8 +151,7 @@ struct VideoCallView: View {
                         .font(Slyy.font(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 34)
                         .background(Slyy.leave)
                 }.buttonStyle(.plain)
-                Text(url.deletingFragment.lastPathComponent)
-                    .font(Slyy.font(14, .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text(url.deletingFragment.lastPathComponent).font(Slyy.font(14, .semibold)).foregroundStyle(.white).lineLimit(1)
                 Spacer()
                 callChip(Label(copied ? LocalizedStringKey("Link copied") : "Copy link", systemImage: "link")) {
                     model.copyToClipboard(url.deletingFragment.absoluteString)
@@ -219,8 +212,7 @@ struct NewPasswordView: View {
                 Spacer()
                 Button("Later") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button { Task { await save() } } label: { checking ? AnyView(ProgressView().controlSize(.small)) : AnyView(Text("Save and reconnect")) }
-                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
-                    .disabled(password.isEmpty || checking)
+                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(password.isEmpty || checking)
             }
         }.padding(20).frame(minWidth: 380, maxWidth: 460).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
     }

@@ -22,8 +22,7 @@ struct SlyyMailApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model)
-                .onOpenURL { url in
+            RootView().environment(model).onOpenURL { url in
                     if url.scheme?.lowercased() == "mailto" {
                         model.compose(.mailto(url))
                     } else if SettingsFile.isSettingsFile(url) {
@@ -52,8 +51,7 @@ struct SlyyMailApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Message") { model.compose(.new) }.keyboardShortcut("n")
                 Button("New Event") { model.newEvent(at: nil) }.keyboardShortcut("e", modifiers: [.command, .shift])
-                Button("Meet Now") { model.meetNow() }
-                    .keyboardShortcut("j", modifiers: [.command, .option]) // ⇧⌘J is Move to Junk
+                Button("Meet Now") { model.meetNow() }.keyboardShortcut("j", modifiers: [.command, .option]) // ⇧⌘J is Move to Junk
             }
             #if os(macOS)
             // File ▸ Import Settings… / Export Settings… (#200): one file to set up another Mac, iPhone or iPad.

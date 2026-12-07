@@ -68,8 +68,7 @@ struct TestAccount: Sendable {
 
     // MARK: Waiting and cleaning up
 
-    /// Mails in `folder` that match, once at least `count` are there (polls up to `timeout` seconds).
-    /// With `settle`, waits a moment more for late copies (e.g. a server's own invitation).
+    /// Matching mails in `folder` once `count` are there (polls ≤ `timeout` s). `settle` waits a bit for late copies (server invitations).
     @discardableResult
     static func waitForMail(_ mail: MailService, folder: String = "INBOX", atLeast count: Int = 1, timeout: TimeInterval = 20,
                             settle: TimeInterval = 0, where match: @escaping @Sendable (MessageSummary) -> Bool) async throws -> [MessageSummary] {

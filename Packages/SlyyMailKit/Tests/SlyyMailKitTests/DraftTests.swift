@@ -187,8 +187,7 @@ final class DraftTests: XCTestCase {
         XCTAssertNotEqual(first, second)
         XCTAssertEqual(store.live("Drafts"), [second].compactMap { $0 }, "the previous copy is replaced")
         XCTAssertEqual(store.live("Drafts").count, 1, "one draft after two autosaves")
-        // Even if the caller lost the UID, the old copies go (found by Message-ID). Without UIDPLUS they are only marked
-        // \Deleted (hidden in Mailr), never removed with a mailbox-wide EXPUNGE.
+        // Even with the UID lost, old copies go (by Message-ID); without UIDPLUS only marked \Deleted, never a mailbox-wide EXPUNGE.
         let third = try await mail.saveDraft(draft(text: "three"), replacing: nil)
         XCTAssertEqual(store.live("Drafts"), [third].compactMap { $0 })
         XCTAssertEqual(store.live("Drafts").count, 1)
@@ -255,8 +254,7 @@ final class DraftExpungeTests: XCTestCase {
                         subject: "Draft", text: text, messageID: id)
     }
 
-    /// The state behind the report: drafts flagged \Deleted but not expunged still count (SELECT/STATUS: 2) and
-    /// come back in the page, flagged, for the app to hide (and not to count).
+    /// The state behind the report: \Deleted but unexpunged drafts still count (SELECT/STATUS: 2) and come back flagged, to hide.
     func testDeletedButNotExpungedDraftsStillCount() async throws {
         let store = FakeIMAPStore(uidplus: true)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<a@x>", deleted: true, subject: "A"), .init(uid: 2, messageID: "<b@x>", deleted: true, subject: "B")]
@@ -284,8 +282,7 @@ final class DraftExpungeTests: XCTestCase {
         await mail.disconnect()
     }
 
-    /// Without UIDPLUS the replaced copy is only marked \Deleted: a plain EXPUNGE could take along drafts other
-    /// clients only marked, so it is never sent.
+    /// Without UIDPLUS the replaced copy is only marked \Deleted: a plain EXPUNGE could take drafts other clients marked, so none is sent.
     func testSaveWithoutUIDPLUSOnlyMarksItsOwnCopy() async throws {
         let store = FakeIMAPStore(uidplus: false)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<theirs@x>", deleted: true, subject: "Theirs")]

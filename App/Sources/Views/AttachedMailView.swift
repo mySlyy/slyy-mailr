@@ -1,16 +1,14 @@
 import SwiftUI
 import SlyyMailKit
 
-/// Value of the "Attached Mail" window (Mac): the mail itself stays with the model (`AppModel.keepAttachedMail`), so a
-/// big .eml is not written into the window's saved state.
+/// Value of the "Attached Mail" window (Mac): the mail stays with the model (`keepAttachedMail`), not in the saved state.
 struct AttachedMailRef: Codable, Hashable {
     let id: UUID
     let filename: String
 }
 
-/// A mail attached to a mail (message/rfc822, .eml), read in Mailr: its sender, recipients, date, body and its own
-/// attachments (an attached mail in it opens the same way). Read only; its chip's Save… keeps the .eml.
-/// Parsed off the main thread, once.
+/// A mail attached to a mail (message/rfc822, .eml), read in Mailr: its sender, recipients, date, body and its own attachments (an attached
+/// mail in it opens the same way). Read only; its chip's Save… keeps the .eml. Parsed off the main thread, once.
 struct AttachedMailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -29,11 +27,9 @@ struct AttachedMailView: View {
                 emptyPane("envelope", .system(size: 28), Text("This attached mail is no longer open. Open it again from its message."))
                     .padding(24)
             } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
-        }.background(Color.white).foregroundStyle(Slyy.ink)
-        .navigationTitle(parsed.map { MessageBody.subjectLine($0.subject) } ?? title)
+        }.background(Color.white).foregroundStyle(Slyy.ink).navigationTitle(parsed.map { MessageBody.subjectLine($0.subject) } ?? title)
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        .navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         #endif
         .task {
             guard parsed == nil, let data = attachment?.data else { return }
@@ -58,8 +54,7 @@ struct AttachedMailView: View {
                         }
                         Spacer()
                         if let date = p.date {
-                            Text(date.formatted(date: .abbreviated, time: .shortened))
-                                .font(Slyy.font(13)).foregroundStyle(Slyy.muted)
+                            Text(date.formatted(date: .abbreviated, time: .shortened)).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                         }
                     }
                     if !p.to.isEmpty || !p.cc.isEmpty {
@@ -76,8 +71,7 @@ struct AttachedMailView: View {
     }
 }
 
-/// A mail whose body could not be loaded (an error, or no answer in time): says so and offers Try again,
-/// instead of a spinner that never ends. `large`: the reader's whole pane.
+/// A mail whose body didn't load (error, timeout): says so and offers Try again, not an endless spinner. `large`: whole pane.
 struct BodyLoadFailed: View {
     var detail: String = ""
     var large = false
@@ -92,8 +86,7 @@ struct BodyLoadFailed: View {
                 Button("Try again", action: retry).buttonStyle(.plain).foregroundStyle(Slyy.accent)
             }
             if !detail.isEmpty {
-                Text(detail)
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted).multilineTextAlignment(.center).textSelection(.enabled)
+                Text(detail).font(Slyy.font(12)).foregroundStyle(Slyy.muted).multilineTextAlignment(.center).textSelection(.enabled)
             }
         }.font(Slyy.font(13)).padding(8)
     }

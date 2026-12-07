@@ -25,7 +25,7 @@ final class SetFlagsTests: XCTestCase {
         let account = AccountSettings.test("r9@example.com", smtpPort: 587)
         let mail = MailService(account: account, password: "secret")
         func summary(_ uid: UInt32) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "Junk", flags: ["$Junk"], date: Date(), size: 1, from: [], to: [], cc: [], subject: "x", messageID: nil, hasAttachments: false, isInvite: false)
+            MessageSummary(uid: uid, folder: "Junk", flags: ["$Junk"], date: Date(), size: 1, subject: "x")
         }
         try await mail.setFlags(add: ["$NotJunk"], remove: ["$Junk"], for: [summary(3), summary(5)])
         let sent = lock.withLock { lines }

@@ -34,8 +34,7 @@ public actor ContactsService {
         return Contact.sortedByNewest(AccountScope.tag(all, account.id))
     }
 
-    /// Stores a new contact for a mail address on the server, in the default address book (SOGo's
-    /// "personal", else the first one; a "Contacts" book is made when there is none). Returns it as stored.
+    /// Stores a contact for a mail address in the default book (SOGo's "personal", else first; else a new "Contacts"); returns it.
     @discardableResult
     public func add(_ address: EmailAddress) async throws -> Contact {
         guard let carddav else { throw CardDAVError.http(0, "no address book server") }

@@ -1,6 +1,6 @@
 import Foundation
 #if canImport(FoundationNetworking)
-import FoundationNetworking
+@_exported import FoundationNetworking // for the whole module and its tests (Linux)
 #endif
 #if canImport(FoundationXML)
 import FoundationXML
@@ -73,8 +73,7 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
         return identities.first { $0.email.lowercased() == d } ?? identities[0]
     }
 
-    /// The identity a reply should come from: the address the original was sent to; for mail that names
-    /// none of my addresses (lists, Bcc), the default sender.
+    /// The identity a reply comes from: the address the original went to; for mail naming none of mine (lists, Bcc), the default sender.
     public func identity(forReplyTo m: ParsedMessage) -> SenderIdentity {
         var delivered: [String] = []
         for h in ["Delivered-To", "X-Original-To", "Envelope-To"] { delivered += m.headers.all(h).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "<> ")) } }
@@ -98,8 +97,7 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
     var davBaseURL: URL? { caldavURL.isEmpty ? nil : URL(string: caldavURL) }
 }
 
-/// The accounts on this device, in their stored order (the order of the switcher and of ⌃⌘1…9).
-/// Pure list logic, so the app's account handling can be tested without servers.
+/// The accounts on this device in stored order (switcher, ⌃⌘1…9). Pure list logic, testable without servers.
 public enum AccountList {
     /// Account colours, in the order new accounts get them.
     public static let palette = ["#2B3BFF", "#1F9D55", "#E67E22", "#8E44AD", "#E0245E", "#16A085", "#B8860B", "#34495E"]
@@ -122,8 +120,7 @@ public enum AccountList {
         return palette.first { !used.contains($0) } ?? palette[list.count % palette.count]
     }
 
-    /// The account's name in a list: its label; without one the domain, unless another account has the same domain
-    /// (then the display name if that is unique, else the address).
+    /// An account's name in a list: its label; else the domain, unless shared (then a unique display name, else the address).
     public static func label(of a: AccountSettings, among list: [AccountSettings]) -> String {
         if let l = a.label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty { return l }
         let others = list.filter { $0.id != a.id }
@@ -213,10 +210,8 @@ public enum AutoConfig {
     public static func guess(email: String, mailHost: String? = nil) -> AccountSettings {
         let domain = EmailAddress(address: email).domain
         return AccountSettings(
-            email: email,
-            imap: ServerEndpoint(host: mailHost ?? "imap.\(domain)", port: 993, security: .tls),
-            smtp: ServerEndpoint(host: mailHost ?? "smtp.\(domain)", port: 587, security: .startTLS),
-            caldavURL: ""
+            email: email, imap: ServerEndpoint(host: mailHost ?? "imap.\(domain)", port: 993, security: .tls),
+            smtp: ServerEndpoint(host: mailHost ?? "smtp.\(domain)", port: 587, security: .startTLS), caldavURL: ""
         )
     }
 
@@ -252,10 +247,8 @@ public enum AutoConfig {
             guard let host = node.first("hostname")?.text, let port = node.first("port").flatMap({ Int($0.text) }) else { return nil }
             let sock = node.first("socketType")?.text.uppercased() ?? "SSL"
             let security: ConnectionSecurity = sock == "STARTTLS" ? .startTLS : sock == "PLAIN" ? .plain : .tls
-            let user = (node.first("username")?.text ?? "%EMAILADDRESS%")
-                .replacingOccurrences(of: "%EMAILADDRESS%", with: email)
-                .replacingOccurrences(of: "%EMAILLOCALPART%", with: local)
-                .replacingOccurrences(of: "%EMAILDOMAIN%", with: domain)
+            let user = (node.first("username")?.text ?? "%EMAILADDRESS%").replacingOccurrences(of: "%EMAILADDRESS%", with: email)
+                .replacingOccurrences(of: "%EMAILLOCALPART%", with: local).replacingOccurrences(of: "%EMAILDOMAIN%", with: domain)
             let h = host.replacingOccurrences(of: "%EMAILDOMAIN%", with: domain)
             return (ServerEndpoint(host: h, port: port, security: security), user)
         }

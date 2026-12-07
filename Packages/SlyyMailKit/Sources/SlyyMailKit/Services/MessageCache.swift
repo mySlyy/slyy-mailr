@@ -1,7 +1,6 @@
 import Foundation
 
-/// Offline cache: newest message list per folder (JSON) and message sources (.eml) on disk.
-/// Bodies older than `maxAgeDays` are pruned.
+/// Offline cache: newest message list per folder (JSON) and message sources (.eml) on disk. Bodies older than `maxAgeDays` are pruned.
 public final class MessageCache: @unchecked Sendable {
     public let root: URL
     public let maxAgeDays: Int
@@ -58,8 +57,7 @@ public final class MessageCache: @unchecked Sendable {
         try? FileManager.default.removeItem(at: dir(account, folder).appendingPathComponent("\(uid).eml"))
     }
 
-    /// Remembers the folder's UIDVALIDITY; when it differs from the stored one, the folder's cached
-    /// bodies and list are removed first (its UIDs now name other messages). 0 (not reported) is ignored.
+    /// Remembers the folder's UIDVALIDITY; on a change its cached bodies and list go first (UIDs name other mail). 0 is ignored.
     public func validate(uidValidity: UInt32, folder: String, account: UUID) {
         guard uidValidity != 0 else { return }
         lock.lock(); defer { lock.unlock() }

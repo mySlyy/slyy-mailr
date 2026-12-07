@@ -22,8 +22,8 @@ final class ConversationSearchTests: XCTestCase {
 
     func testLongThreadAlwaysSearchesRootAndOwnID() async throws {
         let refs = ["<root@x>"] + (1...11).map { "<m\($0)@x>" } + [" <M3@X> ", "<m5@x>"]
-        let s = MessageSummary(uid: 1, folder: "INBOX", flags: [], date: Date(), size: 0, from: [], to: [], cc: [], subject: "Re: Plan",
-                               messageID: "<own@x>", hasAttachments: false, isInvite: false, inReplyTo: "<m11@x>", references: refs)
+        let s = MessageSummary(uid: 1, folder: "INBOX", date: Date(), subject: "Re: Plan", messageID: "<own@x>", inReplyTo: "<m11@x>",
+                               references: refs)
         var runs: [[[String]]] = []
         for _ in 0..<3 {
             let store = FakeIMAPStore(uidplus: true)
@@ -46,8 +46,7 @@ final class ConversationSearchTests: XCTestCase {
 
     /// A conversation opened from a Sent message also searches the Inbox (their replies), not just Sent.
     func testSentMessageAlsoSearchesInbox() async throws {
-        let s = MessageSummary(uid: 1, folder: "Sent", flags: ["\\Seen"], date: Date(), size: 0, from: [], to: [], cc: [], subject: "Bug",
-                               messageID: "<own@x>", hasAttachments: false, isInvite: false)
+        let s = MessageSummary(uid: 1, folder: "Sent", flags: ["\\Seen"], date: Date(), subject: "Bug", messageID: "<own@x>")
         let store = FakeIMAPStore(uidplus: true)
         Transport.factory = { _ in store.server() }
         let mail = MailService(account: account, password: "secret")

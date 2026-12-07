@@ -32,7 +32,7 @@ final class GmailTests: XCTestCase {
         Transport.factory = { _ in server }
         let account = KnownProvider.google.settings(email: "anna@gmail.com")
         let mail = MailService(account: account, password: "app-password")
-        let m = MessageSummary(uid: 7, folder: "INBOX", flags: [], date: Date(), size: 1, from: [], to: [], cc: [], subject: "x", messageID: nil, hasAttachments: false, isInvite: false)
+        let m = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, subject: "x")
         try await mail.archive([m])
         XCTAssertTrue(server.received.contains { $0.hasSuffix(#"UID MOVE 7 "[Gmail]/All Mail""#) }, "\(server.received)")
         XCTAssertFalse(server.received.contains { $0.uppercased().contains(" CREATE ") }, "no stray Archive label")

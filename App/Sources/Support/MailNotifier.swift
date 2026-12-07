@@ -7,8 +7,7 @@ import AppKit
 import UIKit
 #endif
 
-/// "New mail" notifications. Remembers the highest Inbox UID already announced per account,
-/// so every message is announced once, and nothing is announced on the first sync of an account.
+/// "New mail" notifications: per account the highest Inbox UID announced, so each once, none on an account's first sync.
 enum MailNotifier {
     static let category = "SLYY_MAIL"
     static let prefix = "slyy.mail."

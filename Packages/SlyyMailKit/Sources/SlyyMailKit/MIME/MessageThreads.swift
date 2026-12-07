@@ -40,8 +40,7 @@ public struct MessageThread: Identifiable, Hashable, Sendable {
 
 /// The one way Message-ID, In-Reply-To and References are read and compared.
 public enum MessageID {
-    /// A Message-ID header value as stored: the first `<…>` id without whitespace; a value without
-    /// angle brackets (some mailers) is kept with its whitespace removed. Nil when empty.
+    /// A Message-ID as stored: the first `<…>` id without whitespace; one without brackets is kept, whitespace removed. Nil when empty.
     public static func normalize(_ header: String?) -> String? {
         guard let header else { return nil }
         if let id = MessageThreads.ids(in: header).first { return id }
@@ -73,14 +72,12 @@ public enum MessageThreads {
         return out
     }
 
-    /// Reply and forward prefixes as mailers write them (English, German, Scandinavian, Finnish);
-    /// the one list replying, forwarding and threading go by.
+    /// Reply and forward prefixes as mailers write them (English, German, Scandinavian, Finnish); used for replies, forwards and threads.
     static let replyPrefixes = ["re:", "aw:", "antw:", "sv:", "vs:"]
     static let forwardPrefixes = ["fwd:", "fw:", "wg:"]
     /// "Re[2]:" / "Re(2):", compiled once.
     private static let numberedReply = try! NSRegularExpression(pattern: #"^(re|aw)\s*[\[\(]\d+[\]\)]\s*:\s*"#, options: .caseInsensitive)
-    /// Subject as shown in titles and list rows: the base subject, or `placeholder` when that is empty
-    /// (the app passes its localized "(no subject)", see MessageBody.displaySubject).
+    /// Subject in titles and rows: the base subject, else `placeholder` (the app's localized "(no subject)", MessageBody.displaySubject).
     public static func displaySubject(_ subject: String, placeholder: String) -> String {
         let base = baseSubject(subject)
         return base.isEmpty ? placeholder : base
@@ -107,8 +104,7 @@ public enum MessageThreads {
         return s
     }
 
-    /// Oldest first; a message that references another sorts after it even when clocks or
-    /// second-resolution Date headers say otherwise.
+    /// Oldest first; a message that references another sorts after it even when clocks or second-resolution Date headers say otherwise.
     static func inConversationOrder(_ a: MessageSummary, _ b: MessageSummary) -> Bool {
         if let ida = a.threadKey, b.parentKeys.contains(ida) { return true }
         if let idb = b.threadKey, a.parentKeys.contains(idb) { return false }
@@ -116,9 +112,8 @@ public enum MessageThreads {
         return (a.references ?? []).count < (b.references ?? []).count
     }
 
-    /// Conversations of a folder, completed with related messages from elsewhere (my replies in Sent):
-    /// a companion joins only a conversation that has at least one message of the folder, and a companion
-    /// that is also in the folder (Bcc to myself) is not shown twice.
+    /// Conversations of a folder, completed with related messages from elsewhere (my replies in Sent): a companion joins only a
+    /// conversation with at least one message of the folder, and one also in the folder (Bcc to myself) is not shown twice.
     public static func group(_ messages: [MessageSummary], companions: [MessageSummary]) -> [MessageThread] {
         guard !companions.isEmpty else { return group(messages) }
         let own = Set(messages.compactMap(\.threadKey))
@@ -135,9 +130,8 @@ public enum MessageThreads {
         return messages.filter { seen.insert($0.identity).inserted }
     }
 
-    /// Groups messages into conversations, newest conversation first.
-    /// Links come from Message-ID, In-Reply-To and References; a reply without those headers
-    /// joins the conversation with the same base subject (as many clients strip them).
+    /// Groups messages into conversations, newest conversation first. Links come from Message-ID, In-Reply-To and References; a reply
+    /// without those headers joins the conversation with the same base subject (as many clients strip them).
     public static func group(_ messages: [MessageSummary]) -> [MessageThread] {
         var parent: [String: String] = [:]
         func find(_ x: String) -> String {

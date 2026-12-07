@@ -1,9 +1,8 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// Permanent deletion only ever removes the targeted messages: UID EXPUNGE with UIDPLUS. Without it a plain EXPUNGE
-/// would take along messages another client only marked as deleted, so nothing is changed (unsupported), except
-/// for stale drafts, which are only marked \Deleted.
+/// Permanent deletion only ever removes the targeted messages: UID EXPUNGE with UIDPLUS. Without it a plain EXPUNGE would take along
+/// messages another client only marked deleted, so nothing changes (unsupported), except stale drafts, which are only marked \Deleted.
 final class ExpungeFallbackTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 

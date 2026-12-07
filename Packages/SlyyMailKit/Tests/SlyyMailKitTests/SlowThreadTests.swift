@@ -324,7 +324,7 @@ final class TextFirstTests: XCTestCase {
     // MARK: MailService
 
     let account = AccountSettings.test("r7@example.com", smtpPort: 587)
-    let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, from: [], to: [], cc: [], subject: "Rechnung", messageID: "<m1@example.com>", hasAttachments: true, isInvite: false)
+    let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, subject: "Rechnung", messageID: "<m1@example.com>", hasAttachments: true)
 
     static let pdfBytes = Data("%PDF-1.4 test".utf8)
     static let outlookSource = "Subject: Rechnung\r\nContent-Type: multipart/mixed; boundary=\"_mix_\"\r\n\r\n--_mix_\r\nContent-Type: text/plain\r\n\r\nHallo Welt!\r\n--_mix_\r\nContent-Type: application/pdf; name=\"Rechnung.pdf\"\r\nContent-Disposition: attachment; filename=\"Rechnung.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\n\(pdfBytes.base64EncodedString())\r\n--_mix_--\r\n"
@@ -536,8 +536,7 @@ extension TextFirstTests {
         await mail.disconnect()
     }
 
-    /// Inline images over the budget: no chips while pending (the reader loads the full message for them); the PDF is a
-    /// chip and becomes an Attachment once its data is loaded.
+    /// Inline images over budget: no chips while pending (the reader loads all for them); the PDF chip becomes an Attachment once loaded.
     func testLargeInlineImagesArePendingWithoutChips() async throws {
         let big = Self.inlineHTML.replacingOccurrences(of: #""base64" 8 NIL ("inline""#, with: #""base64" 600000 NIL ("inline""#)
         XCTAssertNotEqual(big, Self.inlineHTML)
@@ -574,8 +573,7 @@ extension TextFirstTests {
 }
 
 extension TextFirstTests {
-    /// An invitation with a PDF: the text/calendar part comes with the text (Add to Calendar, Accept, REPLY/CANCEL
-    /// handling work at once); only the PDF is left for later.
+    /// An invitation with a PDF: text/calendar comes with the text (Add to Calendar, Accept, REPLY/CANCEL work at once); the PDF waits.
     func testInvitationComesWithTheText() async throws {
         let structure = #"((("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 5 1 NIL NIL NIL NIL)("text" "calendar" ("charset" "utf-8" "method" "REQUEST") NIL NIL "7bit" 120 4 NIL NIL NIL NIL) "alternative" ("boundary" "a") NIL NIL NIL)("application" "pdf" ("name" "Agenda.pdf") NIL NIL "base64" 400000 NIL ("attachment" ("filename" "Agenda.pdf")) NIL NIL) "mixed" ("boundary" "m") NIL NIL NIL)"#
         let ics = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:x1\r\nDTSTART:20261210T090000Z\r\nDTEND:20261210T100000Z\r\nSUMMARY:Planung\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"

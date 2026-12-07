@@ -1,9 +1,8 @@
 import Foundation
 
-/// A settings file (`.slyysettings`): accounts, app preferences, local lists and passwords of one device, to set up
-/// another (backlog #200, docs/proposals/settings-transfer.md). v1 is unsealed: the passwords are in clear text, so
-/// the app writes the file with owner-only permissions and offers to trash it after importing.
-/// No snoozes, no mail: mail, calendars and contacts come from the servers.
+/// A settings file (`.slyysettings`): accounts, app preferences, local lists and passwords of one device, to set up another (backlog #200,
+/// docs/proposals/settings-transfer.md). v1 is unsealed: the passwords are in clear text, so the app writes the file with owner-only
+/// permissions and offers to trash it after importing. No snoozes, no mail: mail, calendars and contacts come from the servers.
 public struct SettingsTransfer: Codable, Equatable, Sendable {
     public static let formatName = "slyy-mailr-settings"
     /// Rises only for incompatible changes; new optional fields keep it.
@@ -159,8 +158,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         return try e.encode(self)
     }
 
-    /// Reads a file: refuses foreign files, newer versions and files over `maxSize`; migrates older versions;
-    /// ignores unknown keys (new optional fields of the same version).
+    /// Reads a file: refuses foreign, newer or over-`maxSize` files; migrates older versions; ignores unknown keys (new optional fields).
     public static func decode(_ data: Data) throws -> SettingsTransfer {
         guard data.count <= maxSize else { throw FileError.tooLarge(data.count) }
         guard var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw FileError.notSettingsFile }
@@ -201,8 +199,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
 
 // MARK: Merge
 
-/// How the accounts of a settings file join the accounts on this device. Pure, so the preview and the import can be
-/// tested without Keychain or servers.
+/// How a settings file's accounts join the accounts on this device. Pure, so preview and import are testable without Keychain or servers.
 public enum SettingsMerge {
     /// What happens to one account of the file.
     public enum Choice: String, Sendable, Equatable {
@@ -216,8 +213,7 @@ public enum SettingsMerge {
         case skip
     }
 
-    /// The account on this device with the same address (case-insensitive, the rule sign-in uses: never two
-    /// accounts with one address).
+    /// The account on this device with the same address (case-insensitive, the rule sign-in uses: never two accounts with one address).
     public static func match(_ incoming: AccountSettings, in existing: [AccountSettings]) -> AccountSettings? {
         existing.first { $0.email.caseInsensitiveCompare(incoming.email) == .orderedSame }
     }
@@ -231,16 +227,14 @@ public enum SettingsMerge {
     public struct Result: Equatable, Sendable {
         /// The account list to store: this device's in its order, replaced ones in place, added ones at the end.
         public var accounts: [AccountSettings]
-        /// Ids (on this device) of the accounts added and replaced, in file order: these get the file's passwords
-        /// and are tested.
+        /// Ids (on this device) of the accounts added and replaced, in file order: these get the file's passwords and are tested.
         public var imported: [UUID]
         public var added: [UUID]
         public var replaced: [UUID]
         public var kept: [UUID]
         /// File id → id on this device, for imported accounts (passwords, hidden calendar accounts).
         public var idMap: [UUID: UUID]
-        /// The account to show afterwards: on a device without accounts the file's default (if imported), else the
-        /// first imported; otherwise the shown account stays.
+        /// The account shown after: on a device without accounts the file's default (if imported), else the first imported; else unchanged.
         public var active: UUID?
     }
 

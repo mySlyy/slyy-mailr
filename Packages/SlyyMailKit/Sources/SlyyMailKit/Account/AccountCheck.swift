@@ -58,8 +58,7 @@ public enum AccountCheck {
             case .found(let n): return n > 0 ? .ok : .warning
             case .notSetUp: return .notSetUp
             case .failed(let e):
-                // Address books are looked for on the calendar host; a server without CardDAV is not broken.
-                // A refused password is.
+                // Address books are looked for on the calendar host; a server without CardDAV is not broken. A refused password is.
                 if kind == .contacts, !AccountCheck.isAuthFailure(e) { return .warning }
                 return .failed
             }
@@ -113,8 +112,7 @@ public enum AccountCheck {
         )
     }
 
-    /// Runs the four checks of one account at once. `password` nil: every check fails with `Problem.noPassword`
-    /// (nothing is sent to a server).
+    /// Runs one account's four checks at once. `password` nil: every check fails with `Problem.noPassword` (nothing is sent to a server).
     public static func run(_ a: AccountSettings, password: String?, timeout: TimeInterval = 15, probes: Probes = .live) async -> [Result] {
         let davHost = a.davBaseURL?.host ?? ""
         guard let pw = password, !pw.isEmpty else {

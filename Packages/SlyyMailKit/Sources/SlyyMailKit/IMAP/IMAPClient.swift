@@ -41,8 +41,7 @@ public enum SpecialUse: String, Codable, Sendable, CaseIterable {
         flags.lazy.compactMap { f in allCases.dropFirst().first { "\\\($0.rawValue)" == f.lowercased() } }.first
     }
 
-    /// Well-known names (English, German, common Outlook/Exchange and other localized names), lowercased,
-    /// the server default first: the order is the preference when several folders have one use.
+    /// Well-known names (English, German, Outlook/Exchange, other locales), lowercased, server default first; order = preference.
     static let names: [SpecialUse: [String]] = [
         .inbox: ["inbox"],
         .sent: ["sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete elemente", "gesendete objekte",
@@ -103,7 +102,8 @@ public struct MessageSummary: Codable, Hashable, Sendable, Identifiable {
     public var inReplyTo: String?
     public var references: [String]?
 
-    public init(uid: UInt32, folder: String, flags: Set<String>, date: Date, size: Int, from: [EmailAddress], to: [EmailAddress], cc: [EmailAddress], subject: String, messageID: String?, hasAttachments: Bool, isInvite: Bool, inReplyTo: String? = nil, references: [String]? = nil) {
+    public init(uid: UInt32, folder: String, flags: Set<String> = [], date: Date, size: Int = 0, from: [EmailAddress] = [], to: [EmailAddress] = [], cc: [EmailAddress] = [],
+                subject: String, messageID: String? = nil, hasAttachments: Bool = false, isInvite: Bool = false, inReplyTo: String? = nil, references: [String]? = nil) {
         (self.inReplyTo, self.references, self.uid, self.folder) = (inReplyTo, references, uid, folder)
         (self.flags, self.date, self.size, self.from, self.to) = (flags, date, size, from, to)
         (self.cc, self.subject, self.messageID, self.hasAttachments) = (cc, subject, messageID, hasAttachments)
@@ -188,8 +188,7 @@ public actor IMAPClient {
         }
     }
 
-    /// Opens the connection, checks the greeting, reads the capabilities and upgrades with STARTTLS if configured.
-    /// The caller disconnects on failure.
+    /// Opens the connection, checks the greeting, reads capabilities, upgrades with STARTTLS if set. The caller disconnects on error.
     func openSession() async throws {
         let stream = try await Transport.connect(endpoint)
         let io = BufferedStream(stream)
@@ -294,8 +293,7 @@ public actor IMAPClient {
         }
     }
 
-    /// Takes the connection's exclusive slot, waiting (in order) while a command or IDLE holds it.
-    /// A running IDLE is ended with DONE so the waiting command does not sit behind it until its timeout.
+    /// Takes the connection's exclusive slot, waiting in order while a command or IDLE holds it; IDLE is ended with DONE, not waited out.
     private func acquireSlot() async {
         guard commandInFlight else {
             commandInFlight = true
@@ -384,9 +382,9 @@ public actor IMAPClient {
                 let serverPath = line[3].text ?? ""
                 let path = ModifiedUTF7.decode(serverPath)
                 let name = delimiter.isEmpty ? path : (path.components(separatedBy: delimiter).last ?? path)
-                var special = SpecialUse.from(flags: flags)
-                if serverPath.uppercased() == "INBOX" { special = .inbox }
-                folders.append(IMAPFolder(path: serverPath.uppercased() == "INBOX" ? "INBOX" : path, serverPath: serverPath, name: serverPath.uppercased() == "INBOX" ? "Inbox" : name, delimiter: delimiter, flags: flags, specialUse: special, unseen: 0, total: 0))
+                let inbox = serverPath.uppercased() == "INBOX"
+                folders.append(IMAPFolder(path: inbox ? "INBOX" : path, serverPath: serverPath, name: inbox ? "Inbox" : name, delimiter: delimiter, flags: flags,
+                                          specialUse: inbox ? .inbox : SpecialUse.from(flags: flags), unseen: 0, total: 0))
             } else if kind == "STATUS", line.count >= 3, let mailbox = line[1].text { status[mailbox] = IMAPClient.statusCounts(line[2]) }
         }
         // Name-based special-use detection only where the server did not mark one.
@@ -488,8 +486,7 @@ public actor IMAPClient {
 
     /// Server-side search in subject, from, to and body. Returns newest `limit` matches.
     public func search(folder serverPath: String, text: String, limit: Int = 100) async throws -> [MessageSummary] {
-        // "a phrase" in quotes is one term, other words each one term; every term must match (IMAP ANDs the
-        // criteria), each in subject, sender, recipient or text. IMAP SEARCH ignores case.
+        // "a phrase" is one term, other words one each; all must match (ANDed), each in subject, sender, recipient or text; case ignored.
         let terms = SearchQuery(text).terms
         guard !terms.isEmpty else { return [] }
         let ascii = terms.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) }
@@ -513,9 +510,8 @@ public actor IMAPClient {
         return try await searchSummaries(IMAPClient.anyOf(keys), in: serverPath, limit: limit)
     }
 
-    /// Messages in a folder that belong to a conversation: the given Message-IDs themselves,
-    /// and anything whose References or In-Reply-To mention them. Only the first 8 distinct ids are searched,
-    /// so callers put the important ones (root, the message itself) first.
+    /// Messages in a folder that belong to a conversation: the given Message-IDs themselves, and anything whose References or In-Reply-To
+    /// mention them. Only the first 8 distinct ids are searched, so callers put the important ones (root, the message itself) first.
     public func conversation(folder serverPath: String, messageIDs: [String]) async throws -> [MessageSummary] {
         let ids = MessageID.unique(messageIDs).prefix(8)
         guard !ids.isEmpty else { return [] }
@@ -558,13 +554,8 @@ public actor IMAPClient {
     /// Full RFC 5322 source of one message (does not set \Seen).
     public func fetchMessage(folder serverPath: String, uid: UInt32) async throws -> Data {
         try await select(serverPath)
-        let r = try await command("UID FETCH \(uid) (UID BODY.PEEK[])")
-        for line in r.untagged {
-            guard line.count >= 3, line[1].text?.uppercased() == "FETCH", let items = line[2].list else { continue }
-            let map = IMAPClient.fetchMap(items)
-            if map["UID"]?.uid == uid, let body = map["BODY[]"]?.data { return body }
-        }
-        throw IMAPError.protocolError("message \(uid) not found")
+        guard let body = try await fetchItems(uid: uid, "(UID BODY.PEEK[])")["BODY[]"]?.data else { throw IMAPError.protocolError("message \(uid) not found") }
+        return body
     }
 
     /// A message's BODYSTRUCTURE and header (BODY.PEEK[HEADER]); nil when the server sent no usable structure.
@@ -575,8 +566,7 @@ public actor IMAPClient {
         return (s, header)
     }
 
-    /// Raw (still transfer-encoded) content of some sections of one message, keyed by section as given
-    /// (e.g. "1.2", "2.MIME"); a section the server did not send is missing. Does not set \Seen.
+    /// Raw (still encoded) content of sections of one message, keyed as given ("1.2", "2.MIME"); unsent ones missing. No \Seen.
     public func fetchSections(folder serverPath: String, uid: UInt32, sections: [String]) async throws -> [String: Data] {
         let sections = sections.map { $0.uppercased() }
         guard !sections.isEmpty else { return [:] }
@@ -650,9 +640,8 @@ public actor IMAPClient {
 
     // MARK: IDLE
 
-    /// Waits for mailbox changes with IDLE (or polls with NOOP if unsupported). Returns after a change or `timeout`.
-    /// IDLE holds the connection's command slot from writing `IDLE` until the server's tagged reply to DONE,
-    /// so no other command is written in between; a command issued meanwhile ends the IDLE and runs after it.
+    /// Waits for mailbox changes with IDLE (or NOOP polling). Returns after a change or `timeout`. IDLE holds the command slot from writing
+    /// `IDLE` to the tagged reply to DONE, so nothing is written in between; a command meanwhile ends the IDLE and runs after it.
     public func idle(folder serverPath: String, timeout: TimeInterval = 25 * 60) async throws -> IdleResult {
         while true {
             try await select(serverPath)
@@ -764,22 +753,12 @@ public actor IMAPClient {
         let date = headers["Date"].flatMap(RFC822Date.parse) ?? internalDate ?? Date(timeIntervalSince1970: 0)
         let ct = HeaderValue(headers["Content-Type"] ?? "text/plain")
         let subject = EncodedWord.decode(headers["Subject"] ?? "")
-        return MessageSummary(
-            uid: uid,
-            folder: folder,
-            flags: Set(map["FLAGS"]?.list?.compactMap(\.text) ?? []),
-            date: date,
-            size: map["RFC822.SIZE"]?.int ?? 0,
-            from: EmailAddress.parseList(headers["From"] ?? ""),
-            to: EmailAddress.parseList(headers["To"] ?? ""),
-            cc: EmailAddress.parseList(headers["Cc"] ?? ""),
-            subject: subject,
-            messageID: MessageID.normalize(headers["Message-ID"]),
-            hasAttachments: ct.value == "multipart/mixed",
-            isInvite: IMAPClient.looksLikeInvite(contentType: ct, contentClass: headers["Content-Class"], subject: subject),
-            inReplyTo: MessageID.normalize(headers["In-Reply-To"]),
-            references: MessageThreads.ids(in: headers["References"] ?? "")
-        )
+        let list = { (name: String) in EmailAddress.parseList(headers[name] ?? "") }
+        return MessageSummary(uid: uid, folder: folder, flags: Set(map["FLAGS"]?.list?.compactMap(\.text) ?? []), date: date,
+                              size: map["RFC822.SIZE"]?.int ?? 0, from: list("From"), to: list("To"), cc: list("Cc"), subject: subject,
+                              messageID: MessageID.normalize(headers["Message-ID"]), hasAttachments: ct.value == "multipart/mixed",
+                              isInvite: IMAPClient.looksLikeInvite(contentType: ct, contentClass: headers["Content-Class"], subject: subject),
+                              inReplyTo: MessageID.normalize(headers["In-Reply-To"]), references: MessageThreads.ids(in: headers["References"] ?? ""))
     }
 }
 

@@ -1,8 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// CRIE-CG-005: mails to attendees go out after the calendar is saved; when one fails, the change stays saved and
-/// only the unsent mails are reported, to be sent again.
+/// CRIE-CG-005: attendee mails go out after the calendar is saved; if one fails, the change stays saved, only unsent mails are reported.
 final class CalendarNoticeTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 

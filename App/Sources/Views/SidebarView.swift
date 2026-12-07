@@ -108,8 +108,7 @@ struct SidebarView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Slyy.danger)
                         Text("Password rejected · Enter new password").underline()
-                    }.font(Slyy.font(13, .semibold)).foregroundStyle(Slyy.danger).padding(.horizontal, 6)
-                    .contentShape(Rectangle())
+                    }.font(Slyy.font(13, .semibold)).foregroundStyle(Slyy.danger).padding(.horizontal, 6).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("The mail server refused your password. It was probably changed elsewhere.")
             }
             PendingSendBar()
@@ -124,13 +123,11 @@ struct SidebarView: View {
             }
             accountFooter
         }.font(Slyy.body).foregroundStyle(Slyy.ink).padding(.horizontal, 12).padding(.vertical, 16)
-        .frame(maxHeight: .infinity, alignment: .top).background(Slyy.sidebar)
-        .alert("New Folder", isPresented: $showNewFolder) {
+        .frame(maxHeight: .infinity, alignment: .top).background(Slyy.sidebar).alert("New Folder", isPresented: $showNewFolder) {
             TextField("Name", text: $newFolderName)
             Button("Create") { let n = newFolderName; newFolderName = ""; Task { await model.createFolder(n) } }
             Button("Cancel", role: .cancel) { newFolderName = "" }
-        }
-        .alert("Rename Folder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+        }.alert("Rename Folder", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $renameText)
             Button("Rename") { if let f = renaming { let n = renameText; Task { await model.renameFolder(f, to: n) } }; renaming = nil }
             Button("Cancel", role: .cancel) { renaming = nil }
@@ -167,8 +164,7 @@ struct SidebarView: View {
         }.padding(.horizontal, 8).padding(.vertical, 2)
     }
 
-    /// An account in the calendar list: its colour dot, label and switch (off hides all its calendars), a quiet
-    /// warning when its calendar could not be loaded, then its calendars.
+    /// An account in the calendar list: dot, label, switch (off hides its calendars), a warning if loading failed, its calendars.
     func calendarAccountGroup(_ a: AccountSettings) -> some View {
         let on = !model.hiddenCalendarAccounts.contains(a.id)
         let name = model.label(of: a)
@@ -206,8 +202,7 @@ struct SidebarView: View {
     }
 
     func foldChevron(_ folded: Bool) -> some View {
-        Image(systemName: folded ? "chevron.right" : "chevron.down")
-            .font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
+        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
             .accessibilityLabel(folded ? LocalizedStringKey("Unfold") : "Fold")
     }
 
@@ -223,20 +218,17 @@ struct SidebarView: View {
                     Text("\(count)").font(Slyy.mono(11)).foregroundStyle(f.specialUse == .inbox ? Slyy.accent : Slyy.muted)
                 }
             }
-        }.buttonStyle(SlyyRowButtonStyle(selected: selected))
-        .overlay {
+        }.buttonStyle(SlyyRowButtonStyle(selected: selected)).overlay {
             if dropTarget == f.serverPath {
                 Rectangle().fill(Slyy.accent.opacity(0.12)).overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1.5)).allowsHitTesting(false)
             }
-        }
-        .contextMenu {
+        }.contextMenu {
             if f.specialUse == nil {
                 Button("Rename…") { renaming = f; renameText = f.name }
                 Button("Delete Folder", role: .destructive) { Task { await model.deleteFolder(f) } }
             }
             Button("New Folder…") { showNewFolder = true }
-        }
-        .dropDestination(for: String.self) { items, _ in
+        }.dropDestination(for: String.self) { items, _ in
             dropTarget = nil
             let ids = MailDrag.ids(items)
             let list = model.messages.filter { ids.contains($0.id) && $0.folder != f.serverPath }
@@ -251,14 +243,12 @@ struct SidebarView: View {
         return a.displayName.isEmpty ? a.email : a.displayName
     }
 
-    /// The shown account (avatar with its colour dot, name, address, sync state): a click opens the account switcher;
-    /// the gear opens Settings.
+    /// The shown account (avatar with colour dot, name, address, sync state): a click opens the account switcher; the gear opens Settings.
     var accountFooter: some View {
         HStack(spacing: 6) {
             Button { showAccounts.toggle() } label: {
                 HStack(spacing: 10) {
-                    InitialsAvatar(name: accountName)
-                        .overlay(alignment: .bottomTrailing) {
+                    InitialsAvatar(name: accountName).overlay(alignment: .bottomTrailing) {
                             if let a = model.account {
                                 Circle().fill(model.color(of: a)).frame(width: 10, height: 10)
                                     .overlay(Circle().stroke(Color.white, lineWidth: 2)).offset(x: 2, y: 2)
@@ -277,11 +267,9 @@ struct SidebarView: View {
                     }
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain).help("Switch accounts")
-            .popover(isPresented: $showAccounts, arrowEdge: .top) {
+            }.buttonStyle(.plain).help("Switch accounts").popover(isPresented: $showAccounts, arrowEdge: .top) {
                 AccountSwitcher(
-                    add: { showAccounts = false; addingAccount = true },
-                    manage: { showAccounts = false; openSettingsWindow(.accounts) },
+                    add: { showAccounts = false; addingAccount = true }, manage: { showAccounts = false; openSettingsWindow(.accounts) },
                     close: { showAccounts = false }
                 ).environment(model)
             }
@@ -343,8 +331,7 @@ extension Color {
     }
 }
 
-/// Mails waiting for their send delay, one row each: the seconds left, the subject and Stop send (keeps that mail in
-/// Drafts). In the sidebar (Mac, iPad) and, with `phone`, above the iPhone's tab bar.
+/// Mails waiting for their send delay: seconds left, subject, Stop send (keeps it in Drafts). Sidebar; `phone`: above the tab bar.
 struct PendingSendBar: View {
     @Environment(AppModel.self) private var model
     var phone = false

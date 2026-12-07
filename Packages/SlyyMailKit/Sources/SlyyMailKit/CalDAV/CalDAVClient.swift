@@ -1,14 +1,10 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 public enum CalDAVError: Error, LocalizedError, Equatable {
     case http(Int, String)
     case discoveryFailed(String)
     case conflict
-    /// A request (a redirect, a discovered address) to another server than the account's, or plain http to a server
-    /// on the internet: not sent, so the password goes nowhere else.
+    /// A request to a server other than the account's (redirect, discovery), or plain http to the internet: not sent; the password stays.
     case notAllowed(String)
 
     public var errorDescription: String? {
@@ -54,8 +50,7 @@ public struct CalendarObject: Sendable {
 public final class CalDAVClient: @unchecked Sendable {
     public let baseURL: URL
     private let authHeader: String
-    /// Its delegate is a separate object, so the session does not keep the client alive; the client's deinit
-    /// invalidates the session, which frees it when the calendar or contacts service is replaced.
+    /// Its delegate is separate, so the session doesn't keep the client alive; the client's deinit invalidates the session.
     let session: URLSession
     public private(set) var homeURL: URL?
 
@@ -63,8 +58,7 @@ public final class CalDAVClient: @unchecked Sendable {
         self.init(baseURL: baseURL, username: username, password: password, configuration: .ephemeral)
     }
 
-    /// `configuration` is replaceable for tests (e.g. a stub URLProtocol); the CardDAV client shares this transport.
-    /// `onInvalidated`: tests learn that the session was freed.
+    /// `configuration`: replaceable in tests (stub URLProtocol); CardDAV shares this transport. `onInvalidated`: session freed.
     init(baseURL: URL, username: String, password: String, configuration cfg: URLSessionConfiguration,
          onInvalidated: (@Sendable () -> Void)? = nil) {
         self.baseURL = baseURL
@@ -220,11 +214,8 @@ public final class CalDAVClient: @unchecked Sendable {
             let readOnly = privileges.map { !$0.contains("write") && !$0.contains("write-content") && !$0.contains("all") } ?? false
             let name = r.props["displayname"]?.text ?? ""
             return CalDAVCalendar(
-                url: r.href.absoluteString,
-                name: name.isEmpty ? r.href.lastPathComponent : name,
-                color: r.props["calendar-color"]?.text.nilIfEmpty,
-                ctag: r.props["getctag"]?.text.nilIfEmpty,
-                isReadOnly: readOnly,
+                url: r.href.absoluteString, name: name.isEmpty ? r.href.lastPathComponent : name,
+                color: r.props["calendar-color"]?.text.nilIfEmpty, ctag: r.props["getctag"]?.text.nilIfEmpty, isReadOnly: readOnly,
                 supportsTasks: comps.isEmpty || comps.contains("VTODO")
             )
         }

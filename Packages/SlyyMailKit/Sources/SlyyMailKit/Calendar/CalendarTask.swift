@@ -1,7 +1,6 @@
 import Foundation
 
-/// A task (VTODO) in a CalDAV calendar, e.g. a follow-up on a mail ("chase this on Monday").
-/// SOGo keeps tasks in the same calendar collections as events; so do Radicale, Nextcloud and Apple.
+/// A task (VTODO) in a CalDAV calendar, e.g. a mail follow-up. SOGo, Radicale, Nextcloud and Apple keep tasks with the events.
 public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
     public var uid: String
     public var summary: String
@@ -57,13 +56,11 @@ public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
     /// Not done and due before `today` began (a timed task due earlier today still shows at its time, not as overdue).
     public func isOverdue(today: Date = Date(), calendar: Calendar = .current) -> Bool { !isDone && due < calendar.startOfDay(for: today) }
 
-    /// Whether the task goes into the all-day strip of `day` (all-day tasks, and overdue ones moved to today)
-    /// rather than at its time.
+    /// Whether the task goes into the all-day strip of `day` (all-day tasks, and overdue ones moved to today) rather than at its time.
     public func showsAllDay(on day: Date, calendar: Calendar = .current) -> Bool { isAllDay || !calendar.isDate(due, inSameDayAs: day) }
 
-    /// The tasks shown on each of `days` (start-of-day dates): every task on its due day, done ones included;
-    /// undone tasks due before `today` on today instead (when today is one of `days`). Per day: overdue first,
-    /// then all-day, then by due time.
+    /// The tasks shown on each of `days` (start-of-day dates): every task on its due day, done ones included; undone tasks due before
+    /// `today` on today instead (when today is one of `days`). Per day: overdue first, then all-day, then by due time.
     public static func byDay(_ tasks: [CalendarTask], days: [Date], today: Date = Date(), calendar: Calendar = .current) -> [Date: [CalendarTask]] {
         var result = Dictionary(days.map { ($0, [CalendarTask]()) }, uniquingKeysWith: { a, _ in a })
         let todayStart = calendar.startOfDay(for: today)
@@ -99,15 +96,9 @@ extension ICalendarReader {
         let completed = v.first("COMPLETED").flatMap { ICalTime.parse($0, calendar: calendar, defaultZone: defaultZone)?.date }
         let done = status == "COMPLETED" || (status == nil && (completed != nil || v.first("PERCENT-COMPLETE")?.value == "100"))
         var t = CalendarTask(
-            uid: v.first("UID")?.value ?? UUID().uuidString,
-            summary: v.first("SUMMARY")?.text ?? "",
-            due: due.date,
-            isAllDay: due.isAllDay,
-            timeZoneID: due.timeZone?.identifier,
-            isDone: done,
-            completedAt: done ? completed : nil,
-            messageID: v.first("X-SLYY-MESSAGE-ID")?.text.nilIfEmpty,
-            mailSender: v.first("X-SLYY-MAIL-FROM")?.text ?? "",
+            uid: v.first("UID")?.value ?? UUID().uuidString, summary: v.first("SUMMARY")?.text ?? "", due: due.date, isAllDay: due.isAllDay,
+            timeZoneID: due.timeZone?.identifier, isDone: done, completedAt: done ? completed : nil,
+            messageID: v.first("X-SLYY-MESSAGE-ID")?.text.nilIfEmpty, mailSender: v.first("X-SLYY-MAIL-FROM")?.text ?? "",
             mailSubject: v.first("X-SLYY-MAIL-SUBJECT")?.text ?? ""
         )
         // The mail line we wrote at the end of the description is not part of the note.

@@ -1,7 +1,6 @@
 import Foundation
 
-/// Reads vCards (2.1, 3.0, 4.0) into `Contact`s: folded lines, quoted-printable and escaped values,
-/// parameters like TYPE=work,pref (or the old bare "WORK"), and grouped properties ("item1.EMAIL").
+/// Reads vCards (2.1, 3.0, 4.0) into `Contact`s: folded lines, QP, escapes, params like TYPE=work,pref or "WORK", groups ("item1.EMAIL").
 public enum VCard {
     /// One content line: NAME;PARAM=a,b:value (group prefix removed, name and parameter names upper-cased).
     struct Line {
@@ -168,8 +167,7 @@ public enum VCard {
         }
     }
 
-    /// REV as written by servers and clients: 20261129T183000Z, 2026-11-29T18:30:00Z (with or without seconds,
-    /// fractions or an offset) or a plain date.
+    /// REV as servers and clients write it: 20261129T183000Z, 2026-11-29T18:30:00Z (with or without seconds, fractions, offset) or a date.
     static func revisionDate(_ raw: String) -> Date? {
         let v = raw.trimmingCharacters(in: .whitespaces)
         return revisionFormats.lazy.compactMap { $0.date(from: v) }.first

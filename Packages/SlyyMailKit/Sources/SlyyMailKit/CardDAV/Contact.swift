@@ -117,9 +117,8 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         return DateComponents(year: y, month: m, day: d)
     }
 
-    /// Search over name, organisation, title, emails and phones; every word of `query` must match somewhere.
-    /// Case and accents are ignored ("muller" finds "Müller"); phone numbers also match by digits only.
-    /// `alsoIn`: more texts a word may match (e.g. the label of the contact's account).
+    /// Search over name, organisation, title, emails and phones; every word of `query` must match somewhere. Case and accents are ignored
+    /// ("muller" finds "Müller"); phones also match by digits. `alsoIn`: more texts a word may match (e.g. the contact's account label).
     public func matches(_ query: String, alsoIn extra: [String] = []) -> Bool {
         let words = query.split(whereSeparator: \.isWhitespace).map { SearchResults.fold(String($0)) }
         guard !words.isEmpty else { return true }
@@ -133,8 +132,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         }
     }
 
-    /// Newest first (by REV, the last save of the card, which for a contact never edited is when it was added);
-    /// cards without REV after them, by name.
+    /// Newest first (by REV, the card's last save; for a never-edited contact, when it was added); cards without REV after them, by name.
     public static func sortedByNewest(_ list: [Contact]) -> [Contact] {
         let byName = sortedByName(list)
         // By `key`: merged lists can hold one card twice (two accounts sharing a login).

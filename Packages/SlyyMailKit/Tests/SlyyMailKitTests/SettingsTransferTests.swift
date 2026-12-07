@@ -1,12 +1,10 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// Settings export/import (#200): the file format, the merge with the accounts on this device, and the
-/// connection checklist's classification.
+/// Settings export/import (#200): the file format, the merge with the accounts on this device, the connection checklist's classification.
 final class SettingsTransferTests: XCTestCase {
     func account(_ email: String, host: String = "mail.example.com", label: String? = nil, color: String? = nil, caldav: String = "") -> AccountSettings {
-        var a = AccountSettings(email: email, displayName: "Anna",
-                                imap: ServerEndpoint(host: host, port: 993, security: .tls),
+        var a = AccountSettings(email: email, displayName: "Anna", imap: ServerEndpoint(host: host, port: 993, security: .tls),
                                 smtp: ServerEndpoint(host: host, port: 587, security: .startTLS), caldavURL: caldav)
         a.label = label
         a.colorHex = color

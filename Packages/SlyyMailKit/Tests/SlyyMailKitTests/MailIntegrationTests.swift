@@ -1,8 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// Live tests against local dev servers (see Tools/dev-servers/README.md).
-/// Run with SLYY_IT=1; skipped otherwise (e.g. on CI without servers).
+/// Live tests against local dev servers (see Tools/dev-servers/README.md). Run with SLYY_IT=1; skipped otherwise (e.g. CI without servers).
 final class MailIntegrationTests: XCTestCase {
     var imapEndpoint: ServerEndpoint { (try? TestAccount.local().settings.imap) ?? ServerEndpoint(host: "127.0.0.1", port: 1143, security: .plain) }
     var smtpEndpoint: ServerEndpoint { (try? TestAccount.local().settings.smtp) ?? ServerEndpoint(host: "127.0.0.1", port: 1025, security: .plain) }
@@ -42,10 +41,8 @@ final class MailIntegrationTests: XCTestCase {
     func testSendReceiveFlagsMoveSearch() async throws {
         let subject = "IT \(UUID().uuidString.prefix(8)) Grüße"
         let msg = OutgoingMessage(
-            from: EmailAddress(name: "Bob", address: "bob@example.com"),
-            to: [EmailAddress(name: "Alice", address: "alice@example.com")],
-            subject: subject,
-            text: "Hallo Alice\n.\nZeile mit Punkt",
+            from: EmailAddress(name: "Bob", address: "bob@example.com"), to: [EmailAddress(name: "Alice", address: "alice@example.com")],
+            subject: subject, text: "Hallo Alice\n.\nZeile mit Punkt",
             attachments: [OutgoingAttachment(filename: "notiz.txt", mimeType: "text/plain", data: Data("hi".utf8))]
         )
         let smtp = SMTPClient(endpoint: smtpEndpoint)

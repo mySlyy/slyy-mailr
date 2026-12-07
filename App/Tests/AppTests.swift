@@ -197,8 +197,7 @@ final class AppLogicTests: XCTestCase {
     func forgetStoredAccounts() { ["accounts.v1", "activeAccount"].forEach { UserDefaults.standard.removeObject(forKey: $0) } }
 
     func secondAccount(_ email: String = "anna.weber@posteo.de", label: String? = "Privat") -> AccountSettings {
-        var a = AccountSettings(email: email, displayName: "Anna Weber",
-                                imap: ServerEndpoint(host: "posteo.de", port: 993, security: .tls),
+        var a = AccountSettings(email: email, displayName: "Anna Weber", imap: ServerEndpoint(host: "posteo.de", port: 993, security: .tls),
                                 smtp: ServerEndpoint(host: "posteo.de", port: 465, security: .tls))
         a.label = label
         return a
@@ -412,8 +411,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.senderAccounts.map(\.id), [work.id], "one account: one group, as before")
     }
 
-    /// Picking another account's address moves the mail to that account (sent and saved there) and swaps the
-    /// signature; its Drafts UID of the old account is forgotten.
+    /// Picking another account's address moves the mail there (sent and saved by it), swaps the signature, forgets the old Drafts UID.
     func testFromAnotherAccountSetsAccountAndSignature() throws {
         let m = AppModel.sample()
         var work = try XCTUnwrap(m.account)
@@ -510,13 +508,12 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.messages.first { $0.id == s.id }?.isSeen, false, "only the reader's timer or a window marks read")
     }
 
-    /// Opening another mail of the same conversation (linked by References) keeps it: no new conversation, no
-    /// cancelled fetches; a mail of another conversation is not taken for it.
+    /// Opening another mail of the conversation (linked by References) keeps it, its fetches go on; another conversation's mail is not.
     func testMailOfTheSameConversationIsRecognised() throws {
         let m = AppModel.sample()
         func mail(_ uid: UInt32, id: String, refs: [String]) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 0, from: [], to: [], cc: [], subject: "Angebot",
-                           messageID: id, hasAttachments: false, isInvite: false, inReplyTo: refs.last, references: refs)
+            MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date(), subject: "Angebot", messageID: id,
+                           inReplyTo: refs.last, references: refs)
         }
         let first = mail(901, id: "<a@x>", refs: [])
         let reply = mail(902, id: "<b@x>", refs: ["<a@x>"])
@@ -558,9 +555,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertLessThanOrEqual(AppModel.bodyTimeout, 60)
     }
 
-    /// A cancelled fetch is "not loaded yet", not "Couldn't load this mail": the card loads again, and a stale
-    /// "interrupted" does when its conversation is shown again; only a real failure keeps Try again. A body of a mail
-    /// linked to the conversation still being looked up is kept, not dropped.
+    /// A cancelled fetch is "not loaded yet", not "Couldn't load this mail": the card loads again, as does a stale "interrupted" when its
+    /// conversation shows again; only a real failure keeps Try again. The body of a mail linked to a conversation being looked up is kept.
     func testCancelledBodyLoadsAgainInsteadOfFailing() async throws {
         let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first), other = try XCTUnwrap(m.messages.dropFirst().first)
@@ -674,8 +670,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(again.contacts.map(\.address), ["d@x.de", "e@x.de", "b@x.de"], "a was last seen before d")
     }
 
-    /// Suggestions keep their ranking: mail contacts in first-seen order (seeing one again doesn't move it), then
-    /// address-book entries, at most `limit`.
+    /// Suggestions keep their ranking: mail contacts in first-seen order (a repeat doesn't move one), then address-book ones; ≤ limit.
     func testContactSuggestionsKeepTheirOrder() throws {
         let store = ContactsStore(url: try tempContactsURL(), writeDelay: 60)
         store.add([EmailAddress(name: "Zoe", address: "zoe@schott.de"), EmailAddress(name: "Anna Schott", address: "anna@slyy.ai"),
@@ -792,7 +787,7 @@ final class AppLogicTests: XCTestCase {
 
     func testNewMailIsAnnouncedOnceAndNotOnFirstSync() async {
         func msg(_ uid: UInt32, seen: Bool = false) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [EmailAddress(name: "K", address: "k@x.de")], to: [], cc: [], subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)
+            MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [EmailAddress(name: "K", address: "k@x.de")], subject: "S\(uid)")
         }
         XCTAssertNil(MailNotifier.arrivals(in: [msg(5), msg(4)], after: nil), "first sync only sets the baseline")
         let r = MailNotifier.arrivals(in: [msg(8), msg(7, seen: true), msg(6), msg(5)], after: 5)
@@ -869,8 +864,8 @@ final class AppLogicTests: XCTestCase {
         m.hiddenCalendars = ["https://dav.example.org/other/"]
         XCTAssertEqual(m.visibleTasks.map(\.uid), ["o"])
 
-        let mail = MessageSummary(uid: 1, folder: "INBOX", flags: [], date: Date(), size: 1, from: [EmailAddress(name: "Bob", address: "bob@example.com")],
-                                  to: [], cc: [], subject: "Re: Angebot", messageID: "<a@b>", hasAttachments: false, isInvite: false)
+        let mail = MessageSummary(uid: 1, folder: "INBOX", date: Date(), size: 1,
+                                  from: [EmailAddress(name: "Bob", address: "bob@example.com")], subject: "Re: Angebot", messageID: "<a@b>")
         let title = AppModel.followUpTitle(mail)
         XCTAssertTrue(title.hasSuffix("Angebot") && !title.contains("Re:"), title)
         let task = CalendarTask.followUp(on: mail, title: title, due: in2, allDay: true)
@@ -878,9 +873,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(task.mailLine, "From Bob <bob@example.com>: Re: Angebot")
     }
 
-    /// Calendars and contacts of several accounts: every record carries its account (label and colour), Calendar and
-    /// Contacts filter by account, calendars are told apart by account and URL. With one calendar account none of
-    /// that shows and nothing is filtered.
+    /// Calendars and contacts of several accounts: every record carries its account (label and colour), Calendar and Contacts filter by
+    /// account, calendars are told apart by account and URL. With one calendar account none of that shows and nothing is filtered.
     func testMergedCalendarAndContactsByAccount() throws {
         let keys = ["hiddenCalendarAccounts", "contactsAccountFilter", "accounts.v1", "activeAccount"]
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
@@ -965,9 +959,9 @@ final class AppLogicTests: XCTestCase {
         var privat = secondAccount()
         privat.caldavURL = "https://posteo.de/dav/"
         func mail(_ uid: UInt32, _ minutesAgo: Double, from: String, to: [String] = ["anna@slyy.ai"], draft: Bool = false) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: draft ? ["\\Draft"] : [], date: Date().addingTimeInterval(-60 * minutesAgo), size: 1,
-                           from: [EmailAddress(name: "", address: from)], to: to.map { EmailAddress(name: "", address: $0) }, cc: [],
-                           subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)
+            MessageSummary(uid: uid, folder: "INBOX", flags: draft ? ["\\Draft"] : [], date: Date().addingTimeInterval(-60 * minutesAgo),
+                           size: 1, from: [EmailAddress(name: "", address: from)], to: to.map { EmailAddress(name: "", address: $0) },
+                           subject: "S\(uid)")
         }
         func contact(_ name: String, _ email: String, _ a: AccountSettings) -> Contact {
             var c = Contact(id: "https://dav.example.org/anna/book/\(name).vcf")
@@ -1109,9 +1103,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(old.id, d.id)
     }
 
-    /// CR48: a mail waiting for its send delay keeps its crash copy (a quit reopens it at the next launch). When its
-    /// account goes it is sent at once; a failed send is said, and the mail is kept (back in the writer when Drafts
-    /// can't take it either), never dropped.
+    /// CR48: a mail waiting for its send delay keeps its crash copy (a quit reopens it at the next launch). When its account goes it is
+    /// sent at once; a failed send is said, and the mail is kept (back in the writer when Drafts can't take it either), never dropped.
     func testWaitingMailIsNeverDroppedSilently() async {
         let m = AppModel.sample() // offline: every send and save fails
         let oldDelay = m.sendDelay, oldAutoSave = m.autoSave
@@ -1134,8 +1127,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.journal.leftovers().map(\.id), [d.id], "and still in the crash copy")
     }
 
-    /// CR66: without a send delay the mail takes the same way out, at once and without a Stop send row; a failed
-    /// send is reported and the mail kept, as after a delay.
+    /// CR66: with no send delay the mail goes the same way, at once and with no Stop send row; a failed send is reported, the mail kept.
     func testSendWithoutDelayGoesOutAtOnceTheSameWay() async throws {
         let m = AppModel.sample() // offline: every send and save fails
         let oldDelay = m.sendDelay
@@ -1185,10 +1177,8 @@ final class AppLogicTests: XCTestCase {
     /// A scheduled reply shows in its conversation (matched by In-Reply-To / References), not in others.
     func testScheduledReplyShowsInItsThread() async {
         let m = AppModel.sample()
-        let orig = MessageSummary(uid: 7, folder: "INBOX", flags: [], date: Date(), size: 1, from: [], to: [], cc: [],
-                                  subject: "CloudFest", messageID: "<cf-1@cloudfest.com>", hasAttachments: false, isInvite: false)
-        let other = MessageSummary(uid: 8, folder: "INBOX", flags: [], date: Date(), size: 1, from: [], to: [], cc: [],
-                                   subject: "Other", messageID: "<x@y>", hasAttachments: false, isInvite: false)
+        let orig = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, subject: "CloudFest", messageID: "<cf-1@cloudfest.com>")
+        let other = MessageSummary(uid: 8, folder: "INBOX", date: Date(), size: 1, subject: "Other", messageID: "<x@y>")
         var d = ComposeDraft()
         d.to = "walid@cloudfest.com"; d.inReplyTo = "<CF-1@cloudfest.com>"
         m.queueSend(d, at: Date().addingTimeInterval(3600))
@@ -1200,8 +1190,7 @@ final class AppLogicTests: XCTestCase {
     /// A draft saved by another app (no \\Draft flag, but in Drafts) is edited like Mailr's own; a mail elsewhere is not.
     func testDraftsFromOtherAppsAreEditable() {
         func msg(_ folder: String, _ flags: Set<String>) -> MessageSummary {
-            MessageSummary(uid: 1, folder: folder, flags: flags, date: Date(), size: 1, from: [], to: [], cc: [],
-                           subject: "S", messageID: "<d@x>", hasAttachments: false, isInvite: false)
+            MessageSummary(uid: 1, folder: folder, flags: flags, date: Date(), size: 1, subject: "S", messageID: "<d@x>")
         }
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0), countsFolder("Entwürfe", .drafts, unseen: 0)])
         XCTAssertTrue(m.isEditableDraft(msg("Entwürfe", [])), "Outlook/webmail draft without the flag")
@@ -1217,8 +1206,7 @@ final class AppLogicTests: XCTestCase {
         if m.calendarService == nil { let added = await m.addToCalendar(e); XCTAssertFalse(added, "no calendar: nothing added, no crash") }
     }
 
-    /// An edited quote (a gaudy signature removed) is what goes out, also when the original was HTML;
-    /// a pasted snippet in a coloured reply keeps the normal colour.
+    /// An edited quote (gaudy signature removed) goes out as edited, also for HTML; a snippet pasted in a coloured reply stays plain.
     func testEditedQuoteAndPastedSnippet() {
         var d = ComposeDraft()
         d.body = "> point one\nAgreed."
@@ -1285,8 +1273,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(SnoozeFormat.relative(at(4, 0), now: now, allDay: true), "in 3 days")
     }
 
-    /// Send Later: the mail waits (also with no send delay), is journalled with its time even with autosave off,
-    /// and comes back into the queue at launch instead of reopening in the writer.
+    /// Send Later: the mail waits (also with no delay), journalled with its time even without autosave; requeued at launch, not reopened.
     func testSendLaterWaitsAndSurvivesARestart() async {
         let m = AppModel.sample()
         let (oldDelay, oldSave) = (m.sendDelay, m.autoSave)
@@ -1314,7 +1301,7 @@ final class AppLogicTests: XCTestCase {
     func testMessageDeletedOnTheServerLeavesTheReader() {
         func msg(_ uid: UInt32) -> MessageSummary {
             MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date().addingTimeInterval(-Double(uid)), size: 1,
-                           from: [], to: [], cc: [], subject: "S\(uid)", messageID: "<v\(uid)@x>", hasAttachments: false, isInvite: false)
+                           subject: "S\(uid)", messageID: "<v\(uid)@x>")
         }
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0)], messages: [msg(3), msg(2), msg(1)])
         m.sidebarSelection = .folder("INBOX")
@@ -1330,8 +1317,8 @@ final class AppLogicTests: XCTestCase {
     /// After a delete the reader shows the next row of the list (the one below), else the one above.
     func testDeleteMovesToTheNextRow() {
         func msg(_ uid: UInt32, _ minutesAgo: Double) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
-                           from: [], to: [], cc: [], subject: "Subject \(uid)", messageID: "<m\(uid)@x>", hasAttachments: false, isInvite: false)
+            MessageSummary(uid: uid, folder: "INBOX", date: Date().addingTimeInterval(-minutesAgo * 60), size: 1, subject: "Subject \(uid)",
+                           messageID: "<m\(uid)@x>")
         }
         let list = [msg(1, 1), msg(2, 2), msg(3, 3)] // newest first, as the list shows them
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: list)
@@ -1343,9 +1330,8 @@ final class AppLogicTests: XCTestCase {
     }
 
     private func nextRowMessage(_ uid: UInt32, _ minutesAgo: Double, subject: String? = nil, refs: [String]? = nil) -> MessageSummary {
-        MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
-                       from: [], to: [], cc: [], subject: subject ?? "Subject \(uid)", messageID: "<n\(uid)@x>", hasAttachments: false,
-                       isInvite: false, inReplyTo: refs?.last, references: refs)
+        MessageSummary(uid: uid, folder: "INBOX", date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
+                       subject: subject ?? "Subject \(uid)", messageID: "<n\(uid)@x>", inReplyTo: refs?.last, references: refs)
     }
 
     /// CR49: whatever takes the open message out of the list (Archive, Move, Snooze, Not Junk, Delete, gone from the
@@ -1412,12 +1398,10 @@ final class AppLogicTests: XCTestCase {
     }
 
     private func countsMessage(_ uid: UInt32, _ folder: String, seen: Bool = false) -> MessageSummary {
-        MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, from: [], to: [], cc: [],
-                       subject: "S\(uid)", messageID: nil, hasAttachments: false, isInvite: false)
+        MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(), size: 1, subject: "S\(uid)")
     }
 
-    /// CR3: marking read lowers the open folder's count only by its own messages that were unread; the open
-    /// conversation shows the change too.
+    /// CR3: marking read lowers the open folder's count only by its own messages that were unread; the open conversation shows it too.
     func testMarkingReadCountsOnlyThisFoldersUnreadMessages() {
         let inbox1 = countsMessage(1, "INBOX"), inbox2 = countsMessage(2, "INBOX"), sent = countsMessage(9, "Sent")
         let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 2), countsFolder("Sent", .sent, unseen: 1)],
@@ -1500,8 +1484,8 @@ final class AppLogicTests: XCTestCase {
     }
 
     private func draftMessage(_ uid: UInt32, id: String, subject: String, replyTo: String? = nil, deleted: Bool = false) -> MessageSummary {
-        MessageSummary(uid: uid, folder: "Drafts", flags: deleted ? ["\\Draft", "\\Deleted"] : ["\\Draft"], date: Date(timeIntervalSince1970: Double(uid)), size: 1,
-                       from: [], to: [], cc: [], subject: subject, messageID: id, hasAttachments: false, isInvite: false, inReplyTo: replyTo)
+        MessageSummary(uid: uid, folder: "Drafts", flags: deleted ? ["\\Draft", "\\Deleted"] : ["\\Draft"],
+                       date: Date(timeIntervalSince1970: Double(uid)), size: 1, subject: subject, messageID: id, inReplyTo: replyTo)
     }
 
     private func draftsFolder(total: Int) -> IMAPFolder {
@@ -1558,8 +1542,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(MessageRow(message: d, showRecipients: false).people, String(localized: "(unknown)"))
     }
 
-    /// Contacts shows no number before the address book has loaded, none for an empty or missing one, and the
-    /// contacts its list shows once loaded.
+    /// Contacts shows no number before the address book loaded, nor for an empty or missing one; once loaded, the count its list shows.
     func testContactsNumberHiddenUntilLoaded() {
         let m = AppModel.offline(account: nil)
         XCTAssertNil(m.contactsCount, "not loaded yet: no 0")
@@ -1613,7 +1596,7 @@ final class AppLogicTests: XCTestCase {
     func testConversationsUnfoldOnlyTheNewestUnread() {
         func msg(_ uid: UInt32, seen: Bool) -> MessageSummary {
             MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date().addingTimeInterval(Double(uid)), size: 1,
-                           from: [EmailAddress(name: "K", address: "k@x.de")], to: [], cc: [], subject: "S", messageID: nil, hasAttachments: false, isInvite: false)
+                           from: [EmailAddress(name: "K", address: "k@x.de")], subject: "S")
         }
         let unread = (1...8).map { msg($0, seen: $0 == 3) }
         XCTAssertEqual(AppModel.autoUnfolded(unread).map(\.uid), [6, 7, 8], "the newest 3 unread, oldest first")
@@ -1627,12 +1610,11 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(AppModel.windowUnfolded(unread), Set(unread.suffix(3).map(\.id)))
     }
 
-    /// A conversation window shows its list at once and loads only the open messages' bodies, newest first (the
-    /// newest mail, then the newest unread ones); folded ones wait for a click.
+    /// A conversation window lists at once and loads only open messages' bodies (newest, then newest unread); folded ones wait.
     func testConversationWindowLoadsTheOpenMessagesNewestFirst() {
         func msg(_ uid: UInt32, seen: Bool) -> MessageSummary {
             MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date().addingTimeInterval(Double(uid)), size: 1,
-                           from: [EmailAddress(name: "K", address: "k@x.de")], to: [], cc: [], subject: "S", messageID: nil, hasAttachments: false, isInvite: false)
+                           from: [EmailAddress(name: "K", address: "k@x.de")], subject: "S")
         }
         let window = [msg(1, seen: false), msg(2, seen: true), msg(3, seen: false), msg(4, seen: true), msg(5, seen: true)]
         let order = AppModel.windowLoadOrder(window, unfolded: AppModel.windowUnfolded(window))
@@ -1650,8 +1632,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(AppModel.staleBodyLoads(["a1", "x"], shown: ["a1"], keeping: nil), ["a1"], "leaving the folder: all shown ones")
     }
 
-    /// Text first: chips for the files that came with the text, then the parts left out (loaded when clicked); a part
-    /// loaded meanwhile keeps its chip and place.
+    /// Text first: chips for the files sent with the text, then parts left out (loaded on click); one loaded meanwhile keeps chip and spot.
     func testAttachmentChipsShowFilesThenPendingParts() throws {
         let full = ParsedMessage(data: Data("Subject: x\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHi\r\n--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\nContent-Disposition: attachment; filename=\"a.pdf\"\r\n\r\nPDF\r\n--b--\r\n".utf8))
         let pdf = try XCTUnwrap(full.files.first)
@@ -1671,8 +1652,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(after[2].file)
     }
 
-    /// Only a forward of a text-first body waits for the whole message (it takes the files along); a reply quotes the
-    /// text, a complete message has its files, a selection carries none.
+    /// Only forwarding a text-first body waits for the whole message (files go along); replies quote text, selections carry none.
     func testOnlyAForwardOfATextFirstBodyNeedsTheWholeMessage() {
         let complete = ParsedMessage(data: Data("Subject: x\r\n\r\nHallo Welt\r\n".utf8))
         var partial = complete
@@ -1742,16 +1722,14 @@ final class AppLogicTests: XCTestCase {
 
     // MARK: Agenda (#195); the rules themselves are tested in the library (AgendaTests)
 
-    /// The model feeds AgendaBuilder what it has loaded (Inbox, tasks, events) and builds once per refresh;
-    /// the lines read as in the wireframe.
+    /// The model feeds AgendaBuilder what it loaded (Inbox, tasks, events) and builds once per refresh; the lines read as in the wireframe.
     func testAgendaFromTheLoadedInboxCalendarAndTasks() {
         let me = AccountSettings(email: "anna@slyy.ai", imap: ServerEndpoint(host: "mail.slyy.ai", port: 993, security: .tls),
                                  smtp: ServerEndpoint(host: "mail.slyy.ai", port: 465, security: .tls))
         let now = Date()
         let juergen = EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")
-        let unread = MessageSummary(uid: 1, folder: "INBOX", flags: [], date: now.addingTimeInterval(-600), size: 1, from: [juergen],
-                                    to: [EmailAddress(address: "anna@slyy.ai")], cc: [], subject: "AW: Angebot Wärmepumpe", messageID: "<w@x>",
-                                    hasAttachments: false, isInvite: false)
+        let unread = MessageSummary(uid: 1, folder: "INBOX", date: now.addingTimeInterval(-600), size: 1, from: [juergen],
+                                    to: [EmailAddress(address: "anna@slyy.ai")], subject: "AW: Angebot Wärmepumpe", messageID: "<w@x>")
         let meeting = CalendarEvent(summary: "Planung Q1", start: now.addingTimeInterval(600), end: now.addingTimeInterval(2400),
                                     organizer: EmailAddress(name: "Bob Krause", address: "bob@krause.de"),
                                     attendees: [Attendee(email: "anna@slyy.ai", status: .accepted)], videoURL: URL(string: "https://vid.example/slyy-q1"))
@@ -1894,8 +1872,7 @@ final class CleanupTests: XCTestCase {
 
         var trashed: [String] = []
         var ejected: [String] = []
-        var c = InstallerCleanup(currentVersion: "0.2.2",
-                                 appBundle: root.appendingPathComponent("Applications/Slyy Mailr.app"),
+        var c = InstallerCleanup(currentVersion: "0.2.2", appBundle: root.appendingPathComponent("Applications/Slyy Mailr.app"),
                                  downloads: root.appendingPathComponent("Downloads"))
         c.volumes = root.appendingPathComponent("Volumes")
         c.trash = { trashed.append($0.lastPathComponent) }
@@ -1914,8 +1891,7 @@ final class CleanupTests: XCTestCase {
         XCTAssertEqual(c.runningFromVolume?.lastPathComponent, "Slyy Mailr 0.2.2")
     }
 
-    /// CR4: removing the account forgets all of its state (before, the conversation, selection, search and
-    /// calendar range survived; the next account's calendar then stayed empty).
+    /// CR4: removing the account forgets all its state (conversation, selection, search, calendar range once survived it).
     func testRemovingTheAccountForgetsAllOfItsState() async {
         let m = AppModel.sample(calendar: true, conversation: true)
         defer { UserDefaults.standard.removeObject(forKey: "accounts.v1") }
@@ -1957,8 +1933,7 @@ final class ScreenshotTests: XCTestCase {
     /// Renders in a real (off-screen) window so scroll views, lists and text fields draw like in the app.
     func render<V: View>(_ view: V, _ name: String, width: CGFloat = 1280, height: CGFloat = 800) throws {
         Slyy.registerFonts()
-        let content = view
-            .frame(width: width, height: height).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
+        let content = view.frame(width: width, height: height).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
             .environment(\.colorScheme, .light)
         let host = NSHostingView(rootView: content)
         host.frame = NSRect(x: 0, y: 0, width: width, height: height)

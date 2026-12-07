@@ -61,8 +61,7 @@ extension View {
     }
 }
 
-/// "Add your account" (wireframe 3): the first-run screen, and with `adding` the "Add account…" sheet (with Cancel;
-/// closes once the new account is signed in and shown).
+/// "Add your account" (wireframe 3): first-run screen; with `adding` the "Add account…" sheet (Cancel; closes once the account is shown).
 struct AccountSetupView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -104,8 +103,7 @@ struct AccountSetupView: View {
                     }.padding(28).frame(maxWidth: 520).background(Color.white).hairlineBorder()
                 }
             }.padding(.horizontal, 24).padding(.vertical, 48).frame(maxWidth: .infinity)
-        }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Slyy.sidebar)
-        .onAppear { if email.isEmpty { email = initialEmail } }
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Slyy.sidebar).onAppear { if email.isEmpty { email = initialEmail } }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: adding ? 560 : 640)
         #endif
@@ -117,8 +115,7 @@ struct AccountSetupView: View {
                 SlyyLogo(size: 22)
                 Spacer()
                 if adding {
-                    Button("Cancel") { dismiss() }
-                        .buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction).disabled(working)
+                    Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction).disabled(working)
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -348,8 +345,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     /// The form edits the shown account (listed under "For <label>"); the others apply to all accounts.
     var perAccount: Bool { ![.accounts, .reading, .assistant, .updates].contains(self) }
 
-    /// A tab's sections in groups with their heading: "For <label>" over the shown account's forms, "All accounts"
-    /// over the app-wide ones that follow them; the Accounts list on top has none.
+    /// A tab's sections grouped: "For <label>" over the shown account's forms, "All accounts" over app-wide ones; Accounts has none.
     static func groups(_ sections: [SettingsSection], accountLabel: String) -> [SettingsGroup] {
         var out: [SettingsGroup] = []
         var sawPerAccount = false
@@ -369,8 +365,7 @@ struct SettingsGroup: Identifiable, Equatable {
     var id: String { sections.map(\.rawValue).joined(separator: ",") }
 }
 
-/// Settings: tabs (Mail · Calendar · Video Calls) on top, the tab's sections on the left, one form on the right.
-/// On iPhone the sections are a list that opens each form.
+/// Settings: tabs (Mail · Calendar · Video Calls) on top, sections left, one form right. On iPhone the sections are a list of forms.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -405,8 +400,7 @@ struct SettingsView: View {
                 Text("Settings").font(Slyy.font(24, .semibold))
                 Spacer()
                 #if os(macOS)
-                Button("Done") { dismiss() }
-                    .buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction) // Esc
+                Button("Done") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction) // Esc
                 #else
                 // iPad with a keyboard: Esc closes Settings when it is shown as a sheet.
                 hiddenShortcut("", KeyboardShortcut.cancelAction) { dismiss() }
@@ -432,13 +426,11 @@ struct SettingsView: View {
                             #if os(macOS)
                             .background(GeometryReader { g in Color.clear.preference(key: MaxHeight<SettingsForm>.self, value: g.size.height) })
                             #endif
-                    }
-                    .id(formID) // each form starts from the saved settings (also after switching accounts)
+                    }.id(formID) // each form starts from the saved settings (also after switching accounts)
                 }
             }
         }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
-        .onChange(of: tab) { _, t in if section.tab != t { section = t.sections[0] } }
-        .onAppear {
+        .onChange(of: tab) { _, t in if section.tab != t { section = t.sections[0] } }.onAppear {
             takeRequest()
             if section.tab != tab { section = tab.sections[0] }
         }.onChange(of: model.settingsRequest) { _, _ in takeRequest() }
@@ -453,9 +445,8 @@ struct SettingsView: View {
     }
 
     #if os(macOS)
-    /// Right-sizes the window to the shown form (taller or shorter), so no form is cut off:
-    /// within the screen (the form scrolls only if the screen is too small), never below 560 pt,
-    /// the top edge and the width stay where they are.
+    /// Right-sizes the window to the shown form (taller or shorter), so no form is cut off: within the screen (the form scrolls only if the
+    /// screen is too small), never below 560 pt, the top edge and the width stay where they are.
     private func fitWindow() {
         guard let window, headerHeight > 0, formHeight > 0, !window.inLiveResize else { return }
         let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? .zero
@@ -475,8 +466,7 @@ struct SettingsView: View {
             ForEach(SettingsTab.allCases) { t in
                 Button { tab = t } label: {
                     VStack(spacing: 8) {
-                        Label(t.title, systemImage: t.icon)
-                            .labelStyle(.titleAndIcon).font(Slyy.font(14, tab == t ? .semibold : .regular))
+                        Label(t.title, systemImage: t.icon).labelStyle(.titleAndIcon).font(Slyy.font(14, tab == t ? .semibold : .regular))
                             .foregroundStyle(tab == t ? Slyy.ink : Slyy.muted).lineLimit(1).fixedSize()
                         Rectangle().fill(tab == t ? Slyy.accent : Color.clear).frame(height: 2)
                     }.fixedSize().contentShape(Rectangle())
@@ -491,8 +481,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(SettingsSection.groups(tab.sections, accountLabel: accountLabel)) { group in
                 if let title = group.title {
-                    Text(title)
-                        .font(Slyy.font(11, .semibold)).foregroundStyle(Slyy.muted).lineLimit(1).padding(.horizontal, 14)
+                    Text(title).font(Slyy.font(11, .semibold)).foregroundStyle(Slyy.muted).lineLimit(1).padding(.horizontal, 14)
                         .padding(.top, 12).padding(.bottom, 2)
                 }
                 ForEach(group.sections) { s in
@@ -503,8 +492,7 @@ struct SettingsView: View {
                                 .foregroundStyle(section == s ? Slyy.ink : Slyy.ink2).lineLimit(1).padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                             Spacer(minLength: 0)
-                        }
-                        .fixedSize(horizontal: false, vertical: true) // rows keep their height; the list sits at the top
+                        }.fixedSize(horizontal: false, vertical: true) // rows keep their height; the list sits at the top
                         .background(section == s ? Slyy.panel : Color.clear).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityAddTraits(section == s ? .isSelected : [])
                 }
@@ -589,8 +577,7 @@ struct SaveState {
     var appPasswordGuide: KnownProvider?
 }
 
-/// Saves one section: only the fields `apply` writes are taken over into the current settings,
-/// so unsaved edits in other sections are never saved along with it.
+/// Saves one section: only the fields `apply` writes are taken over, so unsaved edits in other sections are never saved with it.
 @MainActor
 func saveSection(_ model: AppModel, state: Binding<SaveState>, reconnect: Bool, password: String? = nil, apply: (inout AccountSettings) -> Void) async -> Bool {
     guard var s = model.account else { return false }
@@ -657,8 +644,7 @@ struct AccountsForm: View {
 
     /// Add account…, Test connections and (Mac) Export settings… (#200).
     @ViewBuilder var actions: some View {
-        Button { adding = true } label: { Label("Add account…", systemImage: "plus") }
-            .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+        Button { adding = true } label: { Label("Add account…", systemImage: "plus") }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
         Button { testing = true } label: { Label("Test connections", systemImage: "checkmark.circle") }
             .buttonStyle(SlyyOutlineButtonStyle(strong: true))
         #if os(macOS)
@@ -729,10 +715,8 @@ struct AccountDetailForm: View {
                     ForEach(AccountList.palette, id: \.self) { hex in
                         Button { colorHex = hex } label: {
                             Circle().fill(Color(sixDigitHex: hex) ?? Slyy.accent).frame(width: 22, height: 22).padding(3)
-                                .overlay(Circle().stroke(colorHex == hex ? Slyy.ink : Color.clear, lineWidth: 2))
-                                .contentShape(Circle())
-                        }.buttonStyle(.plain).accessibilityLabel(hex)
-                        .accessibilityAddTraits(colorHex == hex ? .isSelected : [])
+                                .overlay(Circle().stroke(colorHex == hex ? Slyy.ink : Color.clear, lineWidth: 2)).contentShape(Circle())
+                        }.buttonStyle(.plain).accessibilityLabel(hex).accessibilityAddTraits(colorHex == hex ? .isSelected : [])
                     }
                 }
             }
@@ -752,12 +736,10 @@ struct AccountDetailForm: View {
             Divider().padding(.vertical, 6)
             Button("Remove account…") { confirmRemove = true }.buttonStyle(.plain).foregroundStyle(Slyy.danger)
             Text("Removing an account deletes its password, cached mail and snoozes from this device. Mail on the server is not touched.").hint()
-        }
-        .onAppear {
+        }.onAppear {
             label = account.label ?? ""
             colorHex = savedColor
-        }
-        .confirmationDialog("Remove \(account.email)?", isPresented: $confirmRemove) {
+        }.confirmationDialog("Remove \(account.email)?", isPresented: $confirmRemove) {
             Button("Remove", role: .destructive) {
                 Task {
                     await model.removeAccount(account.id)
@@ -800,8 +782,7 @@ struct AccountForm: View {
                 }
                 if let p = state.appPasswordGuide { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(a.email)) }
                 settingsField("Signature") {
-                    TextEditor(text: $signature)
-                        .font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 70).padding(6)
+                    TextEditor(text: $signature).font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 70).padding(6)
                         .hairlineBorder(Slyy.lineStrong)
                 }
                 SectionSaveBar(title: password.isEmpty ? "Save" : "Save and reconnect", changed: changed, state: state) {
@@ -954,8 +935,7 @@ struct CalendarToggle<Content: View>: View {
         Toggle(isOn: Binding(
             get: { !model.hiddenCalendars.contains(calendar.id) },
             set: { on in if on { model.hiddenCalendars.remove(calendar.id) } else { model.hiddenCalendars.insert(calendar.id) } }
-        ), label: label)
-        .toggleStyle(SlyyCheckboxStyle())
+        ), label: label).toggleStyle(SlyyCheckboxStyle())
     }
 }
 
@@ -1000,8 +980,7 @@ struct VideoServerForm: View {
                         if changed, !(await save()) { return }
                         model.meetNow()
                     }
-                } label: { Label("Test call", systemImage: SlyyIcon.video) }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                } label: { Label("Test call", systemImage: SlyyIcon.video) }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
             }
             SectionSaveBar(title: "Save", changed: changed, state: state) { _ = await save() }
         }.onAppear { server = model.account?.jitsiURL ?? JitsiRoom.defaultServer }
@@ -1032,8 +1011,7 @@ struct UpdatesSection: View {
                 Toggle("Download and install updates automatically", isOn: $auto)
                     .disabled(!checks).onChange(of: auto) { _, v in AppUpdater.shared.installsAutomatically = v }
                 HStack {
-                    Button("Check now") { AppUpdater.shared.checkForUpdates() }
-                        .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                    Button("Check now") { AppUpdater.shared.checkForUpdates() }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                     if let last = AppUpdater.shared.lastCheck {
                         Text("Last checked \(last.formatted(date: .abbreviated, time: .shortened))").hint()
                     }
@@ -1096,8 +1074,7 @@ struct AliasesEditor: View {
         let on = isDefault(email)
         return Button { defaultSender = email.caseInsensitiveCompare(primary) == .orderedSame ? nil : email.lowercased() } label: {
             HStack(spacing: 6) {
-                Image(systemName: on ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(on ? Slyy.accent : Slyy.lineStrong)
+                Image(systemName: on ? "largecircle.fill.circle" : "circle").foregroundStyle(on ? Slyy.accent : Slyy.lineStrong)
                 Text("Default").font(Slyy.font(12)).foregroundStyle(on ? Slyy.ink : Slyy.muted)
             }.fixedSize()
         }.buttonStyle(.plain).disabled(!EmailAddress(address: email).isValid).accessibilityLabel("Default sender")
@@ -1131,8 +1108,7 @@ struct AliasesEditor: View {
             }
             Button {
                 aliases.append(SenderIdentity(email: ""))
-            } label: { Label("Add address", systemImage: "plus") }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+            } label: { Label("Add address", systemImage: "plus") }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
         }.textFieldStyle(SlyyFieldStyle(padding: 8))
     }
 

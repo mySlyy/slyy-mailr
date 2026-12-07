@@ -1,10 +1,9 @@
 import Foundation
 
-/// The reader's clean copy of a reply: only the sender's own words. Folded away are the quoted history (from
-/// "On … wrote:", "Am … schrieb …:", an Outlook "Von:/From: … Gesendet:/Sent:" header or "Original Message" line,
-/// Gmail / Thunderbird / Outlook quote markup, or quote blocks that end the mail) and, with an invitation card, a
-/// paragraph just above it that repeats the card (Outlook's "Re: <title> <date> Join video call …").
-/// Forwards are left alone, and a mail is never emptied: nothing to fold or nothing left → nil.
+/// The reader's clean copy of a reply: only the sender's own words. Folded away are the quoted history (from "On … wrote:", "Am … schrieb
+/// …:", an Outlook "Von:/From: … Gesendet:/Sent:" header or "Original Message" line, Gmail / Thunderbird / Outlook quote markup, or quote
+/// blocks that end the mail) and, with an invitation card, a paragraph just above it that repeats the card (Outlook's "Re: <title> <date>
+/// Join video call …"). Forwards are left alone, and a mail is never emptied: nothing to fold or nothing left → nil.
 public struct CleanCopy: Sendable, Equatable {
     /// The pill's words (the app passes them translated).
     public struct Labels: Sendable {
@@ -72,8 +71,7 @@ public struct CleanCopy: Sendable, Equatable {
         #"(?i)<(div|span)\b[^>]*\b(class="[^"]*\b(gmail_quote|moz-cite-prefix)\b|id="(divRplyFwdMsg|appendonsend)")"#)
 }
 
-/// The visible text of an HTML mail (block tags as line breaks, entities decoded, head/style/script left out),
-/// each character with the UTF-16 offset in the HTML it came from.
+/// The visible text of an HTML mail (blocks as line breaks, entities decoded, no head/style/script), each char with its UTF-16 offset.
 struct TextMap {
     let html: [UInt16]
     let text: String
@@ -168,8 +166,7 @@ struct TextMap {
         return first
     }
 
-    /// From an offset back over blank space and the inline or block tags that open the line it is on
-    /// (Outlook's divider <hr>, a <div>, <b>Von:</b>), so the fold starts with the line.
+    /// From an offset back over blanks and the tags opening its line (Outlook's <hr>, a <div>, <b>Von:</b>): the fold starts with the line.
     func back(from offset: Int) -> Int {
         var o = offset
         while o > 0 {

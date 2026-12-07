@@ -2,12 +2,10 @@ import Foundation
 
 /// Resolves `cid:` references (RFC 2392) in an HTML body to inline `data:` URIs.
 public enum InlineImages {
-    /// Replaces every whole `cid:<id>` reference in `html` whose id matches an
-    /// attachment's Content-ID with a `data:` URI of that attachment.
-    /// The id ends at a delimiter (quote, `)`, `>`, whitespace, `;`, `,` or end), so
-    /// `cid:image1` never matches inside `cid:image10`. The `cid:` scheme is matched
-    /// case-insensitively; Content-IDs are compared without surrounding `<>`, also
-    /// after percent-decoding the reference. Unknown references are left as they are.
+    /// Replaces every whole `cid:<id>` reference in `html` whose id matches an attachment's Content-ID with a `data:` URI of that
+    /// attachment. The id ends at a delimiter (quote, `)`, `>`, whitespace, `;`, `,` or end), so `cid:image1` never matches inside
+    /// `cid:image10`. The `cid:` scheme is matched case-insensitively; Content-IDs are compared without surrounding `<>`, also after
+    /// percent-decoding the reference. Unknown references are left as they are.
     public static func resolve(_ html: String, attachments: [Attachment]) -> String {
         rewrite(html, attachments) { "data:\($0.mimeType);base64,\($0.data.base64EncodedString())" }
     }
@@ -34,11 +32,9 @@ public enum InlineImages {
         var out = String.UnicodeScalarView()
         var i = 0
         while i < chars.count {
-            if i + 4 <= chars.count, isCIDScheme(chars, at: i),
-               i == 0 || !isWordChar(chars[i - 1]) {
+            if i + 4 <= chars.count, isCIDScheme(chars, at: i), i == 0 || !isWordChar(chars[i - 1]) {
                 var j = i + 4
-                while j < chars.count, !delimiters.contains(chars[j]),
-                      !CharacterSet.whitespacesAndNewlines.contains(chars[j]) {
+                while j < chars.count, !delimiters.contains(chars[j]), !CharacterSet.whitespacesAndNewlines.contains(chars[j]) {
                     j += 1
                 }
                 let ref = String(String.UnicodeScalarView(chars[(i + 4)..<j]))
@@ -55,8 +51,7 @@ public enum InlineImages {
     }
 
     private static func isCIDScheme(_ c: [Unicode.Scalar], at i: Int) -> Bool {
-        (c[i] == "c" || c[i] == "C") && (c[i + 1] == "i" || c[i + 1] == "I")
-            && (c[i + 2] == "d" || c[i + 2] == "D") && c[i + 3] == ":"
+        (c[i] == "c" || c[i] == "C") && (c[i + 1] == "i" || c[i + 1] == "I") && (c[i + 2] == "d" || c[i + 2] == "D") && c[i + 3] == ":"
     }
 
     private static func isWordChar(_ s: Unicode.Scalar) -> Bool {

@@ -58,12 +58,10 @@ struct ComposeDraft: Identifiable, Codable {
     var inReplyTo: String?
     var references: [String] = []
     var draftUID: UInt32?
-    /// Message-ID of a draft reopened from the Drafts folder; nil = derived from `id`.
-    /// Stays the same for every autosave, so a copy can be found without UIDPLUS.
+    /// Message-ID of a draft reopened from Drafts; nil = from `id`. Same for every autosave, so a copy can be found without UIDPLUS.
     var messageID: String?
     var showCcBcc = false
-    /// Meeting sent with this mail as an invitation (to the To and Cc recipients); nil = none.
-    /// Optional so journals written before meetings existed still decode.
+    /// Meeting sent with this mail as an invitation (to To and Cc); nil = none. Optional so older journals (no meetings) still decode.
     var meeting: MeetingInvite?
     /// Video call link shown as a card while writing; added at the top of the text when sent.
     var videoURL: URL?
@@ -114,9 +112,8 @@ struct ComposeDraft: Identifiable, Codable {
     static func signatureBlock(_ signature: String) -> String { signature.isEmpty ? "" : "\n\n" + signatureDelimiter + signature }
     static let signatureDelimiter = "-- \n"
 
-    /// Changes the sender to `id` of the account `accountID` (another account's address: the mail goes out through,
-    /// and is saved in, that account) and swaps the signature block if the old one is still in the text.
-    /// Moving to another account forgets the Drafts copy of the old one (its UID means nothing in the new Drafts).
+    /// Changes the sender to `id` of account `accountID` (another account's address: the mail is sent and saved through it) and swaps the
+    /// signature block if the old one is still in the text. Moving accounts forgets the old Drafts copy (its UID means nothing there).
     mutating func switchSender(to id: SenderIdentity, account accountID: UUID?, oldSignature: String, newSignature: String) {
         let delimiter = Self.signatureDelimiter
         if !oldSignature.isEmpty, body.contains(delimiter + oldSignature) {
@@ -151,15 +148,8 @@ struct ComposeDraft: Identifiable, Codable {
     func message(from fallback: EmailAddress) -> OutgoingMessage {
         OutgoingMessage(
             from: from.map { EmailAddress(name: $0.name.isEmpty ? fallback.name : $0.name, address: $0.email) } ?? fallback,
-            to: EmailAddress.parseList(to),
-            cc: EmailAddress.parseList(cc),
-            bcc: EmailAddress.parseList(bcc),
-            subject: subject,
-            text: plainText,
-            html: html,
-            attachments: attachments,
-            inReplyTo: inReplyTo,
-            references: references,
+            to: EmailAddress.parseList(to), cc: EmailAddress.parseList(cc), bcc: EmailAddress.parseList(bcc), subject: subject,
+            text: plainText, html: html, attachments: attachments, inReplyTo: inReplyTo, references: references,
             messageID: messageID ?? OutgoingMessage.newMessageID(domain: fallback.domain, id: id)
         )
     }
@@ -170,8 +160,7 @@ struct ComposeDraft: Identifiable, Codable {
         to = Self.headerList(m.to)
         cc = Self.headerList(m.cc)
         subject = m.subject
-        // Reply or forward: my text above (editable, in my colour if enabled), the original separately below
-        // in the normal colour (a forward's "Forwarded message" block too).
+        // Reply or forward: my text above (editable, in my colour if on), the original below in normal colour (forwards too).
         let sig = Self.signatureBlock(signature)
         body = sig.isEmpty ? "\n" : sig
         quoted = m.text
@@ -234,20 +223,17 @@ final class AppModel {
     /// Messages whose body could not be loaded (an error, or no answer within `bodyTimeout`), with what went wrong:
     /// the reader shows "Couldn't load this mail · Try again" for them, never a spinner without end.
     private(set) var bodyErrors: [String: String] = [:]
-    /// Longest wait for one mail's body (its text: `MailService.messageText`). Then the fetch is cancelled, which closes
-    /// its reader connection, and Try again starts a fresh one on a new connection.
+    /// Longest wait for a mail's text (`MailService.messageText`); then the fetch and its connection close, Try again opens anew.
     static let bodyTimeout: Double = 45
     /// Body fetches still running, by MessageSummary.id (one per message; emptied with the conversation).
     @ObservationIgnored private var bodyLoads: [String: Task<ParsedMessage, Error>] = [:]
     /// The newest open(): only it ends the reader's spinner (an older, slower one must not end it early).
     @ObservationIgnored private var openToken = 0
-    /// Which conversation the reader shows: bumped whenever it shows another one (or none), so work started for the
-    /// previous one (its search, auto-unfold, body loads) never writes into the new one.
+    /// Which conversation the reader shows: bumped on each change, so work for the previous one never writes into the new one.
     @ObservationIgnored private var conversationToken = 0
     /// open()'s follow-up for its conversation (search, then auto-unfold); cancelled when another conversation opens.
     @ObservationIgnored private var conversationWork: Task<Void, Never>?
-    /// Background fetches of whole messages for their large inline images (`bodyWithInlineImages`), for the shown
-    /// conversation; cancelled with it.
+    /// Background fetches of whole messages for large inline images (`bodyWithInlineImages`) of the shown conversation; cancelled with it.
     @ObservationIgnored private var inlineImageLoads: [Task<Void, Never>] = []
     /// open() waits this long after the click before it searches the conversation: clicking (or arrowing) on through
     /// the list cancels the search before it queues up on the one IMAP connection. The clicked mail never waits for it.
@@ -256,8 +242,7 @@ final class AppModel {
     @ObservationIgnored private var attachedMails = RecentCache<Attachment>(limit: 5)
     var searchText = ""
     private(set) var isSearching = false
-    /// The query the list currently shows results for (nil: the folder). Refreshes then search again
-    /// instead of putting the folder back under the search field.
+    /// The query the list shows results for (nil: the folder). Refreshes search again, not put the folder back under the search field.
     private(set) var activeSearch: String?
     /// Results that only mention the query in the text (shown after the sender/subject hits, under a divider).
     private(set) var searchMentionIDs: Set<String> = []
@@ -274,8 +259,7 @@ final class AppModel {
     }
     /// Conversations in the list (not while showing search results, which are single messages).
     var showsThreads: Bool { threaded && !isSearchActive }
-    /// The first "mentioned in the text" result, where the list shows its divider.
-    /// Search: the "Mentioned in the text" results folded away (a click on their divider), kept for the session.
+    /// Index of the first "mentioned in the text" result (the list's divider). Search: those results folded away (divider click).
     var mentionsFolded = false
     func foldedMention(_ m: MessageSummary) -> Bool { mentionsFolded && searchMentionIDs.contains(m.id) }
     var firstMentionID: String? { searchMentionIDs.isEmpty ? nil : messages.first { searchMentionIDs.contains($0.id) }?.id }
@@ -328,12 +312,10 @@ final class AppModel {
     var inboxFolder: IMAPFolder? { folders.first { $0.specialUse == .inbox } }
     func isInJunk(_ m: MessageSummary) -> Bool { junkFolder.map { m.folder == $0.serverPath } ?? false }
 
-    /// "Not Junk": back to the Inbox, the sender trusted from now on, and the server told ($NotJunk instead of $Junk;
-    /// moving out of Junk also trains mailcow's spam filter).
+    /// "Not Junk": back to the Inbox, sender trusted, server told ($NotJunk not $Junk; leaving Junk trains mailcow's filter).
     func notJunk(_ list: [MessageSummary]) async { await setJunk(false, list.filter(isInJunk)) }
 
-    /// Junk (⇧⌘J): into the Junk folder, the sender no longer trusted, and the server told ($Junk instead of $NotJunk;
-    /// moving into Junk also trains mailcow's spam filter).
+    /// Junk (⇧⌘J): into Junk, sender untrusted, server told ($Junk not $NotJunk; moving into Junk trains mailcow's filter).
     func junk(_ list: [MessageSummary]) async { await setJunk(true, list.filter { !isInJunk($0) }) }
 
     private func setJunk(_ junk: Bool, _ mails: [MessageSummary]) async {
@@ -429,8 +411,7 @@ final class AppModel {
         threadIndex = index
     }
 
-    /// The messages of a conversation that live in the current folder: list actions (archive, delete, move)
-    /// never touch my copies in Sent.
+    /// The messages of a conversation that live in the current folder: list actions (archive, delete, move) never touch my copies in Sent.
     func actionable(_ list: [MessageSummary]) -> [MessageSummary] {
         let own = list.filter { $0.folder == currentFolder }
         return own.isEmpty ? list : own
@@ -447,8 +428,7 @@ final class AppModel {
     private(set) var calendars: [CalDAVCalendar] = []
     /// Calendars switched off, by `CalDAVCalendar.id` (account and URL: unique across accounts).
     var hiddenCalendars: Set<String> = []
-    /// Accounts whose calendars are all switched off (the account's own switch in the sidebar); on this device.
-    /// Only applies with more than one calendar account (`showsAccountTags`).
+    /// Accounts with all calendars off (the account's sidebar switch), on this device; only with several calendar accounts.
     var hiddenCalendarAccounts: Set<UUID> = AppModel.storedIDs("hiddenCalendarAccounts") {
         didSet { UserDefaults.standard.set(hiddenCalendarAccounts.map(\.uuidString).sorted(), forKey: "hiddenCalendarAccounts") }
     }
@@ -515,8 +495,7 @@ final class AppModel {
     var errorTitle: String?
 
     private init() {
-        // The stored account and its cached Inbox from the first frame: the window opens on the mail view
-        // (no flash of the account setup while the account loads); `activate` then connects and syncs.
+        // The stored account and cached Inbox from the first frame (no setup flash); `activate` then connects and syncs.
         accounts = storedAccounts()
         guard let launch = launchAccount() else { return }
         account = launch.account
@@ -550,12 +529,10 @@ final class AppModel {
         errorMessage = error.userText
     }
 
-    /// The mail server refused the stored password (changed elsewhere): the sidebar says so and the password
-    /// prompt opens once; mail resumes as soon as a new password is saved.
+    /// The server refused the stored password: the sidebar says so, the prompt opens once; mail resumes once a new one is saved.
     private(set) var passwordRejected = false
     var askPassword = false
-    /// The account the password prompt is for when it is not the shown one: it has no password on this device yet
-    /// (`switchAccount`). nil: the shown account's password was rejected.
+    /// The account the password prompt is for if not the shown one (no password here yet, `switchAccount`); nil: shown one's.
     var passwordFor: UUID?
 
     func loginRejected() {
@@ -671,8 +648,7 @@ final class AppModel {
             hiddenCalendarAccounts: hiddenCalendarAccounts.sorted { $0.uuidString < $1.uuidString })
     }
 
-    /// Everything a settings file carries: all accounts in their order, the shown one, preferences, local lists and
-    /// (v1, clear text) the passwords from the Keychain. No snoozes, no mail.
+    /// A settings file: all accounts in order, the shown one, preferences, local lists, passwords (v1, clear text). No snoozes or mail.
     func exportTransfer(recentRecipients: Bool) -> SettingsTransfer {
         var passwords: [String: String] = [:]
         for a in accounts { if let pw = Keychain.password(for: a.id) { passwords[a.id.uuidString] = pw } }
@@ -690,11 +666,10 @@ final class AppModel {
         return SettingsTransfer(payload: payload, appVersion: "\(short) (\(build))", platform: platform)
     }
 
-    /// Saves what the import preview chose: accounts (merged, see `SettingsMerge`), their passwords in the Keychain,
-    /// and optionally the preferences and local lists. Accounts are saved whatever the connection test says later.
-    /// An account whose password cannot be stored is not imported (a replaced one keeps its settings and password);
-    /// `importFailures` names it, the others are imported.
-    /// The account to show starts when the sheet closes (`finishImport`).
+    /// Saves what the import preview chose: accounts (merged, see `SettingsMerge`), their passwords in the Keychain, and optionally the
+    /// preferences and local lists. Accounts are saved whatever the connection test says later. An account whose password cannot be stored
+    /// is not imported (a replaced one keeps its settings and password); `importFailures` names it, the others are imported. The account to
+    /// show starts when the sheet closes (`finishImport`).
     @discardableResult
     func importSettings(_ t: SettingsTransfer, choices: [UUID: SettingsMerge.Choice], preferences: Bool, lists: Bool,
                         storePassword: (String, UUID) throws -> Void = { try Keychain.setPassword($0, for: $1) }) -> SettingsMerge.Result {
@@ -772,9 +747,8 @@ final class AppModel {
         settingsRequest = section
     }
 
-    /// Before the shown account changes or an account is removed: mails waiting for their send delay (all, or those
-    /// `matching`) go out now through their own account, instead of being lost. A mail that can't be sent is kept in
-    /// Drafts, else in the crash copy (see `deliver`).
+    /// Before the shown account changes or an account is removed: mails waiting for their send delay (all, or those `matching`) go out now
+    /// through their own account instead of being lost. One that can't be sent is kept in Drafts, else in the crash copy (see `deliver`).
     func flushPendingSends(matching: (ComposeDraft) -> Bool = { _ in true }) async {
         let waiting = pendingSends.filter { matching($0.draft) }
         guard !waiting.isEmpty else { return }
@@ -800,8 +774,7 @@ final class AppModel {
         return String(localized: "\(total) unread in \(hits.count) other accounts")
     }
 
-    /// Checks the Inbox of every account that is not shown (one STATUS each, on its own short connection).
-    /// The badge stays the shown account's number.
+    /// Checks the Inbox of every account not shown (one STATUS each, on its own short connection). The badge keeps the shown account's.
     func checkOtherAccounts() async {
         guard !checkingOthers else { return }
         checkingOthers = true
@@ -835,9 +808,8 @@ final class AppModel {
         try await addAccount(settings, password: pw)
     }
 
-    /// Reopens mails that were being written when Mailr quit unexpectedly.
-    /// Once per launch: activating again (switching accounts, reconnecting) must not reopen mails whose windows are
-    /// still open (they keep their crash copy while open).
+    /// Reopens mails that were being written when Mailr quit unexpectedly. Once per launch: activating again (switching accounts,
+    /// reconnecting) must not reopen mails whose windows are still open (they keep their crash copy while open).
     func recoverUnsentDrafts() {
         guard recovered.isEmpty, !recoveryDone else { return }
         recoveryDone = true
@@ -864,8 +836,7 @@ final class AppModel {
     /// Shows a message to write: on the Mac in its own resizable window, else (iOS, or no window opener yet) in the sheet.
     private func present(_ draft: ComposeDraft) {
         var d = draft
-        // My text in the colour from Settings in every mail I write (new, reply, forward, reopened draft);
-        // a draft recovered after a crash keeps the colour it had.
+        // My text in the Settings colour in all I write (new, reply, forward, reopened draft); a crash-recovered draft keeps its own.
         if !d.recovered {
             d.blueReply = blueReplies
             d.replyColor = replyColorHex
@@ -900,8 +871,7 @@ final class AppModel {
         #endif
     }
 
-    /// Saves settings that need no reconnect (name, signature, sender addresses, video server; label and colour
-    /// of any account).
+    /// Saves settings that need no reconnect (name, signature, sender addresses, video server; label and colour of any account).
     func saveSettings(_ settings: AccountSettings) {
         accounts = AccountList.upsert(settings, into: accounts)
         guard settings.id == account?.id else { persistAccounts(); return } // another account: label or colour only
@@ -1046,8 +1016,7 @@ final class AppModel {
         if accounts.count > 1 { Task { await checkOtherAccounts() } }
     }
 
-    /// The watcher saw the Inbox change. A flag change right after one of our own is its echo (the list and the
-    /// counts show it already) and is skipped; the rest is coalesced into one sync at a time.
+    /// The watcher saw the Inbox change. An echo of our own flag change is skipped; the rest coalesces into one sync at a time.
     func mailChanged(_ change: MailChange = .messages) async {
         if change == .flags, Date().timeIntervalSince(ownFlagChange) < 5 { return }
         await mailSync.submit(change)
@@ -1127,10 +1096,9 @@ final class AppModel {
     }()
     #endif
 
-    /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main
-    /// reader is not touched. Returns as soon as the list is known, without bodies: the window loads them itself
-    /// (`windowLoadOrder`, `windowBody`), so its first message never waits for the others.
-    /// Opening the window reads it: its unread mail is marked read in one command per folder.
+    /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main reader is not touched.
+    /// Returns as soon as the list is known, without bodies: the window loads them itself (`windowLoadOrder`, `windowBody`), so its first
+    /// message never waits for the others. Opening the window reads it: its unread mail is marked read in one command per folder.
     /// `unfolded`: the messages the window shows open (the rest folded): the newest and the newest unread ones.
     func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], unfolded: Set<String>) {
         guard let mail else { return ([s], [s.id]) }
@@ -1147,8 +1115,7 @@ final class AppModel {
         return (list, unfolded)
     }
 
-    /// The bodies a conversation window loads by itself, in this order: its unfolded messages (the newest and the
-    /// newest unread ones), newest first. Folded ones load when unfolded.
+    /// The bodies a conversation window loads itself, newest first: its unfolded messages (newest, newest unread). Folded: on unfold.
     static func windowLoadOrder(_ conversation: [MessageSummary], unfolded: Set<String>) -> [MessageSummary] {
         conversation.reversed().filter { unfolded.contains($0.id) }
     }
@@ -1178,14 +1145,12 @@ final class AppModel {
         return try? await mail.message(s, markSeen: false, priority: .background)
     }
 
-    /// Messages whose whole source is being fetched for a forward, reopen or edit (`completeMessage`): their Forward
-    /// button shows a spinner meanwhile.
+    /// Messages whose whole source is fetched for forward, reopen or edit (`completeMessage`): their Forward button shows a spinner.
     private(set) var completing: Set<String> = []
 
-    /// The whole message, every attachment loaded, for whatever sends it on or edits it (forward, reopen a draft, edit
-    /// as new message): the body the reader keeps when it is complete, else fetched now on the reader connection
-    /// (cached; it then replaces the text-first body the reader keeps). No overall deadline (a mail with big files may
-    /// take a while); a stalled read ends after the connection's read timeout. Without an account: `CancellationError`.
+    /// The whole message, every attachment loaded, for whatever sends it on or edits it (forward, reopen a draft, edit as new): the
+    /// reader's body when complete, else fetched now on the reader connection (cached; it then replaces the reader's text-first body). No
+    /// overall deadline (big files take a while); a stalled read ends after the read timeout. Without an account: `CancellationError`.
     func completeMessage(_ s: MessageSummary) async throws -> ParsedMessage {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil), p.isComplete { return p }
         guard let mail else { throw CancellationError() }
@@ -1202,9 +1167,8 @@ final class AppModel {
         if openSummary?.id == s.id, openMessage != nil { openMessage = full }
     }
 
-    /// Reply / Reply all / Forward of message `s` (body `p`; just the selected text when some is selected in it),
-    /// written via `present` (a conversation window's sheet; nil: the main writer). A forward takes the attachments
-    /// along, so a text-first body is completed first (`completeMessage`).
+    /// Reply / Reply all / Forward of message `s` (body `p`; only the selected text if any), written via `present` (a conversation window's
+    /// sheet; nil: main writer). A forward takes the attachments: a text-first body is completed first (`completeMessage`).
     func answer(_ kind: ReplyKind, _ p: ParsedMessage, of s: MessageSummary, present: ((ComposeKind) -> Void)? = nil) {
         let write: (ComposeKind) -> Void = present ?? { [weak self] k in self?.compose(k) }
         let m = quoted(p, id: s.id)
@@ -1399,9 +1363,8 @@ final class AppModel {
 
     // MARK: Snooze
 
-    /// The list as shown: without snoozed messages, messages flagged \Deleted (left by clients that
-    /// don't expunge) and second copies of one message (same Message-ID in the folder, e.g. old
-    /// autosaved drafts); of the copies, the newest (highest UID) stays.
+    /// The list as shown: without snoozed messages, messages flagged \Deleted (left by clients that don't expunge) and second copies of one
+    /// message (same Message-ID in the folder, e.g. old autosaved drafts); of the copies, the newest (highest UID) stays.
     private func listable(_ list: [MessageSummary]) -> [MessageSummary] {
         let keys = Set(snoozes.map(\.key))
         var newest: [String: UInt32] = [:]
@@ -1416,16 +1379,14 @@ final class AppModel {
         }
     }
 
-    /// What the server counts but the list does not show, per folder: hidden copies, snoozed or \Deleted
-    /// messages, and in Drafts the drafts grouped into one row. The numbers shown are the server's counts less
-    /// this, so a folder's number matches its list and its "Unread only" view.
+    /// What the server counts but the list does not show, per folder: hidden copies, snoozed or \Deleted messages, in Drafts drafts grouped
+    /// into one row. Numbers shown are the server's less this, so a folder's number matches its list and its "Unread only" view.
     private(set) var countAdjust: [String: CountAdjust] = [:]
     /// `unseenAt` / `totalAt`: the server's unread / total count each part was learnt against (relearnt when it changes).
     struct CountAdjust: Equatable { var total = 0; var unseen = 0; var unseenAt: Int?; var totalAt: Int? }
 
-    /// Sidebar / list numbers: the server's counts less what the list leaves out. The total part only applies to the
-    /// count it was learnt at: against another count it no longer says what the list hides (both drafts of a
-    /// conversation sent, or a page learnt after the folder list), so the server's number shows until relearnt.
+    /// Sidebar / list numbers: the server's counts less what the list leaves out. The total part holds only for the count it was learnt at:
+    /// against another (both drafts of a conversation sent, a page learnt after the folder list) the server's number shows until relearnt.
     func shownCounts(_ f: IMAPFolder) -> (total: Int, unseen: Int) {
         let a = countAdjust[f.serverPath] ?? CountAdjust()
         return (max(0, a.totalAt == f.total ? f.total - a.total : f.total), max(0, f.unseen - a.unseen))
@@ -1444,8 +1405,7 @@ final class AppModel {
     /// The unread mail of a folder as "Unread only" lists it: newest first, without what the list hides.
     func unreadShown(_ unread: [MessageSummary]) -> [MessageSummary] { SearchResults(query: "", hits: listable(unread)).all }
 
-    /// Learns a folder's unread number from the same query "Unread only" shows, so the two always agree.
-    /// Only when the server's count changed since, or `force` (snoozes changed what the list hides).
+    /// Learns a folder's unread number from the "Unread only" query, so both agree; only if the server's count changed, or `force`.
     private func learnUnread(_ folder: String, force: Bool = false) async {
         guard let mail, let f = folders.first(where: { $0.serverPath == folder }),
               force || countAdjust[folder]?.unseenAt != f.unseen else { return }
@@ -1476,9 +1436,8 @@ final class AppModel {
         updateBadge()
     }
 
-    /// Drafts' number counts the rows its list would show (without \Deleted, hidden copies, conversations as one row):
-    /// learnt from its newest page whenever the server's count is not the one it was learnt at (a draft saved, sent or
-    /// discarded here or elsewhere), so it can't keep a number the list doesn't show.
+    /// Drafts' number counts the rows its list would show (no \Deleted or hidden copies, a conversation as one row): learnt from its newest
+    /// page whenever the server's count changed since (a draft saved, sent or discarded anywhere), so it matches the list.
     private func learnDraftsTotal() async {
         guard let mail, let f = folders.first(where: { $0.specialUse == .drafts }), countAdjust[f.serverPath]?.totalAt != f.total else { return }
         guard f.total > 0 else { learnTotal(folder: f.serverPath, page: ([], 0)); return } // empty: nothing to fetch
@@ -1491,9 +1450,8 @@ final class AppModel {
         learnTotal(folder: folder, loaded: r.messages, shown: listable(r.messages), total: r.total, complete: r.messages.count >= r.total)
     }
 
-    /// The total part: hidden messages of the loaded page; in Drafts (whole folder loaded) one per row. `total` is the
-    /// server's count with this page, newer than the folder list's: the folder takes it, so the number and the list
-    /// are counted from one state.
+    /// The total part: hidden messages of the loaded page; in Drafts (whole folder loaded) one per row. `total` is the server's count with
+    /// this page, newer than the folder list's: the folder takes it, so the number and the list are counted from one state.
     func learnTotal(folder: String, loaded: [MessageSummary], shown: [MessageSummary], total: Int, complete: Bool) {
         guard let i = folders.firstIndex(where: { $0.serverPath == folder }) else { return }
         if folders[i].total != total { folders[i].total = total }
@@ -1512,16 +1470,14 @@ final class AppModel {
 
     func isSnoozed(_ s: MessageSummary) -> Bool { snoozeEntry(for: s) != nil }
 
-    /// What a snooze of this message hides: its conversation in this folder when the list shows conversations
-    /// (else the row would stay), else just the message.
+    /// What snoozing this message hides: its conversation in this folder if the list shows conversations (else the row stays), else itself.
     func snoozeTargets(for s: MessageSummary) -> [MessageSummary] {
         guard threaded else { return [s] }
         let list = actionable(thread(containing: s)).filter { $0.folder == s.folder }
         return list.contains { $0.id == s.id } ? list : [s]
     }
 
-    /// Hides the messages until `until`, then a local notification reminds and they come back unread.
-    /// Unread ones are marked read meanwhile, so the unread count only counts what is shown.
+    /// Hides the messages until `until`, then a notification reminds and they return unread; marked read meanwhile so counts match.
     func snooze(_ list: [MessageSummary], until: Date) async {
         guard let a = account, !list.isEmpty else { return }
         let batch = UUID().uuidString
@@ -1564,8 +1520,7 @@ final class AppModel {
         await loadMessages(reset: true)
     }
 
-    /// Due snoozes: removed from the store, marked unread on the server so they stand out, shown again.
-    /// Returns whether any were due.
+    /// Due snoozes: removed from the store, marked unread on the server so they stand out, shown again. Returns whether any were due.
     @discardableResult
     func releaseDueSnoozes(refetchFolders: Bool = true) async -> Bool {
         guard let a = account, snoozes.contains(where: { $0.until <= Date() }) else { return false }
@@ -1696,9 +1651,8 @@ final class AppModel {
             return
         }
         let clicked = ContinuousClock.now
-        // The same conversation: listed in it, or (while it is still being looked up) linked to the open mail.
-        // A related mail outside the loaded conversation (a copy from another folder) loads its own, but the fetches
-        // of the mails shown so far go on (cancelled, they showed "Couldn't load this mail").
+        // The same conversation: listed in it, or (while being looked up) linked to the open mail. A related mail outside it (a copy from
+        // another folder) loads its own, but the fetches of the mails shown go on (cancelled, they showed "Couldn't load this mail").
         let related = isInOpenConversation(s)
         let sameConversation = openConversation.contains { $0.id == s.id } || (related && openConversation.isEmpty)
         if !sameConversation { dropReaderWork(keeping: s.id, keepLoads: related) } // clicked again while loading: wait for that fetch
@@ -1779,9 +1733,8 @@ final class AppModel {
         loading.intersection(shown).subtracting(keeping.map { [$0] } ?? [])
     }
 
-    /// A body that could not be loaded: the reader says so with Try again instead of an alert. A rejected password
-    /// or a vanished folder still goes to `report`, which handles those.
-    /// A cancelled fetch (never shown as an error) still offers Try again.
+    /// A body that could not be loaded: the reader says so with Try again instead of an alert. A rejected password or a vanished folder
+    /// still goes to `report`, which handles those. A cancelled fetch (never shown as an error) still offers Try again.
     private func bodyFailed(_ id: String, _ error: Error) {
         bodyErrors[id] = error is CancellationError ? ReaderError.interrupted.userText
             : error is Deadline.Exceeded ? String(localized: "The server did not answer in time.") : error.userText
@@ -1828,10 +1781,9 @@ final class AppModel {
     /// shown or still being looked up (else a body finished during the lookup was dropped and its card "interrupted").
     func wanted(_ s: MessageSummary, since token: Int) -> Bool { conversationToken == token || isShown(s.id) || isInOpenConversation(s) }
 
-    /// `s` belongs to the conversation the reader shows (or is still looking up): listed in it, grouped with the open
-    /// mail in the list, or linked to it by Message-ID / References. Then opening it keeps the conversation's fetches;
-    /// judged by the loaded conversation alone, a click in its first moments (still empty) or on a copy from another
-    /// folder counted as a new conversation and cancelled them all ("Couldn't load this mail").
+    /// `s` belongs to the conversation the reader shows (or looks up): listed in it, grouped with the open mail in the list, or linked by
+    /// Message-ID / References. Opening it then keeps the conversation's fetches; judged by the loaded conversation alone, a click in its
+    /// first moments (still empty) or on a copy from another folder counted as new and cancelled them all ("Couldn't load this mail").
     func isInOpenConversation(_ s: MessageSummary) -> Bool {
         guard let open = openSummary else { return false }
         if open.id == s.id || openConversation.contains(where: { $0.id == s.id }) { return true }
@@ -1848,8 +1800,7 @@ final class AppModel {
     func focus(_ m: MessageSummary) {
         openSummary = m
         if let body = conversationBodies[m.id] { openMessage = body }
-        // The Delete key and list actions then act on this message, not the whole conversation
-        // (unless several rows are selected on purpose).
+        // The Delete key and list actions then act on this message, not the conversation (unless several rows are selected on purpose).
         if selectedMessageIDs.count <= 1, messages.contains(where: { $0.id == m.id }) { selectedMessageIDs = [m.id] }
         markReadLater(m)
     }
@@ -1896,13 +1847,11 @@ final class AppModel {
         }
     }
 
-    /// A message's body: the one already shown or kept for the conversation, else loaded from the server (without
-    /// marking it read) and kept for the conversation.
-    /// Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message at a time. A fetch that timed out
-    /// or failed is dropped: a timed-out one is cancelled, which closes its stalled reader connection (MailService), so
-    /// Try again starts afresh on a new connection instead of waiting behind it.
-    /// The fetch keeps its body itself when it finishes (`keepBody`), also when every caller stopped waiting meanwhile
-    /// (a restarted follow-up, a click): a card still shown then fills instead of offering Try again for nothing.
+    /// A message's body: the one already shown or kept for the conversation, else loaded from the server (not marking it read) and kept for
+    /// the conversation. Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message at a time. A fetch that timed out or
+    /// failed is dropped: a timed-out one is cancelled, closing its stalled reader connection (MailService), so Try again starts afresh on
+    /// a new connection, not behind it. The fetch keeps its body itself when it finishes (`keepBody`), even when every caller stopped
+    /// waiting (a restarted follow-up, a click): a card still shown then fills instead of offering Try again for nothing.
     private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
         let mail = try await connectedMail()
@@ -1995,9 +1944,8 @@ final class AppModel {
         await delete(actionTargets(for: fallback), undo: undo)
     }
 
-    /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too).
-    /// The folder's unread count changes only by its own listed messages whose Seen state changed.
-    /// Each list is assigned once and only when it changed, so conversations regroup once.
+    /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too). The folder's unread count
+    /// changes only by its own listed messages whose Seen state changed. Each list is set once, if changed: conversations regroup once.
     func setLocalFlag(_ flag: String, on: Bool, ids: Set<String>) {
         ownFlagChange = Date()
         func apply(_ list: [MessageSummary]) -> [MessageSummary] {
@@ -2030,9 +1978,8 @@ final class AppModel {
         do { try await mail.setFlag(flag, on: on, for: list) } catch { report(error) }
     }
 
-    /// A contact's correspondence: conversations with any of these addresses, from every folder except
-    /// Trash, Junk and Drafts, newest first. Searched once per contact (the addresses, each once) and kept until
-    /// the account changes; the service has already left out a message found in two folders.
+    /// A contact's correspondence: conversations with any of these addresses, from all folders but Trash, Junk and Drafts, newest first.
+    /// Searched once per contact (each address once), kept until the account changes; the service drops a message's second folder copy.
     func correspondence(with addresses: [String]) async -> [MessageThread] {
         let key = Set(addresses.map { $0.lowercased() }.filter { !$0.isEmpty }).sorted()
         if let known = correspondenceCache[key] { return known }
@@ -2044,9 +1991,8 @@ final class AppModel {
         return threads
     }
 
-    /// After a reload: messages of this folder still open in the reader that are no longer on the server (deleted
-    /// elsewhere, e.g. by a server rule or another client) leave the reader as if deleted here. Judged only for
-    /// UIDs the loaded page covers, so an open older message from a later page is not mistaken for gone.
+    /// After a reload: messages of this folder open in the reader but gone from the server (deleted by a rule or another client) leave the
+    /// reader as if deleted here. Judged only for UIDs the loaded page covers, so an older message from a later page isn't taken as gone.
     func dropVanished(loaded: [MessageSummary], folder: String) {
         let low = loaded.map(\.uid).min() ?? 0
         let present = Set(loaded.map(\.id))
@@ -2056,8 +2002,7 @@ final class AppModel {
         removeLocally(Array(Set(gone)))
     }
 
-    /// The list row after the open (or first removed) one, else the one before it: what the reader shows next.
-    /// Conversations count as one row (their newest message in this folder).
+    /// The row after the open (or first removed) one, else before it: what the reader shows next. A conversation counts as one row.
     func nextAfterRemoving(_ list: [MessageSummary]) -> MessageSummary? {
         let gone = Set(list.map(\.id))
         let anchor = openSummary.flatMap { s in gone.contains(s.id) ? s.id : nil } ?? list.first?.id
@@ -2212,9 +2157,8 @@ final class AppModel {
         return true
     }
 
-    /// Reloads the folder list from the server (see applyFolders).
-    /// A list that arrives after the shown account changed (a slow server, a calendar load in between) is dropped:
-    /// it belongs to the account left and would replace the new account's folders.
+    /// Reloads the folder list from the server (see applyFolders). A list that arrives after the shown account changed (a slow server, a
+    /// calendar load in between) is dropped: it belongs to the account left and would replace the new account's folders.
     func reloadFolders() async throws {
         guard let service = mail else { return }
         let list = try await service.folders()
@@ -2331,8 +2275,7 @@ final class AppModel {
         s.isDraft || folders.contains { $0.specialUse == .drafts && $0.serverPath == s.folder }
     }
 
-    /// The loaded message `m` is (by its Message-ID): in `among`, the open message, the open conversation or the list.
-    /// nil when it has no Message-ID or is not loaded.
+    /// The loaded message `m` is (by Message-ID): in `among`, the open message or conversation, or the list. else nil.
     func original(of m: ParsedMessage, among: [MessageSummary] = []) -> MessageSummary? {
         guard let key = MessageID.key(m.messageID) else { return nil }
         return (among + [openSummary].compactMap { $0 } + openConversation + messages + companions).first { MessageID.key($0.messageID) == key }
@@ -2361,8 +2304,7 @@ final class AppModel {
         return accounts.map { $0.id == account.id ? account : $0 }
     }
 
-    /// The account a mail goes out through and is saved in: the one of its From address (`accountID`), else the
-    /// shown one. nil when that account was removed from this device.
+    /// The account a mail is sent and saved through: its From's (`accountID`), else the shown one; nil if removed here.
     func sendingAccount(_ d: ComposeDraft) -> AccountSettings? {
         guard let id = d.accountID else { return account }
         return senderAccounts.first { $0.id == id }
@@ -2412,9 +2354,8 @@ final class AppModel {
     /// The crash copies of sent mails until they are out (the editor's journal; tests use their own).
     @ObservationIgnored var journal = DraftJournal.standard
 
-    /// Send: goes out after `sendDelay` seconds unless stopped. Its crash copy stays until then, so a mail still
-    /// waiting when Mailr quits reopens at the next launch.
-    /// `at`: Send Later (always journalled); the wait's clock runs on while the Mac sleeps.
+    /// Send: goes out after `sendDelay` seconds unless stopped. Its crash copy stays until then, so a mail still waiting when Mailr quits
+    /// reopens at the next launch. `at`: Send Later (always journalled); the wait's clock runs on while the Mac sleeps.
     func queueSend(_ draft: ComposeDraft, at: Date? = nil) {
         var draft = draft
         draft.sendAt = at
@@ -2445,8 +2386,7 @@ final class AppModel {
         try? await reloadFolders()
     }
 
-    /// A mail that did not go out: into Drafts (then its crash copy goes); if that fails too, back into the writer
-    /// (after the one open now, if any), never dropped.
+    /// A mail that did not go out goes into Drafts (then its crash copy goes); failing that, back into the writer (after the open one).
     private func keepUnsent(_ draft: ComposeDraft) async {
         if await storeDraft(draft) != nil {
             journal.remove(draft.id)
@@ -2537,10 +2477,9 @@ final class AppModel {
         if c.temporary { await c.mail.disconnect() } else { draftsChanged() }
     }
 
-    /// Drafts changed through this app (a draft sent, discarded or saved for the first time): its number follows, and
-    /// its list when open (which relearns the number from the same page); after a send (`sent`) also Sent's list when
-    /// open, as no push watches Sent (a mail sent after its delay showed up there only when Sent was opened again).
-    /// In the background: sending or closing the writer doesn't wait for it.
+    /// Drafts changed through this app (a draft sent, discarded or saved for the first time): its number follows, and its list when open
+    /// (which relearns the number from the same page); after a send (`sent`) also Sent's list when open, as no push watches Sent (a mail
+    /// sent after its delay showed there only when Sent was reopened). In the background: sending or closing the writer doesn't wait.
     private func draftsChanged(sent: Bool = false) {
         Task {
             let use = currentFolderInfo?.specialUse
@@ -2550,10 +2489,9 @@ final class AppModel {
         }
     }
 
-    /// The one connection a mail is sent, saved or discarded through (`id`: its account; nil = the shown one): the
-    /// shown account's own; for a mail from another account's address a short-lived one to that account (`temporary`:
-    /// disconnected after use), so it goes out through that account's server and lands in its own Sent and Drafts.
-    /// nil without the account or its password.
+    /// The one connection a mail is sent, saved or discarded through (`id`: its account; nil = the shown one): the shown account's own; for
+    /// a mail from another account's address a short-lived one to that account (`temporary`: disconnected after use), so it goes out
+    /// through that account's server and lands in its own Sent and Drafts. nil without the account or its password.
     private func connection(account id: UUID?) -> (mail: MailService, account: AccountSettings, temporary: Bool)? {
         if id == nil || id == account?.id {
             guard let mail, let account else { return nil }
@@ -2563,8 +2501,7 @@ final class AppModel {
         return (MailService(account: a, password: pw), a, true)
     }
 
-    /// After a reply went out: its original is marked answered in its own account (through the connection the reply
-    /// went out on when that is the same account), whatever the reader shows now.
+    /// After a reply went out its original is marked answered in its own account (on the reply's connection if same account).
     private func markAnswered(_ original: RepliedMessage, sentThrough c: (mail: MailService, account: AccountSettings, temporary: Bool)) async {
         if original.accountID == account?.id { setLocalFlag("\\Answered", on: true, ids: [original.summary.id]) }
         let same = c.account.id == original.accountID
@@ -2609,8 +2546,7 @@ final class AppModel {
     /// Accounts with a calendar server (CalDAV address), in stored order: their calendars and contacts are merged.
     var calendarAccounts: [AccountSettings] { accounts.filter { !$0.caldavURL.isEmpty } }
 
-    /// More than one account has a calendar: records show their account, and Calendar and Contacts filter by it.
-    /// With one, everything looks as it always did.
+    /// Several accounts have a calendar: records show their account; Calendar and Contacts filter by it. With one, all looks as always.
     var showsAccountTags: Bool { calendarAccounts.count > 1 }
 
     /// Some account has a calendar server, so there are contacts to show.
@@ -2628,8 +2564,7 @@ final class AppModel {
         Set((UserDefaults.standard.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
     }
 
-    /// The account a calendar record or contact belongs to; for untagged ones (an invitation in a mail, samples) and
-    /// those of an account no longer here, the shown account.
+    /// The account of a calendar record or contact; for untagged ones (mail invitations, samples) or gone accounts, the shown one.
     func owner(_ id: UUID?) -> AccountSettings? { id.flatMap { id in accounts.first { $0.id == id } } ?? account }
 
     /// The account a record shows (its label and colour); nil with a single calendar account or for untagged records.
@@ -2691,8 +2626,7 @@ final class AppModel {
         if await withCalendar(invite.accountID, { try await $0.respond(to: invite, status: status) }) { loadedRange = nil }
     }
 
-    /// A change through the calendar of account `id` (`accountCalendar`); false when it has none or the change
-    /// failed (reported).
+    /// A change through the calendar of account `id` (`accountCalendar`); false when it has none or the change failed (reported).
     private func withCalendar(_ id: UUID?, _ op: (CalendarService) async throws -> Void) async -> Bool {
         guard let cal = accountCalendar(id) else { return false }
         do { try await op(cal); return true } catch { report(error); return false }
@@ -2851,8 +2785,7 @@ final class AppModel {
         }
     }
 
-    /// Add to Calendar: an event that came in a mail without asking for an answer (a webinar, a published .ics)
-    /// goes into my calendar as it is, in one click; no one is notified.
+    /// Add to Calendar: an event sent with no answer expected (webinar, published .ics) goes into my calendar as is; no one is told.
     func addToCalendar(_ event: CalendarEvent) async -> Bool {
         var e = event
         e.objectURL = nil
@@ -2872,8 +2805,7 @@ final class AppModel {
 
     // MARK: Follow-up tasks
 
-    /// Tasks (VTODO) in the account's calendars, loaded with the events: every open one, plus done ones due in the
-    /// loaded range. Follow-ups on mails are made with "Follow up…" in a message's menu.
+    /// Tasks (VTODO) loaded with the events: all open ones plus done ones due in range. Mail follow-ups: "Follow up…" in its menu.
     private(set) var tasks: [CalendarTask] = []
     /// The task whose details show (calendar aside on desktop, sheet on iPhone).
     var selectedTask: CalendarTask?
@@ -2901,9 +2833,8 @@ final class AppModel {
         String(localized: "Follow up: \(MessageBody.displaySubject(s.subject))")
     }
 
-    /// Adds a task to follow up on a mail, due on a day (`allDay`) or at a time, to the calendar that holds tasks
-    /// (of the shown account: the mail is in it).
-    /// Returns false (with the error shown) when it could not be saved.
+    /// Adds a task to follow up on a mail, due on a day (`allDay`) or at a time, to the calendar that holds tasks (of the shown account:
+    /// the mail is in it). Returns false (with the error shown) when it could not be saved.
     @discardableResult
     func addFollowUp(for summary: MessageSummary, parsed: ParsedMessage?, title: String = "", due: Date, allDay: Bool, note: String) async -> Bool {
         guard let cal = calendarService, hasCalendar else { return false }
@@ -2979,9 +2910,8 @@ final class AppModel {
 
     // MARK: Contacts (CardDAV: read all, add from a mail)
 
-    /// Loads all contacts of all address books of every account with a DAV server, at once (once; `force` reloads),
-    /// merged newest first and tagged with their account. An account that fails keeps what it had; its error shows.
-    /// Their email addresses also feed the address suggestions in the writer.
+    /// Loads all contacts of all address books of every account with a DAV server, at once (once; `force` reloads), merged newest first,
+    /// tagged with their account. A failing account keeps what it had and shows its error. Their addresses also feed suggestions.
     func loadContacts(force: Bool) async {
         if let running = contactsLoad { // one load at a time; this caller waits for it to finish
             await running.value
@@ -3044,8 +2974,7 @@ final class AppModel {
     /// Whether the address is already in an address book on the server, of any account (case ignored).
     func isInAddressBook(_ address: String) -> Bool { addressBookEmails.contains(address.lowercased()) }
 
-    /// Adds a mail address as a new contact on the server (CardDAV), in the shown account's address book;
-    /// it shows in Contacts at once.
+    /// Adds a mail address as a new contact on the server (CardDAV), in the shown account's address book; it shows in Contacts at once.
     func addToAddressBook(_ address: EmailAddress) async {
         guard let service = contactsService else { return }
         await loadContacts(force: false) // also waits for a running load, so the check below sees its result
@@ -3064,8 +2993,7 @@ final class AppModel {
         return id
     }
 
-    /// Contacts of the account filter matching the search field (name, organisation, emails, phones, and with several
-    /// accounts the account's label; case and accents ignored).
+    /// Contacts of the account filter matching the search (name, organisation, emails, phones, account label; case/accents ignored).
     var filteredContacts: [Contact] {
         let list = AccountScope.only(addressBookContacts, account: shownContactsAccount)
         let q = contactSearch.trimmingCharacters(in: .whitespaces)
@@ -3079,8 +3007,7 @@ final class AppModel {
         return addressBookContacts.first { $0.key == key }
     }
 
-    /// Contacts overview (#199): up to five contacts of the account filter met in the loaded mail, newest mail first,
-    /// each once: the senders, and the recipients of mail I sent. Drafts don't count.
+    /// Contacts overview (#199): ≤ 5 contacts of the account filter in loaded mail (senders, recipients of mine), newest first, once.
     var recentlyInTouch: [RecentContact] {
         var byEmail: [String: Contact] = [:]
         for c in AccountScope.only(addressBookContacts, account: shownContactsAccount) {
@@ -3115,12 +3042,10 @@ final class AppModel {
 
     /// The Agenda over the main window (⇧⌘A or the sidebar's Agenda; Esc or a click outside the list closes it).
     var agendaShown = false { didSet { if agendaShown && !oldValue { refreshAgenda() } } }
-    /// Its lines: built when it opens, when a source changes (`agendaSignature`) and once a minute while it shows;
-    /// never per redraw.
+    /// Its lines: built when it opens, when a source changes (`agendaSignature`) and once a minute while it shows; never per redraw.
     private(set) var agenda: [AgendaItem] = []
 
-    /// ⇧⌘A and the sidebar button. Not on the iPhone (no Agenda there yet). Calendars not loaded since launch are
-    /// loaded once (the Agenda's meetings, invitations and tasks).
+    /// ⇧⌘A and the sidebar button; not on iPhone (no Agenda yet). Calendars not loaded since launch load once (meetings, tasks).
     func toggleAgenda() {
         guard !compactLayout else { return }
         agendaShown.toggle()
@@ -3159,8 +3084,7 @@ final class AppModel {
         for m in cachedInbox { if let f = m.from.first { senders[SnoozeStore.key(for: m)] = f } }
         let mine = senderAccounts.reduce(into: Set<String>()) { all, acc in all.formUnion(acc.myAddresses) }
         return AgendaInput(
-            inbox: inbox,
-            sent: sent,
+            inbox: inbox, sent: sent,
             snoozes: snoozes.map { e in
                 AgendaInput.Snooze(key: e.key, until: e.until, subject: e.subject, sender: e.sender, address: senders[e.key], folder: e.folder, uid: e.uid)
             },
@@ -3195,9 +3119,8 @@ final class AppModel {
         }
     }
 
-    /// The line's button: Reply (writer with the reply), Meet (joins the video call, else opens the event), Answer
-    /// (the invitation's card), Call (video call with the person), Followup (reply to the task's mail), Send (a mail to
-    /// the person; without one: Mark done), Check (the queued mail in the writer).
+    /// The line's button: Reply (writer with the reply), Meet (joins the call, else opens the event), Answer (invitation card), Call (video
+    /// call with them), Followup (reply to the task's mail), Send (mail to them; none: Mark done), Check (queued mail in the writer).
     func agendaAction(_ item: AgendaItem) async {
         switch item.action {
         case .reply, .getBack:
@@ -3263,8 +3186,7 @@ final class AppModel {
         return inbox.filter { m in m.isInvite && AgendaBuilder.shortSubject(m.subject) == title }.max { x, y in x.date < y.date }
     }
 
-    /// A Send Later mail back in the writer: out of the queue and kept in Drafts first, so closing the writer can't
-    /// lose it (Send or Send later there queues it again).
+    /// A Send Later mail back in the writer: out of the queue, kept in Drafts first, so closing can't lose it (Send later requeues).
     private func reviewPendingSend(_ id: UUID) async {
         guard let p = pendingSends.first(where: { $0.id == id }) else { return }
         sendTasks[id]?.cancel()

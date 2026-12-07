@@ -151,11 +151,9 @@ public enum ICalendarReader {
         let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: p.value.droppingScheme("mailto:")) }
         let attendees: [Attendee] = v.all("ATTENDEE").map { p in
             Attendee(
-                email: p.value.droppingScheme("mailto:"),
-                name: p.param("CN") ?? "",
+                email: p.value.droppingScheme("mailto:"), name: p.param("CN") ?? "",
                 status: ParticipationStatus(rawValue: (p.param("PARTSTAT") ?? "NEEDS-ACTION").uppercased()) ?? .needsAction,
-                role: p.param("ROLE") ?? "REQ-PARTICIPANT",
-                rsvp: p.param("RSVP")?.uppercased() == "TRUE"
+                role: p.param("ROLE") ?? "REQ-PARTICIPANT", rsvp: p.param("RSVP")?.uppercased() == "TRUE"
             )
         }
         let description = v.first("DESCRIPTION")?.text ?? ""
@@ -166,21 +164,12 @@ public enum ICalendarReader {
             ?? JitsiRoom.findLink(in: location + "\n" + description)
         let alarm = v.children("VALARM").first?.first("TRIGGER").flatMap { parseDuration($0.value) }.map { Int(-$0 / 60) }
         return CalendarEvent(
-            uid: v.first("UID")?.value ?? UUID().uuidString,
-            summary: v.first("SUMMARY")?.text ?? "",
-            location: location,
-            notes: JitsiRoom.stripDescriptionBlock(description),
-            start: start.date,
-            end: end,
-            isAllDay: start.isAllDay,
+            uid: v.first("UID")?.value ?? UUID().uuidString, summary: v.first("SUMMARY")?.text ?? "", location: location,
+            notes: JitsiRoom.stripDescriptionBlock(description), start: start.date, end: end, isAllDay: start.isAllDay,
             timeZoneID: start.isAllDay ? nil : start.timeZone?.identifier,
-            recurrence: v.first("RRULE").flatMap { RecurrenceRule($0.value, defaultZone: zone) },
-            exceptionDates: exdates,
-            organizer: organizer,
-            attendees: attendees,
-            sequence: Int(v.first("SEQUENCE")?.value ?? "0") ?? 0,
-            status: v.first("STATUS")?.value.uppercased() ?? "CONFIRMED",
-            videoURL: video,
+            recurrence: v.first("RRULE").flatMap { RecurrenceRule($0.value, defaultZone: zone) }, exceptionDates: exdates,
+            organizer: organizer, attendees: attendees, sequence: Int(v.first("SEQUENCE")?.value ?? "0") ?? 0,
+            status: v.first("STATUS")?.value.uppercased() ?? "CONFIRMED", videoURL: video,
             recurrenceID: v.first("RECURRENCE-ID").flatMap { ICalTime.parse($0, calendar: calendar, defaultZone: defaultZone)?.date },
             alarmMinutes: alarm
         )
@@ -350,8 +339,7 @@ public enum ICalendarWriter {
         v.first("RECURRENCE-ID").flatMap { ICalTime.parse($0, calendar: cal)?.date }
     }
 
-    /// The stored object after a CANCEL of one occurrence: an EXDATE on the master (in DTSTART's form) and
-    /// no override for it. nil when nothing of the event would be left (delete the object instead).
+    /// After a CANCEL of one occurrence: EXDATE on the master (DTSTART's form), no override; nil if nothing would remain (delete it).
     public static func cancelOccurrence(_ rid: Date, uid: String, in original: ICalComponent, now: Date = Date()) -> String? {
         let cal = original.copy()
         cal.remove("METHOD")

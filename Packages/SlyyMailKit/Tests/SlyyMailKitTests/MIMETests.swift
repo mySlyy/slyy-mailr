@@ -146,11 +146,8 @@ final class MIMETests: XCTestCase {
 
     func testBuildAndReparse() {
         var msg = OutgoingMessage(
-            from: EmailAddress(name: "Alice Ä", address: "alice@example.com"),
-            to: [EmailAddress(address: "bob@example.com")],
-            bcc: [EmailAddress(address: "secret@example.com")],
-            subject: "Einladung: Planung",
-            text: "Hallo Bob,\n.\nbis morgen",
+            from: EmailAddress(name: "Alice Ä", address: "alice@example.com"), to: [EmailAddress(address: "bob@example.com")],
+            bcc: [EmailAddress(address: "secret@example.com")], subject: "Einladung: Planung", text: "Hallo Bob,\n.\nbis morgen",
             html: "<p>Hallo Bob</p>",
             attachments: [OutgoingAttachment(filename: "Ängebot.pdf", mimeType: "application/pdf", data: Data("PDF".utf8))]
         )

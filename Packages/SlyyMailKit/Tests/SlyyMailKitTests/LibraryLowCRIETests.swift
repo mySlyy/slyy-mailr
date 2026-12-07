@@ -4,16 +4,14 @@ import XCTest
 import Glibc
 #endif
 
-/// CR71-CR78 (check 2, low): shared search/identity/connect helpers, one Subject decode,
-/// calendar methods kept in RenderedMessage, and the socket stream without extra copies.
+/// CR71-CR78 (check 2, low): shared search/identity/connect helpers, one Subject decode, calendar methods, a copy-free socket stream.
 final class LibraryLowCRIETests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
     private let account = AccountSettings.test("l1@example.com", smtpPort: 587)
 
     private func summary(_ uid: UInt32, _ folder: String, id: String?) -> MessageSummary {
-        MessageSummary(uid: uid, folder: folder, flags: [], date: Date(timeIntervalSince1970: Double(uid)), size: 1, from: [], to: [], cc: [],
-                       subject: "s", messageID: id, hasAttachments: false, isInvite: false)
+        MessageSummary(uid: uid, folder: folder, date: Date(timeIntervalSince1970: Double(uid)), size: 1, subject: "s", messageID: id)
     }
 
     // MARK: CR71

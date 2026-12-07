@@ -77,9 +77,9 @@ final class AliasTests: XCTestCase {
     }
 
     func testParticipantsTreatAliasesAsMe() {
-        let s1 = MessageSummary(uid: 1, folder: "INBOX", flags: [], date: Date(), size: 1, from: [EmailAddress(name: "Kunde K", address: "k@x.de")], to: [], cc: [], subject: "a", messageID: "<1@x>", hasAttachments: false, isInvite: false)
-        let s2 = MessageSummary(uid: 2, folder: "Sent", flags: [], date: Date().addingTimeInterval(5), size: 1, from: [EmailAddress(address: "info@slyy.ai")], to: [], cc: [], subject: "Re: a", messageID: "<2@x>", hasAttachments: false, isInvite: false, inReplyTo: "<1@x>", references: ["<1@x>"])
-        let s3 = MessageSummary(uid: 3, folder: "Sent", flags: [], date: Date().addingTimeInterval(9), size: 1, from: [EmailAddress(address: "anna@slyy.ai")], to: [], cc: [], subject: "Re: a", messageID: "<3@x>", hasAttachments: false, isInvite: false, inReplyTo: "<2@x>", references: ["<1@x>", "<2@x>"])
+        let s1 = MessageSummary(uid: 1, folder: "INBOX", date: Date(), size: 1, from: [EmailAddress(name: "Kunde K", address: "k@x.de")], subject: "a", messageID: "<1@x>")
+        let s2 = MessageSummary(uid: 2, folder: "Sent", date: Date().addingTimeInterval(5), size: 1, from: [EmailAddress(address: "info@slyy.ai")], subject: "Re: a", messageID: "<2@x>", inReplyTo: "<1@x>", references: ["<1@x>"])
+        let s3 = MessageSummary(uid: 3, folder: "Sent", date: Date().addingTimeInterval(9), size: 1, from: [EmailAddress(address: "anna@slyy.ai")], subject: "Re: a", messageID: "<3@x>", inReplyTo: "<2@x>", references: ["<1@x>", "<2@x>"])
         let t = MessageThreads.group([s1, s2, s3])[0]
         XCTAssertEqual(t.participants(mine: account.myAddresses), ["Kunde", "Me"])
     }

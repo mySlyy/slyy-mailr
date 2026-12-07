@@ -251,8 +251,8 @@ final class AttachedMailTests: XCTestCase {
         return MailService(account: account, password: "secret")
     }
 
-    private let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, from: [], to: [], cc: [],
-                                         subject: "Re: Test - diverses", messageID: nil, hasAttachments: true, isInvite: false)
+    private let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, subject: "Re: Test - diverses",
+                                         hasAttachments: true)
 
     func testFetchingTheReplyWithAnAttachedMail() async throws {
         for encoding in [nil, "base64"] {

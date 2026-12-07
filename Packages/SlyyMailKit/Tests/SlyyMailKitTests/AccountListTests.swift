@@ -4,8 +4,7 @@ import XCTest
 /// Several accounts on one device: stored settings, names, colours and which account is active.
 final class AccountListTests: XCTestCase {
     func account(_ email: String, name: String = "", label: String? = nil, color: String? = nil) -> AccountSettings {
-        var a = AccountSettings(email: email, displayName: name,
-                                imap: ServerEndpoint(host: "imap.example.com", port: 993, security: .tls),
+        var a = AccountSettings(email: email, displayName: name, imap: ServerEndpoint(host: "imap.example.com", port: 993, security: .tls),
                                 smtp: ServerEndpoint(host: "smtp.example.com", port: 587, security: .startTLS))
         a.label = label
         a.colorHex = color

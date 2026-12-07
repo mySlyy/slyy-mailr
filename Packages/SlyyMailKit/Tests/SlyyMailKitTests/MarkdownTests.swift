@@ -59,8 +59,7 @@ final class MarkdownHTMLTests: XCTestCase {
     }
 
     func testHeadings() {
-        XCTAssertEqual(md("# Eins\n\nText\n## Zwei\n### Drei"),
-                       "<h1 style=\"font-size:20px;margin:0.6em 0 0.3em\">Eins</h1>Text<br>"
+        XCTAssertEqual(md("# Eins\n\nText\n## Zwei\n### Drei"), "<h1 style=\"font-size:20px;margin:0.6em 0 0.3em\">Eins</h1>Text<br>"
                        + "<h2 style=\"font-size:17px;margin:0.6em 0 0.3em\">Zwei</h2><h3 style=\"font-size:15px;margin:0.6em 0 0.3em\">Drei</h3>")
         XCTAssertEqual(md("#### Vier"), "<h4 style=\"font-size:14px;margin:0.6em 0 0.3em\">Vier</h4>")
         XCTAssertEqual(md("Hallo\n\n## *Plan*"), "Hallo<br><h2 style=\"font-size:17px;margin:0.6em 0 0.3em\"><em>Plan</em></h2>")

@@ -1,9 +1,8 @@
 import Foundation
 
-/// Turns a burst of mailbox changes (several mails, a flag change and its echoes) into few syncs: at most one sync
-/// runs or waits at a time, and a change during a sync schedules exactly one more. The first change after a quiet
-/// spell syncs at once, so new mail still shows promptly; the next sync starts no sooner than `interval` after the
-/// previous one started. A message change outranks a flag change waiting with it.
+/// Turns a burst of mailbox changes (several mails, a flag change and its echoes) into few syncs: at most one sync runs or waits at a time,
+/// and a change during a sync schedules exactly one more. The first change after a quiet spell syncs at once, so new mail shows promptly;
+/// the next sync starts no sooner than `interval` after the previous one started. A message change outranks a waiting flag change.
 public actor ChangeCoalescer {
     private let interval: TimeInterval
     private let run: @Sendable (MailChange) async -> Void

@@ -59,8 +59,7 @@ struct EventDetailView: View {
             if !event.notes.isEmpty { NotesText(text: event.notes) }
             Button(event.isRecurring ? LocalizedStringKey("Delete series…") : "Delete…", role: .destructive) { confirmDelete = true }
                 .buttonStyle(.plain).foregroundStyle(Slyy.danger).padding(.top, 8)
-        }
-        .confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
+        }.confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
             Button(event.isRecurring ? LocalizedStringKey("Delete All Events") : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
         } message: { if !event.attendees.isEmpty && isMine { Text("Attendees will receive a cancellation.") } }
     }
@@ -155,15 +154,13 @@ struct EventEditorView: View {
                     .font(Slyy.font(15, .semibold)).frame(maxWidth: .infinity)
                 Button { Task { await save() } } label: {
                     if saving { ProgressView().controlSize(.small).tint(.white) } else { Text(sendsInvites ? (isNew ? LocalizedStringKey("Send invitations") : "Send update") : "Save") }
-                }.buttonStyle(.slyyAccent(height: 36))
-                .disabled(saving || event.summary.trimmingCharacters(in: .whitespaces).isEmpty)
+                }.buttonStyle(.slyyAccent(height: 36)).disabled(saving || event.summary.trimmingCharacters(in: .whitespaces).isEmpty)
                 .keyboardShortcut(.return, modifiers: .command)
             }.padding(.horizontal, 16).padding(.vertical, 12).bottomHairline()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    TextField("Title", text: $event.summary)
-                        .textFieldStyle(.plain).font(Slyy.font(22, .semibold)).padding(.vertical, 6)
+                    TextField("Title", text: $event.summary).textFieldStyle(.plain).font(Slyy.font(22, .semibold)).padding(.vertical, 6)
                         .overlay(alignment: .bottom) { Rectangle().fill(Slyy.lineStrong).frame(height: 1) }
 
                     dateTimeSection
@@ -208,8 +205,7 @@ struct EventEditorView: View {
                         }
                     }
                     labeled("Notes") {
-                        TextEditor(text: $event.notes)
-                            .font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 80).padding(6)
+                        TextEditor(text: $event.notes).font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 80).padding(6)
                             .hairlineBorder(Slyy.lineStrong)
                     }
                 }.padding(20)
@@ -371,8 +367,7 @@ struct EventEditorView: View {
     }
 }
 
-/// An account's colour dot and label: which account a calendar record or contact belongs to. Only shown with
-/// several accounts (`AppModel.accountTag` is nil with one).
+/// An account's colour dot and label: whose calendar record or contact this is. Only with several accounts (`AppModel.accountTag`).
 struct AccountTagLabel: View {
     let tag: (label: String, color: Color)
     /// "Account: <label>" (details) instead of the bare label (rows).

@@ -1,8 +1,7 @@
 import Foundation
 
-/// Orders and cleans the server's search hits. IMAP SEARCH matches anywhere (also footers, quotes, HTML),
-/// so hits in sender, recipients or subject come first and the rest ("mentioned in the text") after them.
-/// Each message is listed once: the same UID twice, or the same Message-ID twice (e.g. a Gmail label copy).
+/// Orders and cleans the server's search hits. IMAP SEARCH matches anywhere (footers, quotes, HTML), so hits in sender, recipients or
+/// subject come first, the rest ("mentioned in the text") after. Each message once: same UID or Message-ID twice (a Gmail label copy).
 public struct SearchResults: Equatable, Sendable {
     public var direct: [MessageSummary]
     public var mentions: [MessageSummary]
@@ -27,16 +26,14 @@ public struct SearchResults: Equatable, Sendable {
         mentions = unique.filter { !inHeaders($0) }
     }
 
-    /// Case and accents ignored; runs of spaces count as one, so a phrase matches across line wraps in headers
-    /// (also how contacts are matched, Contact.matches).
+    /// Case and accents ignored; space runs count as one, so a phrase matches across header line wraps (as contacts do, Contact.matches).
     static func fold(_ s: String) -> String {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 }
 
-/// A search as typed: "quoted text" is one phrase (those words in that order), other words each stand alone;
-/// all must match, case ignored. Curly quotes count too; an unclosed quote runs to the end.
+/// As typed: "quoted text" is a phrase (in order), other words alone; all must match, any case. Curly quotes count; unclosed runs to end.
 public struct SearchQuery: Equatable, Sendable {
     public var terms: [String]
 

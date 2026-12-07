@@ -1,12 +1,10 @@
 import Foundation
 
-/// One content line as iCalendar (RFC 5545) and vCard (RFC 6350) write it: NAME;PARAM=a,"b;c:d":VALUE.
-/// Shared by `ICalComponent` and `VCard`; the value is kept raw (`unescape` for TEXT values).
+/// An iCalendar (RFC 5545) / vCard (RFC 6350) content line: NAME;PARAM=a,"b;c:d":VALUE; raw value (`unescape` for TEXT).
 struct ContentLine {
     /// Name as written (trimmed; a vCard group prefix "item1." is kept).
     var name: String
-    /// Parameters in order, names upper-cased. Values are split at unquoted "," with the quotes removed;
-    /// nil for a parameter without "=" (vCard 2.1 "WORK", "QUOTED-PRINTABLE").
+    /// Parameters in order, names upper-cased; values split at unquoted ",", unquoted; nil without "=" (vCard 2.1 "WORK").
     var params: [(key: String, values: [String]?)] = []
     var value: String
 
@@ -72,8 +70,7 @@ struct ContentLine {
 
     /// TEXT escaping for writing: backslash, ";", "," and line breaks (CRLF, CR or LF → \n).
     static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: ",", with: "\\,")
+        s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;").replacingOccurrences(of: ",", with: "\\,")
             .replacingOccurrences(of: "\r\n", with: "\\n").replacingOccurrences(of: "\r", with: "\\n")
             .replacingOccurrences(of: "\n", with: "\\n")
     }

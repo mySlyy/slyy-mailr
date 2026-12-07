@@ -2,8 +2,7 @@
 import SwiftUI
 import SlyyMailKit
 
-/// A message being written in its own resizable window (the "compose" WindowGroup).
-/// The draft comes from `AppModel.composeWindows`; a window restored after relaunch finds none and closes.
+/// A message written in its own window ("compose" WindowGroup), draft from `AppModel.composeWindows`; restored windows close.
 struct ComposeWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,8 +13,7 @@ struct ComposeWindow: View {
     @State private var looked = false
 
     var body: some View {
-        Group { if let draft { ComposeView(draft: draft) } else { Color.white } }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group { if let draft { ComposeView(draft: draft) } else { Color.white } }.frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
             model.openComposeWindow = { id in openWindow(id: "compose", value: id) }
             if !looked {
@@ -23,8 +21,7 @@ struct ComposeWindow: View {
                 draft = id.flatMap { model.composeWindows[$0] }
             }
             if draft == nil { DispatchQueue.main.async { dismiss() } }
-        }
-        .onDisappear {
+        }.onDisappear {
             if let id { model.composeWindows[id] = nil }
             model.openNextRecovered()
         }

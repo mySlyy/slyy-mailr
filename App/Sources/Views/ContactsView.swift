@@ -60,8 +60,7 @@ struct ContactListView: View {
                             }
                         }
                     }
-                }
-                .overlay {
+                }.overlay {
                     if list.isEmpty {
                         if model.isLoadingContacts {
                             ProgressView()
@@ -81,8 +80,7 @@ struct ContactListView: View {
         .task(id: model.account?.id) { await model.loadContacts(force: false) }
     }
 
-    /// Several accounts: which account's contacts to list, one menu (All accounts · <label> · …) that never outgrows
-    /// the list column; its button shows the account's dot and label, cut short.
+    /// Several accounts: which account's contacts to list, one menu (All accounts · <label> · …); its button shows dot and label, cut.
     var accountFilter: some View {
         let shown = model.calendarAccounts.first { $0.id == model.shownContactsAccount }
         let title = shown.map { model.label(of: $0) } ?? String(localized: "All accounts")
@@ -96,11 +94,9 @@ struct ContactListView: View {
                 if let shown {
                     Circle().fill(model.color(of: shown)).frame(width: 8, height: 8)
                 } else { Circle().strokeBorder(Slyy.muted, lineWidth: 1).frame(width: 8, height: 8) }
-                Text(title.count > 28 ? String(title.prefix(27)) + "…" : title)
-                    .font(Slyy.font(13)).foregroundStyle(Slyy.ink).lineLimit(1)
+                Text(title.count > 28 ? String(title.prefix(27)) + "…" : title).font(Slyy.font(13)).foregroundStyle(Slyy.ink).lineLimit(1)
                 Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
-            }.padding(.horizontal, 8).frame(height: 26).background(Color.white).hairlineBorder(Slyy.lineStrong)
-            .contentShape(Rectangle())
+            }.padding(.horizontal, 8).frame(height: 26).background(Color.white).hairlineBorder(Slyy.lineStrong).contentShape(Rectangle())
         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("Which account’s contacts to list")
         .accessibilityLabel(Text("Account: \(title)"))
     }
@@ -115,8 +111,7 @@ struct ContactRow: View {
     var tag: (label: String, color: Color)?
 
     var subtitle: String {
-        [contact.organization, contact.primaryEmail ?? ""]
-            .filter { !$0.isEmpty && $0 != contact.displayName }.joined(separator: " · ")
+        [contact.organization, contact.primaryEmail ?? ""].filter { !$0.isEmpty && $0 != contact.displayName }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -143,8 +138,7 @@ struct ContactDetailPane: View {
 
     var body: some View {
         if let c = model.selectedContact {
-            ContactDetailView(contact: c)
-                .id(c.key) // another contact starts at the top, its correspondence loading
+            ContactDetailView(contact: c).id(c.key) // another contact starts at the top, its correspondence loading
                 .background(hiddenShortcut("Back to overview", model.typingInField ? nil : KeyboardShortcut(.escape, modifiers: [])) {
                     model.selectedContactID = nil
                 })
@@ -155,8 +149,7 @@ struct ContactDetailPane: View {
     }
 }
 
-/// Nothing selected (#199): who you were recently in touch with and who was added last, from data Mailr already
-/// has; a click shows the contact. Empty address book: the empty pane.
+/// Nothing selected (#199): recent contacts and those added last, from data Mailr has; a click shows one. Empty book: empty pane.
 struct ContactsOverview: View {
     @Environment(AppModel.self) private var model
 
@@ -171,8 +164,7 @@ struct ContactsOverview: View {
                     VStack(alignment: .leading, spacing: 0) {
                         SectionLabel("Recently in touch").padding(.bottom, 6)
                         ForEach(recent) { r in recentRow(r) }
-                        Text("Contacts in your latest mail, newest first. A click shows the contact.")
-                            .hint().padding(.top, 8)
+                        Text("Contacts in your latest mail, newest first. A click shows the contact.").hint().padding(.top, 8)
                     }
                 }
                 if !added.isEmpty {
@@ -196,8 +188,7 @@ struct ContactsOverview: View {
                     InitialsAvatar(name: name, size: 24)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).font(Slyy.font(14, .semibold)).lineLimit(1)
-                        Text(MessageBody.subjectLine(r.message.subject))
-                            .font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
+                        Text(MessageBody.subjectLine(r.message.subject)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
                     }
                     Spacer(minLength: 8)
                     Text(MessageRow.shortDate(r.message.date)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
@@ -222,8 +213,7 @@ struct ContactsOverview: View {
                 InitialsAvatar(name: c.displayName, size: 20)
                 Text(c.displayName.isEmpty ? String(localized: "No name") : c.displayName).font(Slyy.font(13)).lineLimit(1)
                 if let rev = c.revision {
-                    Text(rev.formatted(.dateTime.day().month(.abbreviated)))
-                        .font(Slyy.font(11)).foregroundStyle(Slyy.muted).lineLimit(1)
+                    Text(rev.formatted(.dateTime.day().month(.abbreviated))).font(Slyy.font(11)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
             }.padding(.leading, 4).padding(.trailing, 10).frame(height: 28).background(Color.white).hairlineBorder()
             .contentShape(Rectangle())
@@ -237,9 +227,7 @@ struct ContactDetailView: View {
     let contact: Contact
     var phone = false
     @State private var copied: String?
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     /// Conversations with this contact (nil while loading).
     @State private var threads: [MessageThread]?
 
@@ -297,8 +285,7 @@ struct ContactDetailView: View {
                     ForEach(Array(contact.addresses.enumerated()), id: \.offset) { _, a in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             typeLabel(a.label)
-                            Text(a.lines.joined(separator: "\n"))
-                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            Text(a.lines.joined(separator: "\n")).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
                     }
@@ -326,9 +313,8 @@ struct ContactDetailView: View {
         #endif
     }
 
-    /// All conversations with this contact in the shown account's mail (whichever account's address book the contact
-    /// is in: the mail window shows one account); double-click opens one in its own window (reply / forward there),
-    /// on iOS a tap opens it in the Mail tab.
+    /// All conversations with this contact in the shown account's mail (whichever account's address book the contact is in: the mail window
+    /// shows one account); double-click opens one in its own window (reply / forward there), on iOS a tap opens it in the Mail tab.
     var correspondence: some View {
         section(model.showsAccountTags ? LocalizedStringKey("Correspondence in \(model.account.map { model.label(of: $0) } ?? "")") : LocalizedStringKey("Correspondence")) {
             if let threads {
@@ -337,8 +323,7 @@ struct ContactDetailView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(threads) { t in
-                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: phone)
-                                .contentShape(Rectangle())
+                            ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], phone: phone).contentShape(Rectangle())
                                 #if os(macOS)
                                 .onTapGesture(count: 2) { openWindow(value: t.latest) }.help("Double-click to open")
                                 #else
@@ -348,8 +333,7 @@ struct ContactDetailView: View {
                     }
                 }
             } else { ProgressView().controlSize(.small) }
-        }
-        .task(id: contact.key) {
+        }.task(id: contact.key) {
             threads = nil
             threads = await model.correspondence(with: contact.emailAddresses.map(\.address))
         }
@@ -372,8 +356,7 @@ struct ContactDetailView: View {
                 }
             }
             Spacer(minLength: phone ? 0 : 32) // room for the ×
-        }.padding(.bottom, 14).bottomHairline()
-        .overlay(alignment: .topTrailing) {
+        }.padding(.bottom, 14).bottomHairline().overlay(alignment: .topTrailing) {
             if !phone { // iPhone: the navigation bar's Back
                 Button { model.selectedContactID = nil } label: {
                     Image(systemName: "xmark")

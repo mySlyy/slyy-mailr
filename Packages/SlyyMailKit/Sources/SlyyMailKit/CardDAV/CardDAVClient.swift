@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 public enum CardDAVError: Error, LocalizedError, Equatable {
     case http(Int, String)
@@ -23,8 +20,7 @@ public struct AddressBook: Codable, Hashable, Sendable, Identifiable {
     public var id: String { url }
 }
 
-/// CardDAV (RFC 6352) client, read-mostly: discovery, address books, all contacts of a book.
-/// Uses CalDAVClient's HTTP transport (auth, manual redirects, PROPFIND, multistatus parsing).
+/// CardDAV (RFC 6352) client, read-mostly: discovery, books, all contacts of one. Uses CalDAVClient's HTTP transport.
 public final class CardDAVClient: @unchecked Sendable {
     let dav: CalDAVClient
     public private(set) var homeURL: URL?
@@ -40,8 +36,7 @@ public final class CardDAVClient: @unchecked Sendable {
 
     public var baseURL: URL { dav.baseURL }
 
-    /// Address-book home: /.well-known/carddav on the host (SOGo redirects it to /SOGo/dav/), else the base URL;
-    /// then current-user-principal → addressbook-home-set.
+    /// Address-book home: /.well-known/carddav on the host (SOGo redirects to /SOGo/dav/), else the base URL; then principal → home-set.
     public func discover() async throws -> URL {
         if let homeURL { return homeURL }
         let url = try await mapped {

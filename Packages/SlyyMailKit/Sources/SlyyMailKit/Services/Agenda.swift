@@ -44,8 +44,7 @@ public struct AgendaItem: Identifiable, Hashable, Sendable {
         case running
     }
 
-    /// What the time column says; the app formats it ("since 09:12", "back 14:00", "Fri 10:00", "sends Mon 9:00",
-    /// "due Mon", "open 8 days").
+    /// The time column; the app formats it ("since 09:12", "back 14:00", "Fri 10:00", "sends Mon 9:00", "due Mon", "open 8 days").
     public enum Time: Hashable, Sendable {
         case since(Date)
         case back(Date)
@@ -87,8 +86,7 @@ public struct AgendaItem: Identifiable, Hashable, Sendable {
     public var videoURL: URL?
 }
 
-/// What the Agenda is built from: only what Mailr has loaded (the Inbox and Sent lists, snoozes, the merged
-/// calendars and tasks, Send Later). Plain values, so the rules are testable without the app.
+/// What the Agenda is built from: only loaded data (Inbox, Sent, snoozes, calendars, tasks, Send Later); plain values, testable.
 public struct AgendaInput: Sendable {
     public struct Snooze: Hashable, Sendable {
         public var key: String
@@ -155,8 +153,7 @@ public enum AgendaBuilder {
     /// Subjects longer than this are cut at a word.
     public static let subjectLength = 48
 
-    /// The lines, grouped Now / Today / Next 7 days (in that order), each group sorted and capped; every mail,
-    /// conversation, event and task at most once.
+    /// The lines, grouped Now / Today / Next 7 days (in that order), each sorted and capped; any mail, conversation, event or task once.
     public static func items(now: Date, input: AgendaInput, calendar: Calendar = .current) -> [AgendaItem] {
         let startOfToday = calendar.startOfDay(for: now)
         let endOfToday = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now.addingTimeInterval(86400)
@@ -287,8 +284,7 @@ public enum AgendaBuilder {
             let m = t.latest
             guard sentIDs.contains(m.id), fromMe(m), !m.isDraft, let oldestInbox, m.date > oldestInbox else { continue }
             let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: m.date), to: startOfToday).day ?? 0
-            guard days >= openThreadMinDays, days <= openThreadMaxDays,
-                  let to = m.to.first(where: { !isMine($0) && !isAutomated($0) }),
+            guard days >= openThreadMinDays, days <= openThreadMaxDays, let to = m.to.first(where: { !isMine($0) && !isAutomated($0) }),
                   input.contactEmails.map({ $0.contains(to.address.lowercased()) }) ?? true,
                   people.insert(to.address.lowercased()).inserted else { continue }
             open.append((m, to, days))
@@ -335,8 +331,7 @@ public enum AgendaBuilder {
     /// Invitation prefixes calendars put before the event's title (Mailr, Outlook, Google, SOGo; English and German).
     static let invitationPrefixes = ["invitation:", "updated invitation:", "einladung:", "aktualisierte einladung:", "invitation updated:"]
 
-    /// The subject without "Re:", "AW:", "Fwd:", "Invitation:" (repeatedly), cut at a word after `subjectLength`
-    /// characters with "…".
+    /// The subject without "Re:", "AW:", "Fwd:", "Invitation:" (repeatedly), cut at a word after `subjectLength` characters with "…".
     public static func shortSubject(_ subject: String) -> String {
         var s = MessageThreads.baseSubject(subject)
         while case let next = MessageThreads.baseSubject(MessageThreads.stripPrefixes(s, invitationPrefixes)), next != s { s = next }

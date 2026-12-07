@@ -236,9 +236,8 @@ public actor CalendarService {
         _ = try await caldav.put(ics: ICalendarWriter.object(mine, keeping: existing.flatMap { ICalComponent.parse($0.ics) }), uid: mine.uid, calendarURL: calendarURL, objectURL: existing?.url, etag: existing?.etag)
     }
 
-    /// Applies an incoming CANCEL (removes the event) or REPLY (updates the attendee's status) from a mail.
-    /// `sender` is the mail's From address: a CANCEL is applied only if it is the stored event's organizer,
-    /// a REPLY only if it is the replying attendee (who must be on the stored event). Otherwise throws `ITIPError`.
+    /// Applies an incoming CANCEL (removes the event) or REPLY (updates the attendee's status) from a mail. `sender` is its From: a CANCEL
+    /// applies only from the stored event's organizer, a REPLY only from the replying attendee (on the event). Else `ITIPError`.
     public func apply(itip ics: String, from sender: String) async throws {
         guard let caldav else { return }
         let r = ICalendarReader.read(ics)

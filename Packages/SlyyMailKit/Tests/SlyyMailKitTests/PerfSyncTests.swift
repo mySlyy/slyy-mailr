@@ -1,11 +1,7 @@
 import XCTest
 @testable import SlyyMailKit
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
-/// A fake IMAP connection for watcher tests: `script` answers each command line; `close` in its answer drops the
-/// connection once those lines are read. Counts the connections opened.
+/// Fake IMAP connection for watcher tests: `script` answers each line; `close` drops it after them. Counts connections opened.
 final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
     private var closeWhenDrained = false
     let script: (String) -> (lines: [String], close: Bool)
@@ -28,8 +24,7 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
     }
 }
 
-/// Finding 2: IDLE tells new/removed mail (EXISTS, EXPUNGE) from flag changes (FETCH), so a flag change, e.g. the
-/// echo of the app's own STORE, needs no full resync.
+/// Finding 2: IDLE tells new/removed mail (EXISTS, EXPUNGE) from flag changes (FETCH): a flag change (e.g. our STORE echo) needs no resync.
 final class IdleClassificationTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
@@ -269,8 +264,7 @@ final class BufferShrinkTests: XCTestCase {
     }
 }
 
-/// Finding 5: a CalDAV client (and so the calendar and contacts services) can be freed: the URLSession does not
-/// keep it alive through its delegate, and releasing the client invalidates the session.
+/// Finding 5: a CalDAV client (so calendar and contacts services) can be freed: its URLSession doesn't retain it via the delegate.
 final class CalDAVSessionTests: XCTestCase {
     func testReleasedClientInvalidatesItsSession() async throws {
         let invalidated = LockedLines()

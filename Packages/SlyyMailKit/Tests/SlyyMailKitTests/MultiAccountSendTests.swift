@@ -1,9 +1,8 @@
 import XCTest
 @testable import SlyyMailKit
 
-/// The writer's From picker across accounts: a mail from the address of an account that is not shown goes out
-/// through that account's own MailService (its SMTP server, its Sent, its Drafts), while the shown account's
-/// connection stays open and untouched. Run with SLYY_IT=1 (local Dovecot + SMTP sink).
+/// The writer's From picker across accounts: mail from the address of an account not shown goes out through that account's own MailService
+/// (its SMTP, Sent, Drafts), while the shown account's connection stays open and untouched. Run with SLYY_IT=1 (local Dovecot + SMTP sink).
 final class MultiAccountSendTests: XCTestCase {
     func path(_ mail: MailService, _ use: SpecialUse) async throws -> String {
         let f = try await mail.folder(use)

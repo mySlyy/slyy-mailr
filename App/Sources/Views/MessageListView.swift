@@ -8,9 +8,7 @@ import AppKit
 struct MessageListView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     @FocusState private var searchFocused: Bool
     /// The row ↓ / ↑ last moved to (a conversation's row and its newest message are the same mail), and where to scroll.
     @State private var cursor: String?
@@ -44,8 +42,7 @@ struct MessageListView: View {
                 }
                 TextField("Search subject, sender, text", text: $model.searchText)
                     .textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
-                    .onChange(of: searchFocused) { _, f in model.typingInField = f }
-                    .onSubmit { Task { await model.search() } }
+                    .onChange(of: searchFocused) { _, f in model.typingInField = f }.onSubmit { Task { await model.search() } }
                     .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }
                 if model.havenState == .connected && !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                     // Enter searches as before; ⌘↩ asks Haven across the mailbox.
@@ -70,14 +67,12 @@ struct MessageListView: View {
                             listRow(ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
                                               selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
                                               expanded: model.expandedThreads.contains(t.id), queued: queued.count, onToggle: { model.toggleThread(t.id) }),
-                                    open: t.latest, list: list)
-                            .id("t:" + t.id)
+                                    open: t.latest, list: list).id("t:" + t.id)
                             if t.count + queued.count > 1 && model.expandedThreads.contains(t.id) {
                                 ForEach(queued) { p in QueuedChildRow(pending: p) }
                                 ForEach(t.messages.reversed()) { m in
                                     listRow(ThreadChildRow(message: m, mine: model.isMine(m.from.first?.address ?? ""), selected: model.selectedMessageIDs.contains(m.id)),
-                                            open: m, list: [m])
-                                    .id("m:" + m.id)
+                                            open: m, list: [m]).id("m:" + m.id)
                                 }
                             }
                         }
@@ -102,8 +97,7 @@ struct MessageListView: View {
             }
         }.background(Color.white)
         #if os(macOS)
-        .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }
-        .background {
+        .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }.background {
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
             // Y: the open mail (or the selection) is archived, like # (not while typing; a text field gets its "y").
@@ -155,8 +149,7 @@ struct MessageListView: View {
 
     /// A row: a click selects `m`, a double-click opens it; drag and right-click act on `list`.
     func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary]) -> some View {
-        row.contentShape(Rectangle())
-            .onTapGesture { select(m) }.simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
+        row.contentShape(Rectangle()).onTapGesture { select(m) }.simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
             .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }.contextMenu { MessageActions(list: list) }
     }
 
@@ -171,8 +164,7 @@ struct MessageListView: View {
         }
     }
 
-    /// ↓ / ↑: selects and shows the next / previous row (a draft is only selected, not opened in the writer).
-    /// Skimming this way marks nothing read: the reader's timer starts over with every step.
+    /// ↓ / ↑: selects and shows the next / previous row (a draft is only selected). Skimming marks nothing read: the timer restarts.
     func step(_ by: Int) {
         let rows = stops
         guard !rows.isEmpty else { return }
@@ -188,8 +180,7 @@ struct MessageListView: View {
     }
 
     #if os(macOS)
-    /// A plain-key shortcut in a text field that has the keyboard (also one that doesn't report typing): the field
-    /// gets the key (`apply`), not the list. True when it did.
+    /// A plain-key shortcut in a focused text field (even one not reporting typing) goes to the field (`apply`); true if it did.
     func textFieldTakes(_ apply: (NSTextView) -> Void) -> Bool {
         guard AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
         apply(tv)
@@ -252,8 +243,7 @@ enum MailDrag {
     static func ids(_ items: [String]) -> Set<String> { Set(items.flatMap { $0.split(separator: "\n").map(String.init) }) }
 }
 
-/// The drag image: a small tag below and to the right of the pointer, so the folder under the pointer stays visible
-/// (the whole row as drag image covered the sidebar).
+/// The drag image: a small tag below right of the pointer, so the folder under it stays visible (the whole row covered the sidebar).
 struct MailDragTag: View {
     let count: Int
     var body: some View {
@@ -266,8 +256,7 @@ struct MailDragTag: View {
     }
 }
 
-/// In search results: the messages below only mention the words in their text.
-/// "Mentioned in the text": search hits only in the text, below the direct ones. A click folds / unfolds them.
+/// In search results: hits only in the text ("Mentioned in the text"), below the direct ones. A click folds / unfolds them.
 struct MentionsDivider: View {
     @Environment(AppModel.self) private var model
 
@@ -285,8 +274,7 @@ struct MentionsDivider: View {
     }
 }
 
-/// The actions on one or more messages, in one place for the right-click / long-press menu and the reader's ⋮ menu
-/// (and the same labels and targets as the reader's action bar).
+/// Actions on one or more messages for the right-click / long-press and reader ⋮ menus (labels as in the reader's bar).
 struct MessageActions: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
@@ -363,8 +351,7 @@ struct MessageRow: View {
             }
             HStack(spacing: 6) {
                 if message.isInvite { MonoTag(text: "INVITE") }
-                Text(MessageBody.subjectLine(message.subject))
-                    .font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
+                Text(MessageBody.subjectLine(message.subject)).font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
                     .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink).lineLimit(1)
             }
             if message.hasAttachments || message.isAnswered || message.isFlagged {
@@ -416,8 +403,7 @@ struct PhoneInboxView: View {
             }.disabled(list.isEmpty)
             bulkButton("Archive", icon: "archivebox") { await model.archive(list); endSelecting() }
             bulkButton("Delete", icon: "trash", role: .destructive) { await model.delete(list, undo: undoManager); endSelecting() }
-        }.foregroundStyle(Slyy.ink).background(Color.white)
-        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+        }.foregroundStyle(Slyy.ink).background(Color.white).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 
     func bulkButton(_ title: LocalizedStringKey, icon: String, role: ButtonRole? = nil, action: @escaping () async -> Void) -> some View {
@@ -479,8 +465,7 @@ struct PhoneInboxView: View {
 
             TextField("Search", text: $model.searchText)
                 .textFieldStyle(SlyyFieldStyle()).font(Slyy.bodyPhone).onSubmit { Task { await model.search() } }
-                .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }.padding(.horizontal, 18)
-                .padding(.bottom, 10)
+                .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }.padding(.horizontal, 18).padding(.bottom, 10)
 
             if let e = nextEvent {
                 HStack(spacing: 10) {
@@ -493,8 +478,7 @@ struct PhoneInboxView: View {
                     if let v = e.videoURL {
                         Button("Join") { model.join(v) }.buttonStyle(.slyyAccent(height: 32))
                     }
-                }.padding(.horizontal, 14).padding(.vertical, 12).background(Slyy.tint).padding(.horizontal, 18)
-                .padding(.bottom, 12)
+                }.padding(.horizontal, 14).padding(.vertical, 12).background(Slyy.tint).padding(.horizontal, 18).padding(.bottom, 12)
             }
 
             List(selection: $selection) {
@@ -566,8 +550,7 @@ struct ThreadRow: View {
                         .font(Slyy.mono(10)).foregroundStyle(Slyy.ink2).padding(.horizontal, 5).padding(.vertical, 1)
                         .hairlineBorder(Slyy.lineStrong)
                     Spacer(minLength: 6)
-                    Text(MessageRow.shortDate(thread.date))
-                        .font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
+                    Text(MessageRow.shortDate(thread.date)).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
                 }
                 HStack(spacing: 6) {
                     if thread.isInvite { MonoTag(text: "INVITE") }
@@ -649,17 +632,14 @@ struct PhoneRow: ViewModifier {
     func body(content: Content) -> some View {
         let seen = list.allSatisfy(\.isSeen)
         let flagged = list.allSatisfy(\.isFlagged)
-        content
-            .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.white)
+        content.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.white)
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button { Task { await model.toggleFlag("\\Seen", for: list) } } label: {
                     Label(seen ? "Unread" : "Read", systemImage: seen ? "envelope.badge" : "envelope.open")
                 }.tint(Slyy.accent)
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            }.swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button(role: .destructive) { Task { await model.delete(list, undo: undoManager) } } label: { Label("Delete", systemImage: "trash") }
-                Button { Task { await model.archive(list) } } label: { Label("Archive", systemImage: "archivebox") }
-                    .tint(Slyy.ink2)
+                Button { Task { await model.archive(list) } } label: { Label("Archive", systemImage: "archivebox") }.tint(Slyy.ink2)
                 Button { Task { await model.toggleFlag("\\Flagged", for: list) } } label: {
                     Label(flagged ? "Unflag" : "Flag", systemImage: flagged ? "flag.slash" : "flag")
                 }.tint(.orange)

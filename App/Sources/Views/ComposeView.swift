@@ -34,8 +34,7 @@ struct ComposeView: View {
     @State private var sendError: String?
     /// Closed by Cancel / Send / Save Draft (not by the window's close button).
     @State private var closed = false
-    /// Autosave paused (Send, Discard) and whether a save is running right now: Send and Discard wait for it,
-    /// so no draft copy is stored after the mail was sent or discarded.
+    /// Autosave paused (Send, Discard) and a save running now: Send and Discard wait, so no copy is stored after sending.
     @State private var stopAutosave = false
     @State private var savingNow = false
     @State private var lastSaved: String = ""
@@ -60,8 +59,7 @@ struct ComposeView: View {
             if model.senderAccounts.flatMap(\.identities).count > 1 { fromRow }
             AddressField(label: "To", text: $draft.to, focus: $focus, field: .to) {
                 if !draft.showCcBcc {
-                    Button("Cc / Bcc") { draft.showCcBcc = true }
-                        .buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+                    Button("Cc / Bcc") { draft.showCcBcc = true }.buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
                 }
             }
             if draft.showCcBcc {
@@ -80,10 +78,9 @@ struct ComposeView: View {
 
             if !draft.attachments.isEmpty || attachNotice != nil { attachmentStrip }
 
-            // No scrolling page around the text: each text area scrolls itself, so the wheel works wherever the
-            // pointer is (a text area inside a scroll view kept the wheel). My text takes the free space.
-            // The texts sit in the reader's mail column (same width, inset, size and ⌘+ / ⌘− zoom); the fields above
-            // stay as wide as the window.
+            // No scrolling page around the text: each text area scrolls itself, so the wheel works wherever the pointer is (a text area
+            // inside a scroll view kept the wheel). My text takes the free space. The texts sit in the reader's mail column (same width,
+            // inset, size and ⌘+ / ⌘− zoom); the fields above stay as wide as the window.
             let zoom = CGFloat(model.bodyZoom)
             VStack(alignment: .leading, spacing: 12) {
                 // Cards line up with the column's padding, as the reader's header does.
@@ -98,9 +95,8 @@ struct ComposeView: View {
                 TextEditor(text: $draft.body).font(Slyy.font(Slyy.mailFontSize(zoom: zoom))).lineSpacing(4 * zoom)
                     .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
                     .focused($focus, equals: .body).scrollContentBackground(.hidden).padding(.horizontal, editorInset(zoom))
-                    // With a quote: as tall as my text (it grows while I write), the quote gets the rest. Both give way
-                    // when the window is short (many recipients, a long quote): the header must never be pushed
-                    // up under the title bar; the texts scroll inside themselves instead.
+                    // With a quote: as tall as my text (grows as I write), the quote gets the rest. Both give way when the window is short
+                    // (many recipients, long quote): the header must never go under the title bar; the texts scroll inside instead.
                     .frame(minHeight: draft.quoted.isEmpty ? 80 : 44, maxHeight: draft.quoted.isEmpty ? .infinity : textHeight)
                     .layoutPriority(2)
                 if !draft.quoted.isEmpty {
@@ -108,8 +104,7 @@ struct ComposeView: View {
                         .font(Slyy.font(Slyy.mailFontSize(zoom: zoom))).lineSpacing(4 * zoom).foregroundStyle(Slyy.ink2)
                         .scrollContentBackground(.hidden).padding(.horizontal, editorInset(zoom))
                         .frame(minHeight: 60, maxHeight: .infinity).layoutPriority(1)
-                        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
-                        .accessibilityLabel("Quoted message")
+                        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.accessibilityLabel("Quoted message")
                 }
                 }.opacity(previewing ? 0 : 1).disabled(previewing) // no typing into the hidden text while previewing
                 .overlay { if previewing { preview.background(Color.white) } }
@@ -144,12 +139,10 @@ struct ComposeView: View {
         #else
         .background(hiddenShortcut("Close", .cancelAction) { cancelTapped() }) // Esc on an iPad keyboard
         #endif
-        .interactiveDismissDisabled(dirty)
-        .onAppear {
+        .interactiveDismissDisabled(dirty).onAppear {
             if openedKey == nil { openedKey = currentKey }
             dirty = !untouched
-        }
-        .alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
+        }.alert("Not sent", isPresented: Binding(get: { sendError != nil }, set: { if !$0 { sendError = nil } })) {
             Button("OK", role: .cancel) { sendError = nil }
         } message: { Text(sendError ?? "") }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -169,8 +162,7 @@ struct ComposeView: View {
                 }
             }
             return true
-        }
-        .task(id: attachNotice) {
+        }.task(id: attachNotice) {
             guard attachNotice != nil else { return }
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             if !Task.isCancelled { attachNotice = nil }
@@ -182,8 +174,7 @@ struct ComposeView: View {
             guard !items.isEmpty else { return }
             photoItems = []
             Task { await addPhotos(items) }
-        }
-        .fullScreenCover(isPresented: $takingPhoto) {
+        }.fullScreenCover(isPresented: $takingPhoto) {
             CameraPicker { image in if let data = PhotoAttachment.jpeg(image) { addPhoto(data) } }.ignoresSafeArea()
         }
         #endif
@@ -195,8 +186,7 @@ struct ComposeView: View {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             guard !Task.isCancelled else { return }
             DraftJournal.standard.save(draft)
-        }
-        .onAppear {
+        }.onAppear {
             focus = draft.to.isEmpty ? .to : .body
             #if os(macOS)
             // Replies and forwards start on the first line (above the signature and quote), not at the end.
@@ -244,9 +234,8 @@ struct ComposeView: View {
     var title: String { draft.subject.isEmpty ? String(localized: "New Message") : draft.subject }
 
     #if os(macOS)
-    /// ⌘V in my text or the quote (see `WriterKeyCatcher`): images and Finder files on the clipboard are attached
-    /// (the plain text views would paste nothing, or only the file's name). False: the text view pastes as usual,
-    /// so text, and text with a picture of it (Word, Pages), still pastes as text.
+    /// ⌘V in my text or the quote (see `WriterKeyCatcher`): clipboard images and Finder files are attached (plain text views would paste
+    /// nothing, or the file name). False: the text view pastes as usual, so text, also with a picture of it (Word, Pages), pastes as text.
     func pasteAttachments() -> Bool {
         guard !previewing else { return false }
         let pb = NSPasteboard.general
@@ -328,8 +317,7 @@ struct ComposeView: View {
         paste(quote + "\n")
     }
 
-    /// ⌘K (Mac): the selected words become a Markdown link, [words](address). The address comes from the
-    /// clipboard when it holds one; otherwise the cursor lands in the brackets to type it.
+    /// ⌘K (Mac): the selection becomes a Markdown link [words](address), address from the clipboard, else typed in the brackets.
     func markLink() {
         #if os(macOS)
         guard let tv = bodyTextView() else { return }
@@ -355,8 +343,7 @@ struct ComposeView: View {
             Button {
                 if !pasteAttachments() { attachNotice = String(localized: "No image on the clipboard.") }
             } label: { Label("Paste Image", systemImage: "doc.on.clipboard") }
-        } label: { IconOutlineButton.outline(SlyyIcon.attach) }
-        .accessibilityLabel("Attach")
+        } label: { IconOutlineButton.outline(SlyyIcon.attach) }.accessibilityLabel("Attach")
         #else
         IconOutlineButton(icon: SlyyIcon.attach, label: "Attach file") { importing = true }
         #endif
@@ -383,11 +370,8 @@ struct ComposeView: View {
                 IconOutlineButton(icon: "calendar.badge.plus", label: "Add meeting invitation") { editingMeeting = true }
                     .popover(isPresented: $editingMeeting, arrowEdge: .bottom) {
                         MeetingEditor(
-                            meeting: draft.meeting ?? newMeeting(),
-                            isNew: draft.meeting == nil,
-                            newVideoURL: { model.newMeetingURL() },
-                            onDone: { setMeeting($0) },
-                            onCancel: { editingMeeting = false }
+                            meeting: draft.meeting ?? newMeeting(), isNew: draft.meeting == nil, newVideoURL: { model.newMeetingURL() },
+                            onDone: { setMeeting($0) }, onCancel: { editingMeeting = false }
                         )
                     }
             }
@@ -447,9 +431,8 @@ struct ComposeView: View {
         }
     }
 
-    /// Changes the sender and swaps the signature block if the old one is still in the text. An address of another
-    /// account moves the mail to that account (sent and saved through it); a copy autosave already stored moves to
-    /// that account's Drafts: saved there first, then (once saved) removed from the old account's Drafts.
+    /// Changes the sender, swapping the signature block if the old one is still in the text. Another account's address moves the mail there
+    /// (sent and saved through it); a copy autosave stored moves to its Drafts: saved there first, then removed from the old Drafts.
     func switchIdentity(to id: SenderIdentity, of a: AccountSettings) {
         Task {
             while savingNow { try? await Task.sleep(nanoseconds: 50_000_000) } // not while a save to the old account runs
@@ -508,8 +491,7 @@ struct ComposeView: View {
 
     /// A new meeting: the subject as title, the next half hour, 30 minutes, with a video link (the mail's own, if it has one).
     func newMeeting() -> MeetingInvite {
-        MeetingInvite(title: draft.subject, start: AppModel.nextHalfHour(), minutes: 30,
-                      videoURL: draft.videoURL ?? model.newMeetingURL())
+        MeetingInvite(title: draft.subject, start: AppModel.nextHalfHour(), minutes: 30, videoURL: draft.videoURL ?? model.newMeetingURL())
     }
 
     func setMeeting(_ m: MeetingInvite) {
@@ -549,8 +531,7 @@ struct ComposeView: View {
                     Button("Save Draft") { Task { await saveAndClose() } }
                         .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction)
                 }
-            }.padding(20).frame(maxWidth: 420).background(Color.white).hairlineBorder().padding(24)
-            .accessibilityAddTraits(.isModal)
+            }.padding(20).frame(maxWidth: 420).background(Color.white).hairlineBorder().padding(24).accessibilityAddTraits(.isModal)
         }.font(Slyy.body)
     }
 
@@ -576,8 +557,7 @@ struct ComposeView: View {
     var preview: some View {
         ScrollView {
             MailHTMLView(html: previewHTML ?? "", allowRemoteContent: false, zoom: model.bodyZoom, textSize: Slyy.mailTextSize,
-                         onHeight: { previewHeight = min(max($0, 60), 20000) })
-                .frame(height: previewHeight)
+                         onHeight: { previewHeight = min(max($0, 60), 20000) }).frame(height: previewHeight)
         }.frame(maxHeight: .infinity).overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 2) }
         .accessibilityLabel("Preview")
     }
@@ -616,8 +596,7 @@ struct ComposeView: View {
                 Button { if let a = items[i].2 { applyMarkdown(a) } else { markLink() } } label: { Text(items[i].0) + Text(verbatim: "  " + items[i].1) }
                 if i == 2 || i == 4 { Divider() }
             }
-        } label: { Text(verbatim: "Markdown") }
-        .menuStyle(.button).buttonStyle(.plain).fixedSize()
+        } label: { Text(verbatim: "Markdown") }.menuStyle(.button).buttonStyle(.plain).fixedSize()
         .help("Formatting for the selection; shown formatted in the Preview")
     }
     #endif
@@ -672,8 +651,7 @@ struct ComposeView: View {
         }
     }
 
-    /// Saves to the Drafts folder every 10 s while there are unsaved changes.
-    /// Changes whenever anything in the mail changes (or autosave stored it under a new UID).
+    /// Saves to Drafts every 10 s while there are unsaved changes. Changes whenever the mail does (or autosave stored it under a new UID).
     var journalKey: Int {
         var h = Hasher()
         h.combine(draft.fingerprint)
@@ -687,8 +665,7 @@ struct ComposeView: View {
         return CGFloat(min(max(lines, 4), 14)) * (Slyy.mailTextSize + 8) * CGFloat(model.bodyZoom) + 16
     }
 
-    /// Side inset of the text editors: their text starts where the preview's (and the reader's) does, the mail's
-    /// zoomed margin less the text view's own 5 pt line padding. iPhone: as before.
+    /// Side inset of the editors: text starts where the preview's (reader's) does, the zoomed margin less the 5 pt line padding.
     func editorInset(_ zoom: CGFloat) -> CGFloat { compact ? 0 : Slyy.mailTextInset(zoom: zoom) - Slyy.mailViewInset - 5 }
 
     var currentKey: String { draft.contentKey(signature: currentSignature) }
@@ -717,8 +694,7 @@ struct ComposeView: View {
         if saved.draftUID != nil { DraftJournal.standard.remove(d.id) }
     }
 
-    /// Normal close (saved to Drafts, discarded): the crash copy is no longer needed. A sent mail keeps it while it
-    /// waits for its send delay.
+    /// Normal close (saved to Drafts, discarded): the crash copy is not needed. A sent mail keeps it while it waits for its send delay.
     func close(keepingCrashCopy: Bool = false) {
         closed = true
         confirmClose = false
@@ -791,24 +767,20 @@ struct AddressField<Trailing: View>: View {
                     TextField("", text: Binding(get: { current }, set: { setCurrent($0) }))
                         .textFieldStyle(.plain).focused(focus, equals: field)
                         .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, pick) { text = AddressEntry.commit(text) } }
-                        .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick)
-                        .onKeyPress(.delete) {
+                        .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick).onKeyPress(.delete) {
                             // Backspace in an empty field deletes the last chip.
                             guard current.isEmpty, !chipTexts.isEmpty else { return .ignored }
                             text = AddressEntry.join(Array(chipTexts.dropLast()), current: "")
                             return .handled
                         }.serverField(email: true, onMac: false).frame(minWidth: 140)
-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                .onTapGesture { focus.wrappedValue = field }
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { focus.wrappedValue = field }
                 trailing()
-            }
-            .onChange(of: editing) { _, now in
+            }.onChange(of: editing) { _, now in
                 if !now { text = AddressEntry.entries(text).joined(separator: ", ") } // tidy when leaving the field
             }.padding(.horizontal, 16).padding(.vertical, 8)
             let shown = suggestions
             if !shown.isEmpty {
-                ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: pick)
-                    .padding(.leading, 82).padding(.bottom, 6)
+                ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: pick).padding(.leading, 82).padding(.bottom, 6)
             }
         }.bottomHairline()
     }
@@ -867,9 +839,8 @@ struct ContactSuggestions: View {
 }
 
 extension View {
-    /// Keys for ContactSuggestions on the address text field: ↑/↓ move the highlight (only while suggestions show;
-    /// otherwise the keys keep their usual meaning), Tab takes it; a new `query` starts again at the first row.
-    /// Return goes through the field's onSubmit with `ContactSuggestions.take`.
+    /// Keys for ContactSuggestions on the address field: ↑/↓ move the highlight (only while suggestions show; else the keys keep their
+    /// meaning), Tab takes it; a new `query` starts again at the first row. Return goes through onSubmit with `ContactSuggestions.take`.
     func contactSuggestionKeys(_ suggestions: [EmailAddress], highlighted: Binding<Int>, query: String,
                                pick: @escaping (EmailAddress) -> Void) -> some View {
         func move(_ step: Int) -> KeyPress.Result {
@@ -878,8 +849,7 @@ extension View {
             highlighted.wrappedValue = (highlighted.wrappedValue + step + count) % count
             return .handled
         }
-        return onKeyPress(.downArrow) { move(+1) }
-            .onKeyPress(.upArrow) { move(-1) }
+        return onKeyPress(.downArrow) { move(+1) }.onKeyPress(.upArrow) { move(-1) }
             .onKeyPress(.tab) { ContactSuggestions.take(suggestions, at: highlighted.wrappedValue, pick) ? .handled : .ignored }
             .onChange(of: query) { _, _ in highlighted.wrappedValue = 0 }
     }
@@ -919,8 +889,7 @@ struct AddressFlow: Layout {
     }
 }
 
-/// The video link on a card in the writer, editable. Only a full http(s) link is taken; while the text isn't one,
-/// a hint shows and the last valid link stays the one sent.
+/// The video link on a writer card, editable. Only a full http(s) link is taken; else a hint shows, the last valid link stays.
 struct VideoLinkField: View {
     let url: URL
     var onChange: (URL) -> Void
@@ -938,8 +907,7 @@ struct VideoLinkField: View {
             TextField("https://…", text: $text)
                 .textFieldStyle(.plain).font(Slyy.mono(12)).foregroundStyle(Slyy.ink).padding(.horizontal, 6)
                 .padding(.vertical, 4).background(Color.white).hairlineBorder(invalid ? Slyy.danger : Slyy.line)
-                .serverField(onMac: false).onChange(of: text) { _, t in take(t) }.onSubmit { take(text) }
-                .onChange(of: url) { _, new in
+                .serverField(onMac: false).onChange(of: text) { _, t in take(t) }.onSubmit { take(text) }.onChange(of: url) { _, new in
                     // Changed elsewhere (the meeting editor): show the new link.
                     if JitsiRoom.parseLink(text) != new { text = new.absoluteString; invalid = false }
                 }.accessibilityLabel("Video link")
@@ -1034,13 +1002,12 @@ struct MeetingEditor: View {
 }
 
 #if os(macOS)
-/// Esc anywhere in the editor's window calls `onEscape`, also while the cursor is in the text
-/// (an NSTextView keeps Esc for word completion, so the Cancel button's shortcut wouldn't fire).
-/// ⌘V in the mail text asks `onPaste` first: true means it attached what is on the clipboard (an image); false leaves
-/// the key to the text view, so text pastes as always (the Edit menu's Paste, ⇧⌘V and ⌘K are not touched).
-/// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on.
-/// ⇧⌘7 / ⇧⌘8 and ⌥⌘1 … ⌥⌘4 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German).
-/// Popovers and sheets are other windows and keep their own keys; so does text being composed in an input method.
+/// Esc anywhere in the editor's window calls `onEscape`, also while the cursor is in the text (an NSTextView keeps Esc for word completion,
+/// so the Cancel button's shortcut wouldn't fire). ⌘V in the mail text asks `onPaste` first: true means it attached what is on the
+/// clipboard (an image); false leaves the key to the text view, so text pastes as always (the Edit menu's Paste, ⇧⌘V and ⌘K are not
+/// touched). ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on. ⇧⌘7 / ⇧⌘8
+/// and ⌥⌘1 … ⌥⌘4 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German). Popovers and sheets are other
+/// windows and keep their own keys; so does text being composed in an input method.
 struct WriterKeyCatcher: NSViewRepresentable {
     var onEscape: () -> Void
     var onPaste: () -> Bool

@@ -6,8 +6,7 @@ import AppKit
 import UIKit
 #endif
 
-/// Slyy look from the wireframes: Hanken Grotesk + Martian Mono, white ground, near-black ink,
-/// one blue accent, square corners, 1 px hairlines.
+/// Slyy look from the wireframes: Hanken Grotesk + Martian Mono, white ground, near-black ink, one blue accent, square corners, 1 px lines.
 enum Slyy {
     /// Default colour of my reply text: the Slyy dot blue. Users pick their own in Settings → Mail.
     static let replyDefaultHex = "#2B3BFF"
@@ -68,8 +67,7 @@ enum Slyy {
     static func mailFontSize(zoom: CGFloat) -> CGFloat { mailTextSize * zoom }
     /// Where a mail's text starts inside the column: the view's inset plus the document's margin, which zooms along.
     static func mailTextInset(zoom: CGFloat) -> CGFloat { mailViewInset + mailDocumentMargin * zoom }
-    /// Widest mail column at a zoom: the measure and its insets. Narrower windows get a narrower column; wider ones
-    /// show it centred (even space on both sides).
+    /// Widest mail column at a zoom: measure and insets. Narrower windows get a narrower column; wider ones centre it (even margins).
     static func mailColumnWidth(zoom: CGFloat) -> CGFloat { (mailMeasure * zoom + 2 * mailTextInset(zoom: zoom)).rounded() }
 
     static let bodyPhone = font(15)
@@ -121,8 +119,7 @@ struct SlyyFilledButtonStyle: ButtonStyle {
     var height: CGFloat = 40
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, .semibold)).foregroundStyle(.white)
+        configuration.label.lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, .semibold)).foregroundStyle(.white)
             .padding(.horizontal, 14).frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(configuration.isPressed ? pressed : fill).contentShape(Rectangle())
     }
@@ -140,8 +137,7 @@ struct SlyyOutlineButtonStyle: ButtonStyle {
     var padding: CGFloat = 12
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, selected ? .semibold : .regular))
+        configuration.label.lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, selected ? .semibold : .regular))
             .foregroundStyle(selected ? Color.white : (danger ? Slyy.danger : Slyy.ink)).padding(.horizontal, padding)
             .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
             .background(selected ? Slyy.ink : (configuration.isPressed ? Slyy.panel : Color.white))
@@ -155,10 +151,8 @@ struct SlyyRowButtonStyle: ButtonStyle {
     var selected = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, 8).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
-            .background(selected ? Slyy.line : (configuration.isPressed ? Slyy.panel : Color.clear))
-            .contentShape(Rectangle())
+        configuration.label.padding(.horizontal, 8).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
+            .background(selected ? Slyy.line : (configuration.isPressed ? Slyy.panel : Color.clear)).contentShape(Rectangle())
     }
 }
 
@@ -183,8 +177,7 @@ struct SlyyFieldStyle: TextFieldStyle {
     var padding: CGFloat = 10
 
     func _body(configuration: TextField<Self._Label>) -> some View {
-        configuration
-            .textFieldStyle(.plain).font(Slyy.body).padding(padding).background(Color.white)
+        configuration.textFieldStyle(.plain).font(Slyy.body).padding(padding).background(Color.white)
             .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1))
     }
 }
@@ -253,8 +246,7 @@ struct MonoTag: View {
     var background: Color = Slyy.accent
 
     var body: some View {
-        Text(text)
-            .font(Slyy.mono(10)).foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1).background(background)
+        Text(text).font(Slyy.mono(10)).foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1).background(background)
     }
 }
 
@@ -319,15 +311,13 @@ struct IconOutlineButton: View {
     var size: CGFloat = 34
     let action: () -> Void
 
-    /// The outlined icon alone (a Menu's label).
-    /// The whole square takes the click (a plain button otherwise reacts only on the icon's thin lines).
+    /// The outlined icon alone (a Menu's label). The whole square takes the click (a plain button reacts only on the icon's thin lines).
     static func outline(_ name: String, size: CGFloat = 34) -> some View {
         Image(systemName: name).frame(width: size, height: size).contentShape(Rectangle()).hairlineBorder()
     }
 
     var body: some View {
-        Button(action: action) { Self.outline(icon, size: size) }
-            .buttonStyle(.plain).help(tooltip ?? label).accessibilityLabel(label)
+        Button(action: action) { Self.outline(icon, size: size) }.buttonStyle(.plain).help(tooltip ?? label).accessibilityLabel(label)
     }
 }
 
@@ -391,8 +381,7 @@ struct DetailPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: spacing) { content }
-                .frame(maxWidth: maxWidth, alignment: .leading).padding(padding)
+            VStack(alignment: .leading, spacing: spacing) { content }.frame(maxWidth: maxWidth, alignment: .leading).padding(padding)
                 #if os(macOS)
                 .padding(.top, macTop)
                 #endif

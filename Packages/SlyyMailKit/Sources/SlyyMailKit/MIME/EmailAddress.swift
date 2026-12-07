@@ -14,8 +14,7 @@ public struct EmailAddress: Codable, Hashable, Sendable, Identifiable {
     /// "Name <a@b>" or just "a@b".
     public var display: String { name.isEmpty ? address : name }
 
-    /// For people to read (mail headers shown in the reader, the "On … wrote:" line): "Name <address>", never
-    /// header-encoded ("=?UTF-8?B?…").
+    /// For people to read (headers shown in the reader, the "On … wrote:" line): "Name <address>", never header-encoded ("=?UTF-8?B?…").
     public var displayValue: String { name.isEmpty ? address : "\(name) <\(address)>" }
 
     /// RFC 5322 form for headers, with the display name quoted/encoded as needed.
@@ -102,8 +101,7 @@ public enum RFC822Date {
         "EEE, d MMM yyyy HH:mm:ss zzz", "d MMM yyyy HH:mm:ss zzz",
     ]
 
-    /// Built once: a DateFormatter is expensive and parse runs per FETCH line and per parsed message.
-    /// Parsing with a shared, unmodified formatter is thread-safe.
+    /// Built once: a DateFormatter is costly and parse runs per FETCH line and message. A shared, unchanged formatter is thread-safe.
     private static let parsers = formats.map { DateFormatter.posix($0) }
     /// `format` changes the time zone per call, so it is used under a lock.
     private static let writer = DateFormatter.posix("EEE, dd MMM yyyy HH:mm:ss Z")
@@ -124,9 +122,8 @@ public enum RFC822Date {
     }
 }
 
-/// Typing addresses into To / Cc / Bcc: the field's text is the finished entries (chips) joined by ", ",
-/// then what is still being typed. Commas, semicolons and line breaks separate entries (not inside quotes or <…>),
-/// so a pasted list splits cleanly; a space after a complete address finishes it too.
+/// Typing addresses into To / Cc / Bcc: the field's text is the finished entries (chips) joined by ", ", then what is being typed. Commas,
+/// semicolons and line breaks split entries (not in quotes or <…>), so a pasted list splits cleanly; a space after a full address ends it.
 public enum AddressEntry {
     /// Entries in order, trimmed; the last one is what is being typed (empty after a separator).
     public static func tokens(_ text: String) -> [String] {
@@ -179,8 +176,7 @@ public enum AddressEntry {
         return all.isEmpty ? "" : all.joined(separator: ", ") + ", "
     }
 
-    /// Which contact `suggestions` to offer for `current` (what is being typed): none once it is exactly one of them
-    /// (any case), and none whose id is in `taken` (already added).
+    /// Which `suggestions` to offer for `current` (being typed): none once it equals one (any case), none whose id is in `taken`.
     public static func offered(_ suggestions: [EmailAddress], current: String, taken: Set<String> = []) -> [EmailAddress] {
         if suggestions.contains(where: { $0.address.caseInsensitiveCompare(current) == .orderedSame }) { return [] }
         return suggestions.filter { !taken.contains($0.id) }

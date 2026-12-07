@@ -3,8 +3,7 @@ import SwiftUI
 import AppKit
 import Sparkle
 
-/// What the update window shows. Sparkle still does the checking, EdDSA verification and installing;
-/// only the window is ours (Slyy look, Markdown release notes from the appcast, no web view).
+/// What the update window shows. Sparkle checks, verifies (EdDSA) and installs; the window is ours (Markdown notes, no web view).
 @MainActor
 @Observable
 final class UpdatePrompt {
@@ -230,8 +229,7 @@ struct UpdateView: View {
         HStack(spacing: 10) {
             switch prompt.phase {
             case .found(_, _, let downloaded):
-                Button("Skip this version") { prompt.choose(.skip) }
-                    .buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
+                Button("Skip this version") { prompt.choose(.skip) }.buttonStyle(.plain).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 Spacer()
                 Button("Later") { prompt.choose(.dismiss) }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
                 Button(downloaded ? "Restart and update" : "Install update") { prompt.choose(.install) }
@@ -239,8 +237,7 @@ struct UpdateView: View {
             case .ready:
                 Spacer()
                 Button("When I quit") { prompt.choose(.dismiss) }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
-                Button("Restart now") { prompt.choose(.install) }
-                    .buttonStyle(.slyyPrimary(height: 36)).keyboardShortcut(.defaultAction)
+                Button("Restart now") { prompt.choose(.install) }.buttonStyle(.slyyPrimary(height: 36)).keyboardShortcut(.defaultAction)
             case .checking, .downloading, .extracting:
                 Spacer()
                 Button("Cancel") { prompt.cancel() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)

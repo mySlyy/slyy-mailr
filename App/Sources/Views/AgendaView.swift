@@ -1,9 +1,8 @@
 import SwiftUI
 import SlyyMailKit
 
-/// The Agenda (#195, wireframe Agenda): what needs me now, over the whole main window. ⇧⌘A or the sidebar's Agenda
-/// opens and closes it; Esc or a click outside the list closes it. The lines come from `AgendaBuilder` (fixed rules
-/// over what Mailr has loaded), built by the model when it opens and when a source changes, not per redraw.
+/// The Agenda (#195): what needs me now, over the whole main window. ⇧⌘A or the sidebar's Agenda toggles it; Esc or a click outside the
+/// list closes it. Lines come from `AgendaBuilder` (fixed rules over loaded data), built on open and when a source changes, not per redraw.
 struct AgendaOverlay: View {
     @Environment(AppModel.self) private var model
 
@@ -16,8 +15,7 @@ struct AgendaOverlay: View {
             TimelineView(.everyMinute) { ctx in
                 GeometryReader { geo in
                     ScrollView {
-                        AgendaPanel(items: model.agenda, now: ctx.date, subtitle: model.agendaSubtitle(now: ctx.date))
-                            .frame(maxWidth: 700)
+                        AgendaPanel(items: model.agenda, now: ctx.date, subtitle: model.agendaSubtitle(now: ctx.date)).frame(maxWidth: 700)
                             .background(Color.black.opacity(0.001)) // a click between the lines keeps the Agenda open
                             .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
                             .background(Color.black.opacity(0.001).onTapGesture { model.agendaShown = false })
@@ -49,8 +47,7 @@ struct AgendaPanel: View {
                     let list = lines(group)
                     if !list.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            AgendaFormat.header(group, list.count)
-                                .font(Slyy.font(11, .medium)).tracking(0.9).textCase(.uppercase)
+                            AgendaFormat.header(group, list.count).font(Slyy.font(11, .medium)).tracking(0.9).textCase(.uppercase)
                                 .foregroundStyle(Color.white.opacity(0.62)).padding(.horizontal, 12).padding(.bottom, 4)
                             ForEach(list) { item in AgendaLine(item: item, now: now) }
                         }
@@ -71,11 +68,9 @@ struct AgendaPanel: View {
     /// Nothing now or today: one calm line, and the next thing ahead.
     var empty: some View {
         VStack(spacing: 8) {
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: 26, weight: .light)).foregroundStyle(Color.white.opacity(0.62))
+            Image(systemName: "checkmark.circle").font(.system(size: 26, weight: .light)).foregroundStyle(Color.white.opacity(0.62))
             Text("Nothing urgent").font(Slyy.font(22, .semibold)).foregroundStyle(.white)
-            Text("No mail waiting for your reply, no meeting in the next hour, no task due.")
-                .foregroundStyle(Color.white.opacity(0.62))
+            Text("No mail waiting for your reply, no meeting in the next hour, no task due.").foregroundStyle(Color.white.opacity(0.62))
             if let next = lines(.week).first {
                 Text("Next: \(AgendaFormat.sentence(next)) · \(AgendaFormat.time(next.time, now: now))")
                     .font(Slyy.font(13)).foregroundStyle(Color.white.opacity(0.62))
@@ -84,8 +79,7 @@ struct AgendaPanel: View {
     }
 }
 
-/// One line: source icon, the sentence (the person in bold), OVERDUE / IN N MIN, the time, and one button.
-/// A click on the line opens the item; the button does the action.
+/// One line: source icon, sentence (person in bold), OVERDUE / IN N MIN, time, one button. Line click opens; button acts.
 struct AgendaLine: View {
     @Environment(AppModel.self) private var model
     let item: AgendaItem
@@ -101,10 +95,8 @@ struct AgendaLine: View {
                     Image(systemName: AgendaFormat.icon(item.source))
                         .font(.system(size: 13)).foregroundStyle(Color.white.opacity(dim ? 0.5 : 0.62)).frame(width: 16)
                         .accessibilityLabel(AgendaFormat.sourceName(item.source))
-                    Text(AgendaFormat.attributed(item))
-                        .font(item.group == .now ? Slyy.font(17, .semibold) : Slyy.font(dim ? 15 : 16))
-                        .foregroundStyle(Color.white.opacity(dim ? 0.78 : 1)).lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(AgendaFormat.attributed(item)).font(item.group == .now ? Slyy.font(17, .semibold) : Slyy.font(dim ? 15 : 16))
+                        .foregroundStyle(Color.white.opacity(dim ? 0.78 : 1)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     if let tag = AgendaFormat.tag(item.highlight) {
                         Text(tag).font(Slyy.mono(10, medium: true))
                             .foregroundStyle(item.highlight == .overdue ? Slyy.danger : Color.white).padding(.horizontal, 6)
@@ -117,8 +109,7 @@ struct AgendaLine: View {
             }.buttonStyle(.plain).help(AgendaFormat.opens(item))
             action.padding(.trailing, 12)
         }.background(hover ? Color.white.opacity(0.14) : (item.group == .now ? Color.white.opacity(0.05) : Color.clear))
-        .overlay(alignment: .leading) { if let bar = barColor { Rectangle().fill(bar).frame(width: 3) } }
-        .onHover { hover = $0 }
+        .overlay(alignment: .leading) { if let bar = barColor { Rectangle().fill(bar).frame(width: 3) } }.onHover { hover = $0 }
     }
 
     /// Orange: overdue. Blue: within the hour or begun.

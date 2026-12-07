@@ -4,12 +4,10 @@ import XCTest
 final class ThreadTests: XCTestCase {
     func summary(_ uid: UInt32, _ subject: String, id: String?, inReplyTo: String? = nil, refs: [String]? = nil, minutes: Double, from: String = "a@x.de", seen: Bool = true) -> MessageSummary {
         MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date(timeIntervalSince1970: minutes * 60), size: 1,
-                       from: [EmailAddress(address: from)], to: [], cc: [], subject: subject, messageID: id,
-                       hasAttachments: false, isInvite: false, inReplyTo: inReplyTo, references: refs)
+                       from: [EmailAddress(address: from)], subject: subject, messageID: id, inReplyTo: inReplyTo, references: refs)
     }
 
-    /// The inbox has only Ashant's latest mail; my two replies are in Sent. The list must still show a
-    /// conversation of 3 (with a fold arrow), but never pull in Sent-only conversations.
+    /// Inbox has only Ashant's latest; my two replies are in Sent: still a conversation of 3, but no Sent-only conversations.
     func testInboxConversationIncludesMyRepliesFromSent() {
         func sent(_ uid: UInt32, _ subject: String, id: String, inReplyTo: String?, refs: [String], minutes: Double) -> MessageSummary {
             var m = summary(uid, subject, id: id, inReplyTo: inReplyTo, refs: refs, minutes: minutes, from: "ach@slyy.ai")
@@ -130,9 +128,8 @@ final class ThreadIntegrationTests: XCTestCase {
 
 final class SearchResultsTests: XCTestCase {
     func summary(_ uid: UInt32, from: String, subject: String, id: String?, day: Int) -> MessageSummary {
-        MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date(timeIntervalSince1970: TimeInterval(day * 86400)), size: 0,
-                       from: [EmailAddress(name: from, address: "x@y.de")], to: [], cc: [], subject: subject, messageID: id,
-                       hasAttachments: false, isInvite: false)
+        MessageSummary(uid: uid, folder: "INBOX", date: Date(timeIntervalSince1970: TimeInterval(day * 86400)),
+                       from: [EmailAddress(name: from, address: "x@y.de")], subject: subject, messageID: id)
     }
 
     func testHeaderHitsFirstMentionsAfterNoDuplicates() {
@@ -162,9 +159,8 @@ final class SearchQueryTests: XCTestCase {
 
     func testPhraseMatchesInOrderIgnoringCase() {
         func m(_ uid: UInt32, _ subject: String) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: [], date: Date(timeIntervalSince1970: TimeInterval(uid)), size: 0,
-                           from: [EmailAddress(name: "X", address: "x@y.de")], to: [], cc: [], subject: subject, messageID: nil,
-                           hasAttachments: false, isInvite: false)
+            MessageSummary(uid: uid, folder: "INBOX", date: Date(timeIntervalSince1970: TimeInterval(uid)),
+                           from: [EmailAddress(name: "X", address: "x@y.de")], subject: subject)
         }
         let hits = [m(1, "Our cloud ai offer"), m(2, "AI for the cloud"), m(3, "Private CLOUD  AI day")]
         let phrase = SearchResults(query: "\"Cloud AI\"", hits: hits)
@@ -177,8 +173,7 @@ final class SearchQueryTests: XCTestCase {
     func testUnreadCompanionDoesNotCountInTheFolder() {
         func m(_ uid: UInt32, _ folder: String, seen: Bool, id: String, reply: String? = nil) -> MessageSummary {
             MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(timeIntervalSince1970: Double(uid)), size: 1,
-                           from: [], to: [], cc: [], subject: "Advisory", messageID: id, hasAttachments: false, isInvite: false,
-                           inReplyTo: reply, references: reply.map { [$0] })
+                           subject: "Advisory", messageID: id, inReplyTo: reply, references: reply.map { [$0] })
         }
         let inbox = [m(1, "INBOX", seen: true, id: "<a@x>")]
         let sent = [m(2, "Sent", seen: false, id: "<b@x>", reply: "<a@x>")]

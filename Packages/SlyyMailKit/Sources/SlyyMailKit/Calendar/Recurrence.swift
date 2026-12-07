@@ -62,8 +62,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         return parts.joined(separator: ";")
     }
 
-    /// Occurrence start times in [`rangeStart`, `rangeEnd`) (from `start` without `rangeStart`); at most `limit` of them.
-    /// Times keep the wall-clock time of `start` in `zone` across DST changes.
+    /// Occurrence starts in [`rangeStart`, `rangeEnd`) (else from `start`), ≤ `limit`; wall-clock time of `start` in `zone` across DST.
     public func occurrences(start: Date, zone: TimeZone, rangeStart: Date? = nil, rangeEnd: Date, exdates: Set<Date> = [], limit: Int = 5000) -> [Date] {
         var cal = ICalTime.gregorian(zone)
         cal.firstWeekday = 2 // WKST=MO

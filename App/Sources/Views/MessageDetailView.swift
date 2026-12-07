@@ -45,8 +45,7 @@ struct MessageDetailView: View {
                                      measure: Slyy.mailMeasure, onMailto: { url in
                             model.compose(.mailto(url))
                         }, onSelection: { text in model.setQuoteSelection(text, for: s.id) }, onToggleQuote: { showQuoted.toggle() })
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.horizontal, phone ? 2 : Slyy.mailViewInset)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.horizontal, phone ? 2 : Slyy.mailViewInset)
                     }
                     askBar(m)
                     if phone { phoneReplyBar(m) }
@@ -82,8 +81,7 @@ struct MessageDetailView: View {
                     model.amendComposed { $0.apply(p) }
                 })],
                 placeholder: "Ask Haven about this mail…"
-            )
-            .id(m.messageID ?? m.subject) // a new conversation starts a fresh bar
+            ).id(m.messageID ?? m.subject) // a new conversation starts a fresh bar
         }
     }
 
@@ -97,8 +95,7 @@ struct MessageDetailView: View {
             MessageListActions(list: list, trashShortcut: trashShortcut) { await model.deleteSelection(fallback: s, undo: undoManager) }
         }.buttonStyle(.slyyOutline)
         // Its buttons line up with the mail column's edges; the hairline spans the pane.
-        .padding(.horizontal, Slyy.mailColumnPadding).mailColumn(zoom: model.bodyZoom)
-        .headerBar(iOSTop: 10, bottom: 10, horizontal: 0)
+        .padding(.horizontal, Slyy.mailColumnPadding).mailColumn(zoom: model.bodyZoom).headerBar(iOSTop: 10, bottom: 10, horizontal: 0)
     }
 
     /// # on the iPad with a keyboard (not while typing); ⌘Z undoes. On the Mac the list's hidden Move to Trash
@@ -121,8 +118,7 @@ struct MessageDetailView: View {
                     HStack(spacing: 6) { Circle().fill(Slyy.accent).frame(width: 8, height: 8); Text("Ask") }
                         .frame(maxWidth: .infinity, minHeight: 44).background(Slyy.tint)
                         .overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
-                }.buttonStyle(.plain)
-                .sheet(isPresented: $askSheet) {
+                }.buttonStyle(.plain).sheet(isPresented: $askSheet) {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
                         askBar(m)
@@ -135,8 +131,7 @@ struct MessageDetailView: View {
 
     func header(_ m: ParsedMessage, _ s: MessageSummary) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(MessageBody.subjectLine(m.subject))
-                .font(Slyy.font(phone ? 21 : 22, .semibold)).tracking(-0.2).textSelection(.enabled)
+            Text(MessageBody.subjectLine(m.subject)).font(Slyy.font(phone ? 21 : 22, .semibold)).tracking(-0.2).textSelection(.enabled)
             HStack(alignment: .firstTextBaseline) {
                 if let from = m.from.first {
                     Menu { AddressActions(address: from) } label: {
@@ -207,8 +202,7 @@ struct InviteCard: View {
                     }
                     Spacer(minLength: 8)
                     if let v = invite.videoURL, method != "CANCEL" {
-                        Button { model.join(v) } label: { Label("Join", systemImage: SlyyIcon.video) }
-                            .buttonStyle(.slyyAccent())
+                        Button { model.join(v) } label: { Label("Join", systemImage: SlyyIcon.video) }.buttonStyle(.slyyAccent())
                     }
                     if addable { addButton }
                 }.padding(16)
@@ -272,8 +266,7 @@ struct InviteCard: View {
     var rsvpButtons: some View { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
 
     func footerNote(_ text: Text) -> some View {
-        text.font(Slyy.font(13))
-            .padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+        text.font(Slyy.font(13)).padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
             .background(Slyy.sidebar)
     }
 
@@ -281,8 +274,7 @@ struct InviteCard: View {
         Button(title) {
             answered = status
             Task { await model.respond(to: invite, status: status) }
-        }
-        .buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: phone, height: phone ? 48 : 36, selected: current == status))
+        }.buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: phone, height: phone ? 48 : 36, selected: current == status))
     }
 }
 
@@ -417,8 +409,7 @@ struct ConversationAccordion: View {
                 }
                 Text("\(model.openConversation.count) messages").font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 ForEach(model.openConversation) { m in AccordionSection(summary: m, phone: phone) }
-            }.padding(.horizontal, phone ? 14 : Slyy.mailColumnPadding).padding(.vertical, 18)
-            .mailColumn(zoom: model.bodyZoom)
+            }.padding(.horizontal, phone ? 14 : Slyy.mailColumnPadding).padding(.vertical, 18).mailColumn(zoom: model.bodyZoom)
         }.background(Color.white)
     }
 
@@ -456,15 +447,12 @@ struct AccordionSection: View {
     }
 }
 
-/// The header line of one message in a conversation (reader accordion and thread window): sender ("Me" for my own),
-/// SENT for my messages filed outside the folder being viewed (pulled in from Sent), "To … · Cc …" (or, folded, the
-/// first words), date, ↗ and ⋮. A click on the sender line shows the mail's headers; in the reader's conversation that
-/// click folds the message instead (`onFold`) and the chevron in front of it shows the headers.
+/// The header line of one message in a conversation (reader accordion and thread window): sender ("Me" for mine), SENT for my messages
+/// filed outside the viewed folder (pulled in from Sent), "To … · Cc …" (folded: the first words), date, ↗ and ⋮. A click on the sender
+/// line shows the headers; in the reader's conversation it folds the message instead (`onFold`) and the chevron in front shows the headers.
 struct MessageHeaderRow: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     let summary: MessageSummary
     let parsed: ParsedMessage?
     /// Unfolded (the reader's conversation; always in the thread window): recipients instead of the preview.
@@ -539,9 +527,8 @@ struct MessageHeaderRow: View {
     }
 }
 
-/// An open message's body in a conversation (reader accordion and thread window): invite, attachment chips,
-/// "Load images", the mail at its own height, Reply / Reply all / Forward. The rendering is computed once per
-/// message (AppModel.rendered), not on every redraw.
+/// An open message's body in a conversation (reader accordion and thread window): invite, attachment chips, "Load images", the mail at its
+/// own height, Reply / Reply all / Forward. The rendering is computed once per message (AppModel.rendered), not on every redraw.
 struct MessageBodyBlock: View {
     @Environment(AppModel.self) private var model
     let summary: MessageSummary
@@ -599,14 +586,11 @@ struct RemoteImagesBanner: View {
     }
 }
 
-/// "…" on one message: Reply / Reply all / Forward of just that message (only the selected text, if any), then in the
-/// main window the shared MessageActions on just this message (the rest of the conversation stays). A folded
-/// message's body is loaded first.
+/// "…" on one message: Reply / Reply all / Forward of just that message (only the selected text, if any), then in the main window the
+/// shared MessageActions on just this message (the rest of the conversation stays). A folded message's body is loaded first.
 struct MessageMoreMenu: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     let summary: MessageSummary
     var parsed: ParsedMessage? = nil
     /// Where the reply is written (the thread window's own sheet); default: focus the message and use the main compose.
@@ -621,8 +605,7 @@ struct MessageMoreMenu: View {
                 MessageActions(list: [summary], parsed: parsed)
             } else { Button("Edit as New Message") { model.compose(.again(summary)) } }
         } label: {
-            Image(systemName: "ellipsis")
-                .rotationEffect(.degrees(90)) // vertical dots
+            Image(systemName: "ellipsis").rotationEffect(.degrees(90)) // vertical dots
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Slyy.muted).frame(width: 28, height: 22)
                 .contentShape(Rectangle())
         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More actions for this message")
@@ -671,15 +654,12 @@ extension ComposeKind {
     }
 }
 
-/// Attachment chips with save/share/open. An attached mail (message/rfc822, .eml) opens in Mailr itself, in a window
-/// on the Mac and a sheet on iPhone and iPad: Quick Look can't show one and would load without end.
-/// Parts a text-first fetch left out (`pending`) load when clicked (a small spinner on the chip, a failure below the
-/// chips), then go on as any other; leaving the message cancels a load still running.
+/// Attachment chips with save/share/open. An attached mail (message/rfc822, .eml) opens in Mailr itself, in a window on the Mac and a sheet
+/// on iPhone and iPad: Quick Look can't show one and would load without end. Parts a text-first fetch left out (`pending`) load on click (a
+/// small spinner on the chip, a failure below the chips), then go on as any other; leaving the message cancels a running load.
 struct AttachmentChips: View {
     @Environment(AppModel.self) private var model
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     let attachments: [Attachment]
     /// Parts not loaded yet, of `summary` (the reader and conversation windows; attached mails have none).
     var pending: [AttachmentInfo] = []
@@ -700,8 +680,7 @@ struct AttachmentChips: View {
         VStack(alignment: .leading, spacing: 4) {
             ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(chips) { c in chip(c) } } }
             ForEach(chips.filter { failure($0) != nil }) { c in
-                Text("Couldn't load \(c.filename): \(failure(c) ?? "")")
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.danger).lineLimit(2)
+                Text("Couldn't load \(c.filename): \(failure(c) ?? "")").font(Slyy.font(12)).foregroundStyle(Slyy.danger).lineLimit(2)
             }
         }.quickLookPreview($previewURL)
         #if os(iOS)
@@ -712,8 +691,7 @@ struct AttachmentChips: View {
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
                       document: exporting.map { AttachmentDocument(data: $0.data) },
                       contentType: .data,
-                      defaultFilename: exporting?.filename) { _ in exporting = nil }
-        .onDisappear {
+                      defaultFilename: exporting?.filename) { _ in exporting = nil }.onDisappear {
             for t in loads.values { t.cancel() } // frees the reader connection for the next mail
             loads = [:]
         }
@@ -737,8 +715,7 @@ struct AttachmentChips: View {
                     ProgressView().controlSize(.mini)
                 } else { Image(systemName: c.isMessage ? SlyyIcon.mail : SlyyIcon.doc).imageScale(.small) }
                 Text("\(c.filename) · \(ByteCountFormatter.string(fromByteCount: Int64(c.size), countStyle: .file))").lineLimit(1)
-            }.font(Slyy.font(13)).foregroundStyle(Slyy.ink).padding(.horizontal, 10).padding(.vertical, 6)
-            .background(Slyy.panel)
+            }.font(Slyy.font(13)).foregroundStyle(Slyy.ink).padding(.horizontal, 10).padding(.vertical, 6).background(Slyy.panel)
         } primaryAction: { if c.isMessage { use(c) { open($0) } } else { use(c) { preview($0) } } }
         .menuStyle(.button).buttonStyle(.plain).fixedSize().accessibilityHint("Opens a preview. Touch and hold for more.")
     }
@@ -792,9 +769,7 @@ struct AttachmentChips: View {
 
 /// ↗ right of the date: just this message in its own window (Mac). Replaces "Open in New Window" in the … menu.
 struct OpenInWindowButton: View {
-    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
-    #endif
     let summary: MessageSummary
 
     var body: some View {
@@ -832,8 +807,7 @@ struct MailHeaderDetails: View {
                     // Each address on its own: right-click → write, call, copy, add to the address book.
                     AddressFlow(spacing: 4) {
                         ForEach(Array(row.1.enumerated()), id: \.offset) { i, a in
-                            Text(a.displayValue + (i < row.1.count - 1 ? "," : ""))
-                                .contextMenu { AddressActions(address: a) }
+                            Text(a.displayValue + (i < row.1.count - 1 ? "," : "")).contextMenu { AddressActions(address: a) }
                         }
                     }
                 }

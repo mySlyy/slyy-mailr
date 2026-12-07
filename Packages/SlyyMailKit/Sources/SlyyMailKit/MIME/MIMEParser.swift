@@ -117,8 +117,7 @@ public struct MIMEPart: Sendable {
 
     public var text: String { Charset.decode(body, charset: params["charset"]) }
 
-    /// The part at an IMAP section number ("2", "1.3") below this multipart; nil if there is none
-    /// (sections inside an attached message are not followed).
+    /// The part at an IMAP section number ("2", "1.3") below this multipart; nil if none (attached messages' sections are not followed).
     func section(_ section: String) -> MIMEPart? {
         var p = self
         for n in section.split(separator: ".") {
@@ -220,8 +219,7 @@ public struct Attachment: Identifiable, Sendable, Hashable {
     /// The file to attach again (forward, send again, reopened draft).
     public var outgoing: OutgoingAttachment { OutgoingAttachment(filename: filename, mimeType: mimeType, data: data) }
 
-    /// An attached mail (message/rfc822, or a .eml file sent as something else): the reader opens it itself
-    /// (`ParsedMessage(data:)`) instead of handing it to Quick Look.
+    /// An attached mail (message/rfc822, or a .eml of another type): the reader opens it itself (`ParsedMessage(data:)`), not Quick Look.
     public var isMessage: Bool { mimeType.lowercased() == "message/rfc822" || filename.lowercased().hasSuffix(".eml") }
 }
 
@@ -257,8 +255,7 @@ public struct ParsedMessage: Sendable {
     /// Everything is loaded: `attachments` holds every part. False after a text-first fetch that left parts out;
     /// reply-with-attachments, forward, reopen as draft and save need the full `MailService.message` then.
     public var isComplete: Bool { pendingAttachments.isEmpty }
-    /// Pending inline images the HTML shows (`cid:`, over the text-first budget): no chips (like `files`), the reader
-    /// loads the full message for them right after the text.
+    /// Pending inline images the HTML shows (`cid:`, over budget): no chips; the reader loads the full message right after the text.
     public var pendingInlineImages: [AttachmentInfo] {
         guard let htmlBody, !pendingAttachments.isEmpty else { return [] }
         let stand = pendingAttachments.enumerated().map { i, p in

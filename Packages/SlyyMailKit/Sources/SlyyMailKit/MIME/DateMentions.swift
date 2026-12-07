@@ -21,22 +21,18 @@ public struct DateMention: Hashable, Sendable {
     public var suggestedReminder: Date
 }
 
-/// Lean, deterministic, on-device detection of dates in a mail's text (English and German).
-/// No network, no AI and no NSDataDetector (not on Linux): a few regular expressions over the first
-/// few thousand characters of the new text (quoted older mails are skipped), so it is cheap enough to run
-/// whenever a message is shown.
-///
-/// A Slyy Haven based check (Ask Haven) could later enrich or replace this, e.g. for free-form phrasing
-/// ("after the holidays", "end of next month"); until Haven is available, this stays local.
+/// Lean, deterministic, on-device detection of dates in a mail's text (English and German). No network, no AI and no NSDataDetector (not on
+/// Linux): a few regular expressions over the first few thousand characters of the new text (quoted older mails are skipped), so it is
+/// cheap enough to run whenever a message is shown. A Slyy Haven based check (Ask Haven) could later enrich or replace this, e.g. for
+/// free-form phrasing ("after the holidays", "end of next month"); until Haven is available, this stays local.
 public enum DateMentions {
     /// At most this many characters of the (unquoted) text are scanned.
     public static let maxCharacters = 4000
     /// Hour of day for suggested reminders.
     public static let reminderHour = 9
 
-    /// Dates mentioned in `text`, returning (out-of-office) first, then soonest first.
-    /// Years are inferred from `sentAt` (the next occurrence on or after the mail's day); only dates from
-    /// yesterday to one year after `now` are returned.
+    /// Dates mentioned in `text`, returning (out-of-office) first, then soonest first. Years are inferred from `sentAt` (the next
+    /// occurrence on or after the mail's day); only dates from yesterday to one year after `now` are returned.
     public static func find(in text: String, sentAt: Date, now: Date = Date(), calendar: Calendar = .current) -> [DateMention] {
         let body = relevantText(text)
         guard !body.isEmpty else { return [] }
@@ -231,8 +227,7 @@ public enum DateMentions {
             return cal.startOfDay(for: date)
         }
 
-        /// A date without a year: its next occurrence on or after the mail's day; a given weekday that
-        /// only fits the following year moves it there.
+        /// A date without a year: its next occurrence on or after the mail's day; a weekday fitting only the following year moves it there.
         func infer(year: Int?, month: Int, day: Int, weekday: Int?) -> Date? {
             if let year { return make(year, month, day) }
             let y0 = cal.component(.year, from: sentAt)

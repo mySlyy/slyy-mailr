@@ -128,8 +128,7 @@ public enum ICalTime {
         let cal = gregorian(utc)
         let year = referenceYear ?? cal.component(.year, from: Date())
         let jan1 = cal.date(from: DateComponents(year: year, month: 1, day: 1))!
-        guard let t1 = zone.nextDaylightSavingTimeTransition(after: jan1),
-              let t2 = zone.nextDaylightSavingTimeTransition(after: t1),
+        guard let t1 = zone.nextDaylightSavingTimeTransition(after: jan1), let t2 = zone.nextDaylightSavingTimeTransition(after: t1),
               cal.component(.year, from: t2) == year else {
             let std = ICalComponent("STANDARD")
             let off = offsetString(zone.secondsFromGMT(for: jan1))

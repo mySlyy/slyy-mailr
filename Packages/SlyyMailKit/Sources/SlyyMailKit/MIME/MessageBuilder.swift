@@ -31,8 +31,7 @@ public struct OutgoingMessage: Sendable {
     public var subject: String
     public var text: String
 
-    /// A subject is one line: line breaks (pasted, dropped, from a folded header) and tabs become one space each,
-    /// runs of them collapse. The writer's Subject field and the sent header use it.
+    /// A subject is one line: line breaks and tabs become one space, runs collapse. Used by the Subject field and the sent header.
     public static func oneLine(_ s: String) -> String {
         guard s.unicodeScalars.contains(where: { CharacterSet.newlines.contains($0) || $0 == "\t" }) else { return s }
         return s.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: "\t")))
@@ -113,18 +112,14 @@ public struct OutgoingMessage: Sendable {
         var mixed: [String] = []
         if let calendar {
             mixed.append(leaf(
-                type: "application/ics; name=\"invite.ics\"",
-                encoding: "base64",
-                body: Base64Lines.encode(Data(calendar.ics.utf8)),
+                type: "application/ics; name=\"invite.ics\"", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8)),
                 disposition: "attachment; filename=\"invite.ics\""
             ))
         }
         for a in attachments {
             let name = parameterValue(a.filename)
             mixed.append(leaf(
-                type: "\(a.mimeType); name=\(name)",
-                encoding: "base64",
-                body: Base64Lines.encode(a.data),
+                type: "\(a.mimeType); name=\(name)", encoding: "base64", body: Base64Lines.encode(a.data),
                 disposition: "attachment; filename=\(name)"
             ))
         }
@@ -174,8 +169,7 @@ public extension ParsedMessage {
         return HTMLText.fromPlain("\n" + quoteIntro(kind)) + HTMLText.quoteBlock(htmlBody)
     }
 
-    /// Prepares a reply/forward draft: recipients, subject prefix, threading headers and quoted text;
-    /// all of my addresses (aliases) are left out of Reply All.
+    /// Prepares a reply/forward draft: recipients, subject prefix, threading headers, quote; my addresses (aliases) stay out of Reply all.
     func draft(_ kind: ReplyKind, me: EmailAddress, myAddresses: Set<String>) -> OutgoingMessage {
         let sender = replyTo.isEmpty ? from : replyTo
         var to: [EmailAddress] = []
@@ -215,9 +209,8 @@ public extension ParsedMessage {
 }
 
 public extension ParsedMessage {
-    /// The message reduced to a text selection, for a reply or forward of just that part:
-    /// the selection becomes the whole text, with no HTML, attachments or invitations.
-    /// An empty (or whitespace-only) selection leaves the message as it is.
+    /// The message reduced to a text selection, for a reply or forward of just that part: the selection becomes the whole text, with no
+    /// HTML, attachments or invitations. An empty (or whitespace-only) selection leaves the message as it is.
     func quoting(_ selection: String) -> ParsedMessage {
         let trimmed = selection.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return self }
@@ -246,10 +239,9 @@ public enum LinkMarkup {
     /// For the plain-text part: "text (https://…)".
     public static func toPlain(_ text: String) -> String { regex.replacing(in: text, with: "$1 ($2)") }
 
-    /// ⌘K in the writer: the selected words as a Markdown link, and where the cursor goes (UTF-16 offset
-    /// from the start of the insert). No address: the cursor waits between the round brackets to type it;
-    /// an address but no words: between the square brackets; both: right after the link.
-    /// The words are cleaned so the link stays a link: "]" and line breaks become spaces, at most 200 code points.
+    /// ⌘K in the writer: the selected words as a Markdown link, and where the cursor goes (UTF-16 offset from the start of the insert). No
+    /// address: the cursor waits between the round brackets to type it; an address but no words: between the square brackets; both: right
+    /// after the link. The words are cleaned so the link stays a link: "]" and line breaks become spaces, at most 200 code points.
     public static func wrap(_ words: String, address: String?) -> (text: String, cursor: Int) {
         var label = "", scalars = 0 // the link pattern counts code points
         for c in words.map({ $0 == "]" || $0.isNewline ? " " : $0 }) {
@@ -273,9 +265,8 @@ public enum LinkMarkup {
     }
 }
 
-/// A saved draft's text is my text plus the quoted original; reopening it splits them again, so the quote
-/// is shown and sent apart from my text (and not in my colour). The split is at the first quote intro:
-/// "On … wrote:" (Mailr's own), "Am … schrieb …:" or a "Forwarded message" line.
+/// A saved draft's text is my text plus the quoted original; reopening splits them again, so the quote is shown and sent apart from my text
+/// (not in my colour). The split is at the first quote intro: "On … wrote:" (Mailr's own), "Am … schrieb …:" or a "Forwarded message" line.
 public enum QuoteSplit {
     /// Paste as Quotation (⇧⌘V): a copied snippet as "> " lines ("> >" nests an already quoted line).
     public static func quoted(_ snippet: String) -> String {
@@ -377,10 +368,8 @@ public enum HTMLText {
     }
 
     public static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
+        s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 
     /// Plain text → simple HTML with clickable links (used for display of text-only mail).
@@ -451,8 +440,7 @@ public enum HTMLText {
         return out + run.joined(separator: "\n")
     }
 
-    /// "> " quote lines (already escaped as "&gt;") as quote blocks with a line on the left; ">>" nests.
-    /// Mail programs show the blocks; the plain-text part keeps its "> ".
+    /// "> " lines (escaped "&gt;") as quote blocks with a left line; ">>" nests. Mailers show blocks; plain text keeps "> ".
     static func quoteBlocks(_ escaped: String, color: String = "inherit", render: ([String]) -> String = { $0.joined(separator: "\n") }) -> String {
         let open = "<blockquote style=\"margin:0 0 0 2px;border-left:2px solid #c8c8c8;padding-left:10px;color:\(color)\">"
         var groups: [(depth: Int, lines: [String])] = []
