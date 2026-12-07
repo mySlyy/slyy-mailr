@@ -549,14 +549,14 @@ final class AppLogicTests: XCTestCase {
         let s = try XCTUnwrap(m.messages.first), other = try XCTUnwrap(m.messages.dropFirst().first)
         let interrupted = AppModel.ReaderError.interrupted.userText, failed = AppModel.ReaderError.notConnected.userText
         m.showForTesting(s, message: nil, conversation: [s, other])
-        func cancelledUnfold(retry: Bool) async { let t = Task { await m.unfold(other, focusing: false, retry: retry) }; t.cancel(); await t.value }
+        func cancelledUnfold(tries: Int) async { let t = Task { await m.unfold(other, focusing: false, tries: tries) }; t.cancel(); await t.value }
         func settled() async { for _ in 0..<40 where [nil, interrupted].contains(m.bodyErrors[other.id]) { try? await Task.sleep(for: .milliseconds(200)) } }
-        await cancelledUnfold(retry: true)
+        await cancelledUnfold(tries: 1) // e.g. a retry cancelled once more (quick switching, a second window)
         XCTAssertNil(m.bodyErrors[other.id], "loading again, not interrupted")
         await settled()
         XCTAssertEqual(m.bodyErrors[other.id], failed, "the new load's real failure (no server here) offers Try again")
-        await cancelledUnfold(retry: false)
-        XCTAssertEqual(m.bodyErrors[other.id], interrupted, "cancelled once more: no loop")
+        await cancelledUnfold(tries: 0)
+        XCTAssertEqual(m.bodyErrors[other.id], interrupted, "cancelled once more than `tries`: no loop")
         m.reloadCards() // the conversation is shown again
         await settled()
         XCTAssertEqual(m.bodyErrors[other.id], failed, "loaded again")
@@ -567,6 +567,28 @@ final class AppLogicTests: XCTestCase {
         m.showForTesting(original, message: nil, conversation: []) // conversation still looked up
         XCTAssertTrue(m.wanted(reply, since: -1), "its body is kept")
         XCTAssertFalse(m.wanted(other, since: -1))
+    }
+
+    /// The clicked mail loads again after a cancelled fetch too (it showed "interrupted" at once), waiting for the connection; and the
+    /// conversation's cards with a stale "interrupted" load again even though the clicked mail failed (before: only after it loaded).
+    func testCancelledOpenLoadsAgainAndReloadsTheOtherCards() async throws {
+        let m = AppModel.sample()
+        let s = try XCTUnwrap(m.messages.first), other = try XCTUnwrap(m.messages.dropFirst().first)
+        let interrupted = AppModel.ReaderError.interrupted.userText, failed = AppModel.ReaderError.notConnected.userText
+        m.showForTesting(s, message: nil, conversation: [s, other])
+        let card = Task { await m.unfold(other, focusing: false, tries: 0) }
+        card.cancel()
+        await card.value
+        XCTAssertEqual(m.bodyErrors[other.id], interrupted)
+        let click = Task { await m.open(s) }
+        click.cancel()
+        await click.value
+        XCTAssertNil(m.bodyErrors[s.id], "loading again, not interrupted")
+        XCTAssertEqual(m.openSummary?.id, s.id)
+        for _ in 0..<40 where [s.id, other.id].contains(where: { [nil, interrupted].contains(m.bodyErrors[$0]) }) { try? await Task.sleep(for: .milliseconds(200)) }
+        XCTAssertEqual(m.bodyErrors[s.id], failed, "a real failure (no server here) offers Try again with its reason")
+        XCTAssertEqual(m.bodyErrors[other.id], failed, "the other card loaded again too")
+        XCTAssertFalse(m.isLoadingMessage)
     }
 
     /// An attached mail opens in Mailr (a window on the Mac): the window gets a reference, the model keeps the mail.

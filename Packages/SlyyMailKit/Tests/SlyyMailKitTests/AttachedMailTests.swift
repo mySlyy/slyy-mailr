@@ -316,5 +316,17 @@ final class AttachedMailTests: XCTestCase {
         waiting.cancel()
         let result = await waiting.result
         XCTAssertThrowsError(try result.get()) { XCTAssertTrue($0 is CancellationError) }
+        // `cancelsLateWork` (a reader body fetch): cancelling the caller cancels the operation too, closing its connection.
+        final class Flag: @unchecked Sendable { var cancelled = false }
+        let flag = Flag()
+        let fetch = Task { try await Deadline.run(seconds: 30, cancelsLateWork: true) { () async throws -> Int in
+            do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { flag.cancelled = true }
+            return 1
+        } }
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        fetch.cancel()
+        _ = await fetch.result
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        XCTAssertTrue(flag.cancelled)
     }
 }

@@ -10,8 +10,8 @@ public enum Deadline {
     }
 
     /// The result of `operation`, or `timeout` (default `Exceeded`) after `seconds`. Cancelling the caller stops the
-    /// wait (CancellationError). `cancelsLateWork`: the operation is cancelled at the deadline (a connection probe)
-    /// instead of running on for a retry.
+    /// wait (CancellationError). `cancelsLateWork`: the operation is cancelled at the deadline and with the caller (a
+    /// connection probe, a body fetch) instead of running on for a retry.
     public static func run<T: Sendable>(seconds: Double, timeout: Error? = nil, cancelsLateWork: Bool = false,
                                         _ operation: @escaping @Sendable () async throws -> T) async throws -> T {
         let once = Once<T>()
@@ -23,7 +23,7 @@ public enum Deadline {
         defer { timer.cancel() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { once.wait($0) }
-        } onCancel: { once.finish(.failure(CancellationError())) }
+        } onCancel: { if once.finish(.failure(CancellationError())), cancelsLateWork { work.cancel() } }
     }
 
     /// The first result wins; the continuation is resumed exactly once.

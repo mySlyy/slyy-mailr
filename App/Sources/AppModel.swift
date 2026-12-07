@@ -1124,11 +1124,7 @@ final class AppModel {
     /// Cancelling the caller (the window closes) cancels the fetch too; so does giving up after `bodyTimeout`.
     func windowBody(_ s: MessageSummary) async -> ParsedMessage? {
         guard let mail else { return nil }
-        let load = Task<ParsedMessage, Error> { try await fetchBody(s, mail) }
-        defer { load.cancel() } // no-op once it finished
-        return await withTaskCancellationHandler {
-            try? await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
-        } onCancel: { load.cancel() }
+        return try? await Deadline.run(seconds: Self.bodyTimeout, cancelsLateWork: true) { try await self.fetchBody(s, mail) }
     }
 
     /// The one place the reader and conversation windows fetch a mail's body: its text first (attachments and large
@@ -1640,8 +1636,9 @@ final class AppModel {
     }
 
     /// Shows a message. An unread one becomes read only after it stayed in focus for `readAfter` (U toggles at once).
-    func open(_ s: MessageSummary?) async {
-        guard let s, let mail else {
+    /// Asked for while reconnecting, it waits for the connection (`loadBody`) instead of showing nothing. `tries`: see `bodyFailed`.
+    func open(_ s: MessageSummary?, tries: Int = 3) async {
+        guard let s else {
             openSummary = nil
             openMessage = nil
             return
@@ -1685,7 +1682,7 @@ final class AppModel {
                 conversationWork = Task {
                     try? await Task.sleep(until: clicked + Self.conversationDelay, clock: .continuous)
                     guard !Task.isCancelled, conversationToken == token else { return }
-                    let convo = (try? await mail.conversation(of: s)) ?? [s]
+                    let convo = (try? await mail?.conversation(of: s)) ?? [s]
                     // Another mail of this conversation opened meanwhile (same token) gets the conversation too.
                     guard !Task.isCancelled, conversationToken == token,
                           let shown = openSummary, shown.id == s.id || convo.contains(where: { $0.id == shown.id }) else { return }
@@ -1707,8 +1704,11 @@ final class AppModel {
                 } catch let refused as ITIPError { report(refused) } catch {}
             }
         } catch {
-            if error is CancellationError, openToken != token || bodyLoads[s.id] != nil { return } // a newer open() is in charge, or the fetch goes on and fills the card
-            if openSummary?.id == s.id { bodyFailed(s.id, error) } else if !(error is Deadline.Exceeded || error is CancellationError || error is ReaderError) { report(error) }
+            let focused = openSummary?.id == s.id
+            if !focused, !(error is Deadline.Exceeded || error is CancellationError || error is ReaderError) { report(error) }
+            // Only while no newer open() is in charge; its other cards load now too (before, only after the clicked mail loaded).
+            bodyFailed(s, error, shown: focused && openToken == token && openMessage == nil, tries: tries) { await self.open(s, tries: $0) }
+            reloadCards()
         }
     }
 
@@ -1733,11 +1733,16 @@ final class AppModel {
         loading.intersection(shown).subtracting(keeping.map { [$0] } ?? [])
     }
 
-    /// A body that could not be loaded: the reader says so with Try again instead of an alert. A rejected password or a vanished folder
-    /// still goes to `report`, which handles those. A cancelled fetch (never shown as an error) still offers Try again.
-    private func bodyFailed(_ id: String, _ error: Error) {
-        bodyErrors[id] = error is CancellationError ? ReaderError.interrupted.userText
-            : error is Deadline.Exceeded ? String(localized: "The server did not answer in time.") : error.userText
+    /// A fetch (open() or unfold) that ended without `s`'s body. Only a card still `shown` without a body or another fetch (which
+    /// fills it) changes: a cancelled fetch is "not loaded yet" and loads `again` in a task of its own, at most `tries` more times (no
+    /// loop), then offers Try again; any other error offers Try again with its reason, never an alert. A rejected password or a vanished
+    /// folder still goes to `report`, which handles those. Before, the clicked mail and a second cancellation showed "interrupted".
+    private func bodyFailed(_ s: MessageSummary, _ error: Error, shown: Bool, tries: Int, again: @escaping @MainActor (Int) async -> Void) {
+        guard shown, conversationBodies[s.id] == nil, bodyLoads[s.id] == nil else { return }
+        if error is CancellationError, tries > 0 { Task { await again(tries - 1) } } else {
+            bodyErrors[s.id] = error is CancellationError ? ReaderError.interrupted.userText
+                : error is Deadline.Exceeded ? String(localized: "The server did not answer in time.") : error.userText
+        }
         if (error as? IMAPError)?.isMissingMailbox == true || SignInError.isAuthFailure(error) { report(error) }
     }
 
@@ -1746,7 +1751,7 @@ final class AppModel {
         if expandedMessages.contains(m.id) { expandedMessages.remove(m.id) } else { await unfold(m) }
     }
 
-    func unfold(_ m: MessageSummary, focusing: Bool = true, retry: Bool = true) async {
+    func unfold(_ m: MessageSummary, focusing: Bool = true, tries: Int = 3) async {
         // Only the open conversation's messages (e.g. not those of "Unfold all" still going after another mail opened).
         guard isShown(m.id) else { return }
         let token = conversationToken
@@ -1758,14 +1763,8 @@ final class AppModel {
             guard wanted(m, since: token) else { return } // another conversation opened meanwhile
             if openSummary?.id == m.id { openMessage = parsed }
         } catch {
-            // Only this wait was cancelled while the fetch goes on: it fills the card when done, nothing failed.
-            if error is CancellationError, bodyLoads[m.id] != nil { return }
-            if wanted(m, since: token), !(error is CancellationError) { bodyFailed(m.id, error) }
+            bodyFailed(m, error, shown: isShown(m.id) && expandedMessages.contains(m.id), tries: tries) { await self.unfold(m, focusing: false, tries: $0) }
         }
-        // An open card is never left without a body, an error or a fetch: a cancelled fetch is "not loaded yet", so it loads
-        // again (`retry`, in a task of its own), and offers Try again instead of spinning if that is cancelled too.
-        guard isShown(m.id), needsBody(m.id), bodyErrors[m.id] == nil else { return }
-        if retry { Task { await unfold(m, focusing: false, retry: false) } } else { bodyErrors[m.id] = ReaderError.interrupted.userText }
     }
 
     /// An expanded card with neither a body nor a fetch running for it.
@@ -1849,8 +1848,8 @@ final class AppModel {
 
     /// A message's body: the one already shown or kept for the conversation, else loaded from the server (not marking it read) and kept for
     /// the conversation. Waits at most `bodyTimeout` (then `Deadline.Exceeded`); one fetch per message at a time. A fetch that timed out or
-    /// failed is dropped: a timed-out one is cancelled, closing its stalled reader connection (MailService), so Try again starts afresh on
-    /// a new connection, not behind it. The fetch keeps its body itself when it finishes (`keepBody`), even when every caller stopped
+    /// failed is dropped: a timed-out one is cancelled (`startBodyLoad`), closing its stalled reader connection (MailService), so Try again
+    /// starts afresh on a new connection, not behind it. The fetch keeps its body itself when it finishes (`keepBody`), even when every caller stopped
     /// waiting (a restarted follow-up, a click): a card still shown then fills instead of offering Try again for nothing.
     private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage {
         if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
@@ -1861,18 +1860,17 @@ final class AppModel {
             let p = try await Deadline.run(seconds: Self.bodyTimeout) { try await load.value }
             if wanted(s, since: token) { keepBody(p, for: s, from: load) } else if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
             return p
-        } catch is CancellationError where !load.isCancelled {
-            throw CancellationError() // only this caller gave up (e.g. its conversation was left): the fetch goes on
         } catch {
-            if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
-            if error is Deadline.Exceeded { load.cancel() }
+            // Unless only this caller gave up (cancelled, e.g. its conversation was left): then the fetch goes on.
+            if bodyLoads[s.id] == load, load.isCancelled || !(error is CancellationError) { bodyLoads[s.id] = nil }
             throw error
         }
     }
 
-    /// Starts the one fetch of `s`'s body; when it succeeds its body is kept even if nobody waits for it any more.
+    /// Starts the one fetch of `s`'s body; when it succeeds its body is kept even if nobody waits for it any more. After `bodyTimeout`
+    /// it is cancelled and every caller waiting for it gets the timeout (before, the others got a cancellation: "interrupted").
     private func startBodyLoad(_ s: MessageSummary, _ mail: MailService) -> Task<ParsedMessage, Error> {
-        let load = Task<ParsedMessage, Error> { try await fetchBody(s, mail) }
+        let load = Task<ParsedMessage, Error> { try await Deadline.run(seconds: Self.bodyTimeout, cancelsLateWork: true) { try await self.fetchBody(s, mail) } }
         bodyLoads[s.id] = load
         let token = conversationToken
         Task { [weak self] in
