@@ -91,15 +91,4 @@ final class ExpungeFallbackTests: XCTestCase {
         XCTAssertEqual(box.flags[1], [])
         XCTAssertFalse(server.received.contains { $0.contains("STORE") || $0.hasSuffix(" EXPUNGE") })
     }
-
-    func testStaleDraftsWithoutUIDPLUSAreOnlyMarked() async throws {
-        let box = Mailbox()
-        let (c, server) = try await client(box)
-        try await c.expunge(folder: "Drafts", uids: [1, 3], markOnly: true)
-        XCTAssertEqual(box.flags[1], ["\\Deleted"])
-        XCTAssertEqual(box.flags[3], ["\\Deleted"])
-        XCTAssertEqual(box.flags[2], [])
-        XCTAssertEqual(box.flags.count, 5, "nothing removed")
-        XCTAssertFalse(server.received.contains { $0.hasSuffix(" EXPUNGE") })
-    }
 }

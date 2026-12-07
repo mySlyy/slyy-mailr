@@ -66,10 +66,6 @@ final class MIMETests: XCTestCase {
     func testInlineImagesResolveWholeCIDsOnly() {
         // image1 must not match inside image10 (regression: substring replacement).
         let raw = """
-        From: r8@example.com\r
-        To: r8@example.com\r
-        Subject: Inline\r
-        MIME-Version: 1.0\r
         Content-Type: multipart/related; boundary="RR"\r
         \r
         --RR\r
@@ -105,11 +101,7 @@ final class MIMETests: XCTestCase {
     func testMultipartParsing() {
         let raw = """
         From: =?utf-8?Q?J=C3=BCrgen?= <j@example.com>\r
-        To: alice@example.com\r
-        Subject: Test\r
-        Date: Thu, 26 Nov 2026 10:00:00 +0000\r
         Message-ID: <abc@example.com>\r
-        MIME-Version: 1.0\r
         Content-Type: multipart/mixed; boundary="XX"\r
         \r
         preamble\r

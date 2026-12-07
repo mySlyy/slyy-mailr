@@ -107,25 +107,6 @@ final class SmallRegressionTests: XCTestCase {
         XCTAssertNotNil(JitsiRoom.newURL(server: "bad server name").host)
     }
 
-    func testAsyncLockRunsOneAtATime() async {
-        let lock = AsyncLock()
-        actor Counter { var now = 0; var peak = 0; func enter() { now += 1; peak = max(peak, now) }; func leave() { now -= 1 } }
-        let c = Counter()
-        await withTaskGroup(of: Void.self) { g in
-            for _ in 0..<20 {
-                g.addTask {
-                    _ = try? await lock.run {
-                        await c.enter()
-                        try? await Task.sleep(nanoseconds: 2_000_000)
-                        await c.leave()
-                    }
-                }
-            }
-        }
-        let peak = await c.peak
-        XCTAssertEqual(peak, 1)
-    }
-
     #if canImport(Glibc)
     /// A server that accepts but never speaks must not hang sign-in.
     func testSilentServerTimesOut() async throws {

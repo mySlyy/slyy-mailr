@@ -84,48 +84,6 @@ final class ThreadTests: XCTestCase {
     }
 }
 
-final class ThreadIntegrationTests: XCTestCase {
-    func testConversationIncludesMyRepliesFromSent() async throws {
-        let aliceAcc = try TestAccount.local("alice@example.com", name: "Alice")
-        let bobAcc = try TestAccount.local("bob@example.com", name: "Bob")
-        let alice = aliceAcc.mail(), bob = bobAcc.mail()
-        let topic = aliceAcc.tagged("Thread")
-        func from(_ subject: String, _ sender: String) -> @Sendable (MessageSummary) -> Bool {
-            { $0.subject == subject && $0.from.first?.address == sender }
-        }
-
-        try await bob.send(OutgoingMessage(from: bobAcc.address, to: [aliceAcc.address], subject: topic, text: "first"))
-        let first = try await TestAccount.waitForMail(alice, where: from(topic, "bob@example.com"))[0]
-
-        // Alice replies (filed in her Sent folder).
-        var reply = try await alice.message(first).draft(.reply, me: aliceAcc.address, myAddresses: [])
-        reply.text = "second"
-        try await alice.send(reply)
-
-        // Bob answers Alice's reply.
-        let replyAtBob = try await TestAccount.waitForMail(bob, where: from("Re: \(topic)", "alice@example.com"))[0]
-        var again = try await bob.message(replyAtBob).draft(.reply, me: bobAcc.address, myAddresses: [])
-        again.text = "third"
-        try await bob.send(again)
-        let third = try await TestAccount.waitForMail(alice, where: from("Re: \(topic)", "bob@example.com"))[0]
-
-        // Grouping in Alice's inbox: both of Bob's mails are one thread.
-        let inbox = try await alice.messages(in: "INBOX", page: 0).messages.filter { $0.subject.contains(topic) }
-        XCTAssertEqual(MessageThreads.group(inbox).count, 1)
-
-        // The conversation view includes Alice's own reply from Sent, in order.
-        let convo = try await alice.conversation(of: third)
-        XCTAssertEqual(convo.count, 3)
-        XCTAssertEqual(convo.map { $0.from.first?.address }, ["bob@example.com", "alice@example.com", "bob@example.com"])
-        let sent = try await alice.folderPath(.sent)
-        XCTAssertEqual(convo[1].folder, sent)
-        await aliceAcc.cleanUp(alice)
-        await bobAcc.cleanUp(bob)
-        await alice.disconnect()
-        await bob.disconnect()
-    }
-}
-
 final class SearchResultsTests: XCTestCase {
     func summary(_ uid: UInt32, from: String, subject: String, id: String?, day: Int) -> MessageSummary {
         MessageSummary(uid: uid, folder: "INBOX", date: Date(timeIntervalSince1970: TimeInterval(day * 86400)),

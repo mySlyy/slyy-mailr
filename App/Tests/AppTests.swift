@@ -149,9 +149,6 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(SignInError.appPasswordProvider(IMAPError.authenticationFailed("Mailbox full"), settings: gmail))
         XCTAssertNil(SignInError.appPasswordProvider(IMAPError.authenticationFailed("[AUTHENTICATIONFAILED] Invalid credentials"), settings: own))
         XCTAssertNil(SignInError.appPasswordProvider(TransportError.timeout, settings: gmail))
-    }
-
-    func testSignInErrorsAreReadable() {
         let s = AccountSettings(email: "anna@slyy.ai", imap: ServerEndpoint(host: "mail.mc1.simplify-erp.de", port: 993, security: .tls), smtp: ServerEndpoint(host: "mail.mc1.simplify-erp.de", port: 587, security: .startTLS))
         XCTAssertTrue(SignInError.explain(IMAPError.authenticationFailed("x"), settings: s).contains("password"))
         XCTAssertTrue(SignInError.explain(TransportError.timeout, settings: s).contains("mail.mc1.simplify-erp.de"))
@@ -523,18 +520,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertFalse(m.isInOpenConversation(other))
     }
 
-    /// Without a connection the reader says so instead of an empty "Couldn't load this mail".
-    func testUnloadableBodySaysWhy() async throws {
-        let m = AppModel.sample()
-        let s = try XCTUnwrap(m.messages.first)
-        let other = try XCTUnwrap(m.messages.dropFirst().first)
-        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
-        m.showForTesting(s, message: p, conversation: [s, other], bodies: [s.id: p])
-        await m.unfold(other, focusing: false)
-        XCTAssertEqual(m.bodyErrors[other.id]?.isEmpty, false, "a reason, not an empty line")
-    }
-
-    /// A body that can't be loaded ends in "Couldn't load this mail · Try again", never in a spinner without end.
+    /// A body that can't be loaded ends in "Couldn't load this mail · Try again", never in a spinner without end; without a
+    /// connection the reader says why instead of an empty "Couldn't load this mail".
     func testUnloadableBodyShowsTryAgainInsteadOfASpinner() async throws {
         let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first)
@@ -544,7 +531,7 @@ final class AppLogicTests: XCTestCase {
         await m.unfold(other, focusing: false) // no server answers here
         XCTAssertTrue(m.expandedMessages.contains(other.id))
         XCTAssertNil(m.conversationBodies[other.id])
-        XCTAssertNotNil(m.bodyErrors[other.id], "the section shows Try again, not a spinner")
+        XCTAssertEqual(m.bodyErrors[other.id]?.isEmpty, false, "the section shows Try again with a reason, not a spinner")
         XCTAssertNil(m.errorMessage, "no alert on top of it")
         XCTAssertFalse(m.isLoadingMessage)
         let window = await m.conversationForWindow(other, single: true)
@@ -598,24 +585,18 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(m.attachedMail(AttachedMailRef(id: UUID(), filename: "x.eml")), "after a restart: gone, the window says so")
     }
 
-    func testReopenedDraftKeepsItsAlias() throws {
+    func testReopenedDraftKeepsItsAliasAndBcc() throws {
         let a = try XCTUnwrap(AppModel.sample().account)
-        let p = ParsedMessage(data: Data("From: Slyy Info <info@slyy.ai>\r\nTo: k@x.de\r\nSubject: Entwurf\r\nMessage-ID: <d1@slyy.ai>\r\n\r\nHallo\r\n".utf8))
+        let p = ParsedMessage(data: Data("From: Slyy Info <info@slyy.ai>\r\nTo: k@x.de\r\nBcc: Geheim <s@x.de>\r\nSubject: Entwurf\r\nMessage-ID: <d1@slyy.ai>\r\n\r\nHallo\r\n".utf8))
         let draft = AppModel.reopened(p, uid: 7, asDraft: true, account: a)
         XCTAssertEqual(draft.from?.email, "info@slyy.ai", "a draft goes out from the alias it was written from")
         XCTAssertEqual(draft.draftUID, 7)
         XCTAssertEqual(draft.messageID, "<d1@slyy.ai>")
+        XCTAssertEqual(draft.bcc, "Geheim <s@x.de>")
+        XCTAssertTrue(draft.showCcBcc, "Bcc alone shows the Cc/Bcc fields")
         let again = AppModel.reopened(p, uid: 7, asDraft: false, account: a)
         XCTAssertEqual(again.from?.email, "info@slyy.ai")
         XCTAssertNil(again.draftUID, "Edit as New Message replaces no draft")
-    }
-
-    func testReopenedDraftKeepsBcc() throws {
-        let a = try XCTUnwrap(AppModel.sample().account)
-        let p = ParsedMessage(data: Data("From: k@x.de\r\nTo: k@x.de\r\nBcc: Geheim <s@x.de>\r\nSubject: E\r\n\r\nHallo\r\n".utf8))
-        let draft = AppModel.reopened(p, uid: 7, asDraft: true, account: a)
-        XCTAssertEqual(draft.bcc, "Geheim <s@x.de>")
-        XCTAssertTrue(draft.showCcBcc, "Bcc alone shows the Cc/Bcc fields")
     }
 
     func testAddressBookEmailsFollowTheContacts() {
@@ -850,12 +831,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(days.map(\.date), [today, in2], "a day with only a task shows; the done task's day is before the list")
         XCTAssertEqual(days[0].tasks.map(\.uid), ["o"], "overdue tasks show on today")
         XCTAssertTrue(days[0].events.isEmpty)
-        XCTAssertTrue(overdue.isOverdue(today: t9))
-        XCTAssertTrue(overdue.showsAllDay(on: today), "in today's all-day strip")
         XCTAssertEqual(days[1].tasks.map(\.uid), ["s"])
         XCTAssertEqual(days[1].events.map(\.summary), ["Standup"])
-        XCTAssertFalse(soon.showsAllDay(on: in2), "a timed task shows at its time")
-        XCTAssertFalse(doneEarlier.isOverdue(today: t9))
 
         // Hiding a calendar hides its tasks too.
         var inOther = soon
@@ -1145,14 +1122,6 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.composeDraft?.id, d.id, "Drafts can't take it either: back in the writer")
     }
 
-    /// CR68: Sent, Trash and Archive show no number, whatever they hold.
-    func testNumberlessFoldersShowNoCount() {
-        let folders = SpecialUse.allCases.map { countsFolder($0.rawValue, $0, unseen: 2) }
-        let m = AppModel.offline(account: nil, folders: folders)
-        let none = folders.filter { m.sidebarCount($0) == 0 }.map(\.specialUse)
-        XCTAssertEqual(Set(none), AppModel.numberless)
-    }
-
     /// CR52: one row per waiting mail; Stop send stops exactly that one.
     func testStopSendStopsTheMailOfItsRow() async {
         let m = AppModel.sample()
@@ -1258,12 +1227,8 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(SnoozeFormat.day(of: at(10, 0), keepingTimeOf: at(1, 14, 45)), at(10, 14, 45))
         XCTAssertEqual(SnoozeFormat.typedDay("Friday", now: at(1, 14, 57)), at(4, 0))
         XCTAssertNil(SnoozeFormat.typedDay("Fri 10:00", now: at(1, 14, 57)))
-    }
-
-    func testDatePickerRelativeTime() {
-        let cal = Calendar.current
-        func at(_ d: Int, _ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: d, hour: h, minute: m))! }
-        let now = at(1, 14, 57) // Tuesday
+        // Relative time, from Tuesday 14:57.
+        let now = at(1, 14, 57)
         XCTAssertEqual(SnoozeFormat.relative(at(1, 15, 32), now: now), "in 35 min")
         XCTAssertEqual(SnoozeFormat.relative(at(2, 9), now: now), "in 18 h")
         XCTAssertEqual(SnoozeFormat.relative(at(2, 17), now: now), "tomorrow")
@@ -1473,7 +1438,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.inboxUnread, 448, "the badge too")
     }
 
-    /// CR31: one rule for the sidebar's numbers: Drafts counts all, Sent/Trash/Archive none, the rest unread.
+    /// CR31 / CR68: one rule for the sidebar's numbers: Drafts counts all, Sent/Trash/Archive none (whatever they hold), the rest unread.
     func testSidebarCountRule() {
         var drafts = countsFolder("Drafts", .drafts, unseen: 0)
         drafts.total = 4

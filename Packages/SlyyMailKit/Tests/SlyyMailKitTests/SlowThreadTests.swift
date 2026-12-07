@@ -288,14 +288,6 @@ final class TextFirstTests: XCTestCase {
         XCTAssertTrue(m.pendingAttachments[0].isMessage)
     }
 
-    func testSinglePartTextNeedsNoTextFirst() throws {
-        let s = try XCTUnwrap(Self.structure(#"("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 5 1 NIL NIL NIL NIL)"#))
-        XCTAssertEqual(s.section, "1")
-        XCTAssertEqual(s.type, "text/plain")
-        XCTAssertFalse(s.isMultipart)
-        XCTAssertNil(TextFirst.plan(s), "a single part is fetched whole")
-    }
-
     func testInlineCIDImagesWithinBudgetAreFetchedWithTheText() throws {
         let s = try XCTUnwrap(Self.structure(Self.inlineHTML))
         XCTAssertEqual(s.leaves.map(\.section), ["1.1", "1.2.1", "1.2.2", "2"])

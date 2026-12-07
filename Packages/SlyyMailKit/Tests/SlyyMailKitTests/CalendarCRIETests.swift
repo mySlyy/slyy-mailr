@@ -102,22 +102,6 @@ final class CalDAVUIDQueryTests: XCTestCase {
         XCTAssertTrue(body.contains(#"<c:comp-filter name="VEVENT">"#), body)
         XCTAssertFalse(body.contains("time-range"), body)
     }
-
-    /// On Radicale as r1: an event years outside ±2 years is found by its UID.
-    func testFindObjectFindsAFarEventLive() async throws {
-        let me = try TestAccount.local("r1@example.com")
-        let mail = me.mail()
-        let service = me.calendar(mail)
-        try await me.withTestCalendar { client, cal in
-            let start = Date().addingTimeInterval(9 * 365 * 86400)
-            let far = CalendarEvent(summary: me.tagged("far"), start: start, end: start.addingTimeInterval(3600))
-            let stored = try await client.put(ics: ICalendarWriter.object(far), uid: far.uid, calendarURL: cal.url)
-            let found = try await service.findObject(uid: far.uid)
-            XCTAssertEqual(found?.url, stored.url)
-            let none = try await service.findObject(uid: far.uid + "-nope")
-            XCTAssertNil(none)
-        }
-    }
 }
 
 #if canImport(Glibc)

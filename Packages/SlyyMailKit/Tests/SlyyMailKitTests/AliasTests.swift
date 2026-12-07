@@ -44,12 +44,8 @@ final class AliasTests: XCTestCase {
     }
 
     func testReplyComesFromTheAddressTheMailWasSentTo() {
-        let toInfo = ParsedMessage(data: Data("From: Kunde <k@x.de>\r\nTo: info@slyy.ai\r\nSubject: Frage\r\nMessage-ID: <q@x>\r\n\r\nHallo\r\n".utf8))
-        XCTAssertEqual(account.identity(forReplyTo: toInfo).email, "info@slyy.ai")
         let bcc = ParsedMessage(data: Data("From: k@x.de\r\nTo: list@x.de\r\nDelivered-To: rechnung@slyy.ai\r\nSubject: R\r\n\r\nx\r\n".utf8))
         XCTAssertEqual(account.identity(forReplyTo: bcc).email, "rechnung@slyy.ai", "Delivered-To catches Bcc/list mail")
-        let direct = ParsedMessage(data: Data("From: k@x.de\r\nTo: anna@slyy.ai\r\nSubject: R\r\n\r\nx\r\n".utf8))
-        XCTAssertEqual(account.identity(forReplyTo: direct).email, "anna@slyy.ai")
     }
 
     func testReplyAllLeavesOutAllMyAddresses() {

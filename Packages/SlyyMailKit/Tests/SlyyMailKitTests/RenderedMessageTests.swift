@@ -14,7 +14,6 @@ final class RenderedMessageTests: XCTestCase {
         let raw = """
         From: a@example.com\r
         Subject: Bild\r
-        MIME-Version: 1.0\r
         Content-Type: multipart/related; boundary="b"\r
         \r
         --b\r

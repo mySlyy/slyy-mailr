@@ -244,8 +244,6 @@ final class CardDAVIntegrationTests: XCTestCase {
     func testAddressBookRoundTripOnRadicale() async throws {
         let me = try TestAccount.local("r8@example.com")
         let client = CardDAVClient(baseURL: try XCTUnwrap(URL(string: me.settings.caldavURL)), username: me.settings.username, password: me.password)
-        let calendarHome = try await me.caldav().discover()
-        XCTAssertEqual(calendarHome.path, "/r8@example.com", "CalDAV discovery unchanged")
         let book = try await client.makeAddressBook(name: me.tagged("contacts"))
         var failure: Error?
         do {

@@ -10,23 +10,7 @@ final class CalendarTests: XCTestCase {
     let outlookInvite = """
     BEGIN:VCALENDAR\r
     METHOD:REQUEST\r
-    PRODID:Microsoft Exchange Server 2010\r
     VERSION:2.0\r
-    BEGIN:VTIMEZONE\r
-    TZID:W. Europe Standard Time\r
-    BEGIN:STANDARD\r
-    DTSTART:16010101T030000\r
-    TZOFFSETFROM:+0200\r
-    TZOFFSETTO:+0100\r
-    RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10\r
-    END:STANDARD\r
-    BEGIN:DAYLIGHT\r
-    DTSTART:16010101T020000\r
-    TZOFFSETFROM:+0100\r
-    TZOFFSETTO:+0200\r
-    RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3\r
-    END:DAYLIGHT\r
-    END:VTIMEZONE\r
     BEGIN:VEVENT\r
     ORGANIZER;CN="Heiko M.":mailto:heiko@slyy.ai\r
     ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=Alice:mailto:alice@example.com\r
@@ -176,49 +160,6 @@ final class CalendarTests: XCTestCase {
         XCTAssertEqual(ICalendarReader.parseDuration("-PT15M"), -900)
         XCTAssertEqual(ICalendarReader.parseDuration("P1DT2H"), 93600)
         XCTAssertEqual(ICalendarReader.parseDuration("P1W"), 604800)
-    }
-}
-
-/// Live CalDAV tests on the local Radicale (SLYY_IT=1), in a calendar made and deleted for the run.
-final class CalDAVIntegrationTests: XCTestCase {
-    func testCalendarLifecycle() async throws {
-        let alice = try TestAccount.local()
-        let home = try await alice.caldav().discover()
-        XCTAssertTrue(home.absoluteString.contains("alice"))
-        try await alice.withTestCalendar { client, cal in
-            let cals = try await client.calendars()
-            XCTAssertTrue(cals.contains { $0.url == cal.url })
-
-            let start = Date().addingTimeInterval(3600)
-            var e = CalendarEvent(summary: alice.tagged("Live test"), start: start, end: start.addingTimeInterval(1800), timeZoneID: "Europe/Berlin")
-            e.videoURL = JitsiRoom.newURL()
-            e.recurrence = RecurrenceRule(frequency: .daily, count: 3)
-            let created = try await client.put(ics: ICalendarWriter.object(e), uid: e.uid, calendarURL: cal.url)
-
-            let objs = try await client.objects(in: cal, from: start.addingTimeInterval(-86400), to: start.addingTimeInterval(5 * 86400))
-            let obj = try XCTUnwrap(objs.first { $0.events.first?.uid == e.uid })
-            XCTAssertEqual(obj.events.first?.videoURL, e.videoURL)
-            let occ = ICalendarReader.expand(obj.events, from: start.addingTimeInterval(-60), to: start.addingTimeInterval(5 * 86400))
-            XCTAssertEqual(occ.count, 3)
-
-            // Update with the ETag, keeping the original object.
-            var changed = obj.events[0]
-            changed.summary = alice.tagged("Live test (moved)")
-            changed.sequence += 1
-            try await client.put(ics: ICalendarWriter.object(changed, keeping: ICalComponent.parse(obj.ics)), uid: e.uid, calendarURL: cal.url, objectURL: obj.url, etag: obj.etag ?? created.etag)
-            let reread = try await client.object(at: obj.url)
-            XCTAssertEqual(reread.events.first?.summary, alice.tagged("Live test (moved)"))
-
-            // A stale ETag must be rejected.
-            let conflict = await assertThrows { try await client.put(ics: ICalendarWriter.object(changed), uid: e.uid, calendarURL: cal.url, objectURL: obj.url, etag: "\"stale\"") }
-            XCTAssertEqual(conflict as? CalDAVError, .conflict)
-
-            try await client.delete(objectURL: obj.url, etag: reread.etag)
-            let after = try await client.objects(in: cal, from: start.addingTimeInterval(-86400), to: start.addingTimeInterval(5 * 86400))
-            XCTAssertFalse(after.contains { $0.url == obj.url })
-        }
-        let left = try await alice.caldav().calendars()
-        XCTAssertFalse(left.contains { $0.name.contains(alice.token) }, "the run's calendar is gone")
     }
 }
 

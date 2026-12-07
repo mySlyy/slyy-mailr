@@ -52,7 +52,6 @@ final class AttachedMailTests: XCTestCase {
         \r
         --_005_DB9PR10MB0001_\r
         Content-Type: image/png; name="image001.png"\r
-        Content-Description: image001.png\r
         Content-Disposition: inline; filename="image001.png"; size=8;\r
         \tcreation-date="Mon, 30 Nov 2026 09:00:00 GMT"\r
         Content-ID: <image001.png@01D9C0DE.12345670>\r
@@ -79,13 +78,8 @@ final class AttachedMailTests: XCTestCase {
         let body = encoding == "base64" ? Base64Lines.encode(Data(inner.utf8)) : inner
         return """
         From: "Chalasani, Ashant" <ashant@example.com>\r
-        To: "Weber, Anna" <anna@example.com>\r
         Subject: Re: Test - diverses\r
-        Date: Tue, 1 Dec 2026 10:00:00 +0100\r
-        Message-ID: <DB9PR10MB0002@example.com>\r
-        In-Reply-To: <DB9PR10MB0001@example.com>\r
         Content-Type: multipart/mixed; boundary="_006_DB9PR10MB0002_"\r
-        MIME-Version: 1.0\r
         \r
         --_006_DB9PR10MB0002_\r
         Content-Type: multipart/alternative; boundary="_000_DB9PR10MB0002_"\r

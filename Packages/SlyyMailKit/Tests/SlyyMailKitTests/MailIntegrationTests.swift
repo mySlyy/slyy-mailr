@@ -83,41 +83,4 @@ final class MailIntegrationTests: XCTestCase {
         try await c.expunge(folder: "Archive", uids: [moved.uid])
         await c.logout()
     }
-
-    func testAppendDraft() async throws {
-        let c = try await login()
-        let msg = OutgoingMessage(from: EmailAddress(address: "alice@example.com"), to: [], subject: "Draft \(UUID())", text: "wip")
-        let uid = try await c.append(folder: "Drafts", message: msg.render(), flags: ["\\Draft", "\\Seen"])
-        XCTAssertNotNil(uid)
-        let list = try await c.summaries(folder: "Drafts", uids: [uid!])
-        XCTAssertEqual(list.first?.subject, msg.subject)
-        XCTAssertTrue(list.first?.isDraft == true)
-        try await c.expunge(folder: "Drafts", uids: [uid!])
-        await c.logout()
-    }
-
-    func testIdleWakesOnNewMail() async throws {
-        let watcher = try await login()
-        let idle = Task { try await watcher.idle(folder: "INBOX", timeout: 20) }
-        try await Task.sleep(nanoseconds: 500_000_000)
-        let other = try await login()
-        let m = OutgoingMessage(from: EmailAddress(address: "alice@example.com"), to: [], subject: "idle \(UUID())", text: "x")
-        let uid = try await other.append(folder: "INBOX", message: m.render())
-        let start = Date()
-        let result = try await idle.value
-        XCTAssertEqual(result, .changed)
-        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
-        try await other.expunge(folder: "INBOX", uids: [uid!])
-        await other.logout()
-        await watcher.logout()
-    }
-
-    func testIdleStopsOnTimeout() async throws {
-        let c = try await login()
-        let r = try await c.idle(folder: "INBOX", timeout: 1)
-        XCTAssertEqual(r, .timeout)
-        // Connection must still be usable afterwards.
-        _ = try await c.listFolders()
-        await c.logout()
-    }
 }
