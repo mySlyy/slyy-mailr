@@ -1,5 +1,4 @@
-Slyy Mailr 0.14.5 — images full size, smaller download
+Slyy Mailr 0.14.6 — mails load reliably
 
-- Images in a mail open full size with one click, in their own window; ⌘+ / ⌘− zoom, ⌘0 back to 100 %, Esc closes.
-- The download is less than half the size (about 2.9 MB instead of 6.8 MB).
-- Under the hood: leaner code, with no change in behaviour.
+- A mail no longer shows "Couldn't load this mail · Loading was interrupted" when you switch quickly between mails: it simply loads (or says why it can't, e.g. when the server takes too long).
+- A mail clicked while Mailr reconnects opens as soon as the connection is back.
