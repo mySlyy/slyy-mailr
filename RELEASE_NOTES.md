@@ -1,4 +1,6 @@
-Slyy Mailr 0.14.6 — mails load reliably
+Slyy Mailr 0.14.7 — recipient details, richer Markdown, paste with formatting
 
-- A mail no longer shows "Couldn't load this mail · Loading was interrupted" when you switch quickly between mails: it simply loads (or says why it can't, e.g. when the server takes too long).
-- A mail clicked while Mailr reconnects opens as soon as the connection is back.
+- One click on a mail's header shows all its addresses (From, To, Cc, Reply-To) and the date; click again to hide them. Mailr remembers your choice for the next mail.
+- ⌘V keeps the formatting of copied text (bold, italic, links, lists, headings) as Markdown; ⇧⌘V pastes plain text.
+- The Markdown menu adds inline code (⌘E), quote (⇧⌘9) and code block (⌥⌘C).
+- Leaner code.
