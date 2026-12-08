@@ -34,11 +34,9 @@ struct SidebarView: View {
                 .padding(.top, 22) // room for the window buttons (hidden title bar)
                 #endif
             if model.sidebarSelection == .calendar {
-                Button { model.newEvent(at: nil) } label: { Label("New event", systemImage: "plus") }
-                .buttonStyle(.slyyPrimary(fullWidth: true))
+                Button { model.newEvent(at: nil) } label: { Label("New event", systemImage: "plus") }.buttonStyle(.slyyPrimary(fullWidth: true))
             } else {
-                Button { model.compose(.new) } label: { Label("New message", systemImage: SlyyIcon.compose) }
-                .buttonStyle(.slyyPrimary(fullWidth: true))
+                Button { model.compose(.new) } label: { Label("New message", systemImage: SlyyIcon.compose) }.buttonStyle(.slyyPrimary(fullWidth: true))
             }
             // Agenda (#195) instead of Meet now, which stays in File ▸ Meet Now (⌥⌘J) and the Calendar header.
             Button { model.toggleAgenda() } label: {
@@ -50,8 +48,7 @@ struct SidebarView: View {
                     Text(verbatim: "\u{21E7}\u{2318}A").font(Slyy.mono(10)).foregroundStyle(Slyy.muted)
                     #endif
                 }.foregroundStyle(Slyy.ink).padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 40)
-                .background(model.agendaShown ? Slyy.panel : Color.white)
-                .overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1)).contentShape(Rectangle())
+                .background(model.agendaShown ? Slyy.panel : Color.white).overlay(Rectangle().stroke(Slyy.lineStrong, lineWidth: 1)).contentShape(Rectangle())
             }.buttonStyle(.plain).help("Agenda: what needs you now (⇧⌘A)")
 
             ScrollView {
@@ -65,16 +62,14 @@ struct SidebarView: View {
                                 Rectangle().fill(Slyy.line).frame(height: 1)
                                 foldChevron(foldCalendar)
                             }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        .help(foldCalendar ? LocalizedStringKey("Show Calendar and Contacts") : "Hide Calendar and Contacts")
+                        }.buttonStyle(.plain).help(foldCalendar ? LocalizedStringKey("Show Calendar and Contacts") : "Hide Calendar and Contacts")
                         if !foldCalendar {
                         Button { model.select(.calendar) } label: {
                             HStack {
                                 Text("Calendar")
                                 Spacer()
                                 if let next = nextEvent {
-                                    Text("Next \(next.start.formatted(date: .omitted, time: .shortened))")
-                                        .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                                    Text("Next \(next.start.formatted(date: .omitted, time: .shortened))").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                                 }
                             }
                         }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .calendar))
@@ -90,9 +85,7 @@ struct SidebarView: View {
                                 HStack {
                                     Text("Contacts")
                                     Spacer()
-                                    if let count = model.contactsCount {
-                                        Text("\(count)").font(Slyy.mono(11)).foregroundStyle(Slyy.muted)
-                                    }
+                                    if let count = model.contactsCount { Text("\(count)").font(Slyy.mono(11)).foregroundStyle(Slyy.muted) }
                                 }
                             }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .contacts))
                         }
@@ -133,9 +126,7 @@ struct SidebarView: View {
             Button("Cancel", role: .cancel) { renaming = nil }
         }
         #if os(iOS)
-        .sheet(isPresented: $showSettings) {
-            NavigationStack { SettingsView() }.environment(model)
-        }
+        .sheet(isPresented: $showSettings) { NavigationStack { SettingsView() }.environment(model) }
         // iPad: "Fix" in the connection checklist opens Settings on the section asked for.
         .onChange(of: model.settingsRequest) { _, request in if request != nil && !showSettings { showSettings = true } }
         #endif
@@ -181,8 +172,7 @@ struct SidebarView: View {
                 }
             }.toggleStyle(SlyyCheckboxStyle()).padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
             .help(on ? String(localized: "Hide all calendars of \(name)") : String(localized: "Show the calendars of \(name)"))
-            ForEach(model.calendars.filter { $0.accountID == a.id }) { c in calendarRow(c).padding(.leading, 14) }
-            .disabled(!on).opacity(on ? 1 : 0.45)
+            ForEach(model.calendars.filter { $0.accountID == a.id }) { c in calendarRow(c).padding(.leading, 14) }.disabled(!on).opacity(on ? 1 : 0.45)
         }
     }
 
@@ -211,12 +201,9 @@ struct SidebarView: View {
         let count = model.sidebarCount(f)
         return Button { model.select(.folder(f.serverPath)) } label: {
             HStack {
-                Text(f.name).fontWeight(selected ? .semibold : .regular).lineLimit(1)
-                    .padding(.leading, CGFloat(f.specialUse == nil ? f.depth * 12 : 0))
+                Text(f.name).fontWeight(selected ? .semibold : .regular).lineLimit(1).padding(.leading, CGFloat(f.specialUse == nil ? f.depth * 12 : 0))
                 Spacer()
-                if count > 0 {
-                    Text("\(count)").font(Slyy.mono(11)).foregroundStyle(f.specialUse == .inbox ? Slyy.accent : Slyy.muted)
-                }
+                if count > 0 { Text("\(count)").font(Slyy.mono(11)).foregroundStyle(f.specialUse == .inbox ? Slyy.accent : Slyy.muted) }
             }
         }.buttonStyle(SlyyRowButtonStyle(selected: selected)).overlay {
             if dropTarget == f.serverPath {
@@ -268,8 +255,7 @@ struct SidebarView: View {
                     Spacer(minLength: 0)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).help("Switch accounts").popover(isPresented: $showAccounts, arrowEdge: .top) {
-                AccountSwitcher(
-                    add: { showAccounts = false; addingAccount = true }, manage: { showAccounts = false; openSettingsWindow(.accounts) },
+                AccountSwitcher(add: { showAccounts = false; addingAccount = true }, manage: { showAccounts = false; openSettingsWindow(.accounts) },
                     close: { showAccounts = false }
                 ).environment(model)
             }
@@ -351,8 +337,7 @@ struct PendingSendBar: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(p.draft.sendAt == nil ? LocalizedStringKey("Sending in \(p.secondsLeft(at: now)) s") : "Sends \(SnoozeFormat.dayTime(p.due))")
                     .font(Slyy.font(phone ? 14 : 13)).foregroundStyle(Slyy.muted)
-                Text(p.draft.subject.isEmpty ? String(localized: "(no subject)") : p.draft.subject)
-                    .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
+                Text(p.draft.subject.isEmpty ? String(localized: "(no subject)") : p.draft.subject).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
             }.lineLimit(1)
             Spacer(minLength: 4)
             Button("Stop send") { Task { await model.stopSend(p.id) } }

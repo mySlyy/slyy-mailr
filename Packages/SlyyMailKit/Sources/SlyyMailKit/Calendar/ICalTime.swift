@@ -13,8 +13,7 @@ public enum ICalTime {
         "Eastern Standard Time": "America/New_York", "Central Standard Time": "America/Chicago", "Mountain Standard Time": "America/Denver",
         "Pacific Standard Time": "America/Los_Angeles", "China Standard Time": "Asia/Shanghai", "Tokyo Standard Time": "Asia/Tokyo",
         "India Standard Time": "Asia/Kolkata", "Arabian Standard Time": "Asia/Dubai", "AUS Eastern Standard Time": "Australia/Sydney",
-        "UTC": "UTC", "Coordinated Universal Time": "UTC",
-    ]
+        "UTC": "UTC", "Coordinated Universal Time": "UTC"]
 
     /// Resolves a TZID: IANA name, Windows name, Outlook-style "(UTC+01:00) Amsterdam, Berlin..." or a VTIMEZONE in the same calendar.
     public static func timeZone(_ tzid: String?, calendar: ICalComponent? = nil) -> TimeZone? {
@@ -29,9 +28,7 @@ public enum ICalTime {
         // VTIMEZONE in the same object: X-LIC-LOCATION or the STANDARD offset as a last resort.
         if let vtz = calendar?.children("VTIMEZONE").first(where: { $0.first("TZID")?.value == tzid }) {
             if let loc = vtz.first("X-LIC-LOCATION")?.value, let tz = TimeZone(identifier: loc) { return tz }
-            if let std = vtz.children("STANDARD").first?.first("TZOFFSETTO")?.value, let secs = offsetSeconds(std) {
-                return TimeZone(secondsFromGMT: secs)
-            }
+            if let std = vtz.children("STANDARD").first?.first("TZOFFSETTO")?.value, let secs = offsetSeconds(std) { return TimeZone(secondsFromGMT: secs) }
         }
         return nil
     }

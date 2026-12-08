@@ -22,8 +22,7 @@ struct QuickAction: Identifiable {
         QuickAction(title: "Research the sender", prompt: "Who is the sender and their company? Use my connected data and earlier mail, and cite sources."),
         QuickAction(title: "Find related mails", prompt: "Find related mails and list the relevant ones with one line each, citing them."),
         QuickAction(title: "Create a task", prompt: "Propose a task in my connected system for what this mail asks of me."),
-        QuickAction(title: "Schedule a meeting", prompt: "Propose a meeting with the people in this mail at a suitable time."),
-    ]
+        QuickAction(title: "Schedule a meeting", prompt: "Propose a meeting with the people in this mail at a suitable time.")]
 }
 
 /// A mail the answer cites as [n].
@@ -135,10 +134,8 @@ struct AskHavenBar: View {
         VStack(spacing: 0) {
             if run.hasResult || run.running { resultCard }
             bar
-        }
-        .sheet(item: $reviewing) { e in EventEditorView(event: e).environment(model) }
-        .onAppear { if let seed, !run.hasResult { run.answer = seed.answer; run.proposals = seed.proposals } }
-        .onDisappear { run.stop() }
+        }.sheet(item: $reviewing) { e in EventEditorView(event: e).environment(model) }
+        .onAppear { if let seed, !run.hasResult { run.answer = seed.answer; run.proposals = seed.proposals } }.onDisappear { run.stop() }
     }
 
     var bar: some View {
@@ -149,36 +146,23 @@ struct AskHavenBar: View {
                         ForEach(quickActions) { qa in
                             Button { send(qa.prompt, shown: qa.title) } label: {
                                 Text(qa.title).font(Slyy.font(12)).padding(.horizontal, 9).frame(height: 26).hairlineBorder()
-                            }
-                            .buttonStyle(.plain)
+                            }.buttonStyle(.plain)
                         }
                     }
                 }
             }
             HStack(spacing: 10) {
-                Circle().fill(Slyy.accent).frame(width: 8, height: 8)
-                    .opacity(run.running ? 0.35 : 1)
+                Circle().fill(Slyy.accent).frame(width: 8, height: 8).opacity(run.running ? 0.35 : 1)
                     .animation(run.running ? .easeInOut(duration: 0.6).repeatForever() : .default, value: run.running)
-                TextField(placeholder, text: $prompt, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(Slyy.font(13))
-                    .lineLimit(1...4)
-                    .focused($focused)
-                    .onChange(of: focused) { _, f in model.typingInField = f }
-                    .onDisappear { if focused { model.typingInField = false } }
-                    .onSubmit { send(prompt) }
-                    .disabled(run.running)
-                    .accessibilityLabel("Ask Haven")
+                TextField(placeholder, text: $prompt, axis: .vertical).textFieldStyle(.plain).font(Slyy.font(13)).lineLimit(1...4).focused($focused)
+                    .onChange(of: focused) { _, f in model.typingInField = f }.onDisappear { if focused { model.typingInField = false } }
+                    .onSubmit { send(prompt) }.disabled(run.running).accessibilityLabel("Ask Haven")
                 if run.running {
-                    Button { run.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 10)) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.muted)
-                        .accessibilityLabel("Stop")
+                    Button { run.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 10)) }.buttonStyle(.plain)
+                        .foregroundStyle(Slyy.muted).accessibilityLabel("Stop")
                 } else if !prompt.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Button { send(prompt) } label: { Image(systemName: "arrow.up").font(.system(size: 11, weight: .semibold)) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.accent)
-                        .accessibilityLabel("Send to Haven")
+                    Button { send(prompt) } label: { Image(systemName: "arrow.up").font(.system(size: 11, weight: .semibold)) }.buttonStyle(.plain)
+                        .foregroundStyle(Slyy.accent).accessibilityLabel("Send to Haven")
                 } else {
                     #if os(macOS)
                     Text("⌘J").font(Slyy.mono(10)).foregroundStyle(Slyy.lineStrong)
@@ -187,10 +171,7 @@ struct AskHavenBar: View {
                 // ⌘J focuses the bar from anywhere in the window.
                 hiddenShortcut("", KeyboardShortcut("j", modifiers: .command)) { focused = true }
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(Color.white)
+        }.padding(.horizontal, 16).padding(.vertical, 8).background(Color.white)
         .overlay(alignment: .top) { Rectangle().fill(focused || run.running ? Slyy.accent.opacity(0.6) : Slyy.line).frame(height: 1) }
     }
 
@@ -203,21 +184,11 @@ struct AskHavenBar: View {
                 } else if run.running { Text("Working…").font(Slyy.mono(10)).foregroundStyle(Slyy.muted) }
                 Spacer()
                 Button { run.stop(); run.clear() } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.muted)
-                    .accessibilityLabel("Close")
+                    .buttonStyle(.plain).foregroundStyle(Slyy.muted).accessibilityLabel("Close")
             }
-            ScrollView {
-                HavenResultBody(run: run, draftButtons: draftButtons, confirming: $confirming,
-                                onReview: review, onOpen: open)
-            }
-            .frame(maxHeight: 300)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(Slyy.panel)
-        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+            ScrollView { HavenResultBody(run: run, draftButtons: draftButtons, confirming: $confirming, onReview: review, onOpen: open) }
+            .frame(maxHeight: 300).fixedSize(horizontal: false, vertical: true)
+        }.padding(.horizontal, 16).padding(.vertical, 10).background(Slyy.panel).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 
     // MARK: Actions
@@ -257,9 +228,7 @@ struct HavenResultBody: View {
                     ForEach(Array(run.steps.enumerated()), id: \.offset) { _, s in
                         Text("✓ " + s).font(Slyy.mono(11)).foregroundStyle(Slyy.ink2)
                     }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("What Haven did")
+                }.accessibilityElement(children: .combine).accessibilityLabel("What Haven did")
             }
             if !run.sources.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
@@ -271,18 +240,14 @@ struct HavenResultBody: View {
                                 Text(src.mail.subject).font(Slyy.font(12)).foregroundStyle(Slyy.ink2).lineLimit(1)
                                 Spacer(minLength: 6)
                                 Text(src.mail.date.formatted(date: .abbreviated, time: .omitted)).font(Slyy.font(11)).foregroundStyle(Slyy.muted)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .help("Open this mail")
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain).help("Open this mail")
                     }
                 }
             }
             ForEach(run.proposals) { p in proposalRow(p) }
             if let e = run.error { Text(e).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     func proposalRow(_ p: AssistantProposal) -> some View {
@@ -313,10 +278,8 @@ struct HavenResultBody: View {
                     }
                     Spacer()
                     Button("Review event") { onReview(e); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
-                    Button { run.dismiss(p) } label: { Image(systemName: "xmark").font(.system(size: 10)) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.muted)
-                        .accessibilityLabel("Discard")
+                    Button { run.dismiss(p) } label: { Image(systemName: "xmark").font(.system(size: 10)) }.buttonStyle(.plain)
+                        .foregroundStyle(Slyy.muted).accessibilityLabel("Discard")
                 }
             case .action(let a):
                 VStack(alignment: .leading, spacing: 6) {
@@ -330,8 +293,7 @@ struct HavenResultBody: View {
                     } else if confirming == p.id {
                         Text("Haven will write this to \(a.source). OK?").font(Slyy.font(12))
                         HStack(spacing: 8) {
-                            Button("Do it") { confirming = nil; Task { await run.perform(a, id: p.id) } }
-                                .buttonStyle(.slyyPrimary(height: 28))
+                            Button("Do it") { confirming = nil; Task { await run.perform(a, id: p.id) } }.buttonStyle(.slyyPrimary(height: 28))
                             Button("Cancel") { confirming = nil }.buttonStyle(.slyyOutline)
                         }
                     } else {
@@ -342,10 +304,7 @@ struct HavenResultBody: View {
                     }
                 }
             }
-        }
-        .padding(10)
-        .background(Color.white)
-        .hairlineBorder()
+        }.padding(10).background(Color.white).hairlineBorder()
     }
 
     static func eventLine(_ e: EventProposal) -> String {
@@ -371,9 +330,7 @@ struct MarkdownAnswer: View {
                     }
                 }
             }
-        }
-        .textSelection(.enabled)
-        .fixedSize(horizontal: false, vertical: true)
+        }.textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -427,46 +384,27 @@ struct HavenAnswerView: View {
                         Text(run.running ? (run.toolNote ?? String(localized: "Working…")) : String(localized: "Answer from your mail")).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                         Spacer()
                         Button { model.havenQuestion = nil } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Slyy.muted)
-                            .keyboardShortcut(.cancelAction)
-                            .accessibilityLabel("Close answer")
+                            .buttonStyle(.plain).foregroundStyle(Slyy.muted).keyboardShortcut(.cancelAction).accessibilityLabel("Close answer")
                     }
                     Text(asked.last ?? question).font(Slyy.font(20, .semibold)).textSelection(.enabled)
                     HavenResultBody(run: run, draftButtons: [], confirming: $confirming, onReview: { _ in }, onOpen: open)
                     if !run.running && !run.sources.isEmpty {
                         HStack(spacing: 8) {
-                            Button("Draft a follow-up") { Task { await followUpMail() } }
-                                .buttonStyle(.slyyAccent(height: 34))
-                            Button("Open all \(run.sources.count) mails") { for s in run.sources.prefix(6) { open(s.mail) } }
-                                .buttonStyle(.slyyOutline)
+                            Button("Draft a follow-up") { Task { await followUpMail() } }.buttonStyle(.slyyAccent(height: 34))
+                            Button("Open all \(run.sources.count) mails") { for s in run.sources.prefix(6) { open(s.mail) } }.buttonStyle(.slyyOutline)
                             Button("Copy answer") { model.copyToClipboard(run.answer) }.buttonStyle(.slyyOutline)
                         }
                         Text("Haven read these mails through Mailr on this device; nothing was changed.").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                     }
-                }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 22)
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                }.padding(.horizontal, 28).padding(.vertical, 22).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 10) {
                 Circle().fill(Slyy.accent).frame(width: 8, height: 8)
-                TextField("Ask a follow-up…", text: $followUp)
-                    .textFieldStyle(.plain)
-                    .font(Slyy.font(13))
-                    .focused($followUpFocused)
+                TextField("Ask a follow-up…", text: $followUp).textFieldStyle(.plain).font(Slyy.font(13)).focused($followUpFocused)
                     .onChange(of: followUpFocused) { _, f in model.typingInField = f } // letters are text here, not shortcuts
-                    .onDisappear { if followUpFocused { model.typingInField = false } }
-                    .onSubmit(askFollowUp)
-                    .disabled(run.running)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .overlay(alignment: .top) { Rectangle().fill(Slyy.accent.opacity(0.6)).frame(height: 1) }
-        }
-        .background(Color.white)
-        .task(id: question) {
+                    .onDisappear { if followUpFocused { model.typingInField = false } }.onSubmit(askFollowUp).disabled(run.running)
+            }.padding(.horizontal, 20).padding(.vertical, 12).overlay(alignment: .top) { Rectangle().fill(Slyy.accent.opacity(0.6)).frame(height: 1) }
+        }.background(Color.white).task(id: question) {
             asked = [question]
             run.start(question, context: .mailbox(question: question, me: model.account?.email ?? ""), model: model)
         }
@@ -514,12 +452,8 @@ extension AssistantContext {
             "From: \(t.from.map(\.headerValue).joined(separator: ", ")) · \(t.date.map { ISO8601DateFormatter().string(from: $0) } ?? "")\n"
                 + String(t.plainText.prefix(4000))
         }.joined(separator: "\n---\n")
-        return .reading(from: m.from.map(\.headerValue).joined(separator: ", "),
-                        to: m.to.map(\.headerValue).joined(separator: ", "),
-                        cc: m.cc.map(\.headerValue).joined(separator: ", "),
-                        date: m.date, subject: m.subject,
-                        text: m.plainText,
-                        me: me, thread: earlier)
+        return .reading(from: m.from.map(\.headerValue).joined(separator: ", "), to: m.to.map(\.headerValue).joined(separator: ", "),
+                        cc: m.cc.map(\.headerValue).joined(separator: ", "), date: m.date, subject: m.subject, text: m.plainText, me: me, thread: earlier)
     }
 }
 

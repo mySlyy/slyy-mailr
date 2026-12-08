@@ -128,9 +128,7 @@ public final class CardDAVClient: @unchecked Sendable {
     }
 
     /// Deletes a whole address book (used to clean up test books).
-    public func deleteAddressBook(_ book: AddressBook) async throws {
-        try await mapped { try await dav.delete(objectURL: book.url, etag: nil) }
-    }
+    public func deleteAddressBook(_ book: AddressBook) async throws { try await mapped { try await dav.delete(objectURL: book.url, etag: nil) } }
 
     /// CalDAV transport errors reported in contacts terms.
     private func mapped<T>(_ body: () async throws -> T) async throws -> T {

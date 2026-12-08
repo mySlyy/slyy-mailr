@@ -36,8 +36,7 @@ public enum JitsiRoom {
     public static func parseLink(_ text: String) -> URL? {
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !s.contains(where: { $0.isWhitespace }), let url = URL(string: s),
-              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
-              let host = url.host, !host.isEmpty else { return nil }
+              let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http", let host = url.host, !host.isEmpty else { return nil }
         return url
     }
 

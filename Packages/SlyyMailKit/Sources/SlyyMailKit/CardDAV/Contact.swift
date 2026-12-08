@@ -83,8 +83,7 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
 
     /// "Given Family" from N, with prefix/suffix.
     public var structuredName: String {
-        [prefix, givenName, additionalNames, familyName, suffix]
-            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+        [prefix, givenName, additionalNames, familyName, suffix].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// FN → N → ORG → first email.

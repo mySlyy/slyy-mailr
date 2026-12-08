@@ -29,9 +29,7 @@ enum MailNotifier {
 
     static func key(_ account: UUID) -> String { "notify.lastUID.\(account.uuidString)" }
 
-    static func lastUID(account: UUID, store: UserDefaults = .standard) -> UInt32? {
-        (store.object(forKey: key(account)) as? NSNumber)?.uint32Value
-    }
+    static func lastUID(account: UUID, store: UserDefaults = .standard) -> UInt32? { (store.object(forKey: key(account)) as? NSNumber)?.uint32Value }
 
     /// Checks the first Inbox page; posts notifications unless the user is looking at the app.
     @MainActor

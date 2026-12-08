@@ -116,8 +116,7 @@ public enum MarkdownEdit {
 
     /// A line marker (`marker(n)` for the n-th filled line: "- ", "1. ", "## ") on the selected lines, blank lines left alone; off again
     /// when all already carry that kind (`same`). Another marker of `rx` is replaced: a bullet becomes a number, an H1 an H2, and back.
-    private static func lines(_ ns: NSString, _ sel: NSRange, _ rx: NSRegularExpression, _ same: ([String]) -> Bool,
-                              marker: (Int) -> String) -> Change {
+    private static func lines(_ ns: NSString, _ sel: NSRange, _ rx: NSRegularExpression, _ same: ([String]) -> Bool, marker: (Int) -> String) -> Change {
         let range = wholeLines(ns, sel)
         let lines = ns.substring(with: range).components(separatedBy: "\n")
         let filled = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }

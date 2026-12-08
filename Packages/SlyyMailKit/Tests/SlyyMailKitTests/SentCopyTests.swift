@@ -7,19 +7,13 @@ final class SentCopyTests: XCTestCase {
 
     let account = AccountSettings.test("sentcopy@example.com")
 
-    func connect(_ store: FakeIMAPStore) -> MailService {
-        let smtp = ScriptedServer.smtp()
-        Transport.factory = { ep in ep.host == "smtp.test" ? smtp : store.server() }
-        return MailService(account: account, password: "secret")
-    }
-
     func draft(text: String) -> OutgoingMessage {
         OutgoingMessage(from: EmailAddress(address: "sentcopy@example.com"), to: [EmailAddress(address: "x@example.com")],
                         subject: "Draft", text: text, messageID: "<sent-draft-1@example.com>")
     }
 
     func send(_ store: FakeIMAPStore, draftFirst: Bool = true) async throws -> (any Error)? {
-        let mail = connect(store)
+        let mail = store.service(account)
         let uid = draftFirst ? try await mail.saveDraft(draft(text: "one"), replacing: nil) : nil
         let problem: (any Error)? = try await mail.send(draft(text: "final"), replacingDraft: uid)
         await mail.disconnect()
@@ -60,7 +54,7 @@ final class SentCopyTests: XCTestCase {
     /// word to the user. Now send succeeds and returns the reason; the draft still leaves Drafts (the mail is out).
     func testRefusedCopyIsReported() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        let mail = connect(store)
+        let mail = store.service(account)
         let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         store.refuseAppend = "[OVERQUOTA] Quota exceeded"
         let problem: (any Error)? = try await mail.send(draft(text: "final"), replacingDraft: uid)
@@ -99,7 +93,7 @@ final class SentCopyTests: XCTestCase {
     /// Sent renamed or deleted elsewhere after folders loaded: APPEND says [TRYCREATE]; the list is reread, the copy filed in the new Sent.
     func testStaleSentIsLookedUpAgain() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        let mail = connect(store)
+        let mail = store.service(account)
         _ = try await mail.folders()
         store.folders["Sent"] = nil
         store.folders["Sent Messages"] = []

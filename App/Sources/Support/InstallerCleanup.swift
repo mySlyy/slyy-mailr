@@ -30,8 +30,7 @@ struct InstallerCleanup {
     var eject: (URL) throws -> Void = { try NSWorkspace.shared.unmountAndEjectDevice(at: $0) }
 
     static func live() -> InstallerCleanup {
-        InstallerCleanup(
-            currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+        InstallerCleanup(currentVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
             appBundle: Bundle.main.bundleURL, downloads: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         )
     }

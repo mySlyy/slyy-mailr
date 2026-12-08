@@ -114,8 +114,7 @@ struct ConnectionChecklist: View {
         case .incoming, .outgoing:
             if let e = r.error, AccountCheck.isAuthFailure(e) { return .account }
             return .servers
-        case .calendar, .contacts:
-            return .calendarServer
+        case .calendar, .contacts: return .calendarServer
         }
     }
 
@@ -124,23 +123,19 @@ struct ConnectionChecklist: View {
         case .signedIn(let idle):
             return idle ? String(localized: "Signed in to \(r.host)")
                 : String(localized: "Signed in to \(r.host). No live updates; Mailr checks every few minutes.")
-        case .accepted:
-            return String(localized: "\(r.host) accepts the password")
+        case .accepted: return String(localized: "\(r.host) accepts the password")
         case .found(let n):
             if r.kind == .calendar { return n == 0 ? String(localized: "No calendars found") : String(localized: "\(n) calendars found") }
             return n == 0 ? String(localized: "No address books found") : String(localized: "\(n) address books found")
-        case .notSetUp:
-            return String(localized: "Not set up")
-        case .failed(let e):
-            return failure(e, kind: r.kind, host: r.host, account: a)
+        case .notSetUp: return String(localized: "Not set up")
+        case .failed(let e): return failure(e, kind: r.kind, host: r.host, account: a)
         }
     }
 
     static func failure(_ e: Error, kind: AccountCheck.Kind, host: String, account a: AccountSettings) -> String {
         if case AccountCheck.Problem.noPassword = e { return String(localized: "No password on this device; Fix asks for it.") }
         switch kind {
-        case .incoming, .outgoing:
-            return SignInError.explain(e, settings: a, server: kind == .outgoing ? a.smtp : nil)
+        case .incoming, .outgoing: return SignInError.explain(e, settings: a, server: kind == .outgoing ? a.smtp : nil)
         case .calendar, .contacts:
             if AccountCheck.isAuthFailure(e) { return String(localized: "\(host) refused the password.") }
             if case TransportError.timeout = e { return String(localized: "No answer from \(host).") }
@@ -163,9 +158,7 @@ struct ConnectionTestSheet: View {
                 Button("Done") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
             }
             Text("Signs in to each server of every account. No mail is sent.").hint()
-            ScrollView {
-                ConnectionChecklist(accounts: model.accounts, beforeFix: { dismiss() }).padding(.bottom, 4)
-            }
+            ScrollView { ConnectionChecklist(accounts: model.accounts, beforeFix: { dismiss() }).padding(.bottom, 4) }
         }.padding(24)
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 440, idealHeight: 560)
@@ -225,8 +218,7 @@ struct ExportSettingsView: View {
             if let saved {
                 HStack(spacing: 10) {
                     Label("Saved. Open this file on the other device.", systemImage: "checkmark").font(Slyy.font(13))
-                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
-                        .buttonStyle(.plain).foregroundStyle(Slyy.accent)
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }.buttonStyle(.plain).foregroundStyle(Slyy.accent)
                 }
             }
             if let problem { Text(problem).font(Slyy.font(13)).foregroundStyle(Slyy.danger) }
@@ -234,8 +226,7 @@ struct ExportSettingsView: View {
                 Spacer()
                 Button(saved == nil ? LocalizedStringKey("Cancel") : LocalizedStringKey("Done")) { dismiss() }
                     .buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction)
-                Button("Save\u{2026}") { save() }
-                    .buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(model.accounts.isEmpty)
+                Button("Save\u{2026}") { save() }.buttonStyle(.slyyPrimary(height: 34)).keyboardShortcut(.defaultAction).disabled(model.accounts.isEmpty)
             }
         }.padding(24).frame(width: 520).font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
     }
@@ -289,8 +280,7 @@ struct ImportSettingsView: View {
     var preview: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Import settings").font(Slyy.font(20, .semibold))
-            Text("Exported \(transfer.exportedAt.formatted(date: .abbreviated, time: .shortened)) with Slyy Mailr \(transfer.appVersion).")
-                .hint()
+            Text("Exported \(transfer.exportedAt.formatted(date: .abbreviated, time: .shortened)) with Slyy Mailr \(transfer.appVersion).").hint()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if !fileAccounts.isEmpty {
@@ -301,9 +291,7 @@ struct ImportSettingsView: View {
                                 if a.id != fileAccounts.last?.id { Divider() }
                             }
                         }.hairlineBorder()
-                        if !transfer.containsPasswords {
-                            Text("This file has no passwords. Mailr asks for each one when you show the account.").hint()
-                        }
+                        if !transfer.containsPasswords { Text("This file has no passwords. Mailr asks for each one when you show the account.").hint() }
                     }
                     if !transfer.payload.preferences.isEmpty {
                         Toggle(isOn: $applyPreferences) {
@@ -383,9 +371,7 @@ struct ImportSettingsView: View {
                 Text("Settings imported. No accounts were added.").foregroundStyle(Slyy.ink2)
             } else {
                 Text("The accounts are saved, also those with a red row: Fix opens the right settings.").hint()
-                ScrollView {
-                    ConnectionChecklist(accounts: accounts, beforeFix: { dismiss() }).padding(.bottom, 4)
-                }
+                ScrollView { ConnectionChecklist(accounts: accounts, beforeFix: { dismiss() }).padding(.bottom, 4) }
             }
             if let url = request.url, !fileGone {
                 VStack(alignment: .leading, spacing: 4) {

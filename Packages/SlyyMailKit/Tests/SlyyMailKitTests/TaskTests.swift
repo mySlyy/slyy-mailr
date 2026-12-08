@@ -75,8 +75,7 @@ final class TaskTests: XCTestCase {
     }
 
     func testMailLinkAndEscaping() throws {
-        let mail = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1,
-                                  from: [EmailAddress(name: "Jürgen, M.", address: "heiko@example.com")],
+        let mail = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, from: [EmailAddress(name: "Jürgen, M.", address: "heiko@example.com")],
                                   subject: "Angebot; Termine, \\Lager", messageID: " <abc.123@example.com> ")
         let t = CalendarTask.followUp(on: mail, title: "Follow up: Angebot; Termine", due: day(2026, 12, 7), allDay: true,
                                       note: "Ask about\nthe price, again")

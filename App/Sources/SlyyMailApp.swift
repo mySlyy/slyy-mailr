@@ -77,15 +77,13 @@ struct SlyyMailApp: App {
                     if AppModel.textHasKeyboard || !model.canUndoTrash { NSApp.sendAction(Selector(("undo:")), to: nil, from: nil) }
                     else { Task { await model.undoLastTrash() } }
                 }.keyboardShortcut("z", modifiers: .command)
-                Button("Redo") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                Button("Redo") { NSApp.sendAction(Selector(("redo:")), to: nil, from: nil) }.keyboardShortcut("z", modifiers: [.command, .shift])
             }
             // ⌃⌘1…9: show account 1…9 in the stored order (Settings → Accounts); the only owner of these shortcuts.
             CommandMenu("Account") {
                 ForEach(Array(model.accounts.prefix(9).enumerated()), id: \.element.id) { i, a in
                     Button(model.label(of: a)) { Task { await model.switchAccount(a.id) } }
-                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: [.command, .control])
-                        .disabled(a.id == model.account?.id)
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))), modifiers: [.command, .control]).disabled(a.id == model.account?.id)
                 }
             }
             #endif
@@ -94,24 +92,17 @@ struct SlyyMailApp: App {
         #if os(macOS)
         // Double-click a message: the whole conversation in its own window.
         WindowGroup("Conversation", for: MessageSummary.self) { $summary in
-            if let summary {
-                ThreadWindow(summary: summary).environment(model).frame(minWidth: 560, minHeight: 480)
-            }
+            if let summary { ThreadWindow(summary: summary).environment(model).frame(minWidth: 560, minHeight: 480) }
         }.defaultSize(width: 900, height: 820)
 
         // Double-click a message's header (or "…" → Open in New Window): just that message.
         WindowGroup("Message", for: SingleMessage.self) { $message in
-            if let message {
-                ThreadWindow(summary: message.summary, single: true).environment(model).frame(minWidth: 560, minHeight: 480)
-            }
+            if let message { ThreadWindow(summary: message.summary, single: true).environment(model).frame(minWidth: 560, minHeight: 480) }
         }.defaultSize(width: 860, height: 760)
 
         // A mail attached to a mail (its chip): read in Mailr, not in Quick Look (which can't show it).
         WindowGroup("Attached Mail", for: AttachedMailRef.self) { $ref in
-            if let ref {
-                AttachedMailView(attachment: model.attachedMail(ref), title: ref.filename)
-                    .environment(model).frame(minWidth: 560, minHeight: 480)
-            }
+            if let ref { AttachedMailView(attachment: model.attachedMail(ref), title: ref.filename).environment(model).frame(minWidth: 560, minHeight: 480) }
         }.defaultSize(width: 860, height: 760)
 
         // A message being written: its own resizable window (iOS writes in a sheet).
@@ -120,9 +111,7 @@ struct SlyyMailApp: App {
         }.defaultSize(width: 860, height: 700)
 
         WindowGroup("Video Call", for: URL.self) { $url in
-            if let url {
-                VideoCallView(url: url).environment(model).frame(minWidth: 640, minHeight: 420)
-            }
+            if let url { VideoCallView(url: url).environment(model).frame(minWidth: 640, minHeight: 420) }
         }.defaultSize(width: 1100, height: 720)
 
         Settings {

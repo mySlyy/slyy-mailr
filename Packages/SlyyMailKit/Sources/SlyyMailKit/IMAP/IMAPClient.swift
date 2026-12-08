@@ -43,14 +43,11 @@ public enum SpecialUse: String, Codable, Sendable, CaseIterable {
 
     /// Well-known names (English, German, Outlook/Exchange, other locales), lowercased, server default first; order = preference.
     static let names: [SpecialUse: [String]] = [
-        .inbox: ["inbox"],
-        .sent: ["sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete elemente", "gesendete objekte",
+        .inbox: ["inbox"], .sent: ["sent", "sent items", "sent messages", "sent mail", "gesendet", "gesendete elemente", "gesendete objekte",
                 "envoyés", "éléments envoyés", "enviados", "elementos enviados", "itens enviados", "posta inviata", "verzonden", "verzonden items"],
         .drafts: ["drafts", "draft", "entwürfe", "entwurf", "brouillons", "borradores", "rascunhos", "bozze", "concepten"],
         .trash: ["trash", "deleted items", "deleted messages", "papierkorb", "gelöschte elemente", "gelöschte objekte"],
-        .junk: ["junk", "spam", "junk e-mail", "junk-e-mail", "junk email"],
-        .archive: ["archive", "archiv", "archives"],
-    ]
+        .junk: ["junk", "spam", "junk e-mail", "junk-e-mail", "junk email"], .archive: ["archive", "archiv", "archives"]]
 
     /// Fallback by well-known names.
     static func from(name: String) -> SpecialUse? {
@@ -242,9 +239,7 @@ public actor IMAPClient {
     }
 
     @discardableResult
-    public func command(_ text: String) async throws -> Result {
-        try await command([.text(text)], name: String(text.split(separator: " ").first ?? ""))
-    }
+    public func command(_ text: String) async throws -> Result { try await command([.text(text)], name: String(text.split(separator: " ").first ?? "")) }
 
     @discardableResult
     public func command(_ parts: [Part], name: String) async throws -> Result {
@@ -257,14 +252,12 @@ public actor IMAPClient {
         let literalPlus = capabilities.contains("LITERAL+")
         for part in parts {
             switch part {
-            case .text(let t):
-                pending.append(Data(t.utf8))
+            case .text(let t): pending.append(Data(t.utf8))
             case .astring(let s):
                 if IMAPClient.isSafeQuoted(s) {
                     pending.append(Data(IMAPClient.quote(s).utf8))
                 } else { try await sendLiteral(Data(s.utf8), before: &pending, io: io, nonSync: literalPlus) }
-            case .literal(let d):
-                try await sendLiteral(d, before: &pending, io: io, nonSync: literalPlus)
+            case .literal(let d): try await sendLiteral(d, before: &pending, io: io, nonSync: literalPlus)
             }
         }
         pending.append(Data("\r\n".utf8))
@@ -319,9 +312,7 @@ public actor IMAPClient {
         while true {
             let r = try await readResponse()
             if case .continuation = r { break }
-            if case .tagged(_, let status, _, let text) = r {
-                throw IMAPError.commandFailed(command: "literal", status: status, text: text)
-            }
+            if case .tagged(_, let status, _, let text) = r { throw IMAPError.commandFailed(command: "literal", status: status, text: text) }
             if case .untagged(let v) = r { track(v) }
         }
         pending.append(data)
@@ -357,9 +348,7 @@ public actor IMAPClient {
         s.utf8.count < 1000 && s.unicodeScalars.allSatisfy { $0.isASCII && $0.value >= 0x20 && $0.value != 0x7F }
     }
 
-    static func quote(_ s: String) -> String {
-        "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
-    }
+    static func quote(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
 
     // MARK: Folders
 
@@ -390,9 +379,7 @@ public actor IMAPClient {
         // Name-based special-use detection only where the server did not mark one.
         let marked = Set(folders.compactMap(\.specialUse))
         for idx in folders.indices where folders[idx].specialUse == nil {
-            if let guess = SpecialUse.from(name: folders[idx].name), !marked.contains(guess), folders[idx].depth <= 1 {
-                folders[idx].specialUse = guess
-            }
+            if let guess = SpecialUse.from(name: folders[idx].name), !marked.contains(guess), folders[idx].depth <= 1 { folders[idx].specialUse = guess }
         }
         for idx in folders.indices {
             var s = status[folders[idx].serverPath]
@@ -415,9 +402,7 @@ public actor IMAPClient {
     /// (messages, unseen)
     public func status(_ serverPath: String) async throws -> (Int, Int) {
         let r = try await command([.text("STATUS "), .astring(serverPath), .text(" (MESSAGES UNSEEN)")], name: "STATUS")
-        for line in r.untagged where line.first?.text?.uppercased() == "STATUS" && line.count >= 3 {
-            return IMAPClient.statusCounts(line[2])
-        }
+        for line in r.untagged where line.first?.text?.uppercased() == "STATUS" && line.count >= 3 { return IMAPClient.statusCounts(line[2]) }
         return (0, 0)
     }
 
@@ -547,8 +532,7 @@ public actor IMAPClient {
     /// Runs a UID SEARCH and returns the UIDs of its `* SEARCH` lines.
     private func searchUIDs(_ parts: [Part]) async throws -> [UInt32] {
         let r = try await command(parts, name: "SEARCH")
-        return r.untagged.filter { $0.first?.text?.uppercased() == "SEARCH" }
-            .flatMap { $0.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } } }
+        return r.untagged.filter { $0.first?.text?.uppercased() == "SEARCH" }.flatMap { $0.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } } }
     }
 
     /// Full RFC 5322 source of one message (does not set \Seen).
@@ -713,9 +697,7 @@ public actor IMAPClient {
 
     static func uidSet(_ uids: [UInt32]) -> String {
         var ranges: [(UInt32, UInt32)] = []
-        for u in Set(uids).sorted() {
-            if let last = ranges.last, u == last.1 + 1 { ranges[ranges.count - 1].1 = u } else { ranges.append((u, u)) }
-        }
+        for u in Set(uids).sorted() { if let last = ranges.last, u == last.1 + 1 { ranges[ranges.count - 1].1 = u } else { ranges.append((u, u)) } }
         return ranges.map { $0 == $1 ? "\($0)" : "\($0):\($1)" }.joined(separator: ",")
     }
 

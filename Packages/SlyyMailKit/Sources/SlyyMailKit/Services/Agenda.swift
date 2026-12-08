@@ -109,9 +109,7 @@ public struct AgendaInput: Sendable {
         public var due: Date
         public var to: [EmailAddress]
         public var subject: String
-        public init(id: UUID, due: Date, to: [EmailAddress], subject: String) {
-            self.id = id; self.due = due; self.to = to; self.subject = subject
-        }
+        public init(id: UUID, due: Date, to: [EmailAddress], subject: String) { self.id = id; self.due = due; self.to = to; self.subject = subject }
     }
 
     public var inbox: [MessageSummary]
@@ -236,8 +234,7 @@ public enum AgendaBuilder {
         for t in threads {
             let m = t.latest
             guard inboxIDs.contains(m.id), !m.isSeen, !m.isAnswered, !m.isDraft, !m.isInvite, m.date >= replyFrom,
-                  let sender = m.from.first, !isMine(sender), !isAutomated(sender),
-                  mine.isEmpty || m.to.contains(where: isMine) else { continue }
+                  let sender = m.from.first, !isMine(sender), !isAutomated(sender), mine.isEmpty || m.to.contains(where: isMine) else { continue }
             let name = who(sender)
             add(AgendaItem(id: "reply:" + m.id, source: .mail, action: .reply, group: .today, highlight: nil, time: .since(m.date),
                            person: name.sentence, shortPerson: name.button, address: sender, subject: shortSubject(m.subject), date: m.date,
@@ -285,8 +282,7 @@ public enum AgendaBuilder {
             guard sentIDs.contains(m.id), fromMe(m), !m.isDraft, let oldestInbox, m.date > oldestInbox else { continue }
             let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: m.date), to: startOfToday).day ?? 0
             guard days >= openThreadMinDays, days <= openThreadMaxDays, let to = m.to.first(where: { !isMine($0) && !isAutomated($0) }),
-                  input.contactEmails.map({ $0.contains(to.address.lowercased()) }) ?? true,
-                  people.insert(to.address.lowercased()).inserted else { continue }
+                  input.contactEmails.map({ $0.contains(to.address.lowercased()) }) ?? true, people.insert(to.address.lowercased()).inserted else { continue }
             open.append((m, to, days))
             if open.count == maxOpenThreads { break }
         }

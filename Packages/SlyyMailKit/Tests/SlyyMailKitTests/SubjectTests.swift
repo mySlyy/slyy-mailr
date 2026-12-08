@@ -12,8 +12,7 @@ final class SubjectTests: XCTestCase {
     }
 
     func testSentSubjectHasNoLineBreak() {
-        let m = OutgoingMessage(from: EmailAddress(address: "a@x.de"), to: [EmailAddress(address: "b@x.de")],
-                                subject: "Erste\nZweite", text: "x")
+        let m = OutgoingMessage(from: EmailAddress(address: "a@x.de"), to: [EmailAddress(address: "b@x.de")], subject: "Erste\nZweite", text: "x")
         let raw = String(decoding: m.render(), as: UTF8.self)
         XCTAssertTrue(raw.contains("\r\nSubject: Erste Zweite\r\n"), raw)
     }

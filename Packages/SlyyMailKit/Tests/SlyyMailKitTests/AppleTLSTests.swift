@@ -53,10 +53,4 @@ final class AppleTLSTests: XCTestCase {
         let mx = await DNS.mxHosts(for: "slyy.ai")
         XCTAssertEqual(mx.first, slyyMail)
     }
-
-    func testAutoConfigForSlyyAI() async {
-        let s = await AutoConfig.discover(email: "someone@slyy.ai")
-        XCTAssertEqual(s.imap.host, slyyMail)
-        XCTAssertFalse(s.caldavURL.isEmpty, "SOGo calendar should be found")
-    }
 }

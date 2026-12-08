@@ -21,9 +21,7 @@ public enum AccountScope {
     public static func prefix(_ account: UUID?) -> String { account.map { $0.uuidString + " " } ?? "" }
 
     /// The records marked as the account's.
-    public static func tag<T: AccountScoped>(_ list: [T], _ account: UUID?) -> [T] {
-        list.map { var r = $0; r.accountID = account; return r }
-    }
+    public static func tag<T: AccountScoped>(_ list: [T], _ account: UUID?) -> [T] { list.map { var r = $0; r.accountID = account; return r } }
 
     /// One merged list from per-account loads, grouped in `accounts` order (each account's order kept): an account's records in `fresh`
     /// replace its old ones (tagged with it); one missing in `fresh` (load failed) keeps its own; removed accounts' records go.

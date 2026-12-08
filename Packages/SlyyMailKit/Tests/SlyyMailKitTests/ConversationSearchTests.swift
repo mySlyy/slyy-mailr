@@ -20,18 +20,20 @@ final class ConversationSearchTests: XCTestCase {
         }
     }
 
+    /// The store after opening the conversation of `s`.
+    func opened(_ s: MessageSummary) async throws -> FakeIMAPStore {
+        let store = FakeIMAPStore(uidplus: true), mail = store.service(account)
+        _ = try await mail.conversation(of: s)
+        await mail.disconnect()
+        return store
+    }
+
     func testLongThreadAlwaysSearchesRootAndOwnID() async throws {
         let refs = ["<root@x>"] + (1...11).map { "<m\($0)@x>" } + [" <M3@X> ", "<m5@x>"]
-        let s = MessageSummary(uid: 1, folder: "INBOX", date: Date(), subject: "Re: Plan", messageID: "<own@x>", inReplyTo: "<m11@x>",
-                               references: refs)
+        let s = MessageSummary(uid: 1, folder: "INBOX", date: Date(), subject: "Re: Plan", messageID: "<own@x>", inReplyTo: "<m11@x>", references: refs)
         var runs: [[[String]]] = []
         for _ in 0..<3 {
-            let store = FakeIMAPStore(uidplus: true)
-            Transport.factory = { _ in store.server() }
-            let mail = MailService(account: account, password: "secret")
-            _ = try await mail.conversation(of: s)
-            await mail.disconnect()
-            let searched = searchedIDs(store)
+            let searched = searchedIDs(try await opened(s))
             XCTAssertEqual(searched.count, 2, "Inbox and Sent")
             for ids in searched {
                 XCTAssertEqual(ids.count, 8)
@@ -47,11 +49,7 @@ final class ConversationSearchTests: XCTestCase {
     /// A conversation opened from a Sent message also searches the Inbox (their replies), not just Sent.
     func testSentMessageAlsoSearchesInbox() async throws {
         let s = MessageSummary(uid: 1, folder: "Sent", flags: ["\\Seen"], date: Date(), subject: "Bug", messageID: "<own@x>")
-        let store = FakeIMAPStore(uidplus: true)
-        Transport.factory = { _ in store.server() }
-        let mail = MailService(account: account, password: "secret")
-        _ = try await mail.conversation(of: s)
-        await mail.disconnect()
+        let store = try await opened(s)
         let selects = store.log.filter { $0.contains("SELECT") }.joined(separator: "\n")
         XCTAssertTrue(selects.contains("INBOX"), "the Inbox is searched too")
         XCTAssertEqual(searchedIDs(store).count, 2, "Sent and Inbox, each once")

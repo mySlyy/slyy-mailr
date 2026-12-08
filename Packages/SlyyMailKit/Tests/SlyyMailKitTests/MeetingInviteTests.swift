@@ -15,9 +15,7 @@ final class MeetingInviteTests: XCTestCase {
         let e = meeting().event(organizer: org, attendees: [
             EmailAddress(name: "Bob", address: "bob@example.com"),
             EmailAddress(name: "", address: "ANN@example.com"), // the sender in Cc: not twice
-            EmailAddress(name: "", address: "Bob@Example.com"),
-            EmailAddress(name: "", address: "carol@example.com"),
-        ])
+            EmailAddress(name: "", address: "Bob@Example.com"), EmailAddress(name: "", address: "carol@example.com")])
         XCTAssertEqual(e.uid, "meet-1")
         XCTAssertEqual(e.organizer?.address, "ann@example.com")
         XCTAssertEqual(e.attendees.map(\.email), ["ann@example.com", "bob@example.com", "carol@example.com"])

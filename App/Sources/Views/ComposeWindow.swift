@@ -13,8 +13,7 @@ struct ComposeWindow: View {
     @State private var looked = false
 
     var body: some View {
-        Group { if let draft { ComposeView(draft: draft) } else { Color.white } }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
+        Group { if let draft { ComposeView(draft: draft) } else { Color.white } }.frame(maxWidth: .infinity, maxHeight: .infinity).onAppear {
             model.openComposeWindow = { id in openWindow(id: "compose", value: id) }
             if !looked {
                 looked = true

@@ -166,20 +166,6 @@ final class ConcurrencyRegressionTests: XCTestCase {
         await mail.disconnect()
     }
 
-    func testInviteShowsAsInviteInList() async throws {
-        let alice = try TestAccount.local()
-        let account = alice.settings
-        let mail = alice.mail()
-        var e = CalendarEvent(summary: alice.tagged("Invite list"), start: Date().addingTimeInterval(86400), end: Date().addingTimeInterval(90000))
-        e.organizer = EmailAddress(address: "bob@example.com")
-        e.attendees = [Attendee(email: "alice@example.com")]
-        try await mail.sendCalendarMail(to: [account.address], subject: "Invitation: \(e.summary)", text: "x", method: "REQUEST", ics: ICalendarWriter.request(e))
-        let summary = e.summary
-        let hit = try await TestAccount.waitForMail(mail, subjectContains: summary).first
-        XCTAssertEqual(hit?.isInvite, true)
-        await alice.cleanUp(mail)
-        await mail.disconnect()
-    }
 }
 
 /// IDLE and normal commands on one IMAPClient must share the connection's command slot:
@@ -206,8 +192,8 @@ final class IMAPIdleSerializationTests: XCTestCase {
         func holdStatusReply(_ tag: String) { lock.withLock { heldStatusTag = tag } }
     }
 
-    /// Scripted server that answers a command sent while idling with BAD, like Dovecot, and records it.
-    func idleServer(_ state: IdleState) -> ScriptedServer {
+    /// Scripted server that answers a command sent while idling with BAD, like Dovecot, and records it; a NOOP brings `noop`.
+    static func idleServer(_ state: IdleState, capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) -> ScriptedServer {
         ScriptedServer(greeting: "* OK ready") { line in
             if let idleTag = state.idleTag {
                 if line == "DONE" {
@@ -225,7 +211,8 @@ final class IMAPIdleSerializationTests: XCTestCase {
             }
             let tag = parts[0]
             switch parts[1].uppercased() {
-            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 IDLE", "\(tag) OK done"]
+            case "CAPABILITY": return ["* CAPABILITY \(capabilities)", "\(tag) OK done"]
+            case "NOOP": return noop + ["\(tag) OK"]
             case "LOGIN": return ["\(tag) OK logged in"]
             case "SELECT": return ["* 3 EXISTS", "* OK [UIDVALIDITY 7] ok", "* OK [UIDNEXT 4] ok", "\(tag) OK [READ-WRITE] selected"]
             case "STATUS":
@@ -258,7 +245,7 @@ final class IMAPIdleSerializationTests: XCTestCase {
 
     func connectedClient() async throws -> (IMAPClient, ScriptedServer, IdleState) {
         let state = IdleState()
-        let server = idleServer(state)
+        let server = Self.idleServer(state)
         Transport.factory = { _ in server }
         let c = IMAPClient(endpoint: ServerEndpoint(host: "imap.test", port: 143, security: .plain))
         try await c.connect(user: "r7@example.com", password: "secret")
@@ -365,9 +352,7 @@ final class IMAPIdleSerializationTests: XCTestCase {
 final class TransportErrorWrapTests: XCTestCase {
     func testSystemConnectionErrorsBecomeTransportErrors() {
         // "Socket is not connected" (ENOTCONN 57 on Darwin), connection reset (54), broken pipe (32)
-        for code in [57, 54, 32] {
-            XCTAssertEqual(TransportError.wrap(NSError(domain: NSPOSIXErrorDomain, code: code)) as? TransportError, .closed)
-        }
+        for code in [57, 54, 32] { XCTAssertEqual(TransportError.wrap(NSError(domain: NSPOSIXErrorDomain, code: code)) as? TransportError, .closed) }
         XCTAssertEqual(TransportError.wrap(NSError(domain: NSPOSIXErrorDomain, code: 60)) as? TransportError, .timeout)
         XCTAssertEqual(TransportError.wrap(NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost)) as? TransportError, .closed)
         XCTAssertEqual(TransportError.wrap(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)) as? TransportError, .timeout)

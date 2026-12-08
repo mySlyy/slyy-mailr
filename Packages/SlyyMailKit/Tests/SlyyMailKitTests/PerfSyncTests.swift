@@ -22,40 +22,29 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
         send(r.lines)
         if r.close { closeWhenDrained = true }
     }
+
+    /// Logs in and selects; `idle` answers each IDLE (by its tag).
+    static func idling(_ idle: @escaping (String) -> (lines: [String], close: Bool)) -> WatcherIMAPConnection {
+        WatcherIMAPConnection { line in
+            let p = line.split(separator: " ", maxSplits: 2).map(String.init)
+            guard p.count >= 2 else { return ([], false) }
+            switch p[1].uppercased() {
+            case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 IDLE", "\(p[0]) OK"], false)
+            case "SELECT": return (["* 3 EXISTS", "\(p[0]) OK selected"], false)
+            case "IDLE": return idle(p[0])
+            default: return (["\(p[0]) OK"], false)
+            }
+        }
+    }
 }
 
 /// Finding 2: IDLE tells new/removed mail (EXISTS, EXPUNGE) from flag changes (FETCH): a flag change (e.g. our STORE echo) needs no resync.
 final class IdleClassificationTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    final class State: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _idleTag: String?
-        var idleTag: String? {
-            get { lock.withLock { _idleTag } }
-            set { lock.withLock { _idleTag = newValue } }
-        }
-    }
-
-    func client(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws -> (IMAPClient, ScriptedServer, State) {
-        let state = State()
-        let server = ScriptedServer(greeting: "* OK ready") { line in
-            if line == "DONE", let tag = state.idleTag {
-                state.idleTag = nil
-                return ["\(tag) OK Idle completed"]
-            }
-            let p = line.split(separator: " ", maxSplits: 2).map(String.init)
-            guard p.count >= 2 else { return [] }
-            switch p[1].uppercased() {
-            case "CAPABILITY": return ["* CAPABILITY \(capabilities)", "\(p[0]) OK"]
-            case "SELECT": return ["* 3 EXISTS", "* OK [UIDVALIDITY 7] ok", "\(p[0]) OK [READ-WRITE] selected"]
-            case "IDLE":
-                state.idleTag = p[0]
-                return ["+ idling"]
-            case "NOOP": return noop + ["\(p[0]) OK"]
-            default: return ["\(p[0]) OK"]
-            }
-        }
+    func client(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws -> (IMAPClient, ScriptedServer, IMAPIdleSerializationTests.IdleState) {
+        let state = IMAPIdleSerializationTests.IdleState()
+        let server = IMAPIdleSerializationTests.idleServer(state, capabilities: capabilities, noop: noop)
         Transport.factory = { _ in server }
         let c = IMAPClient(endpoint: ServerEndpoint(host: "imap.test", port: 143, security: .plain))
         try await c.connect(user: "r2@example.com", password: "secret")
@@ -103,22 +92,13 @@ final class IdleClassificationTests: XCTestCase {
     func testWatcherReportsKindOfChange() async throws {
         let idles = ConnectionLedger()
         Transport.factory = { _ in
-            WatcherIMAPConnection { line in
-                let p = line.split(separator: " ", maxSplits: 2).map(String.init)
-                if line == "DONE" { return ([], false) }
-                guard p.count >= 2 else { return ([], false) }
-                switch p[1].uppercased() {
-                case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 IDLE", "\(p[0]) OK"], false)
-                case "SELECT": return (["* 3 EXISTS", "\(p[0]) OK selected"], false)
-                case "IDLE":
-                    idles.didSelect()
-                    // The tagged OK is sent with the change: the client reads it after its DONE.
-                    switch idles.selects {
-                    case 1: return (["+ idling", "* 4 EXISTS", "\(p[0]) OK done"], false)
-                    case 2: return (["+ idling", #"* 1 FETCH (FLAGS (\Seen))"#, "\(p[0]) OK done"], false)
-                    default: return (["+ idling"], false)
-                    }
-                default: return (["\(p[0]) OK"], false)
+            WatcherIMAPConnection.idling { tag in
+                idles.didSelect()
+                // The tagged OK is sent with the change: the client reads it after its DONE.
+                switch idles.selects {
+                case 1: return (["+ idling", "* 4 EXISTS", "\(tag) OK done"], false)
+                case 2: return (["+ idling", #"* 1 FETCH (FLAGS (\Seen))"#, "\(tag) OK done"], false)
+                default: return (["+ idling"], false)
                 }
             }
         }
@@ -143,16 +123,7 @@ final class WatcherBackoffTests: XCTestCase {
         let ledger = ConnectionLedger()
         Transport.factory = { _ in
             ledger.didOpen()
-            return WatcherIMAPConnection { line in
-                let p = line.split(separator: " ", maxSplits: 2).map(String.init)
-                guard p.count >= 2 else { return ([], false) }
-                switch p[1].uppercased() {
-                case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 IDLE", "\(p[0]) OK"], false)
-                case "SELECT": return (["* 3 EXISTS", "\(p[0]) OK selected"], false)
-                case "IDLE": return idle(p[0])
-                default: return (["\(p[0]) OK"], false)
-                }
-            }
+            return WatcherIMAPConnection.idling(idle)
         }
         let watcher = MailWatcher(account: account, password: "secret")
         await watcher.setBackoffUnit(unit)

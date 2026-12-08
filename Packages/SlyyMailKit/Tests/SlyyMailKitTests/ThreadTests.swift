@@ -16,15 +16,13 @@ final class ThreadTests: XCTestCase {
         }
         let inbox = [
             summary(10, "Re: Deployed: PR #471", id: "<3@x>", inReplyTo: "<2@x>", refs: ["<1@x>", "<2@x>"], minutes: 30, from: "ach@slyy.ai", seen: false),
-            summary(11, "Slyy.AI Introduction", id: "<r1@x>", minutes: 5, from: "robbie@x.de"),
-        ]
+            summary(11, "Slyy.AI Introduction", id: "<r1@x>", minutes: 5, from: "robbie@x.de")]
         let sentBox = [
             sent(1, "Deployed: PR #471", id: "<1@x>", inReplyTo: nil, refs: [], minutes: 10),
             sent(2, "Re: Deployed: PR #471", id: "<2@x>", inReplyTo: "<1@x>", refs: ["<1@x>"], minutes: 20),
             sent(3, "Unrelated", id: "<u@x>", inReplyTo: nil, refs: [], minutes: 25),
             // A Bcc copy that is in the inbox too: shown once.
-            sent(4, "Re: Deployed: PR #471", id: "<3@x>", inReplyTo: "<2@x>", refs: ["<1@x>", "<2@x>"], minutes: 30),
-        ]
+            sent(4, "Re: Deployed: PR #471", id: "<3@x>", inReplyTo: "<2@x>", refs: ["<1@x>", "<2@x>"], minutes: 30)]
         let threads = MessageThreads.group(inbox, companions: sentBox)
         XCTAssertEqual(threads.count, 2, "the Sent-only conversation stays out")
         let pr = threads.first { $0.subject == "Deployed: PR #471" }
@@ -51,8 +49,7 @@ final class ThreadTests: XCTestCase {
             summary(4, "Lieferavis", id: "<4@x>", minutes: 7),
             // missing root (deleted): still one thread via the shared reference
             summary(5, "Re: Planung", id: "<5@x>", inReplyTo: "<gone@x>", refs: ["<gone@x>"], minutes: 2),
-            summary(6, "Re: Planung", id: "<6@x>", inReplyTo: "<5@x>", refs: ["<gone@x>", "<5@x>"], minutes: 3),
-        ]
+            summary(6, "Re: Planung", id: "<6@x>", inReplyTo: "<5@x>", refs: ["<gone@x>", "<5@x>"], minutes: 3)]
         let threads = MessageThreads.group(list)
         XCTAssertEqual(threads.count, 3)
         let angebot = threads[0]
@@ -97,8 +94,7 @@ final class SearchResultsTests: XCTestCase {
             summary(3, from: "Sebastian Schumann", subject: "Danke für unser Gespräch", id: "<c@x>", day: 25),
             summary(4, from: "Sebastian Schumann", subject: "Danke für unser Gespräch", id: "<C@x>", day: 25), // label copy
             summary(2, from: "SICOS BW Event-Team", subject: "KI Kompetenz", id: "<b@x>", day: 26),             // same UID again
-            summary(5, from: "Anna", subject: "Re: sicos workshop", id: nil, day: 20),
-        ]
+            summary(5, from: "Anna", subject: "Re: sicos workshop", id: nil, day: 20)]
         let r = SearchResults(query: "Sicos", hits: hits)
         XCTAssertEqual(r.direct.map(\.uid), [2, 5], "sender or subject contains the word (any case)")
         XCTAssertEqual(r.mentions.map(\.uid), [3, 1], "the rest only mention it in the text; one Schumann copy")

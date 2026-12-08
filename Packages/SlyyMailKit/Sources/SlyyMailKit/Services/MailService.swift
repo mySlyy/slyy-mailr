@@ -166,9 +166,7 @@ public actor MailService {
     /// Mail exchanged with these addresses in the given folders, newest first; one copy per Message-ID. A folder that fails is skipped.
     public func correspondence(with addresses: [String], in folders: [String], perFolder: Int = 50) async -> [MessageSummary] {
         var all: [MessageSummary] = []
-        for f in folders {
-            if let r = try? await withIMAP({ try await $0.correspondence(folder: f, addresses: addresses, limit: perFolder) }) { all += r }
-        }
+        for f in folders { if let r = try? await withIMAP({ try await $0.correspondence(folder: f, addresses: addresses, limit: perFolder) }) { all += r } }
         return MessageThreads.unique(all.sorted { $0.date > $1.date })
     }
 
@@ -221,9 +219,7 @@ public actor MailService {
     /// The decoded content of one part (`AttachmentInfo.part`) of a message: from the cached source when there is one,
     /// else `UID FETCH (BODY.PEEK[part.MIME] BODY.PEEK[part])`. An attached mail (message/rfc822) comes as its source.
     public func attachmentData(_ s: MessageSummary, part: String, priority: ReadPriority = .interactive) async throws -> Data {
-        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id), let p = MIMEParser.parse(cached).section(part) {
-            return p.body
-        }
+        if let cached = cache?.body(uid: s.uid, folder: s.folder, account: account.id), let p = MIMEParser.parse(cached).section(part) { return p.body }
         let sections = try await withIMAP(priority: priority) { try await $0.fetchSections(folder: s.folder, uid: s.uid, sections: [part + ".MIME", part]) }
         guard let raw = sections[part.uppercased()] else { throw IMAPError.protocolError("part \(part) of message \(s.uid) not found") }
         let encoding = sections[part.uppercased() + ".MIME"].flatMap { MessageHeaders(parsing: $0)["Content-Transfer-Encoding"] }
@@ -320,9 +316,7 @@ public actor MailService {
         var newest: [String: UInt32] = [:]
         for c in copies { if let k = c.threadKey { newest[k] = max(newest[k] ?? 0, c.uid) } }
         var byFolder: [String: [UInt32]] = [:]
-        for m in wanted {
-            if let uid = m.threadKey.flatMap({ newest.removeValue(forKey: $0) }) { byFolder[m.folder, default: []].append(uid) }
-        }
+        for m in wanted { if let uid = m.threadKey.flatMap({ newest.removeValue(forKey: $0) }) { byFolder[m.folder, default: []].append(uid) } }
         for (folder, uids) in byFolder { try await withIMAP(retry: false) { try await $0.move(folder: trash, uids: uids, to: folder) } }
         return byFolder.values.reduce(0) { $0 + $1.count }
     }

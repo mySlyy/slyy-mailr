@@ -123,9 +123,7 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
     }
 
     func showDownloadDidReceiveData(ofLength length: UInt64) {
-        MainActor.assumeIsolated {
-            if case .downloading(let r, let e) = prompt.phase { prompt.phase = .downloading(received: r + length, expected: e) }
-        }
+        MainActor.assumeIsolated { if case .downloading(let r, let e) = prompt.phase { prompt.phase = .downloading(received: r + length, expected: e) } }
     }
 
     func showDownloadDidStartExtractingUpdate() { MainActor.assumeIsolated { prompt.phase = .extracting(0) } }
@@ -208,12 +206,9 @@ struct UpdateView: View {
         case .downloading(let r, let e):
             progress(e > 0 ? Double(r) / Double(e) : nil,
                      e > 0 ? "\(ByteCountFormatter.string(fromByteCount: Int64(r), countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: Int64(e), countStyle: .file))" : "")
-        case .extracting(let p):
-            progress(p, String(localized: "Checking the signature…"))
-        case .checking, .installing:
-            progress(nil, "")
-        default:
-            EmptyView()
+        case .extracting(let p): progress(p, String(localized: "Checking the signature…"))
+        case .checking, .installing: progress(nil, "")
+        default: EmptyView()
         }
     }
 
@@ -243,8 +238,7 @@ struct UpdateView: View {
             case .upToDate, .failed:
                 Spacer()
                 Button("OK") { prompt.acknowledge() }.buttonStyle(.slyyPrimary(height: 36)).keyboardShortcut(.defaultAction)
-            case .installing:
-                EmptyView()
+            case .installing: EmptyView()
             }
         }
     }
@@ -263,10 +257,8 @@ struct MarkdownNotes: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(Self.blocks(text).enumerated()), id: \.offset) { _, block in
                 switch block {
-                case .heading(let h):
-                    Text(Self.inline(h)).font(Slyy.font(14, .semibold))
-                case .paragraph(let p):
-                    Text(Self.inline(p)).font(Slyy.font(13)).fixedSize(horizontal: false, vertical: true)
+                case .heading(let h): Text(Self.inline(h)).font(Slyy.font(14, .semibold))
+                case .paragraph(let p): Text(Self.inline(p)).font(Slyy.font(13)).fixedSize(horizontal: false, vertical: true)
                 case .bullet(let b):
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Circle().fill(Slyy.accent).frame(width: 5, height: 5).offset(y: -2)

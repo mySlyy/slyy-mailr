@@ -78,9 +78,7 @@ enum Slyy {
 }
 
 extension Color {
-    init(rgb: UInt32) {
-        self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
-    }
+    init(rgb: UInt32) { self.init(red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255) }
 
     /// "#2B3BFF" → colour; nil for anything that is not #RRGGBB.
     init?(sixDigitHex hex: String) {
@@ -217,9 +215,7 @@ struct SectionLabel: View {
 
     init(_ text: LocalizedStringKey) { self.text = text }
 
-    var body: some View {
-        Text(text).font(Slyy.font(11, .medium)).tracking(0.66).textCase(.uppercase).foregroundStyle(Slyy.muted)
-    }
+    var body: some View { Text(text).font(Slyy.font(11, .medium)).tracking(0.66).textCase(.uppercase).foregroundStyle(Slyy.muted) }
 }
 
 /// Blue dot + "slyy" + muted "mailr".
@@ -240,9 +236,7 @@ struct MonoTag: View {
     let text: String
     var background: Color = Slyy.accent
 
-    var body: some View {
-        Text(text).font(Slyy.mono(10)).foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1).background(background)
-    }
+    var body: some View { Text(text).font(Slyy.mono(10)).foregroundStyle(.white).padding(.horizontal, 5).padding(.vertical, 1).background(background) }
 }
 
 /// Round initials avatar.
@@ -256,8 +250,7 @@ struct InitialsAvatar: View {
     }
 
     var body: some View {
-        Text(initials.isEmpty ? "?" : initials)
-            .font(Slyy.font(size * 0.38, .semibold)).foregroundStyle(.white).frame(width: size, height: size)
+        Text(initials.isEmpty ? "?" : initials).font(Slyy.font(size * 0.38, .semibold)).foregroundStyle(.white).frame(width: size, height: size)
             .background(Slyy.ink, in: Circle()).accessibilityHidden(true)
     }
 }
@@ -288,9 +281,7 @@ extension View {
     }
 
     /// The mail column (reader, conversation window, writer): at most Slyy.mailColumnWidth(zoom:) wide, centred.
-    func mailColumn(zoom: CGFloat) -> some View {
-        frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), alignment: .leading).frame(maxWidth: .infinity)
-    }
+    func mailColumn(zoom: CGFloat) -> some View { frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), alignment: .leading).frame(maxWidth: .infinity) }
 
     /// Hairline trailing border.
     func trailingHairline() -> some View { overlay(alignment: .trailing) { Rectangle().fill(Slyy.line).frame(width: 1) } }
@@ -311,9 +302,7 @@ struct IconOutlineButton: View {
         Image(systemName: name).frame(width: size, height: size).contentShape(Rectangle()).hairlineBorder()
     }
 
-    var body: some View {
-        Button(action: action) { Self.outline(icon, size: size) }.buttonStyle(.plain).help(tooltip ?? label).accessibilityLabel(label)
-    }
+    var body: some View { Button(action: action) { Self.outline(icon, size: size) }.buttonStyle(.plain).help(tooltip ?? label).accessibilityLabel(label) }
 }
 
 /// An invisible button only there for its keyboard shortcut (nil: none right now, e.g. while typing in a field).
@@ -331,9 +320,7 @@ extension Text {
 
 extension View {
     /// A control (picker, date) in a square box with a strong hairline, its own label hidden.
-    func boxedControl() -> some View {
-        labelsHidden().frame(maxWidth: .infinity, alignment: .leading).padding(4).hairlineBorder(Slyy.lineStrong)
-    }
+    func boxedControl() -> some View { labelsHidden().frame(maxWidth: .infinity, alignment: .leading).padding(4).hairlineBorder(Slyy.lineStrong) }
 }
 
 /// Notes of an event, a task or a contact: 13 pt, a little line spacing, selectable.

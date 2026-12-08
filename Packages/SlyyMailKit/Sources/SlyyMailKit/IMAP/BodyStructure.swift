@@ -144,8 +144,7 @@ enum TextFirst {
                 plan.fetch.append(leaf) // invitations: small, and the reader shows them with the text
             case "text/plain" where leaf.disposition != "attachment", "text/html" where leaf.disposition != "attachment":
                 plan.fetch.append(leaf)
-            default:
-                if imagesFit && isInlineImage(leaf) { plan.fetch.append(leaf) } else { plan.pending.append(leaf) }
+            default: if imagesFit && isInlineImage(leaf) { plan.fetch.append(leaf) } else { plan.pending.append(leaf) }
             }
         }
         return plan.pending.isEmpty ? nil : plan

@@ -16,15 +16,13 @@ final class SettingsTransferTests: XCTestCase {
     func sample() -> SettingsTransfer {
         let work = account("anna@slyy.ai", label: "Work", color: "#2B3BFF", caldav: "https://dav.slyy.ai/")
         let home = account("anna@posteo.de", host: "posteo.de")
-        let payload = SettingsTransfer.Payload(
-            accounts: [work, home], defaultAccount: home.id,
+        let payload = SettingsTransfer.Payload(accounts: [work, home], defaultAccount: home.id,
             preferences: .init(threaded: false, bodyZoom: 1.15, blueReplies: true, replyColor: "#112233", autoSave: true,
                                sendDelay: 20, notifyNewMail: false, hiddenCalendarAccounts: [home.id]),
             local: .init(imageSenders: ["news@shop.de"], notJunkSenders: ["boss@firma.de"],
                          recentRecipients: [EmailAddress(name: "Bob", address: "bob@example.com")]),
             secrets: .init(passwords: [work.id.uuidString: "pw1", home.id.uuidString: "pw2"]))
-        return SettingsTransfer(payload: payload, appVersion: "0.12.18 (900)", platform: "macOS",
-                                exportedAt: Date(timeIntervalSince1970: 1_796_000_000))
+        return SettingsTransfer(payload: payload, appVersion: "0.12.18 (900)", platform: "macOS", exportedAt: Date(timeIntervalSince1970: 1_796_000_000))
     }
 
     // MARK: File format
@@ -73,9 +71,7 @@ final class SettingsTransferTests: XCTestCase {
             XCTAssertEqual($0 as? SettingsTransfer.FileError, .newerVersion(2))
             XCTAssertEqual(($0 as? LocalizedError)?.errorDescription, "This file is from a newer Slyy Mailr. Update Mailr, then open it again.")
         }
-        XCTAssertThrowsError(try SettingsTransfer.decode(Data("hello".utf8))) {
-            XCTAssertEqual($0 as? SettingsTransfer.FileError, .notSettingsFile)
-        }
+        XCTAssertThrowsError(try SettingsTransfer.decode(Data("hello".utf8))) { XCTAssertEqual($0 as? SettingsTransfer.FileError, .notSettingsFile) }
         XCTAssertThrowsError(try SettingsTransfer.decode(Data(#"{"format":"other","version":1}"#.utf8))) {
             XCTAssertEqual($0 as? SettingsTransfer.FileError, .notSettingsFile)
         }
@@ -90,9 +86,7 @@ final class SettingsTransferTests: XCTestCase {
             guard case .damaged = $0 as? SettingsTransfer.FileError else { return XCTFail("\($0)") }
         }
         let big = Data(count: SettingsTransfer.maxSize + 1)
-        XCTAssertThrowsError(try SettingsTransfer.decode(big)) {
-            XCTAssertEqual($0 as? SettingsTransfer.FileError, .tooLarge(SettingsTransfer.maxSize + 1))
-        }
+        XCTAssertThrowsError(try SettingsTransfer.decode(big)) { XCTAssertEqual($0 as? SettingsTransfer.FileError, .tooLarge(SettingsTransfer.maxSize + 1)) }
     }
 
     func testMinimalFileOfTheSameVersionLoads() throws {
@@ -171,14 +165,11 @@ final class SettingsTransferTests: XCTestCase {
 
     func probes(imap: Set<String> = ["IMAP4REV1", "IDLE"], imapError: Error? = nil, smtpError: Error? = nil,
                 calendars: Int = 3, calError: Error? = nil, books: Int = 1, bookError: Error? = nil, delay: UInt64 = 0) -> AccountCheck.Probes {
-        AccountCheck.Probes(
-            imap: { _, _ in
+        AccountCheck.Probes(imap: { _, _ in
                 if delay > 0 { try await Task.sleep(nanoseconds: delay) }
                 if let imapError { throw imapError }
                 return imap
-            },
-            smtp: { _, _ in if let smtpError { throw smtpError } },
-            calendars: { _, _, _ in if let calError { throw calError }; return calendars },
+            }, smtp: { _, _ in if let smtpError { throw smtpError } }, calendars: { _, _, _ in if let calError { throw calError }; return calendars },
             addressBooks: { _, _, _ in if let bookError { throw bookError }; return books })
     }
 
@@ -196,8 +187,7 @@ final class SettingsTransferTests: XCTestCase {
         let noIdle = await AccountCheck.run(dav, password: "pw", probes: probes(imap: ["IMAP4REV1"], calendars: 0))
         XCTAssertEqual(statuses(noIdle), [.warning, .ok, .warning, .ok], "no IDLE and no calendars: amber, not red")
 
-        let refused = await AccountCheck.run(dav, password: "pw", probes: probes(
-            imapError: IMAPError.authenticationFailed("bad"),
+        let refused = await AccountCheck.run(dav, password: "pw", probes: probes(imapError: IMAPError.authenticationFailed("bad"),
             smtpError: SMTPError.unexpectedReply(command: "AUTH PLAIN", code: 535, text: "no"),
             calError: CalDAVError.http(401, "x"), bookError: CardDAVError.http(401, "x")))
         XCTAssertEqual(statuses(refused), [.failed, .failed, .failed, .failed])

@@ -102,14 +102,10 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// My participation status if I'm an attendee.
-    public func status(of email: String) -> ParticipationStatus? {
-        attendees.first { $0.email.caseInsensitiveCompare(email) == .orderedSame }?.status
-    }
+    public func status(of email: String) -> ParticipationStatus? { attendees.first { $0.email.caseInsensitiveCompare(email) == .orderedSame }?.status }
 
     /// True without an organizer or when it is one of `addresses` (lower-cased, e.g. `AccountSettings.myAddresses`).
-    public func isOrganized(byAnyOf addresses: Set<String>) -> Bool {
-        organizer.map { addresses.contains($0.address.lowercased()) } ?? true
-    }
+    public func isOrganized(byAnyOf addresses: Set<String>) -> Bool { organizer.map { addresses.contains($0.address.lowercased()) } ?? true }
 }
 
 /// Reading events from iCalendar data.
@@ -150,8 +146,7 @@ public enum ICalendarReader {
         let exdates = exceptionDates(of: v, calendar: calendar, defaultZone: defaultZone)
         let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: p.value.droppingScheme("mailto:")) }
         let attendees: [Attendee] = v.all("ATTENDEE").map { p in
-            Attendee(
-                email: p.value.droppingScheme("mailto:"), name: p.param("CN") ?? "",
+            Attendee(email: p.value.droppingScheme("mailto:"), name: p.param("CN") ?? "",
                 status: ParticipationStatus(rawValue: (p.param("PARTSTAT") ?? "NEEDS-ACTION").uppercased()) ?? .needsAction,
                 role: p.param("ROLE") ?? "REQ-PARTICIPANT", rsvp: p.param("RSVP")?.uppercased() == "TRUE"
             )
@@ -163,15 +158,13 @@ public enum ICalendarReader {
             ?? v.first("URL").flatMap { URL(string: $0.value) }.flatMap { JitsiRoom.findLink(in: $0.absoluteString) }
             ?? JitsiRoom.findLink(in: location + "\n" + description)
         let alarm = v.children("VALARM").first?.first("TRIGGER").flatMap { parseDuration($0.value) }.map { Int(-$0 / 60) }
-        return CalendarEvent(
-            uid: v.first("UID")?.value ?? UUID().uuidString, summary: v.first("SUMMARY")?.text ?? "", location: location,
+        return CalendarEvent(uid: v.first("UID")?.value ?? UUID().uuidString, summary: v.first("SUMMARY")?.text ?? "", location: location,
             notes: JitsiRoom.stripDescriptionBlock(description), start: start.date, end: end, isAllDay: start.isAllDay,
             timeZoneID: start.isAllDay ? nil : start.timeZone?.identifier,
             recurrence: v.first("RRULE").flatMap { RecurrenceRule($0.value, defaultZone: zone) }, exceptionDates: exdates,
             organizer: organizer, attendees: attendees, sequence: Int(v.first("SEQUENCE")?.value ?? "0") ?? 0,
             status: v.first("STATUS")?.value.uppercased() ?? "CONFIRMED", videoURL: video,
-            recurrenceID: v.first("RECURRENCE-ID").flatMap { ICalTime.parse($0, calendar: calendar, defaultZone: defaultZone)?.date },
-            alarmMinutes: alarm
+            recurrenceID: v.first("RECURRENCE-ID").flatMap { ICalTime.parse($0, calendar: calendar, defaultZone: defaultZone)?.date }, alarmMinutes: alarm
         )
     }
 
@@ -377,9 +370,7 @@ public enum ICalendarWriter {
         for v in cal.components where v.name != "VTIMEZONE" { for p in v.properties { if let id = p.param("TZID") { used.insert(id) } } }
         let existing = Set(cal.children("VTIMEZONE").compactMap { $0.first("TZID")?.value })
         cal.components.removeAll { $0.name == "VTIMEZONE" && !used.contains($0.first("TZID")?.value ?? "") }
-        for id in used.subtracting(existing).sorted() {
-            if let tz = TimeZone(identifier: id) { cal.components.insert(ICalTime.vtimezone(for: tz), at: 0) }
-        }
+        for id in used.subtracting(existing).sorted() { if let tz = TimeZone(identifier: id) { cal.components.insert(ICalTime.vtimezone(for: tz), at: 0) } }
     }
 
     /// METHOD:REQUEST for attendees (new or updated meeting).

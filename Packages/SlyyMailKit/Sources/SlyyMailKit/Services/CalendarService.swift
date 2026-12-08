@@ -256,8 +256,7 @@ public actor CalendarService {
                 target.attendees[i].status = reply.status
                 _ = try await caldav.put(ics: ICalendarWriter.object(target, keeping: ICalComponent.parse(obj.ics)), uid: target.uid, calendarURL: "", objectURL: obj.url, etag: obj.etag)
             }
-        default:
-            break
+        default: break
         }
     }
 
@@ -282,16 +281,12 @@ public actor CalendarService {
         switch method {
         case "CANCEL":
             let organizer = master?.organizer?.address
-            guard same(organizer, sender), e.organizer == nil || same(e.organizer?.address, organizer) else {
-                throw ITIPError.cancelNotFromOrganizer
-            }
+            guard same(organizer, sender), e.organizer == nil || same(e.organizer?.address, organizer) else { throw ITIPError.cancelNotFromOrganizer }
         case "REPLY":
-            guard let reply = e.attendees.first, same(reply.email, sender),
-                  master?.attendees.contains(where: { same($0.email, reply.email) }) == true else {
+            guard let reply = e.attendees.first, same(reply.email, sender), master?.attendees.contains(where: { same($0.email, reply.email) }) == true else {
                 throw ITIPError.replyNotFromAttendee
             }
-        default:
-            break
+        default: break
         }
     }
 

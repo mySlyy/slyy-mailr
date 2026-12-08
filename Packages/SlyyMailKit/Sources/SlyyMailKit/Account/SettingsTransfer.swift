@@ -190,8 +190,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
     static func describe(_ e: DecodingError) -> String {
         switch e {
         case .keyNotFound(let k, let ctx): return (ctx.codingPath.map(\.stringValue) + [k.stringValue]).joined(separator: ".")
-        case .typeMismatch(_, let ctx), .valueNotFound(_, let ctx), .dataCorrupted(let ctx):
-            return ctx.codingPath.map(\.stringValue).joined(separator: ".")
+        case .typeMismatch(_, let ctx), .valueNotFound(_, let ctx), .dataCorrupted(let ctx): return ctx.codingPath.map(\.stringValue).joined(separator: ".")
         @unknown default: return "?"
         }
     }

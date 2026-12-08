@@ -36,9 +36,7 @@ final class FakeIMAPStore: @unchecked Sendable {
         return String(rest[..<b])
     }
 
-    private static func allQuoted(_ s: String) -> [String] {
-        s.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
-    }
+    private static func allQuoted(_ s: String) -> [String] { s.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element) }
 
     /// FETCH replies with the headers (or the whole source for BODY.PEEK[]) as a literal.
     private func fetch(_ mails: [(seq: Int, mail: Mail)], items: String, tag: String) -> [String] {
@@ -167,28 +165,18 @@ final class DraftTests: XCTestCase {
 
     let account = AccountSettings.test("r4@example.com")
 
-    func connect(_ store: FakeIMAPStore) -> MailService {
-        let smtp = ScriptedServer.smtp()
-        Transport.factory = { ep in ep.host == "smtp.test" ? smtp : store.server() }
-        return MailService(account: account, password: "secret")
-    }
-
-    func draft(_ id: String = "<draft-1@example.com>", text: String) -> OutgoingMessage {
-        OutgoingMessage(from: EmailAddress(address: "r4@example.com"), to: [EmailAddress(address: "x@example.com")],
-                        subject: "Draft", text: text, messageID: id)
-    }
 
     func testAutosavesWithoutUIDPLUSLeaveOneDraft() async throws {
         let store = FakeIMAPStore(uidplus: false)
-        let mail = connect(store)
-        let first = try await mail.saveDraft(draft(text: "one"), replacing: nil)
+        let mail = store.service(account)
+        let first = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         XCTAssertNotNil(first, "UID found by Message-ID when APPEND reports none")
-        let second = try await mail.saveDraft(draft(text: "two"), replacing: first)
+        let second = try await mail.saveDraft(.draft(text: "two"), replacing: first)
         XCTAssertNotEqual(first, second)
         XCTAssertEqual(store.live("Drafts"), [second].compactMap { $0 }, "the previous copy is replaced")
         XCTAssertEqual(store.live("Drafts").count, 1, "one draft after two autosaves")
         // Even with the UID lost, old copies go (by Message-ID); without UIDPLUS only marked \Deleted, never a mailbox-wide EXPUNGE.
-        let third = try await mail.saveDraft(draft(text: "three"), replacing: nil)
+        let third = try await mail.saveDraft(.draft(text: "three"), replacing: nil)
         XCTAssertEqual(store.live("Drafts"), [third].compactMap { $0 })
         XCTAssertEqual(store.live("Drafts").count, 1)
         await mail.disconnect()
@@ -196,10 +184,10 @@ final class DraftTests: XCTestCase {
 
     func testOtherDraftsStay() async throws {
         let store = FakeIMAPStore(uidplus: false)
-        let mail = connect(store)
-        let other = try await mail.saveDraft(draft("<other@example.com>", text: "other"), replacing: nil)
-        let a = try await mail.saveDraft(draft(text: "one"), replacing: nil)
-        let b = try await mail.saveDraft(draft(text: "two"), replacing: a)
+        let mail = store.service(account)
+        let other = try await mail.saveDraft(.draft("<other@example.com>", text: "other"), replacing: nil)
+        let a = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
+        let b = try await mail.saveDraft(.draft(text: "two"), replacing: a)
         XCTAssertEqual(store.live("Drafts"), [other, b].compactMap { $0 })
         XCTAssertEqual(store.live("Drafts").count, 2)
         await mail.disconnect()
@@ -207,11 +195,11 @@ final class DraftTests: XCTestCase {
 
     func testSendRemovesDraftWithoutUIDPLUS() async throws {
         let store = FakeIMAPStore(uidplus: false)
-        let mail = connect(store)
-        let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
-        _ = try await mail.saveDraft(draft(text: "two"), replacing: uid)
+        let mail = store.service(account)
+        let uid = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
+        _ = try await mail.saveDraft(.draft(text: "two"), replacing: uid)
         // The UID got lost (e.g. older app state): the draft is still found by its Message-ID.
-        try await mail.send(draft(text: "final"), replacingDraft: nil)
+        try await mail.send(.draft(text: "final"), replacingDraft: nil)
         XCTAssertEqual(store.live("Drafts"), [], "no draft copy left after sending")
         XCTAssertEqual(store.uids("Sent").count, 1)
         await mail.disconnect()
@@ -221,23 +209,23 @@ final class DraftTests: XCTestCase {
     /// (left by a failed expunge); before, it stayed and showed in Drafts in place of the sent draft.
     func testSendRemovesEveryCopyOfTheDraft() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        let mail = connect(store)
-        let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
+        let mail = store.service(account)
+        let uid = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         store.folders["Drafts"]?.insert(.init(uid: 99, messageID: "<draft-1@example.com>", subject: "Draft"), at: 0) // a stray older copy
-        try await mail.send(draft(text: "final"), replacingDraft: uid)
+        try await mail.send(.draft(text: "final"), replacingDraft: uid)
         XCTAssertEqual(store.uids("Drafts"), [], "no copy of the sent draft is left")
         await mail.disconnect()
     }
 
     func testUIDPLUSUsesAppendUID() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        let mail = connect(store)
-        let first = try await mail.saveDraft(draft(text: "one"), replacing: nil)
+        let mail = store.service(account)
+        let first = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         let searched = store.log.count
-        let second = try await mail.saveDraft(draft(text: "two"), replacing: first)
+        let second = try await mail.saveDraft(.draft(text: "two"), replacing: first)
         XCTAssertEqual(store.uids("Drafts"), [second].compactMap { $0 })
         XCTAssertFalse(store.log.dropFirst(searched).contains { $0.contains("SEARCH") }, "the UID is known: no search")
-        try await mail.send(draft(text: "final"), replacingDraft: second)
+        try await mail.send(.draft(text: "final"), replacingDraft: second)
         XCTAssertEqual(store.uids("Drafts"), [])
         await mail.disconnect()
     }
@@ -249,17 +237,11 @@ final class DraftExpungeTests: XCTestCase {
 
     let account = AccountSettings.test("r4@example.com")
 
-    func draft(_ id: String = "<draft-1@example.com>", text: String) -> OutgoingMessage {
-        OutgoingMessage(from: EmailAddress(address: "r4@example.com"), to: [EmailAddress(address: "x@example.com")],
-                        subject: "Draft", text: text, messageID: id)
-    }
-
     /// The state behind the report: \Deleted but unexpunged drafts still count (SELECT/STATUS: 2) and come back flagged, to hide.
     func testDeletedButNotExpungedDraftsStillCount() async throws {
         let store = FakeIMAPStore(uidplus: true)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<a@x>", deleted: true, subject: "A"), .init(uid: 2, messageID: "<b@x>", deleted: true, subject: "B")]
-        Transport.factory = { _ in store.server() }
-        let mail = MailService(account: account, password: "secret")
+        let mail = store.service(account)
         let r = try await mail.messages(in: "Drafts", page: 0)
         XCTAssertEqual(r.total, 2, "the server still counts both")
         XCTAssertEqual(r.messages.count, 2)
@@ -271,11 +253,10 @@ final class DraftExpungeTests: XCTestCase {
     /// removed with UID EXPUNGE; before, it stayed and Drafts counted one draft more than it listed.
     func testUIDPLUSSaveWithoutPreviousUIDRemovesOlderCopies() async throws {
         let store = FakeIMAPStore(uidplus: true)
-        Transport.factory = { _ in store.server() }
-        let mail = MailService(account: account, password: "secret")
-        _ = try await mail.saveDraft(draft(text: "one"), replacing: nil)
-        let other = try await mail.saveDraft(draft("<other@example.com>", text: "other"), replacing: nil)
-        let again = try await mail.saveDraft(draft(text: "two"), replacing: nil) // the UID of "one" was lost
+        let mail = store.service(account)
+        _ = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
+        let other = try await mail.saveDraft(.draft("<other@example.com>", text: "other"), replacing: nil)
+        let again = try await mail.saveDraft(.draft(text: "two"), replacing: nil) // the UID of "one" was lost
         XCTAssertEqual(store.uids("Drafts"), [other, again].compactMap { $0 }, "one copy per draft")
         XCTAssertTrue(store.log.contains { $0.contains("UID EXPUNGE") })
         XCTAssertFalse(store.log.contains { $0.hasSuffix(" EXPUNGE") && !$0.contains("UID EXPUNGE") }, "never a plain EXPUNGE with UIDPLUS")
@@ -287,10 +268,9 @@ final class DraftExpungeTests: XCTestCase {
         let store = FakeIMAPStore(uidplus: false)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<theirs@x>", deleted: true, subject: "Theirs")]
         store.nextUID = 2
-        Transport.factory = { _ in store.server() }
-        let mail = MailService(account: account, password: "secret")
-        let first = try await mail.saveDraft(draft(text: "one"), replacing: nil)
-        let second = try await mail.saveDraft(draft(text: "two"), replacing: first)
+        let mail = store.service(account)
+        let first = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
+        let second = try await mail.saveDraft(.draft(text: "two"), replacing: first)
         XCTAssertEqual(store.uids("Drafts"), [1, first, second].compactMap { $0 }, "nothing removed")
         XCTAssertEqual(store.live("Drafts"), [second].compactMap { $0 }, "the replaced copy is marked deleted")
         XCTAssertEqual(store.folders["Drafts"]?.first?.deleted, true, "the other client's stays marked")
@@ -302,6 +282,20 @@ final class DraftExpungeTests: XCTestCase {
 }
 
 extension FakeIMAPStore {
+    /// A MailService for `account` on this store, sending through a fake SMTP server.
+    func service(_ account: AccountSettings) -> MailService {
+        let smtp = ScriptedServer.smtp()
+        Transport.factory = { ep in ep.host == "smtp.test" ? smtp : self.server() }
+        return MailService(account: account, password: "secret")
+    }
+
+
     /// UIDs in a folder that are not marked \Deleted (what Mailr lists).
     func live(_ folder: String) -> [UInt32] { (folders[folder] ?? []).filter { !$0.deleted }.map(\.uid) }
+}
+
+extension OutgoingMessage {
+    static func draft(_ id: String = "<draft-1@example.com>", text: String) -> OutgoingMessage {
+        OutgoingMessage(from: EmailAddress(address: "r4@example.com"), to: [EmailAddress(address: "x@example.com")], subject: "Draft", text: text, messageID: id)
+    }
 }

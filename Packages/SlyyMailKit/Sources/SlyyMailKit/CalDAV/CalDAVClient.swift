@@ -59,8 +59,7 @@ public final class CalDAVClient: @unchecked Sendable {
     }
 
     /// `configuration`: replaceable in tests (stub URLProtocol); CardDAV shares this transport. `onInvalidated`: session freed.
-    init(baseURL: URL, username: String, password: String, configuration cfg: URLSessionConfiguration,
-         onInvalidated: (@Sendable () -> Void)? = nil) {
+    init(baseURL: URL, username: String, password: String, configuration cfg: URLSessionConfiguration, onInvalidated: (@Sendable () -> Void)? = nil) {
         self.baseURL = baseURL
         self.authHeader = "Basic " + Data("\(username):\(password)".utf8).base64EncodedString()
         cfg.timeoutIntervalForRequest = 30
@@ -163,8 +162,7 @@ public final class CalDAVClient: @unchecked Sendable {
     /// Finds the calendar home: base → current-user-principal → calendar-home-set.
     public func discover() async throws -> URL {
         if let homeURL { return homeURL }
-        let url = try await findHome(wellKnown: "caldav", homeSet: "c:calendar-home-set", namespaces: Self.calDAVNamespaces,
-                                     alwaysTryWellKnown: false)
+        let url = try await findHome(wellKnown: "caldav", homeSet: "c:calendar-home-set", namespaces: Self.calDAVNamespaces, alwaysTryWellKnown: false)
         homeURL = url
         return url
     }
@@ -183,9 +181,7 @@ public final class CalDAVClient: @unchecked Sendable {
             }
         }
         let principals = try await propfind(start, depth: "0", props: "<d:current-user-principal/><\(homeSet)/>", namespaces: namespaces)
-        if let home = principals.first?.props[homeProp]?.first("href")?.text, let url = URL(string: home, relativeTo: start)?.absoluteURL {
-            return url
-        }
+        if let home = principals.first?.props[homeProp]?.first("href")?.text, let url = URL(string: home, relativeTo: start)?.absoluteURL { return url }
         guard let principalHref = principals.first?.props["current-user-principal"]?.first("href")?.text,
               let principal = URL(string: principalHref, relativeTo: start)?.absoluteURL else {
             throw CalDAVError.discoveryFailed("no current-user-principal at \(start.absoluteString)")
@@ -213,8 +209,7 @@ public final class CalDAVClient: @unchecked Sendable {
             let privileges = r.props["current-user-privilege-set"].map { Set($0.all("privilege").flatMap { $0.children.map(\.name) }) }
             let readOnly = privileges.map { !$0.contains("write") && !$0.contains("write-content") && !$0.contains("all") } ?? false
             let name = r.props["displayname"]?.text ?? ""
-            return CalDAVCalendar(
-                url: r.href.absoluteString, name: name.isEmpty ? r.href.lastPathComponent : name,
+            return CalDAVCalendar(url: r.href.absoluteString, name: name.isEmpty ? r.href.lastPathComponent : name,
                 color: r.props["calendar-color"]?.text.nilIfEmpty, ctag: r.props["getctag"]?.text.nilIfEmpty, isReadOnly: readOnly,
                 supportsTasks: comps.isEmpty || comps.contains("VTODO")
             )
@@ -288,9 +283,7 @@ public final class CalDAVClient: @unchecked Sendable {
         let inRange = #"<c:time-range start="\#(ICalTime.formatUTC(from))" end="\#(ICalTime.formatUTC(to))"/>"#
         let notCompleted = #"<c:prop-filter name="COMPLETED"><c:is-not-defined/></c:prop-filter>"#
         var found: [String: (etag: String?, ics: String)] = [:]
-        for filter in [inRange, notCompleted] {
-            for o in try await report(calendar, component: "VTODO", filter: filter) { found[o.href] = (o.etag, o.ics) }
-        }
+        for filter in [inRange, notCompleted] { for o in try await report(calendar, component: "VTODO", filter: filter) { found[o.href] = (o.etag, o.ics) } }
         return found.flatMap { href, o in
             ICalendarReader.tasks(o.ics).map { t in
                 var t = t

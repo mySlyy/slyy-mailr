@@ -29,9 +29,7 @@ public final class MessageCache: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .secondsSince1970
-        if let data = try? enc.encode(list) {
-            try? data.write(to: dir(account, folder).appendingPathComponent("summaries.json"), options: .atomic)
-        }
+        if let data = try? enc.encode(list) { try? data.write(to: dir(account, folder).appendingPathComponent("summaries.json"), options: .atomic) }
     }
 
     public func summaries(folder: String, account: UUID) -> [MessageSummary] {

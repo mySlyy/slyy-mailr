@@ -88,8 +88,7 @@ final class MergedAccountsTests: XCTestCase {
         let shared = "https://dav.example.org/u/book/same.vcf"
         let fresh: [UUID: [Contact]] = [
             a: [contact("Zoe", account: nil, id: shared), contact("Old", account: nil, revision: 100)],
-            b: [contact("Zoe", account: nil, id: shared), contact("New", account: nil, revision: 300), contact("Mid", account: nil, revision: 200)],
-        ]
+            b: [contact("Zoe", account: nil, id: shared), contact("New", account: nil, revision: 300), contact("Mid", account: nil, revision: 200)]]
         let merged = AccountScope.mergeContacts([], fresh: fresh, accounts: [a, b])
         XCTAssertEqual(merged.map(\.displayName), ["New", "Mid", "Old", "Zoe", "Zoe"], "newest first (REV), then by name")
         XCTAssertEqual(Set(merged.map(\.key)).count, merged.count, "keys unique across accounts")

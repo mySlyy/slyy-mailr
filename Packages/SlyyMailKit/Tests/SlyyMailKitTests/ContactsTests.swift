@@ -162,16 +162,13 @@ final class CardDAVDiscoveryTests: XCTestCase {
                 Self.ok("\(user)Contacts/", "<D:resourcetype><D:collection/></D:resourcetype>")
                 + Self.ok("\(user)Contacts/personal/", "<D:resourcetype><D:collection/><C:addressbook/></D:resourcetype><D:displayname>Personal Address Book</D:displayname><x:getctag>7</x:getctag>")
                 + Self.ok("\(user)Contacts/collected/", "<D:resourcetype><D:collection/><C:addressbook/></D:resourcetype><D:displayname>Collected Address Book</D:displayname>")
-            )),
-            DAVStubProtocol.key("REPORT", "/SOGo/dav/u@example.de/Contacts/personal/"): (207, [:], Self.multistatus(
+            )), DAVStubProtocol.key("REPORT", "/SOGo/dav/u@example.de/Contacts/personal/"): (207, [:], Self.multistatus(
                 Self.ok("\(user)Contacts/personal/1.vcf", "<D:getetag>\"e1\"</D:getetag><C:address-data>\(card1)</C:address-data>")
                 + Self.ok("\(user)Contacts/personal/2.vcf", "<D:getetag>\"e2\"</D:getetag><C:address-data>\(card2)</C:address-data>")
-            )),
-            DAVStubProtocol.key("REPORT", "/SOGo/dav/u@example.de/Contacts/collected/"): (207, [:], Self.multistatus("")),
+            )), DAVStubProtocol.key("REPORT", "/SOGo/dav/u@example.de/Contacts/collected/"): (207, [:], Self.multistatus("")),
             DAVStubProtocol.key("PROPFIND", "/SOGo/dav/u@example.de/Contacts/collected/"): (207, [:], Self.multistatus(
                 Self.ok("\(user)Contacts/collected/", "<D:resourcetype><D:collection/><C:addressbook/></D:resourcetype>")
-            )),
-        ]
+            ))]
     }
 
     func testDiscoversSOGoAddressBooksFromTheHostsWellKnownURL() async throws {

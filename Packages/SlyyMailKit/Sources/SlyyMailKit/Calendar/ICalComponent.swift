@@ -47,9 +47,7 @@ public final class ICalComponent: @unchecked Sendable {
 
     public func set(_ name: String, _ value: String, params: [String: String] = [:]) { set(ICalProperty(name, value, params: params)) }
 
-    public func setText(_ name: String, _ value: String?) {
-        if let value, !value.isEmpty { set(name, ContentLine.escape(value)) } else { remove(name) }
-    }
+    public func setText(_ name: String, _ value: String?) { if let value, !value.isEmpty { set(name, ContentLine.escape(value)) } else { remove(name) } }
 
     public func remove(_ name: String) {
         let n = name.uppercased()

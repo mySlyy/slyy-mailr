@@ -14,9 +14,7 @@ enum ReminderScheduler {
         UNUserNotificationCenter.current().setNotificationCategories([meeting])
     }
 
-    static func requestAuthorization() async {
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
-    }
+    static func requestAuthorization() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) }
 
     /// Replaces all scheduled reminders with those for the next 7 days (max 60; iOS keeps 64).
     static func schedule(_ events: [CalendarEvent]) async {

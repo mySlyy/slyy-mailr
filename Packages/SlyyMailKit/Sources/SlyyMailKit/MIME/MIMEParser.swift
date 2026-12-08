@@ -334,8 +334,7 @@ public struct ParsedMessage: Sendable {
 
     /// The attached mail's (encoded) subject as a file name + ".eml", else "message.eml".
     static func messageFilename(subject: String?) -> String {
-        let s = EncodedWord.decode(subject ?? "")
-            .components(separatedBy: CharacterSet(charactersIn: "/\\:").union(.controlCharacters)).joined(separator: "-")
+        let s = EncodedWord.decode(subject ?? "").components(separatedBy: CharacterSet(charactersIn: "/\\:").union(.controlCharacters)).joined(separator: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return s.isEmpty ? "message.eml" : String(s.prefix(80)) + ".eml"
     }

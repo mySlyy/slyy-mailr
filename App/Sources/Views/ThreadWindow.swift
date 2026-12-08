@@ -91,8 +91,7 @@ struct ThreadWindow: View {
                 }.padding(Slyy.mailColumnPadding).mailColumn(zoom: model.bodyZoom) // the reader's column: centred, widening with ⌘+
             }
         }.background(Color.white).foregroundStyle(Slyy.ink).font(Slyy.body).navigationTitle(summary.subject)
-        .sheet(item: $draft, onDismiss: { model.openNextRecovered() }) { d in ComposeView(draft: d).environment(model) }
-        .task(id: summary.id) {
+        .sheet(item: $draft, onDismiss: { model.openNextRecovered() }) { d in ComposeView(draft: d).environment(model) }.task(id: summary.id) {
             if accountID == nil { accountID = model.account?.id }
             loading = true
             let r = await model.conversationForWindow(summary, single: single)
