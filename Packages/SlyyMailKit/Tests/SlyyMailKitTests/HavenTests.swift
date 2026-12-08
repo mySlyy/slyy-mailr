@@ -40,7 +40,7 @@ final class FakeHaven: @unchecked Sendable {
         Thread.detachNewThread { [self] in serve() }
     }
 
-    private var client: Int32 = -1
+    private var client: Int32 = -1, stopped = false
     /// Accepted connections (a reconnect is the second).
     private(set) var connections = 0
 
@@ -51,7 +51,8 @@ final class FakeHaven: @unchecked Sendable {
         while true {
             let c = accept(listenFD, nil, nil)
             guard c >= 0 else { return }
-            lock.lock(); client = c; connections += 1; lock.unlock()
+            lock.lock(); let done = stopped; if !done { client = c; connections += 1 }; lock.unlock()
+            if done { close(c); close(listenFD); return }
             serve(c)
         }
     }
@@ -93,8 +94,11 @@ final class FakeHaven: @unchecked Sendable {
         _ = bytes.withUnsafeBufferPointer { send(c, $0.baseAddress, $0.count, 0) }
     }
 
+    /// Wakes the blocked accept(), so the serving thread closes the listening socket itself: closed here, that thread
+    /// stayed in accept() on a number the next test's socket reused, and answered that test with this one's handler.
     func stop() {
-        close(listenFD)
+        lock.lock(); stopped = true; lock.unlock()
+        (try? UnixSocketStream.connect(path: path))?.close()
         unlink(path)
     }
 
