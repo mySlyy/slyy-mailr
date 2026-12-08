@@ -17,3 +17,8 @@
 - Always find the code-level root cause (file:line, the exact path that produces the symptom), not just the symptom.
 - Then ask: can the touched code be refactored to save lines without changing any existing behaviour? Do it if so,
   and report the saving.
+
+## Reducing lines of code
+- Only real refactors: remove duplication, extract shared helpers, simplify logic.
+- Never jam statements, blocks or modifier chains onto one line to save lines. Code stays readable.
+- No loss of functionality, ever.
