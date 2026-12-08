@@ -165,7 +165,6 @@ final class ConcurrencyRegressionTests: XCTestCase {
         await seed.logout()
         await mail.disconnect()
     }
-
 }
 
 /// IDLE and normal commands on one IMAPClient must share the connection's command slot:
@@ -352,7 +351,9 @@ final class IMAPIdleSerializationTests: XCTestCase {
 final class TransportErrorWrapTests: XCTestCase {
     func testSystemConnectionErrorsBecomeTransportErrors() {
         // "Socket is not connected" (ENOTCONN 57 on Darwin), connection reset (54), broken pipe (32)
-        for code in [57, 54, 32] { XCTAssertEqual(TransportError.wrap(NSError(domain: NSPOSIXErrorDomain, code: code)) as? TransportError, .closed) }
+        for code in [57, 54, 32] {
+            XCTAssertEqual(TransportError.wrap(NSError(domain: NSPOSIXErrorDomain, code: code)) as? TransportError, .closed)
+        }
         XCTAssertEqual(TransportError.wrap(NSError(domain: NSPOSIXErrorDomain, code: 60)) as? TransportError, .timeout)
         XCTAssertEqual(TransportError.wrap(NSError(domain: NSURLErrorDomain, code: NSURLErrorNetworkConnectionLost)) as? TransportError, .closed)
         XCTAssertEqual(TransportError.wrap(NSError(domain: NSURLErrorDomain, code: NSURLErrorTimedOut)) as? TransportError, .timeout)

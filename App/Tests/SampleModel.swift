@@ -8,9 +8,11 @@ import SlyyMailKit
 extension AppModel {
     /// A model filled with the wireframe's sample content; never connects to a server.
     static func sample(calendar: Bool = false, conversation: Bool = false) -> AppModel {
-        let account = AccountSettings(email: "anna@slyy.ai", displayName: "Anna Weber",
+        let account = AccountSettings(
+            email: "anna@slyy.ai", displayName: "Anna Weber",
             imap: ServerEndpoint(host: "mail.mc1.simplify-erp.de", port: 993, security: .tls),
-            smtp: ServerEndpoint(host: "mail.mc1.simplify-erp.de", port: 587, security: .startTLS), caldavURL: "https://mail.mc1.simplify-erp.de/"
+            smtp: ServerEndpoint(host: "mail.mc1.simplify-erp.de", port: 587, security: .startTLS),
+            caldavURL: "https://mail.mc1.simplify-erp.de/"
         )
         var withAlias = account
         withAlias.aliases = [SenderIdentity(name: "Slyy Info", email: "info@slyy.ai", signature: "Slyy · info@slyy.ai")]
@@ -20,7 +22,8 @@ extension AppModel {
         var folders = [
             folder("INBOX", .inbox, unseen: 12, total: 240), folder("Drafts", .drafts, total: 2), folder("Sent", .sent),
             folder("Archive", .archive), folder("Junk", .junk, unseen: 4), folder("Trash", .trash),
-            folder("Kunden", nil), folder("Kunden/Angebote", nil), folder("Lieferanten", nil)]
+            folder("Kunden", nil), folder("Kunden/Angebote", nil), folder("Lieferanten", nil),
+        ]
         folders[0].name = "Inbox"
         let now = Date()
         func summary(_ uid: UInt32, _ name: String, _ addr: String, _ subject: String, _ ago: TimeInterval, seen: Bool, flags: Set<String> = [], attach: Bool = false, invite: Bool = false, folder: String = "INBOX", refs: [String]? = nil) -> MessageSummary {
@@ -34,7 +37,8 @@ extension AppModel {
             summary(3, "Jürgen Schott", "j.schott@schott-haustechnik.de", "Re: Angebot Wärmepumpe", 86400, seen: false, flags: ["\\Flagged"], refs: ["<6@slyy.ai>", "<90@slyy.ai>"]),
             summary(2, "Bob Krause", "bob@slyy.ai", "Accepted: Planung Q1", 2 * 86400, seen: true),
             summary(1, "Finanzamt Bayreuth", "poststelle@finanzamt.bayern.de", "Bescheid über Umsatzsteuer", 3 * 86400, seen: true, attach: true),
-            summary(6, "Jürgen Schott", "j.schott@schott-haustechnik.de", "Angebot Wärmepumpe", 4 * 86400, seen: true, flags: ["\\Answered"], attach: true)]
+            summary(6, "Jürgen Schott", "j.schott@schott-haustechnik.de", "Angebot Wärmepumpe", 4 * 86400, seen: true, flags: ["\\Answered"], attach: true),
+        ]
         let sentReply = summary(90, "Anna Weber", "anna@slyy.ai", "Re: Angebot Wärmepumpe", 2 * 86400, seen: true, folder: "Sent", refs: ["<6@slyy.ai>"])
 
         // Week of today: a recurring video meeting on Friday 10:00, plus a few others.
@@ -56,7 +60,8 @@ extension AppModel {
         var e6 = CalendarEvent(uid: "messe", summary: "Messe Nürnberg", start: cal.startOfDay(for: at(1, 0)), end: cal.startOfDay(for: at(3, 0)), isAllDay: true, timeZoneID: nil); e6.calendarURL = "team"
         let calendars = [
             CalDAVCalendar(url: "anna", name: "Anna", color: "#2B3BFF", ctag: nil, isReadOnly: false),
-            CalDAVCalendar(url: "team", name: "Team Slyy", color: "#D9730D", ctag: nil, isReadOnly: false)]
+            CalDAVCalendar(url: "team", name: "Team Slyy", color: "#D9730D", ctag: nil, isReadOnly: false),
+        ]
         let m = AppModel.offline(account: withAlias, folders: folders, messages: messages, calendars: calendars, events: [e6, e2, e3, e4, e5, weekly])
         m.totalMessages = messages.count
         m.calendarDate = now
@@ -81,11 +86,14 @@ extension AppModel {
                 from: EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de"), to: [account.address],
                 subject: "Re: Angebot Wärmepumpe", text: "Hallo Frau Weber,\n\nmorgen 10 Uhr passt. Bitte die Montage mit anbieten.\n\nGrüße\nJürgen Schott").render())
             m.showForTesting(latest, message: latestBody, conversation: [original, sentReply, latest], bodies: [
-                latest.id: latestBody, original.id: ParsedMessage(data: OutgoingMessage(
+                latest.id: latestBody,
+                original.id: ParsedMessage(data: OutgoingMessage(
                     from: EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de"), to: [account.address],
                     subject: "Angebot Wärmepumpe", text: "Guten Tag, bitte um ein Angebot für eine Wärmepumpe im Einfamilienhaus.").render()),
-                sentReply.id: ParsedMessage(data: OutgoingMessage(from: account.address, to: [EmailAddress(address: "j.schott@schott-haustechnik.de")],
-                    subject: "Re: Angebot Wärmepumpe", text: "Hallo Herr Schott, anbei das Angebot. Passt Ihnen morgen 10 Uhr für Rückfragen?").render()), ])
+                sentReply.id: ParsedMessage(data: OutgoingMessage(
+                    from: account.address, to: [EmailAddress(address: "j.schott@schott-haustechnik.de")],
+                    subject: "Re: Angebot Wärmepumpe", text: "Hallo Herr Schott, anbei das Angebot. Passt Ihnen morgen 10 Uhr für Rückfragen?").render()),
+            ])
         }
         if calendar {
             m.sidebarSelection = .calendar

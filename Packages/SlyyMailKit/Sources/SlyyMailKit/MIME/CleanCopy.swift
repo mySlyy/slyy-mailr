@@ -49,11 +49,15 @@ public struct CleanCopy: Sendable, Equatable {
             }
         }
         let pill = "display:inline-block;border:1px solid #e2e2e2;border-radius:10px;padding:1px 9px;color:#3d3d3d;text-decoration:none"
-        func row(_ inner: String) -> String { "<p style=\"margin:14px 0 0;font:12px -apple-system,system-ui,sans-serif;color:#5c5c5c\">\(inner)</p>" }
+        func row(_ inner: String) -> String {
+            "<p style=\"margin:14px 0 0;font:12px -apple-system,system-ui,sans-serif;color:#5c5c5c\">\(inner)</p>"
+        }
         let note = echo ? " &nbsp;" + HTMLText.escape(labels.echo) : ""
-        return CleanCopy(folded: String(decoding: map.html[0..<cut], as: UTF16.self)
+        return CleanCopy(
+            folded: String(decoding: map.html[0..<cut], as: UTF16.self)
                 + row("<a href=\"\(toggleURL)\" style=\"\(pill)\">•••&nbsp;\(HTMLText.escape(labels.show))</a>\(note)"),
-            unfolded: html + row("<a href=\"\(toggleURL)\" style=\"\(pill)\">\(HTMLText.escape(labels.hide))</a>"), hidesInviteEcho: echo)
+            unfolded: html + row("<a href=\"\(toggleURL)\" style=\"\(pill)\">\(HTMLText.escape(labels.hide))</a>"),
+            hidesInviteEcho: echo)
     }
 
     /// Quote intros, one per line of the mail's text.

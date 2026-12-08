@@ -30,7 +30,8 @@ final class ConversationSearchTests: XCTestCase {
 
     func testLongThreadAlwaysSearchesRootAndOwnID() async throws {
         let refs = ["<root@x>"] + (1...11).map { "<m\($0)@x>" } + [" <M3@X> ", "<m5@x>"]
-        let s = MessageSummary(uid: 1, folder: "INBOX", date: Date(), subject: "Re: Plan", messageID: "<own@x>", inReplyTo: "<m11@x>", references: refs)
+        let s = MessageSummary(uid: 1, folder: "INBOX", date: Date(), subject: "Re: Plan", messageID: "<own@x>", inReplyTo: "<m11@x>",
+                               references: refs)
         var runs: [[[String]]] = []
         for _ in 0..<3 {
             let searched = searchedIDs(try await opened(s))

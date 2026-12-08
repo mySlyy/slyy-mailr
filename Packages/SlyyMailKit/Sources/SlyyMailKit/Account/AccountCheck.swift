@@ -95,16 +95,19 @@ public enum AccountCheck {
         }
 
         /// The real servers, with the same clients and rules (TLS, STARTTLS, XOAUTH2) as sign-in (`MailService.verify`).
-        public static let live = Probes(imap: { a, pw in
+        public static let live = Probes(
+            imap: { a, pw in
                 let c = try await MailService.connectIMAP(a, password: pw, tokenSource: nil)
                 let caps = await c.capabilities
                 await c.logout()
                 return caps
-            }, smtp: { a, pw in
+            },
+            smtp: { a, pw in
                 let smtp = SMTPClient(endpoint: a.smtp, heloName: MailService.heloName(a))
                 try await smtp.connect(user: a.username, password: pw, oauth: a.usesOAuth)
                 await smtp.quit()
-            }, calendars: { url, a, pw in try await CalDAVClient(baseURL: url, username: a.username, password: pw).calendars().count },
+            },
+            calendars: { url, a, pw in try await CalDAVClient(baseURL: url, username: a.username, password: pw).calendars().count },
             addressBooks: { url, a, pw in try await CardDAVClient(baseURL: url, username: a.username, password: pw).addressBooks().count }
         )
     }
@@ -117,7 +120,8 @@ public enum AccountCheck {
                 Result(accountID: a.id, kind: .incoming, host: a.imap.host, outcome: .failed(Problem.noPassword)),
                 Result(accountID: a.id, kind: .outgoing, host: a.smtp.host, outcome: .failed(Problem.noPassword)),
                 Result(accountID: a.id, kind: .calendar, host: davHost, outcome: a.davBaseURL == nil ? .notSetUp : .failed(Problem.noPassword)),
-                Result(accountID: a.id, kind: .contacts, host: davHost, outcome: a.davBaseURL == nil ? .notSetUp : .failed(Problem.noPassword))]
+                Result(accountID: a.id, kind: .contacts, host: davHost, outcome: a.davBaseURL == nil ? .notSetUp : .failed(Problem.noPassword)),
+            ]
         }
         async let incoming = outcome(timeout) {
             let caps = try await probes.imap(a, pw)
@@ -133,7 +137,8 @@ public enum AccountCheck {
             Result(accountID: a.id, kind: .incoming, host: a.imap.host, outcome: await incoming),
             Result(accountID: a.id, kind: .outgoing, host: a.smtp.host, outcome: await outgoing),
             Result(accountID: a.id, kind: .calendar, host: davHost, outcome: await calendar),
-            Result(accountID: a.id, kind: .contacts, host: davHost, outcome: await contacts)]
+            Result(accountID: a.id, kind: .contacts, host: davHost, outcome: await contacts),
+        ]
     }
 
     /// All accounts at once; the rows come back in the accounts' order.

@@ -305,7 +305,8 @@ final class AppLogicTests: XCTestCase {
         mine.label = "Mine"
         other.setSampleAccounts([mine])
         var stored: [UUID: String] = [:]
-        let r = other.importSettings(t, choices: [work.id: .replace, privat.id: .add], preferences: false, lists: false, storePassword: { pw, id in
+        let r = other.importSettings(t, choices: [work.id: .replace, privat.id: .add], preferences: false, lists: false,
+                                     storePassword: { pw, id in
                                          if pw == "pw-work" { throw Refused() }
                                          stored[id] = pw
                                      })
@@ -967,7 +968,8 @@ final class AppLogicTests: XCTestCase {
         privat.caldavURL = "https://posteo.de/dav/"
         func mail(_ uid: UInt32, _ minutesAgo: Double, from: String, to: [String] = ["anna@slyy.ai"], draft: Bool = false) -> MessageSummary {
             MessageSummary(uid: uid, folder: "INBOX", flags: draft ? ["\\Draft"] : [], date: Date().addingTimeInterval(-60 * minutesAgo),
-                           size: 1, from: [EmailAddress(name: "", address: from)], to: to.map { EmailAddress(name: "", address: $0) }, subject: "S\(uid)")
+                           size: 1, from: [EmailAddress(name: "", address: from)], to: to.map { EmailAddress(name: "", address: $0) },
+                           subject: "S\(uid)")
         }
         func contact(_ name: String, _ email: String, _ a: AccountSettings) -> Contact {
             var c = Contact(id: "https://dav.example.org/anna/book/\(name).vcf")
@@ -980,13 +982,16 @@ final class AppLogicTests: XCTestCase {
             mail(7, 7, from: "mara@ilic-fliesen.de"), mail(3, 3, from: "heiko@slyy.ai"), mail(1, 1, from: "heiko@slyy.ai"),
             mail(9, 0, from: "anna@slyy.ai", to: ["elif@kaya-elektro.de"], draft: true),
             mail(2, 2, from: "anna@slyy.ai", to: ["bob@slyy.ai"]), mail(4, 4, from: "unknown@example.com"),
-            mail(5, 5, from: "lena.weber@posteo.de"), mail(6, 6, from: "j.schott@schott-haustechnik.de"), mail(8, 8, from: "elif@kaya-elektro.de")]
+            mail(5, 5, from: "lena.weber@posteo.de"), mail(6, 6, from: "j.schott@schott-haustechnik.de"),
+            mail(8, 8, from: "elif@kaya-elektro.de"),
+        ]
         let m = AppModel.offline(account: work, messages: list)
         XCTAssertTrue(m.recentlyInTouch.isEmpty, "no address book, nobody")
         m.setSampleContacts([
             contact("Heiko Meier", "Heiko@Slyy.ai", work), contact("Bob Krause", "bob@slyy.ai", privat),
             contact("Lena Weber", "lena.weber@posteo.de", work), contact("Jürgen Schott", "j.schott@schott-haustechnik.de", work),
-            contact("Mara Ilić", "mara@ilic-fliesen.de", work), contact("Elif Kaya", "elif@kaya-elektro.de", work)])
+            contact("Mara Ilić", "mara@ilic-fliesen.de", work), contact("Elif Kaya", "elif@kaya-elektro.de", work),
+        ])
         let recent = m.recentlyInTouch
         XCTAssertEqual(recent.map(\.contact.displayName), ["Heiko Meier", "Bob Krause", "Lena Weber", "Jürgen Schott", "Mara Ilić"],
                        "newest first, each once, my sent mail by its recipient, no draft, at most five")
@@ -1240,12 +1245,14 @@ final class AppLogicTests: XCTestCase {
         // Tuesday 1 Dec 2026
         check(at(1, 8, 30), [("Later today", at(1, 17), false), ("Tomorrow morning", at(2, 9), false),
                              ("Tomorrow afternoon", at(2, 14), false), ("Monday morning", at(7, 9), false)])
-        check(at(1, 16, 30), [("Tomorrow morning", at(2, 9), false), ("Tomorrow afternoon", at(2, 14), false), ("Monday morning", at(7, 9), false)])
+        check(at(1, 16, 30), [("Tomorrow morning", at(2, 9), false), ("Tomorrow afternoon", at(2, 14), false),
+                              ("Monday morning", at(7, 9), false)])
         // Friday 4 Dec: Monday next, Saturday dimmer
         check(at(4, 11, 20), [("Later today", at(4, 17), false), ("Monday morning", at(7, 9), false),
                               ("Monday afternoon", at(7, 14), false), ("Tomorrow morning", at(5, 9), true)])
         // Saturday 5 Dec
-        check(at(5, 17), [("Monday morning", at(7, 9), false), ("Monday afternoon", at(7, 14), false), ("Tomorrow morning", at(6, 9), true)])
+        check(at(5, 17), [("Monday morning", at(7, 9), false), ("Monday afternoon", at(7, 14), false),
+                          ("Tomorrow morning", at(6, 9), true)])
         XCTAssertEqual(SnoozeFormat.nextWorkingMorning(now: at(4, 11, 20)), at(7, 9))
         XCTAssertEqual(SnoozeFormat.defaultTime(nil, now: at(4, 11, 20)), at(7, 9), "no suggestion: the next working morning")
         XCTAssertEqual(SnoozeFormat.day(of: at(10, 0), keepingTimeOf: at(1, 14, 45)), at(10, 14, 45))
@@ -1999,14 +2006,16 @@ final class ScreenshotTests: XCTestCase {
         m.havenState = .connected
         let start = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: Date().addingTimeInterval(4 * 86400))!
         let bar = AskHavenBar(context: { .forMessage(m.openMessage!, me: "anna@slyy.ai") }, quickActions: QuickAction.reader,
-                              draftButtons: [("Reply with this", { _ in })], placeholder: "Ask Haven about this mail…",
+                              draftButtons: [("Reply with this", { _ in })],
+                              placeholder: "Ask Haven about this mail…",
                               seed: (answer: "Herr Schott möchte das Angebot für die Wärmepumpe bis Freitag. In Odoo gibt es dazu die Aufgabe „Angebot Schott“ (neu angelegt).",
                                      proposals: [
                                         .draft(DraftProposal(body: "Guten Tag Herr Schott,\n\nvielen Dank für Ihre Anfrage. Das Angebot erhalten Sie bis Freitag.")),
                                         .event(EventProposal(title: "Abstimmung Angebot Schott", start: start, end: start.addingTimeInterval(1800),
                                                              attendees: [EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")], video: true)),
                                         .action(ActionProposal(title: "Task in Odoo", detail: "Montage in SO-2026-118 ergänzen · Anna · due Friday",
-                                                               tool: "odoo__create_task", arguments: ["name": "Montage ergänzen"]))]))
+                                                               tool: "odoo__create_task", arguments: ["name": "Montage ergänzen"])),
+                                     ]))
         try render(VStack(spacing: 0) { Spacer(); bar }.environment(m), "10-ask-haven", width: 760, height: 620)
     }
 

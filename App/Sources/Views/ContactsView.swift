@@ -25,10 +25,13 @@ struct ContactListView: View {
                     HStack(spacing: 8) {
                         if model.showsAccountTags { accountFilter }
                         Spacer(minLength: 0)
-                        if model.contactsLoaded { Text("\(list.count) contacts").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1) }
+                        if model.contactsLoaded {
+                            Text("\(list.count) contacts").font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1)
+                        }
                     }
                 }
-                TextField("Search name, company, email, phone", text: $model.contactSearch).textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
+                TextField("Search name, company, email, phone", text: $model.contactSearch)
+                    .textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
                     .onChange(of: searchFocused) { _, f in model.typingInField = f }
                 if let error = model.contactsError {
                     // Several accounts: one account failing is a quiet note, the others' contacts still show.
@@ -44,7 +47,8 @@ struct ContactListView: View {
                         // By `key`: one card can be in two accounts' lists (a shared login).
                         ForEach(list, id: \.key) { c in
                             if phone {
-                                NavigationLink(value: c) { ContactRow(contact: c, phone: true, tag: model.accountTag(c.accountID)) }.buttonStyle(.plain)
+                                NavigationLink(value: c) { ContactRow(contact: c, phone: true, tag: model.accountTag(c.accountID)) }
+                                .buttonStyle(.plain)
                             } else {
                                 ContactRow(contact: c, selected: model.selectedContactID == c.key, tag: model.accountTag(c.accountID))
                                     .contentShape(Rectangle()).onTapGesture { model.selectedContactID = c.key }
@@ -101,15 +105,20 @@ struct ContactRow: View {
     /// Its account's label and colour (several accounts only).
     var tag: (label: String, color: Color)?
 
-    var subtitle: String { [contact.organization, contact.primaryEmail ?? ""].filter { !$0.isEmpty && $0 != contact.displayName }.joined(separator: " · ") }
+    var subtitle: String {
+        [contact.organization, contact.primaryEmail ?? ""].filter { !$0.isEmpty && $0 != contact.displayName }.joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             InitialsAvatar(name: contact.displayName, size: phone ? 34 : 30)
             VStack(alignment: .leading, spacing: 2) {
-                Text(contact.displayName.isEmpty ? String(localized: "No name") : contact.displayName).font(Slyy.font(phone ? 15 : 14, .semibold))
+                Text(contact.displayName.isEmpty ? String(localized: "No name") : contact.displayName)
+                    .font(Slyy.font(phone ? 15 : 14, .semibold))
                     .foregroundStyle(contact.displayName.isEmpty ? Slyy.muted : Slyy.ink).lineLimit(1)
-                if !subtitle.isEmpty { Text(subtitle).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted).lineLimit(1) }
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
             if let tag { AccountTagLabel(tag: tag).font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
@@ -187,7 +196,8 @@ struct ContactsOverview: View {
 
     func iconButton(_ icon: String, help: LocalizedStringKey, label: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Slyy.muted).frame(width: 26, height: 26).contentShape(Rectangle())
+            Image(systemName: icon)
+                .font(.system(size: 13)).foregroundStyle(Slyy.muted).frame(width: 26, height: 26).contentShape(Rectangle())
         }.buttonStyle(.plain).help(help).accessibilityLabel(label)
     }
 
@@ -200,7 +210,8 @@ struct ContactsOverview: View {
                 if let rev = c.revision {
                     Text(rev.formatted(.dateTime.day().month(.abbreviated))).font(Slyy.font(11)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
-            }.padding(.leading, 4).padding(.trailing, 10).frame(height: 28).background(Color.white).hairlineBorder().contentShape(Rectangle())
+            }.padding(.leading, 4).padding(.trailing, 10).frame(height: 28).background(Color.white).hairlineBorder()
+            .contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }
@@ -225,9 +236,11 @@ struct ContactDetailView: View {
             header
             if let first = contact.emailAddresses.first {
                 HStack(spacing: 8) {
-                    Button { model.compose(.to(first)) } label: { Label("Write mail", systemImage: SlyyIcon.mail) }.buttonStyle(.slyyPrimary(height: 36))
+                    Button { model.compose(.to(first)) } label: { Label("Write mail", systemImage: SlyyIcon.mail) }
+                    .buttonStyle(.slyyPrimary(height: 36))
                     Button { model.call([first]) } label: { Label("Video call", systemImage: SlyyIcon.video) }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36)).help("Start a video call and send the link to this contact")
+                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 36))
+                    .help("Start a video call and send the link to this contact")
                 }
             }
             if !contact.emails.isEmpty {
@@ -255,7 +268,8 @@ struct ContactDetailView: View {
                                 copied = p.value
                             } label: {
                                 Label(copied == p.value ? String(localized: "Copied") : String(localized: "Copy"),
-                                      systemImage: copied == p.value ? "checkmark" : "doc.on.doc").font(Slyy.font(13)).contentShape(Rectangle())
+                                      systemImage: copied == p.value ? "checkmark" : "doc.on.doc")
+                                    .font(Slyy.font(13)).contentShape(Rectangle())
                             }.buttonStyle(.plain).foregroundStyle(Slyy.accent).help("Copy the number")
                         }
                     }
@@ -282,7 +296,11 @@ struct ContactDetailView: View {
                     }
                 }
             }
-            if !contact.note.isEmpty { section("Note") { NotesText(text: contact.note).fixedSize(horizontal: false, vertical: true) } }
+            if !contact.note.isEmpty {
+                section("Note") {
+                    NotesText(text: contact.note).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if !contact.emails.isEmpty { correspondence }
         }
         #if os(iOS)
@@ -322,8 +340,12 @@ struct ContactDetailView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(contact.displayName.isEmpty ? String(localized: "No name") : contact.displayName)
                     .font(Slyy.font(phone ? 22 : 24, .semibold)).textSelection(.enabled)
-                if !orgLine.isEmpty { Text(orgLine).foregroundStyle(Slyy.ink2).textSelection(.enabled) }
-                if let tag = model.accountTag(contact.accountID) { AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.muted) }
+                if !orgLine.isEmpty {
+                    Text(orgLine).foregroundStyle(Slyy.ink2).textSelection(.enabled)
+                }
+                if let tag = model.accountTag(contact.accountID) {
+                    AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
+                }
                 if !contact.nickname.isEmpty && contact.nickname != contact.displayName {
                     Text(contact.nickname).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 }
@@ -332,7 +354,8 @@ struct ContactDetailView: View {
         }.padding(.bottom, 14).bottomHairline().overlay(alignment: .topTrailing) {
             if !phone { // iPhone: the navigation bar's Back
                 Button { model.selectedContactID = nil } label: {
-                    Image(systemName: "xmark").font(.system(size: 13, weight: .medium)).foregroundStyle(Slyy.muted).frame(width: 26, height: 26)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(Slyy.muted).frame(width: 26, height: 26)
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).help("Back to overview").accessibilityLabel("Close contact")
             }

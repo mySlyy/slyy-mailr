@@ -53,7 +53,9 @@ struct RootView: View {
         }
         #else
         .fullScreenCover(isPresented: Binding(get: { model.videoCall != nil }, set: { if !$0 { model.videoCall = nil } })) {
-            if let url = model.videoCall { VideoCallView(url: url).environment(model) }
+            if let url = model.videoCall {
+                VideoCallView(url: url).environment(model)
+            }
         }
         #endif
     }
@@ -80,7 +82,9 @@ struct DesktopShell: View {
                 MessageListView().frame(minWidth: 300, idealWidth: 370, maxWidth: 400).trailingHairline()
                 if let q = model.havenQuestion {
                     HavenAnswerView(question: q).id(q).frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else { MessageDetailView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+                } else {
+                    MessageDetailView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }.background(Color.white)
         // The Agenda (#195) covers the whole window, sidebar included.
@@ -107,7 +111,8 @@ struct PhoneShell: View {
 
             if model.hasContacts {
                 NavigationStack {
-                    ContactListView(phone: true).navigationDestination(for: Contact.self) { c in ContactDetailView(contact: c, phone: true) }
+                    ContactListView(phone: true)
+                        .navigationDestination(for: Contact.self) { c in ContactDetailView(contact: c, phone: true) }
                 }.tabItem { Label("Contacts", systemImage: "person.crop.circle") }.tag(3)
             }
 
@@ -127,7 +132,9 @@ struct PhoneShell: View {
     }
 
     /// Event or task details in a sheet, with their own navigation bar.
-    func detailSheet(_ detail: some View) -> some View { NavigationStack { detail }.environment(model).presentationDetents([.medium, .large]) }
+    func detailSheet(_ detail: some View) -> some View {
+        NavigationStack { detail }.environment(model).presentationDetents([.medium, .large])
+    }
 }
 
 struct VideoCallView: View {
@@ -141,7 +148,8 @@ struct VideoCallView: View {
             HStack(spacing: 10) {
                 Button { dismiss() } label: {
                     Label("Leave", systemImage: "phone.down.fill")
-                        .font(Slyy.font(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 34).background(Slyy.leave)
+                        .font(Slyy.font(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 34)
+                        .background(Slyy.leave)
                 }.buttonStyle(.plain)
                 Text(url.deletingFragment.lastPathComponent).font(Slyy.font(14, .semibold)).foregroundStyle(.white).lineLimit(1)
                 Spacer()

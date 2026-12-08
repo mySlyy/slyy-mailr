@@ -98,7 +98,8 @@ public struct EmailAddress: Codable, Hashable, Sendable, Identifiable {
 public enum RFC822Date {
     private static let formats = [
         "EEE, d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm Z", "d MMM yyyy HH:mm Z", "EEE, d MMM yy HH:mm:ss Z",
-        "EEE, d MMM yyyy HH:mm:ss zzz", "d MMM yyyy HH:mm:ss zzz"]
+        "EEE, d MMM yyyy HH:mm:ss zzz", "d MMM yyyy HH:mm:ss zzz",
+    ]
 
     /// Built once: a DateFormatter is costly and parse runs per FETCH line and message. A shared, unchanged formatter is thread-safe.
     private static let parsers = formats.map { DateFormatter.posix($0) }

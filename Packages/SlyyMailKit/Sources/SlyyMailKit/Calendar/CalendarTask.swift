@@ -95,7 +95,8 @@ extension ICalendarReader {
         let status = v.first("STATUS")?.value.uppercased()
         let completed = v.first("COMPLETED").flatMap { ICalTime.parse($0, calendar: calendar, defaultZone: defaultZone)?.date }
         let done = status == "COMPLETED" || (status == nil && (completed != nil || v.first("PERCENT-COMPLETE")?.value == "100"))
-        var t = CalendarTask(uid: v.first("UID")?.value ?? UUID().uuidString, summary: v.first("SUMMARY")?.text ?? "", due: due.date, isAllDay: due.isAllDay,
+        var t = CalendarTask(
+            uid: v.first("UID")?.value ?? UUID().uuidString, summary: v.first("SUMMARY")?.text ?? "", due: due.date, isAllDay: due.isAllDay,
             timeZoneID: due.timeZone?.identifier, isDone: done, completedAt: done ? completed : nil,
             messageID: v.first("X-SLYY-MESSAGE-ID")?.text.nilIfEmpty, mailSender: v.first("X-SLYY-MAIL-FROM")?.text ?? "",
             mailSubject: v.first("X-SLYY-MAIL-SUBJECT")?.text ?? ""

@@ -92,16 +92,19 @@ public enum DateMentions {
         "january": 1, "jan": 1, "januar": 1, "jänner": 1, "february": 2, "feb": 2, "februar": 2,
         "march": 3, "mar": 3, "märz": 3, "maerz": 3, "mär": 3, "april": 4, "apr": 4, "may": 5, "mai": 5, "june": 6, "jun": 6, "juni": 6,
         "july": 7, "jul": 7, "juli": 7, "august": 8, "aug": 8, "september": 9, "sept": 9, "sep": 9,
-        "october": 10, "oct": 10, "oktober": 10, "okt": 10, "november": 11, "nov": 11, "december": 12, "dec": 12, "dezember": 12, "dez": 12]
+        "october": 10, "oct": 10, "oktober": 10, "okt": 10, "november": 11, "nov": 11, "december": 12, "dec": 12, "dezember": 12, "dez": 12,
+    ]
 
     /// Calendar weekday numbers (1 = Sunday … 7 = Saturday).
     static let fullWeekdays: [String: Int] = [
         "sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4, "thursday": 5, "friday": 6, "saturday": 7,
-        "sonntag": 1, "montag": 2, "dienstag": 3, "mittwoch": 4, "donnerstag": 5, "freitag": 6, "samstag": 7, "sonnabend": 7]
+        "sonntag": 1, "montag": 2, "dienstag": 3, "mittwoch": 4, "donnerstag": 5, "freitag": 6, "samstag": 7, "sonnabend": 7,
+    ]
     static let shortWeekdays: [String: Int] = [
         "sun": 1, "mon": 2, "tue": 3, "tues": 3, "wed": 4, "thu": 5, "thur": 5, "thurs": 5, "fri": 6, "sat": 7,
         // German two-letter forms only count with a dot ("Mo., 7.12.").
-        "so": 1, "mo": 2, "di": 3, "mi": 4, "do": 5, "fr": 6, "sa": 7]
+        "so": 1, "mo": 2, "di": 3, "mi": 4, "do": 5, "fr": 6, "sa": 7,
+    ]
 
     static func alternation(_ words: some Sequence<String>) -> String { words.sorted { $0.count > $1.count }.joined(separator: "|") }
 
@@ -280,12 +283,16 @@ public enum DateMentions {
             let end = range.location + range.length
             var stop = min(ns.length, end + 40)
             let afterRange = NSRange(location: end, length: stop - end)
-            if let first = DateMentions.sentenceEnd.firstMatch(in: text, options: [.withTransparentBounds], range: afterRange) { stop = first.range.location }
+            if let first = DateMentions.sentenceEnd.firstMatch(in: text, options: [.withTransparentBounds], range: afterRange) {
+                stop = first.range.location
+            }
             let before = ns.substring(with: NSRange(location: start, length: max(0, range.location - start)))
             let after = ns.substring(with: NSRange(location: end, length: max(0, stop - end)))
             return (before.replacingOccurrences(of: "\n", with: " "), after.replacingOccurrences(of: "\n", with: " "))
         }
 
-        func has(_ re: NSRegularExpression, _ s: String) -> Bool { re.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length)) != nil }
+        func has(_ re: NSRegularExpression, _ s: String) -> Bool {
+            re.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length)) != nil
+        }
     }
 }

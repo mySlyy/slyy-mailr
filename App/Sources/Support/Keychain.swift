@@ -13,7 +13,10 @@ enum Keychain {
 
     private static func baseQuery(_ account: UUID) -> [String: Any] {
         [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account.uuidString]
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account.uuidString,
+        ]
     }
 
     /// Updates the stored password in place (a failure leaves the old one working), or adds it when there is none.
@@ -70,7 +73,9 @@ final class ContactsStore {
         }
         self.limit = limit
         self.writeDelay = writeDelay
-        if let data = try? Data(contentsOf: self.url), let list = try? JSONDecoder().decode([EmailAddress].self, from: data) { contacts = list }
+        if let data = try? Data(contentsOf: self.url), let list = try? JSONDecoder().decode([EmailAddress].self, from: data) {
+            contacts = list
+        }
         if let data = try? Data(contentsOf: seenURL), let s = try? JSONDecoder().decode([String: Int].self, from: data) {
             lastSeen = s
             tick = (s.values.max() ?? 0) + 1

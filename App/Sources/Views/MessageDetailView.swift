@@ -32,11 +32,14 @@ struct MessageDetailView: View {
                             MailHeader(parsed: m, summary: s, phone: phone)
                             DateMentionLine(summary: s, parsed: m)
                             if let invite = r.invite { InviteCard(invite: invite.event, method: invite.method, phone: phone) }
-                            if !r.files.isEmpty || !r.pendingFiles.isEmpty { AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: s) }
+                            if !r.files.isEmpty || !r.pendingFiles.isEmpty {
+                                AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: s)
+                            }
                             if r.hasRemoteContent && !(allowImages || model.loadsImages(from: m)) {
                                 RemoteImagesBanner(always: { model.alwaysLoadImages(from: m) }) { allowImages = true }
                             }
-                        }.padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding).padding(.top, 20).padding(.bottom, 8).mailColumn(zoom: model.bodyZoom)
+                        }.padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding).padding(.top, 20).padding(.bottom, 8)
+                        .mailColumn(zoom: model.bodyZoom)
                         // As wide as the pane (it scrolls wherever the pointer is); its text keeps the column, centred.
                         MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
                                      measure: Slyy.mailMeasure, onMailto: { url in
@@ -50,14 +53,16 @@ struct MessageDetailView: View {
                 #if os(iOS)
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
-                        Button { Task { await model.archive([s]) } } label: { Image(systemName: "archivebox") }.accessibilityLabel("Archive")
+                        Button { Task { await model.archive([s]) } } label: { Image(systemName: "archivebox") }
+                            .accessibilityLabel("Archive")
                         Button { Task { await model.deleteSelection(fallback: s, undo: undoManager) } } label: { Image(systemName: "trash") }
                             .accessibilityLabel("Move to Trash")
                     }
                 }
                 #endif
             } else if let s = model.openSummary, let detail = model.bodyErrors[s.id] {
-                BodyLoadFailed(detail: detail, large: true) { Task { await model.open(s) } }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                BodyLoadFailed(detail: detail, large: true) { Task { await model.open(s) } }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.isLoadingMessage {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else { emptyPane("envelope", .system(size: 28), Text("No message selected")) }
@@ -70,10 +75,12 @@ struct MessageDetailView: View {
         if model.havenState == .connected {
             AskHavenBar(
                 context: { .forMessage(m, me: model.account?.email ?? "", thread: model.openConversation.compactMap { model.conversationBodies[$0.id] }) },
-                quickActions: QuickAction.reader, draftButtons: [("Reply with this", { p in
+                quickActions: QuickAction.reader,
+                draftButtons: [("Reply with this", { p in
                     model.compose(.reply(m))
                     model.amendComposed { $0.apply(p) }
-                })], placeholder: "Ask Haven about this mail…"
+                })],
+                placeholder: "Ask Haven about this mail…"
             ).id(m.messageID ?? m.subject) // a new conversation starts a fresh bar
         }
     }
@@ -109,7 +116,8 @@ struct MessageDetailView: View {
             if model.havenState == .connected {
                 Button { askSheet = true } label: {
                     HStack(spacing: 6) { Circle().fill(Slyy.accent).frame(width: 8, height: 8); Text("Ask") }
-                        .frame(maxWidth: .infinity, minHeight: 44).background(Slyy.tint).overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
+                        .frame(maxWidth: .infinity, minHeight: 44).background(Slyy.tint)
+                        .overlay(Rectangle().stroke(Slyy.accent, lineWidth: 1))
                 }.buttonStyle(.plain).sheet(isPresented: $askSheet) {
                     VStack(spacing: 0) {
                         Spacer(minLength: 0)
@@ -229,7 +237,8 @@ struct InviteCard: View {
     var dateBadge: some View {
         VStack(spacing: 0) {
             Text(invite.start.formatted(.dateTime.weekday(.abbreviated)).uppercased())
-                .font(Slyy.font(11, .medium)).tracking(0.66).foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 2).background(Slyy.accent)
+                .font(Slyy.font(11, .medium)).tracking(0.66).foregroundStyle(.white).frame(maxWidth: .infinity)
+                .padding(.vertical, 2).background(Slyy.accent)
             Text(invite.start.formatted(.dateTime.day())).font(Slyy.font(22, .bold)).padding(.vertical, 4)
         }.frame(width: 56).hairlineBorder()
     }
@@ -254,7 +263,8 @@ struct InviteCard: View {
             if let a = invite.attendees.first {
                 footerNote(Text("\(a.name.isEmpty ? a.email : a.name): \(EventFormat.status(a.status)) · applied to your calendar"))
             }
-        default: EmptyView()
+        default:
+            EmptyView()
         }
     }
 
@@ -272,7 +282,8 @@ struct InviteCard: View {
     var rsvpButtons: some View { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } }
 
     func footerNote(_ text: Text) -> some View {
-        text.font(Slyy.font(13)).padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading).background(Slyy.sidebar)
+        text.font(Slyy.font(13)).padding(.horizontal, 16).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Slyy.sidebar)
     }
 
     func rsvp(_ title: LocalizedStringKey, _ status: ParticipationStatus) -> some View {
@@ -374,7 +385,9 @@ enum EventFormat {
 
 enum MessageBody {
     /// Subject for titles and list rows: without "Re:" / "Fwd:", "(no subject)" when empty.
-    static func displaySubject(_ subject: String) -> String { MessageThreads.displaySubject(subject, placeholder: String(localized: "(no subject)")) }
+    static func displaySubject(_ subject: String) -> String {
+        MessageThreads.displaySubject(subject, placeholder: String(localized: "(no subject)"))
+    }
 
     /// One message's own subject, "Re:" / "Fwd:" kept (single reader, flat list rows).
     static func subjectLine(_ subject: String) -> String {
@@ -443,7 +456,8 @@ struct AccordionSection: View {
                     } else if let detail = model.bodyErrors[summary.id] {
                         BodyLoadFailed(detail: detail) { Task { await model.unfold(summary, focusing: false) } }
                     } else { ProgressView().controlSize(.small).padding(8) }
-                }.padding(12).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.onTapGesture { model.focus(summary) }
+                }.padding(12).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+                .onTapGesture { model.focus(summary) }
             }
         }.overlay(Rectangle().stroke(focused && open ? Slyy.ink : Slyy.line, lineWidth: 1))
     }
@@ -497,8 +511,10 @@ struct MessageHeaderRow: View {
                 if foldable {
                     Button { toggleHeaders() } label: {
                         Image(systemName: showHeaders ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.muted).frame(width: 22, height: 30).contentShape(Rectangle())
-                    }.buttonStyle(.plain).padding(.leading, 6).help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
+                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.muted)
+                            .frame(width: 22, height: 30).contentShape(Rectangle())
+                    }.buttonStyle(.plain).padding(.leading, 6)
+                    .help(showHeaders ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details"))
                     .accessibilityLabel(showHeaders ? LocalizedStringKey("Hide details") : "Show details")
                 }
                 Button { if let onFold { onFold() } else { toggleHeaders() } } label: {
@@ -507,7 +523,8 @@ struct MessageHeaderRow: View {
                         Text(sender).font(Slyy.font(14, .semibold)).lineLimit(1)
                         if mine && summary.folder != model.currentFolder { MonoTag(text: "SENT", background: Slyy.ink2) }
                         Text(open ? Self.recipientLine(to: parsed?.to ?? summary.to, cc: parsed?.cc ?? summary.cc)
-                                  : (parsed.map(MessageBody.preview) ?? summary.subject)).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
+                                  : (parsed.map(MessageBody.preview) ?? summary.subject))
+                            .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
                         Spacer(minLength: 8)
                         if summary.hasAttachments { Image(systemName: "paperclip").imageScale(.small).foregroundStyle(Slyy.muted) }
                         Text(summary.date.formatted(date: .abbreviated, time: .shortened)).hint().fixedSize()
@@ -548,7 +565,9 @@ struct MessageBodyBlock: View {
         let remote = allowImages || model.loadsImages(from: parsed)
         VStack(alignment: .leading, spacing: spacing) {
             if let inv = r.invite { InviteCard(invite: inv.event, method: inv.method, phone: phone) }
-            if !r.files.isEmpty || !r.pendingFiles.isEmpty { AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: summary) }
+            if !r.files.isEmpty || !r.pendingFiles.isEmpty {
+                AttachmentChips(attachments: r.files, pending: r.pendingFiles, summary: summary)
+            }
             if r.hasRemoteContent && !remote {
                 HStack(spacing: 6) {
                     Button("Load images") { allowImages = true }
@@ -603,7 +622,8 @@ struct MessageMoreMenu: View {
             } else { Button("Edit as New Message") { model.compose(.again(summary)) } }
         } label: {
             Image(systemName: "ellipsis").rotationEffect(.degrees(90)) // vertical dots
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Slyy.muted).frame(width: 28, height: 22).contentShape(Rectangle())
+                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Slyy.muted).frame(width: 28, height: 22)
+                .contentShape(Rectangle())
         }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More actions for this message")
         .accessibilityLabel("More actions for this message")
     }
@@ -645,7 +665,9 @@ struct ReplyButtons: View {
 }
 
 extension ComposeKind {
-    static func answer(_ kind: ReplyKind, _ m: ParsedMessage) -> ComposeKind { kind == .reply ? .reply(m) : kind == .replyAll ? .replyAll(m) : .forward(m) }
+    static func answer(_ kind: ReplyKind, _ m: ParsedMessage) -> ComposeKind {
+        kind == .reply ? .reply(m) : kind == .replyAll ? .replyAll(m) : .forward(m)
+    }
 }
 
 /// Attachment chips with save/share/open. An attached mail (message/rfc822, .eml) opens in Mailr itself, in a window on the Mac and a sheet
@@ -683,7 +705,8 @@ struct AttachmentChips: View {
         }
         #endif
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
-                      document: exporting.map { AttachmentDocument(data: $0.data) }, contentType: .data,
+                      document: exporting.map { AttachmentDocument(data: $0.data) },
+                      contentType: .data,
                       defaultFilename: exporting?.filename) { _ in exporting = nil }.onDisappear {
             for t in loads.values { t.cancel() } // frees the reader connection for the next mail
             loads = [:]
@@ -862,7 +885,8 @@ struct MessageListActions: View {
                 if let trash { await trash() } else { await model.delete(list, undo: undoManager) }
                 gone()
             }
-        } label: { Image(systemName: "trash") }.keyboardShortcut(trashShortcut).help("Move to Trash (#)").accessibilityLabel("Move to Trash")
+        } label: { Image(systemName: "trash") }
+        .keyboardShortcut(trashShortcut).help("Move to Trash (#)").accessibilityLabel("Move to Trash")
     }
 
     func toggle(_ flag: String) {

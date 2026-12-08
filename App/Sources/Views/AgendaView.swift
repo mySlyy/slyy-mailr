@@ -168,15 +168,22 @@ enum AgendaFormat {
         let p = i.person
         let s = i.subject.isEmpty ? String(localized: "(no subject)") : i.subject
         switch i.action {
-        case .reply: return String(localized: "Reply to \(p) about \(s)")
-        case .getBack: return String(localized: "Get back to \(p) about \(s)")
-        case .meet: return p.isEmpty ? s : String(localized: "Meet \(p) about \(s)")
+        case .reply:
+            return String(localized: "Reply to \(p) about \(s)")
+        case .getBack:
+            return String(localized: "Get back to \(p) about \(s)")
+        case .meet:
+            return p.isEmpty ? s : String(localized: "Meet \(p) about \(s)")
         case .answerInvitation:
             return p.isEmpty ? String(localized: "Answer invitation about \(s)") : String(localized: "Answer invitation from \(p) about \(s)")
-        case .call: return String(localized: "Call \(p) about \(s)")
-        case .finish: return p.isEmpty ? String(localized: "Finish \(s)") : String(localized: "Finish \(s) for \(p)")
-        case .followUp: return p.isEmpty ? String(localized: "Follow up on \(s)") : String(localized: "Follow up with \(p) about \(s)")
-        case .checkSend: return p.isEmpty ? String(localized: "Check mail about \(s)") : String(localized: "Check mail to \(p) about \(s)")
+        case .call:
+            return String(localized: "Call \(p) about \(s)")
+        case .finish:
+            return p.isEmpty ? String(localized: "Finish \(s)") : String(localized: "Finish \(s) for \(p)")
+        case .followUp:
+            return p.isEmpty ? String(localized: "Follow up on \(s)") : String(localized: "Follow up with \(p) about \(s)")
+        case .checkSend:
+            return p.isEmpty ? String(localized: "Check mail about \(s)") : String(localized: "Check mail to \(p) about \(s)")
         }
     }
 
@@ -191,15 +198,21 @@ enum AgendaFormat {
     static func button(_ i: AgendaItem) -> String {
         let p = i.shortPerson
         switch i.action {
-        case .reply, .getBack: return String(localized: "Reply \(p)")
+        case .reply, .getBack:
+            return String(localized: "Reply \(p)")
         case .meet:
             if !p.isEmpty { return String(localized: "Meet \(p)") }
             return i.videoURL != nil ? String(localized: "Join") : String(localized: "Open")
-        case .answerInvitation: return p.isEmpty ? String(localized: "Answer") : String(localized: "Answer \(p)")
-        case .call: return String(localized: "Call \(p)")
-        case .finish: return p.isEmpty ? String(localized: "Mark done") : String(localized: "Send \(p)")
-        case .followUp: return p.isEmpty ? String(localized: "Follow up") : String(localized: "Followup \(p)")
-        case .checkSend: return p.isEmpty ? String(localized: "Check mail") : String(localized: "Check \(p)-mail")
+        case .answerInvitation:
+            return p.isEmpty ? String(localized: "Answer") : String(localized: "Answer \(p)")
+        case .call:
+            return String(localized: "Call \(p)")
+        case .finish:
+            return p.isEmpty ? String(localized: "Mark done") : String(localized: "Send \(p)")
+        case .followUp:
+            return p.isEmpty ? String(localized: "Follow up") : String(localized: "Followup \(p)")
+        case .checkSend:
+            return p.isEmpty ? String(localized: "Check mail") : String(localized: "Check \(p)-mail")
         }
     }
 

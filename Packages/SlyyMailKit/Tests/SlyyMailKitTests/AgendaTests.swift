@@ -50,7 +50,8 @@ final class AgendaTests: XCTestCase {
                           attendees: [Attendee(email: me, status: .accepted)]),
             // Friday, not answered: today's work.
             CalendarEvent(summary: "ERP Wochenfazit", start: at(10, days: 3), end: at(10, 20, days: 3), organizer: heiko,
-                          attendees: [Attendee(email: me, status: .needsAction)])]
+                          attendees: [Attendee(email: me, status: .needsAction)]),
+        ]
         input.inbox = [mail("AW: Angebot Wärmepumpe", from: juergen, date: at(9, 12)),
                        mail("Re: Lagerbestand", from: andy, date: at(8, days: -20), flags: ["\\Seen"])]
         input.snoozes = [AgendaInput.Snooze(key: "mid:<l49@brandt.de>", until: at(14), subject: "Lieferavis KW 49", sender: "Brandt Logistik",
@@ -65,7 +66,8 @@ final class AgendaTests: XCTestCase {
             "now finish Jürgen | Montage-Angebot", "now meet Bob | Planung Q1", "today reply Jürgen | Angebot Wärmepumpe",
             "today getBack Brandt Logistik | Lieferavis KW 49", "today meet Trisha | Website-Relaunch",
             "today answerInvitation Heiko | ERP Wochenfazit", "today call Andy | Lagerbestand Dezember",
-            "week followUp Heiko | Rechnung 2026-114", "week checkSend Team | Wochenbericht KW 49"])
+            "week followUp Heiko | Rechnung 2026-114", "week checkSend Team | Wochenbericht KW 49",
+        ])
         XCTAssertEqual(items[0].highlight, .overdue)
         XCTAssertEqual(items[1].highlight, .soon(minutes: 10))
         XCTAssertEqual(items[1].videoURL?.absoluteString, "https://vid.example/slyy-abc")
@@ -82,11 +84,14 @@ final class AgendaTests: XCTestCase {
 
     func testNowIsOverdueOrWithinTheHour() {
         var input = AgendaInput()
-        input.tasks = [CalendarTask(summary: "Timed, 20 min ago", due: at(9, 30)), CalendarTask(summary: "Timed, in 30 min", due: at(10, 20)),
+        input.tasks = [CalendarTask(summary: "Timed, 20 min ago", due: at(9, 30)),
+                       CalendarTask(summary: "Timed, in 30 min", due: at(10, 20)),
                        CalendarTask(summary: "Timed, in 2 h", due: at(11, 50)),
                        CalendarTask(summary: "All day today", due: cal.startOfDay(for: now), isAllDay: true),
-                       CalendarTask(summary: "Done long ago", due: at(9, days: -3), isDone: true), CalendarTask(summary: "In 9 days", due: at(9, days: 9))]
-        input.events = [CalendarEvent(summary: "Running", start: at(9, 30), end: at(10, 30)), CalendarEvent(summary: "Over", start: at(8), end: at(9)),
+                       CalendarTask(summary: "Done long ago", due: at(9, days: -3), isDone: true),
+                       CalendarTask(summary: "In 9 days", due: at(9, days: 9))]
+        input.events = [CalendarEvent(summary: "Running", start: at(9, 30), end: at(10, 30)),
+                        CalendarEvent(summary: "Over", start: at(8), end: at(9)),
                         CalendarEvent(summary: "In 61 min", start: at(10, 51), end: at(11, 30)),
                         CalendarEvent(summary: "All day", start: cal.startOfDay(for: now), end: cal.startOfDay(for: at(0, days: 1)), isAllDay: true),
                         CalendarEvent(summary: "Cancelled", start: at(10), end: at(11), status: "CANCELLED")]
@@ -126,7 +131,8 @@ final class AgendaTests: XCTestCase {
             mail("Answered", from: juergen, date: at(9), flags: ["\\Answered"]), mail("Too old", from: juergen, date: at(9, days: -4)),
             mail("Robot", from: EmailAddress(address: "noreply@shop.de"), date: at(9)),
             mail("Only cc", from: juergen, to: [EmailAddress(address: "team@slyy.ai")], date: at(9)),
-            mail("Invitation: Meeting", from: heiko, date: at(9), invite: true), answeredByMe]
+            mail("Invitation: Meeting", from: heiko, date: at(9), invite: true), answeredByMe,
+        ]
         // My reply in Sent is newer: that conversation waits for no one.
         input.sent = [mail("Re: Termin", from: mine, to: [bob], date: at(8, 30), folder: "Sent", inReplyTo: answeredByMe.messageID)]
         XCTAssertEqual(build(input).map(\.subject), ["Unread to me"])

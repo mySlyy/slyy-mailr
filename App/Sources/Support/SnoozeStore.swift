@@ -25,7 +25,9 @@ struct SnoozeEntry: Codable, Hashable {
     }
 
     /// Enough of a summary to set flags on the server (folder + UID).
-    var summary: MessageSummary { MessageSummary(uid: uid, folder: folder, date: until, subject: subject) }
+    var summary: MessageSummary {
+        MessageSummary(uid: uid, folder: folder, date: until, subject: subject)
+    }
 }
 
 /// Snoozed messages, kept in UserDefaults per account. Snoozes live on this device only, not synced to the server or other devices.

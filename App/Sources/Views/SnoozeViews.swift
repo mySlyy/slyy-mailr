@@ -24,7 +24,9 @@ enum SnoozeFormat {
     }
 
     /// Tomorrow at 09:00.
-    static func tomorrowMorning(now: Date = Date()) -> Date { at(hour: DateMentions.reminderHour, days: 1, from: now) }
+    static func tomorrowMorning(now: Date = Date()) -> Date {
+        at(hour: DateMentions.reminderHour, days: 1, from: now)
+    }
 
     /// Next Monday at 09:00 (a week from today when today is Monday).
     static func nextMondayMorning(now: Date = Date()) -> Date {
@@ -97,7 +99,9 @@ enum SnoozeFormat {
     }
 
     /// The next working day at 09:00 (Monday after a Friday).
-    static func nextWorkingMorning(now: Date = Date()) -> Date { at(hour: DateMentions.reminderHour, days: workingDayOffset(now: now), from: now) }
+    static func nextWorkingMorning(now: Date = Date()) -> Date {
+        at(hour: DateMentions.reminderHour, days: workingDayOffset(now: now), from: now)
+    }
 
     /// A quick choice of the date picker; `weekend` ones are shown dimmer.
     struct QuickChoice: Hashable {
@@ -114,7 +118,9 @@ enum SnoozeFormat {
         let morning = at(hour: 9, days: w, from: now)
         let name = w == 1 ? String(localized: "Tomorrow") : morning.formatted(.dateTime.weekday(.wide))
         var list: [QuickChoice] = []
-        if cal.component(.hour, from: now) < 16 { list.append(QuickChoice(title: String(localized: "Later today"), date: at(hour: 17, days: 0, from: now))) }
+        if cal.component(.hour, from: now) < 16 {
+            list.append(QuickChoice(title: String(localized: "Later today"), date: at(hour: 17, days: 0, from: now)))
+        }
         list.append(QuickChoice(title: String(localized: "\(name) morning"), date: morning))
         list.append(QuickChoice(title: String(localized: "\(name) afternoon"), date: at(hour: 14, days: w, from: now)))
         if w == 1 {
@@ -169,7 +175,8 @@ struct DateMentionLine: View {
             Text(text).lineLimit(1)
             Spacer(minLength: 8)
             action().buttonStyle(.plain).foregroundStyle(Slyy.accent)
-        }.font(Slyy.font(13)).foregroundStyle(Slyy.muted).padding(.vertical, 7).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
+        }.font(Slyy.font(13)).foregroundStyle(Slyy.muted).padding(.vertical, 7)
+        .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
         .overlay(alignment: .bottom) { Rectangle().fill(Slyy.line).frame(height: 1) }
     }
 }
@@ -223,7 +230,8 @@ func reminderChoice(_ title: String, _ detail: String, selected: Bool, dimmed: B
             Text(title).font(Slyy.font(13, .semibold))
             Text(detail).font(Slyy.mono(11)).opacity(0.75)
         }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-        .foregroundStyle(selected ? Color.white : (dimmed ? Slyy.muted : Slyy.ink)).background(selected ? Slyy.ink : (dimmed ? Slyy.sidebar : Color.white))
+        .foregroundStyle(selected ? Color.white : (dimmed ? Slyy.muted : Slyy.ink))
+        .background(selected ? Slyy.ink : (dimmed ? Slyy.sidebar : Color.white))
         .overlay(Rectangle().stroke(selected ? Slyy.ink : Slyy.line, lineWidth: 1)).contentShape(Rectangle())
     }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
 }
@@ -329,7 +337,8 @@ struct WhenPicker: View {
                 Spacer(minLength: 0)
                 Text(SnoozeFormat.relative(when, now: now, allDay: isAllDay)).font(Slyy.mono(12)).foregroundStyle(Slyy.accent).fixedSize()
             }
-        }.foregroundStyle(Slyy.ink).padding(.horizontal, 12).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).background(Slyy.todayTint)
+        }.foregroundStyle(Slyy.ink).padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading).background(Slyy.todayTint)
         .overlay(alignment: .leading) { Rectangle().fill(Slyy.accent).frame(width: 3) }.accessibilityElement(children: .combine)
     }
 
@@ -439,13 +448,16 @@ struct WhenPicker: View {
         let bad = !typed.isEmpty && typedDay == nil
         return HStack(spacing: 8) {
             Image(systemName: "pencil").imageScale(.small).foregroundStyle(Slyy.muted)
-            TextField("Type a day: Friday, 7.12., 7 Dec, morgen…", text: $typed).textFieldStyle(.plain).font(Slyy.font(13)).autocorrectionDisabled()
+            TextField("Type a day: Friday, 7.12., 7 Dec, morgen…", text: $typed)
+                .textFieldStyle(.plain).font(Slyy.font(13)).autocorrectionDisabled()
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
             if bad {
                 Text("days only: Friday, 7.12.").font(Slyy.mono(11)).foregroundStyle(Slyy.danger).fixedSize()
-            } else if let typedDay { Text(verbatim: "→ " + SnoozeFormat.day(typedDay)).font(Slyy.mono(11)).foregroundStyle(Slyy.accent).fixedSize() }
+            } else if let typedDay {
+                Text(verbatim: "→ " + SnoozeFormat.day(typedDay)).font(Slyy.mono(11)).foregroundStyle(Slyy.accent).fixedSize()
+            }
         }.padding(.horizontal, 8).frame(height: 32).overlay(Rectangle().stroke(bad ? Slyy.danger : Slyy.lineStrong, lineWidth: 1))
         .onChange(of: typed) { _, text in if let d = SnoozeFormat.typedDay(text) { setDay(d) } }
     }
@@ -457,12 +469,15 @@ struct WhenPicker: View {
             SectionLabel("Time")
             AddressFlow(spacing: 4, lastFills: false) {
                 if let allDay {
-                    Button("All day") { toggleAllDay(allDay) }.buttonStyle(SlyyOutlineButtonStyle(height: 32, selected: allDay.wrappedValue, padding: 10))
+                    Button("All day") { toggleAllDay(allDay) }
+                        .buttonStyle(SlyyOutlineButtonStyle(height: 32, selected: allDay.wrappedValue, padding: 10))
                 }
                 ForEach(Self.presets, id: \.self) { hour in presetButton(hour, now) }
                 if other || (!isAllDay && !isPreset) {
                     stepper()
-                } else { Button("Other…") { other = true }.buttonStyle(SlyyOutlineButtonStyle(height: 32, padding: 10)) }
+                } else {
+                    Button("Other…") { other = true }.buttonStyle(SlyyOutlineButtonStyle(height: 32, padding: 10))
+                }
             }
         }
     }
@@ -501,7 +516,8 @@ struct WhenPicker: View {
 
     func stepButton(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(verbatim: symbol).font(Slyy.font(14)).foregroundStyle(Slyy.ink).frame(width: 26).frame(maxHeight: .infinity).contentShape(Rectangle())
+            Text(verbatim: symbol).font(Slyy.font(14)).foregroundStyle(Slyy.ink).frame(width: 26).frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(Text(label))
     }
 

@@ -61,7 +61,9 @@ final class CleanCopyTests: XCTestCase {
         XCTAssertNil(CleanCopy.make("<div>Just text, no quote.</div>", subject: "Hello"))
     }
 
-    func testForwardsAreLeftAlone() { XCTAssertNil(CleanCopy.make(HTMLText.fromPlain("FYI\n\nOn 1 Dec 2026, Ashant wrote:\n> Hi"), subject: "Fwd: Hi")) }
+    func testForwardsAreLeftAlone() {
+        XCTAssertNil(CleanCopy.make(HTMLText.fromPlain("FYI\n\nOn 1 Dec 2026, Ashant wrote:\n> Hi"), subject: "Fwd: Hi"))
+    }
 
     func testStylesAndCommentsAreNotText() throws {
         let html = "<html><head><style>p{color:red}</style></head><body><!-- On x wrote: --><p>Yes &amp; thanks</p><blockquote>old</blockquote></body></html>"

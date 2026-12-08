@@ -21,9 +21,12 @@ public struct MeetingInvite: Codable, Hashable, Sendable {
     public func event(organizer: EmailAddress, attendees: [EmailAddress], fallbackTitle: String = "Meeting") -> CalendarEvent {
         var seen: Set<String> = [organizer.address.lowercased()]
         var list = [Attendee.chair(organizer)]
-        for a in attendees where !a.address.isEmpty && seen.insert(a.address.lowercased()).inserted { list.append(Attendee(email: a.address, name: a.name)) }
+        for a in attendees where !a.address.isEmpty && seen.insert(a.address.lowercased()).inserted {
+            list.append(Attendee(email: a.address, name: a.name))
+        }
         let summary = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return CalendarEvent(uid: uid, summary: summary.isEmpty ? fallbackTitle : summary, start: start, end: end, timeZoneID: timeZoneID,
+        return CalendarEvent(
+            uid: uid, summary: summary.isEmpty ? fallbackTitle : summary, start: start, end: end, timeZoneID: timeZoneID,
             organizer: organizer, attendees: list, videoURL: videoURL
         )
     }

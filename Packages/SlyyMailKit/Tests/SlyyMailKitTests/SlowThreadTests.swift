@@ -153,7 +153,9 @@ final class ReaderTestServer: @unchecked Sendable {
     var source: String
     var sections: [String: String]
 
-    init(structure: String, source: String, sections: [String: String]) { (self.structure, self.source, self.sections) = (structure, source, sections) }
+    init(structure: String, source: String, sections: [String: String]) {
+        (self.structure, self.source, self.sections) = (structure, source, sections)
+    }
 
     var connections: Int { lock.withLock { _connections } }
     var log: [(conn: Int, line: String)] { lock.withLock { _log } }
@@ -225,7 +227,9 @@ final class ScriptedReaderConnection: FakeLineStream, @unchecked Sendable {
         return try super.nextChunk(maxLength)
     }
 
-    override func pause() async throws { if server.uncancellableReads { usleep(2000) } else { try await Task.sleep(nanoseconds: 2_000_000) } }
+    override func pause() async throws {
+        if server.uncancellableReads { usleep(2000) } else { try await Task.sleep(nanoseconds: 2_000_000) }
+    }
 
     override func handle(_ line: String) {
         let r = handler(line)
@@ -320,7 +324,9 @@ final class TextFirstTests: XCTestCase {
     func outlookServer() -> ReaderTestServer {
         ReaderTestServer(structure: Self.outlook, source: Self.outlookSource, sections: [
             "1.1": "Hallo Welt=21\r\n", "1.2": "<p>Hallo <b>Welt</b>=21</p>",
-            "2.MIME": "Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n", "2": Self.pdfBytes.base64EncodedString()])
+            "2.MIME": "Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n",
+            "2": Self.pdfBytes.base64EncodedString(),
+        ])
     }
 
     func service(_ server: ReaderTestServer, cache: MessageCache? = nil) -> MailService {
@@ -379,7 +385,8 @@ final class TextFirstTests: XCTestCase {
     func testInlineImageComesWithTheTextAndResolves() async throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 1, 2])
         let server = ReaderTestServer(structure: Self.inlineHTML, source: "", sections: [
-            "1.1": "Hallo", "1.2.1": "<p><img src=\"cid:logo@x\"></p>", "1.2.2": png.base64EncodedString()])
+            "1.1": "Hallo", "1.2.1": "<p><img src=\"cid:logo@x\"></p>", "1.2.2": png.base64EncodedString(),
+        ])
         let mail = service(server)
         let m = try await mail.messageText(summary)
         XCTAssertEqual(server.lines("UID FETCH").last?.line.contains("(UID BODY.PEEK[1.1] BODY.PEEK[1.2.1] BODY.PEEK[1.2.2])"), true)

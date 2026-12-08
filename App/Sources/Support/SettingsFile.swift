@@ -67,12 +67,16 @@ enum SettingsFile {
     /// Why a file can't be imported, in plain words.
     static func explain(_ error: Error) -> String {
         switch error {
-        case SettingsTransfer.FileError.notSettingsFile: return String(localized: "This is not a Slyy Mailr settings file.")
-        case SettingsTransfer.FileError.newerVersion: return String(localized: "This file is from a newer Slyy Mailr. Update Mailr, then open it again.")
-        case SettingsTransfer.FileError.tooLarge: return String(localized: "This file is too large for a Slyy Mailr settings file.")
+        case SettingsTransfer.FileError.notSettingsFile:
+            return String(localized: "This is not a Slyy Mailr settings file.")
+        case SettingsTransfer.FileError.newerVersion:
+            return String(localized: "This file is from a newer Slyy Mailr. Update Mailr, then open it again.")
+        case SettingsTransfer.FileError.tooLarge:
+            return String(localized: "This file is too large for a Slyy Mailr settings file.")
         case SettingsTransfer.FileError.damaged:
             return String(localized: "This settings file is damaged and cannot be read. Export it again on the other device.")
-        default: return String(localized: "The settings file could not be read: \(error.userText)")
+        default:
+            return String(localized: "The settings file could not be read: \(error.userText)")
         }
     }
 

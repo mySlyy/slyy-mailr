@@ -242,7 +242,8 @@ final class EventsByDayTests: XCTestCase {
             event("zero", "20261028T150000", "20261028T150000"), event("zeroMidnight", "20261029T000000", "20261029T000000"),
             event("endsAtMidnight", "20261030T220000", "20261031T000000"), event("before", "20261001T090000", "20261002T090000"),
             event("spansAll", "20261001T090000", "20261231T090000"), event("after", "20261201T090000", "20261201T100000"),
-            event("zeroAtEnd", "20261130T000000", "20261130T000000"), event("normal2", "20261020T080000", "20261020T083000")]
+            event("zeroAtEnd", "20261130T000000", "20261130T000000"), event("normal2", "20261020T080000", "20261020T083000"),
+        ]
         let byDay = CalendarEvent.byDay(events, days: days, calendar: cal)
         XCTAssertEqual(byDay.count, days.count)
         for d in days {

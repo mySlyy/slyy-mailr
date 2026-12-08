@@ -41,10 +41,15 @@ final class MIMETests: XCTestCase {
     /// CR10: the formatters are cached now; results must stay exactly as before, also concurrently.
     func testCachedDateFormattersKeepResults() {
         let samples: [(String, TimeInterval?)] = [
-            ("Thu, 26 Nov 2026 16:40:00 +0100", 1_795_707_600), ("26 Nov 2026 16:40:00 +0100 (CET)", 1_795_707_600),
-            ("Thu, 26 Nov 2026 16:40 +0100", 1_795_707_600), ("26 Nov 2026 16:40 -0500", 1_795_729_200),
+            ("Thu, 26 Nov 2026 16:40:00 +0100", 1_795_707_600),
+            ("26 Nov 2026 16:40:00 +0100 (CET)", 1_795_707_600),
+            ("Thu, 26 Nov 2026 16:40 +0100", 1_795_707_600),
+            ("26 Nov 2026 16:40 -0500", 1_795_729_200),
             ("Thu, 26 Nov 26 16:40:00 +0000", -61_318_365_600), // year 26 AD: the 4-digit pattern matches first (existing behaviour)
-            ("Thu, 26 Nov 2026 15:40:00 GMT", 1_795_707_600), ("  Thu,  26 Nov 2026 16:40:00 +0100\r\n", 1_795_707_600), ("not a date", nil)]
+            ("Thu, 26 Nov 2026 15:40:00 GMT", 1_795_707_600),
+            ("  Thu,  26 Nov 2026 16:40:00 +0100\r\n", 1_795_707_600),
+            ("not a date", nil),
+        ]
         let d = Date(timeIntervalSince1970: 1_795_707_600)
         DispatchQueue.concurrentPerform(iterations: 64) { i in
             for (raw, want) in samples { XCTAssertEqual(RFC822Date.parse(raw)?.timeIntervalSince1970, want, raw) }
@@ -89,7 +94,8 @@ final class MIMETests: XCTestCase {
 
         // Content-ID with brackets, percent-encoded reference, and no false match on "acid:".
         let a = Attachment(id: 0, filename: "a b", mimeType: "image/png", data: Data([1]), contentID: "<a b@x>")
-        XCTAssertEqual(InlineImages.resolve("<img src=\"cid:a%20b@x\"> acid:a b@x", attachments: [a]), "<img src=\"data:image/png;base64,AQ==\"> acid:a b@x")
+        XCTAssertEqual(InlineImages.resolve("<img src=\"cid:a%20b@x\"> acid:a b@x", attachments: [a]),
+                       "<img src=\"data:image/png;base64,AQ==\"> acid:a b@x")
     }
 
     func testMultipartParsing() {
@@ -131,9 +137,11 @@ final class MIMETests: XCTestCase {
     }
 
     func testBuildAndReparse() {
-        var msg = OutgoingMessage(from: EmailAddress(name: "Alice Ä", address: "alice@example.com"), to: [EmailAddress(address: "bob@example.com")],
+        var msg = OutgoingMessage(
+            from: EmailAddress(name: "Alice Ä", address: "alice@example.com"), to: [EmailAddress(address: "bob@example.com")],
             bcc: [EmailAddress(address: "secret@example.com")], subject: "Einladung: Planung", text: "Hallo Bob,\n.\nbis morgen",
-            html: "<p>Hallo Bob</p>", attachments: [OutgoingAttachment(filename: "Ängebot.pdf", mimeType: "application/pdf", data: Data("PDF".utf8))]
+            html: "<p>Hallo Bob</p>",
+            attachments: [OutgoingAttachment(filename: "Ängebot.pdf", mimeType: "application/pdf", data: Data("PDF".utf8))]
         )
         msg.calendar = CalendarAttachment(method: "REQUEST", ics: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
         let data = msg.render()
@@ -258,7 +266,9 @@ final class IMAPParserTests: XCTestCase {
             guard case .tagged(let tag, let status, let code, let text) = IMAPParser.parse(Data(line.utf8)) else { return nil }
             return (tag, status, code, text)
         }
-        for line in ["A1 OK [UIDNEXT", "A1 OK [UIDNEXT ", "A1 NO [", "A1 NO [ ", "A1 NO [  ", "A1 BAD [ALERT (a b"] { XCTAssertNotNil(tagged(line), line) }
+        for line in ["A1 OK [UIDNEXT", "A1 OK [UIDNEXT ", "A1 NO [", "A1 NO [ ", "A1 NO [  ", "A1 BAD [ALERT (a b"] {
+            XCTAssertNotNil(tagged(line), line)
+        }
         let r1 = tagged("A1 OK [UIDNEXT ")
         XCTAssertEqual(r1?.0, "A1")
         XCTAssertEqual(r1?.1, "OK")

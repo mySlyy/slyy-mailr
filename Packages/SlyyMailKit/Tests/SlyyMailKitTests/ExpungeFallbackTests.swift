@@ -39,7 +39,9 @@ final class ExpungeFallbackTests: XCTestCase {
                 case "STORE" where parts.count >= 6:
                     let uids = Mailbox.parseSet(parts[3])
                     let flag = parts[5].trimmingCharacters(in: CharacterSet(charactersIn: "()"))
-                    for u in uids where flags[u] != nil { if parts[4].hasPrefix("+") { flags[u]!.insert(flag) } else { flags[u]!.remove(flag) } }
+                    for u in uids where flags[u] != nil {
+                        if parts[4].hasPrefix("+") { flags[u]!.insert(flag) } else { flags[u]!.remove(flag) }
+                    }
                     return ["\(tag) OK"]
                 case "COPY":
                     copied += Mailbox.parseSet(parts[3])

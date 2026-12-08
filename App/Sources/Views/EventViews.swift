@@ -14,18 +14,22 @@ struct EventDetailView: View {
     var body: some View {
         DetailPage(spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
-                Text(event.summary.isEmpty ? String(localized: "New event") : event.summary).font(Slyy.font(20, .semibold)).textSelection(.enabled)
+                Text(event.summary.isEmpty ? String(localized: "New event") : event.summary)
+                    .font(Slyy.font(20, .semibold)).textSelection(.enabled)
                 Spacer()
                 Button("Edit") { model.editingEvent = event }.buttonStyle(.plain).foregroundStyle(Slyy.accent)
                 Button { model.selectedEvent = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
                     .buttonStyle(.plain).accessibilityLabel("Close")
             }
             Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : "")).foregroundStyle(Slyy.ink2)
-            if let tag = model.accountTag(event.accountID) { AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
+            if let tag = model.accountTag(event.accountID) {
+                AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+            }
             if let v = event.videoURL {
                 Button { model.join(v) } label: { Label("Join video call", systemImage: SlyyIcon.video) }
                     .buttonStyle(.slyyAccent(fullWidth: true, height: 44))
-                Text(v.absoluteString.replacingOccurrences(of: "https://", with: "")).font(Slyy.mono(11)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
+                Text(v.absoluteString.replacingOccurrences(of: "https://", with: ""))
+                    .font(Slyy.mono(11)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
             }
             if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
                 Label(event.location, systemImage: "mappin.and.ellipse").textSelection(.enabled)
@@ -69,7 +73,9 @@ struct EventDetailView: View {
         }.buttonStyle(SlyyOutlineButtonStyle(strong: true, fullWidth: true, selected: myStatus == status))
     }
 
-    var deleteTitle: String { event.isRecurring ? String(localized: "This is a repeating event.") : String(localized: "Delete this event?") }
+    var deleteTitle: String {
+        event.isRecurring ? String(localized: "This is a repeating event.") : String(localized: "Delete this event?")
+    }
 
     var repeatText: String {
         guard let r = event.recurrence else { return "" }
@@ -127,7 +133,8 @@ struct EventEditorView: View {
 
     init(event: CalendarEvent) {
         _event = State(initialValue: event)
-        _people = State(initialValue: event.attendees.filter { a in a.email.caseInsensitiveCompare(event.organizer?.address ?? "") != .orderedSame }
+        _people = State(initialValue: event.attendees
+            .filter { a in a.email.caseInsensitiveCompare(event.organizer?.address ?? "") != .orderedSame }
             .map { EmailAddress(name: $0.name, address: $0.email) })
         _repeatOption = State(initialValue: RepeatOption(event.recurrence?.frequency))
     }
@@ -160,7 +167,8 @@ struct EventEditorView: View {
 
                     HStack(spacing: 10) {
                         fieldRow("Repeat") {
-                            Picker("Repeat", selection: $repeatOption) { ForEach(RepeatOption.allCases) { Text($0.label).tag($0) } }.pickerStyle(.menu)
+                            Picker("Repeat", selection: $repeatOption) { ForEach(RepeatOption.allCases) { Text($0.label).tag($0) } }
+                            .pickerStyle(.menu)
                         }
                         fieldRow("Reminder") {
                             Picker("Reminder", selection: $event.alarmMinutes) {
@@ -192,7 +200,9 @@ struct EventEditorView: View {
                                     } else { ForEach(writable) { Text($0.name).tag($0.id) } }
                                 }.pickerStyle(.menu)
                             }
-                        } else if let tag = model.accountTag(event.accountID) { labeled("Account") { AccountTagLabel(tag: tag).padding(.vertical, 9) } }
+                        } else if let tag = model.accountTag(event.accountID) {
+                            labeled("Account") { AccountTagLabel(tag: tag).padding(.vertical, 9) }
+                        }
                     }
                     labeled("Notes") {
                         TextEditor(text: $event.notes).font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 80).padding(6)
@@ -225,8 +235,12 @@ struct EventEditorView: View {
                 fieldRow("Date") { DatePicker("Date", selection: startBinding, displayedComponents: [.date]) }
                 if !event.isAllDay {
                     fieldRow("Starts") { DatePicker("Starts", selection: startBinding, displayedComponents: [.hourAndMinute]) }
-                    fieldRow("Ends") { DatePicker("Ends", selection: endBinding, in: event.start..., displayedComponents: [.date, .hourAndMinute]) }
-                } else { fieldRow("Until") { DatePicker("Until", selection: endBinding, in: event.start..., displayedComponents: [.date]) } }
+                    fieldRow("Ends") {
+                        DatePicker("Ends", selection: endBinding, in: event.start..., displayedComponents: [.date, .hourAndMinute])
+                    }
+                } else {
+                    fieldRow("Until") { DatePicker("Until", selection: endBinding, in: event.start..., displayedComponents: [.date]) }
+                }
             }
             HStack {
                 Toggle("All day", isOn: $event.isAllDay).toggleStyle(SlyyCheckboxStyle())
@@ -251,7 +265,8 @@ struct EventEditorView: View {
                 HStack(spacing: 8) {
                     Text(v.absoluteString).font(Slyy.mono(12)).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
                     Spacer()
-                    Button("Copy link") { model.copyToClipboard(v.absoluteString) }.buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 30))
+                    Button("Copy link") { model.copyToClipboard(v.absoluteString) }
+                        .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 30))
                 }.padding(.horizontal, 10).padding(.vertical, 8).background(Slyy.panel)
                 Text("Goes into location, description and the Outlook \"Join\" field, so every guest sees it.").hint()
             }
@@ -271,13 +286,16 @@ struct EventEditorView: View {
             let shown = suggestions
             if !shown.isEmpty { ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: addPerson) }
             if !allPeople.isEmpty && isMine {
-                Toggle("Send invitations (work in Outlook, Google and Apple Calendar)", isOn: $notify).toggleStyle(SlyyCheckboxStyle()).font(Slyy.font(13))
+                Toggle("Send invitations (work in Outlook, Google and Apple Calendar)", isOn: $notify)
+                    .toggleStyle(SlyyCheckboxStyle()).font(Slyy.font(13))
             }
         }
     }
 
     /// Contacts matching what is being typed, without people already added (none once it is exactly one of them).
-    var suggestions: [EmailAddress] { AddressEntry.offered(model.contacts.suggestions(for: typing), current: typing, taken: Set(people.map(\.id))) }
+    var suggestions: [EmailAddress] {
+        AddressEntry.offered(model.contacts.suggestions(for: typing), current: typing, taken: Set(people.map(\.id)))
+    }
 
     func addPerson(_ a: EmailAddress) {
         people.append(a)
@@ -303,7 +321,9 @@ struct EventEditorView: View {
             let before = model.owner(event.accountID)
             event.calendarURL = c.url
             event.accountID = c.accountID
-            if let org = event.organizer, before?.isMine(org.address) == true, let now = model.owner(event.accountID) { event.organizer = now.address }
+            if let org = event.organizer, before?.isMine(org.address) == true, let now = model.owner(event.accountID) {
+                event.organizer = now.address
+            }
         })
     }
 

@@ -15,9 +15,11 @@ public struct KnownProvider: Sendable, Equatable {
     /// What must be on before app passwords exist (e.g. 2-Step Verification).
     public var prerequisite: String
 
-    public static let google = KnownProvider(kind: .google, name: "Google", imap: ServerEndpoint(host: "imap.gmail.com", port: 993, security: .tls),
+    public static let google = KnownProvider(
+        kind: .google, name: "Google", imap: ServerEndpoint(host: "imap.gmail.com", port: 993, security: .tls),
         smtp: ServerEndpoint(host: "smtp.gmail.com", port: 465, security: .tls), caldavURL: "",
-        appPasswordURL: URL(string: "https://myaccount.google.com/apppasswords")!, prerequisite: "2-Step Verification")
+        appPasswordURL: URL(string: "https://myaccount.google.com/apppasswords")!,
+        prerequisite: "2-Step Verification")
 
     static let googleDomains: Set<String> = ["gmail.com", "googlemail.com"]
 

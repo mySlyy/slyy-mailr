@@ -36,7 +36,8 @@ final class MailCoreCRIETests: XCTestCase {
     }
 
     func summary(_ uid: UInt32, id: String?, inReplyTo: String? = nil, date: TimeInterval) -> MessageSummary {
-        MessageSummary(uid: uid, folder: "INBOX", date: Date(timeIntervalSince1970: date), subject: "Plan", messageID: id, inReplyTo: inReplyTo)
+        MessageSummary(uid: uid, folder: "INBOX", date: Date(timeIntervalSince1970: date), subject: "Plan", messageID: id,
+                       inReplyTo: inReplyTo)
     }
 
     func testComparisonsIgnoreCaseAndWhitespace() {

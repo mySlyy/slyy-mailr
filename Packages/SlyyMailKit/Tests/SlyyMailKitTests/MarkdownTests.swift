@@ -29,7 +29,8 @@ final class MarkdownHTMLTests: XCTestCase {
 
     func testURLsAndLinksKeepTheirMarkers() {
         XCTAssertEqual(md("https://x.de/a_b_c/*x*"), "<a href=\"https://x.de/a_b_c/*x*\">https://x.de/a_b_c/*x*</a>")
-        XCTAssertEqual(md("[mein_plan_v2](https://x.de/my_file_1.pdf) _ok_"), "<a href=\"https://x.de/my_file_1.pdf\">mein_plan_v2</a> <em>ok</em>")
+        XCTAssertEqual(md("[mein_plan_v2](https://x.de/my_file_1.pdf) _ok_"),
+                       "<a href=\"https://x.de/my_file_1.pdf\">mein_plan_v2</a> <em>ok</em>")
         XCTAssertEqual(md("**[Angebot](https://x.de/a_b)**"), "<strong><a href=\"https://x.de/a_b\">Angebot</a></strong>")
         XCTAssertEqual(md("`https://x.de`"), "<code>https://x.de</code>", "no link inside code")
     }
@@ -47,7 +48,8 @@ final class MarkdownHTMLTests: XCTestCase {
         let ul = "<ul style=\"margin:0;padding-left:1.5em\">"
         XCTAssertEqual(md("Punkte:\n- eins\n* zwei\n+ drei\nEnde"), "Punkte:<br>\(ul)<li>eins</li><li>zwei</li><li>drei</li></ul>Ende")
         XCTAssertEqual(md("- a\n\n- b"), "\(ul)<li>a</li></ul><br>\(ul)<li>b</li></ul>", "a blank line ends a list and stays a line")
-        XCTAssertEqual(md("Text\n\n1. eins\n2) zwei"), "Text<br><br><ol style=\"margin:0;padding-left:1.5em\"><li>eins</li><li>zwei</li></ol>")
+        XCTAssertEqual(md("Text\n\n1. eins\n2) zwei"),
+                       "Text<br><br><ol style=\"margin:0;padding-left:1.5em\"><li>eins</li><li>zwei</li></ol>")
         XCTAssertEqual(md("3. drei\n4. vier"), "<ol start=\"3\" style=\"margin:0;padding-left:1.5em\"><li>drei</li><li>vier</li></ol>")
         XCTAssertEqual(md("1. a\n- b"), "<ol style=\"margin:0;padding-left:1.5em\"><li>a</li></ol>\(ul)<li>b</li></ul>")
         XCTAssertEqual(md("* *wichtig* und **mehr**"), "\(ul)<li><em>wichtig</em> und <strong>mehr</strong></li></ul>", "a * bullet, not italics")

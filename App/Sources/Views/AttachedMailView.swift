@@ -24,7 +24,8 @@ struct AttachedMailView: View {
             if let p = parsed, let r = rendered {
                 mail(p, r)
             } else if attachment == nil {
-                emptyPane("envelope", .system(size: 28), Text("This attached mail is no longer open. Open it again from its message.")).padding(24)
+                emptyPane("envelope", .system(size: 28), Text("This attached mail is no longer open. Open it again from its message."))
+                    .padding(24)
             } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }.background(Color.white).foregroundStyle(Slyy.ink).navigationTitle(parsed.map { MessageBody.subjectLine($0.subject) } ?? title)
         #if os(iOS)
@@ -68,7 +69,9 @@ struct BodyLoadFailed: View {
                 Text(verbatim: "·").foregroundStyle(Slyy.muted)
                 Button("Try again", action: retry).buttonStyle(.plain).foregroundStyle(Slyy.accent)
             }
-            if !detail.isEmpty { Text(detail).font(Slyy.font(12)).foregroundStyle(Slyy.muted).multilineTextAlignment(.center).textSelection(.enabled) }
+            if !detail.isEmpty {
+                Text(detail).font(Slyy.font(12)).foregroundStyle(Slyy.muted).multilineTextAlignment(.center).textSelection(.enabled)
+            }
         }.font(Slyy.font(13)).padding(8)
     }
 }

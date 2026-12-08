@@ -28,7 +28,8 @@ public enum VCard {
         let family = words.popLast() ?? ""
         return ["BEGIN:VCARD", "VERSION:3.0", "UID:\(uid)", "FN:\(esc(full))",
                 "N:\(esc(family));\(esc(words.joined(separator: " ")));;;", "EMAIL;TYPE=INTERNET:\(esc(email))",
-                "REV:\(revisionFormats[0].string(from: Date()).replacingOccurrences(of: "+0000", with: "Z"))", "END:VCARD"].map(ContentLine.fold).joined()
+                "REV:\(revisionFormats[0].string(from: Date()).replacingOccurrences(of: "+0000", with: "Z"))", "END:VCARD"]
+            .map(ContentLine.fold).joined()
     }
 
     /// All vCards in the text (a server answer has one, a .vcf export may have many).
@@ -46,7 +47,8 @@ public enum VCard {
                     out.append(c)
                 }
                 current = nil
-            default: if current != nil { apply(l, to: &current!) }
+            default:
+                if current != nil { apply(l, to: &current!) }
             }
         }
         return out
@@ -160,7 +162,8 @@ public enum VCard {
             c.revision = revisionDate(text(l))
         case "PHOTO":
             c.photo = photoData(l) ?? c.photo
-        default: break
+        default:
+            break
         }
     }
 

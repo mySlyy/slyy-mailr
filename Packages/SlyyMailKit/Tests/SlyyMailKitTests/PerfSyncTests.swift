@@ -42,7 +42,8 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
 final class IdleClassificationTests: XCTestCase {
     override func tearDown() { Transport.factory = nil }
 
-    func client(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws -> (IMAPClient, ScriptedServer, IMAPIdleSerializationTests.IdleState) {
+    func client(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws
+        -> (IMAPClient, ScriptedServer, IMAPIdleSerializationTests.IdleState) {
         let state = IMAPIdleSerializationTests.IdleState()
         let server = IMAPIdleSerializationTests.idleServer(state, capabilities: capabilities, noop: noop)
         Transport.factory = { _ in server }

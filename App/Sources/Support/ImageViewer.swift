@@ -44,7 +44,9 @@ struct ImageViewerView: View {
     var body: some View {
         ScrollView([.horizontal, .vertical]) {
             Image(nsImage: image).resizable().interpolation(zoom > 1 ? .none : .high).frame(width: size.width * zoom, height: size.height * zoom)
-        }.background(Color(nsColor: .windowBackgroundColor)).overlay(alignment: .bottomTrailing) {
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottomTrailing) {
             Text(verbatim: "\(Int((zoom * 100).rounded())) %").font(Slyy.font(12)).padding(6).background(.regularMaterial).padding(10)
         }
         .background { // the keys, without visible buttons
@@ -54,10 +56,13 @@ struct ImageViewerView: View {
                 Button("Zoom Out") { step(up: false) }.keyboardShortcut("-", modifiers: .command)
                 Button("Actual Size") { zoom = 1 }.keyboardShortcut("0", modifiers: .command)
                 Button("Close", action: close).keyboardShortcut(.cancelAction)
-            }.opacity(0).accessibilityHidden(true)
+            }
+            .opacity(0).accessibilityHidden(true)
         }
     }
 
-    func step(up: Bool) { zoom = up ? Self.steps.first(where: { $0 > zoom + 0.001 }) ?? zoom : Self.steps.last(where: { $0 < zoom - 0.001 }) ?? zoom }
+    func step(up: Bool) {
+        zoom = up ? Self.steps.first(where: { $0 > zoom + 0.001 }) ?? zoom : Self.steps.last(where: { $0 < zoom - 0.001 }) ?? zoom
+    }
 }
 #endif

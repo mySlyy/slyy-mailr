@@ -171,7 +171,8 @@ public enum AutoConfig {
         let encoded = email.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? email
         var settings = await fetchFirst([
             "https://autoconfig.\(domain)/mail/config-v1.1.xml?emailaddress=\(encoded)",
-            "https://\(domain)/.well-known/autoconfig/mail/config-v1.1.xml?emailaddress=\(encoded)"], email: email, session: session)
+            "https://\(domain)/.well-known/autoconfig/mail/config-v1.1.xml?emailaddress=\(encoded)",
+        ], email: email, session: session)
         var mxHost: String?
         if settings == nil {
             let mxHosts = await mxLookup(domain)
@@ -181,11 +182,14 @@ public enum AutoConfig {
             if let mx = mxHost {
                 settings = await fetchFirst([
                     "https://\(mx)/mail/config-v1.1.xml?emailaddress=\(encoded)",
-                    "https://autoconfig.\(parentDomain(of: mx))/mail/config-v1.1.xml?emailaddress=\(encoded)"], email: email, session: session)
+                    "https://autoconfig.\(parentDomain(of: mx))/mail/config-v1.1.xml?emailaddress=\(encoded)",
+                ], email: email, session: session)
             }
         }
         var result = settings ?? guess(email: email, mailHost: mxHost)
-        if result.caldavURL.isEmpty { result.caldavURL = await findCalDAV(domain: domain, mailHost: result.imap.host, session: session) ?? "" }
+        if result.caldavURL.isEmpty {
+            result.caldavURL = await findCalDAV(domain: domain, mailHost: result.imap.host, session: session) ?? ""
+        }
         return result
     }
 
@@ -194,7 +198,8 @@ public enum AutoConfig {
             guard let url = URL(string: c) else { continue }
             var req = URLRequest(url: url)
             req.timeoutInterval = 8
-            if let (data, resp) = try? await session.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200, let settings = parse(data, email: email) {
+            if let (data, resp) = try? await session.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
+               let settings = parse(data, email: email) {
                 return settings
             }
         }
@@ -204,7 +209,8 @@ public enum AutoConfig {
     /// Fallback when no autoconfig exists: the MX host if known, else imap./smtp. + domain.
     public static func guess(email: String, mailHost: String? = nil) -> AccountSettings {
         let domain = EmailAddress(address: email).domain
-        return AccountSettings(email: email, imap: ServerEndpoint(host: mailHost ?? "imap.\(domain)", port: 993, security: .tls),
+        return AccountSettings(
+            email: email, imap: ServerEndpoint(host: mailHost ?? "imap.\(domain)", port: 993, security: .tls),
             smtp: ServerEndpoint(host: mailHost ?? "smtp.\(domain)", port: 587, security: .startTLS), caldavURL: ""
         )
     }

@@ -120,7 +120,8 @@ public enum MessageThreads {
         let extra = companions.filter { c in c.threadKey.map { !own.contains($0) } ?? false }
         let primary = Set(messages.map(\.id))
         let folder = Set(messages.map(\.folder)).count == 1 ? messages.first?.folder : nil
-        return group(messages + extra).filter { t in t.messages.contains { primary.contains($0.id) } }.map { var t = $0; t.listedFolder = folder; return t }
+        return group(messages + extra).filter { t in t.messages.contains { primary.contains($0.id) } }
+            .map { var t = $0; t.listedFolder = folder; return t }
     }
 
     /// Each message once (first occurrence wins), by `identity`.
@@ -167,6 +168,7 @@ public enum MessageThreads {
         }
         var groups: [String: [MessageSummary]] = [:]
         for m in messages { groups[find(m.identity), default: []].append(m) }
-        return groups.map { root, list in MessageThread(id: root, messages: list.sorted(by: inConversationOrder)) }.sorted { $0.date > $1.date }
+        return groups.map { root, list in MessageThread(id: root, messages: list.sorted(by: inConversationOrder)) }
+        .sorted { $0.date > $1.date }
     }
 }

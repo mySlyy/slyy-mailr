@@ -34,7 +34,9 @@ public enum InlineImages {
         while i < chars.count {
             if i + 4 <= chars.count, isCIDScheme(chars, at: i), i == 0 || !isWordChar(chars[i - 1]) {
                 var j = i + 4
-                while j < chars.count, !delimiters.contains(chars[j]), !CharacterSet.whitespacesAndNewlines.contains(chars[j]) { j += 1 }
+                while j < chars.count, !delimiters.contains(chars[j]), !CharacterSet.whitespacesAndNewlines.contains(chars[j]) {
+                    j += 1
+                }
                 let ref = String(String.UnicodeScalarView(chars[(i + 4)..<j]))
                 if let a = byID[ref] ?? ref.removingPercentEncoding.flatMap({ byID[$0] }), let rep = replacement(a) {
                     out.append(contentsOf: rep.unicodeScalars)
@@ -52,5 +54,7 @@ public enum InlineImages {
         (c[i] == "c" || c[i] == "C") && (c[i + 1] == "i" || c[i + 1] == "I") && (c[i + 2] == "d" || c[i + 2] == "D") && c[i + 3] == ":"
     }
 
-    private static func isWordChar(_ s: Unicode.Scalar) -> Bool { CharacterSet.alphanumerics.contains(s) || s == "-" || s == "_" || s == "." || s == "+" }
+    private static func isWordChar(_ s: Unicode.Scalar) -> Bool {
+        CharacterSet.alphanumerics.contains(s) || s == "-" || s == "_" || s == "." || s == "+"
+    }
 }

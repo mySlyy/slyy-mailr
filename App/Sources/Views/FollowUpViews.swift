@@ -151,7 +151,9 @@ struct TaskDetailView: View {
                     Text("· overdue").foregroundStyle(Slyy.danger.opacity(0.8))
                 } else if task.isDone, let done = task.completedAt { Text("· done \(SnoozeFormat.day(done))").foregroundStyle(Slyy.muted) }
             }
-            if let tag = model.accountTag(task.accountID) { AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2) }
+            if let tag = model.accountTag(task.accountID) {
+                AccountTagLabel(tag: tag, titled: true).font(Slyy.font(13)).foregroundStyle(Slyy.ink2)
+            }
             if !task.notes.isEmpty { NotesText(text: task.notes) }
             if let line = task.mailLine {
                 VStack(alignment: .leading, spacing: 6) {

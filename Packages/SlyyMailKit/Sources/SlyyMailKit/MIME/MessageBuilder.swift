@@ -34,7 +34,8 @@ public struct OutgoingMessage: Sendable {
     /// A subject is one line: line breaks and tabs become one space, runs collapse. Used by the Subject field and the sent header.
     public static func oneLine(_ s: String) -> String {
         guard s.unicodeScalars.contains(where: { CharacterSet.newlines.contains($0) || $0 == "\t" }) else { return s }
-        return s.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: "\t"))).filter { !$0.isEmpty }.joined(separator: " ")
+        return s.components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: "\t")))
+            .filter { !$0.isEmpty }.joined(separator: " ")
     }
     public var html: String?
     public var attachments: [OutgoingAttachment]
@@ -100,7 +101,9 @@ public struct OutgoingMessage: Sendable {
         let textPart = leaf(type: "text/plain; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(text))
         var core: String
         var alternatives = [textPart]
-        if let html { alternatives.append(leaf(type: "text/html; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(html))) }
+        if let html {
+            alternatives.append(leaf(type: "text/html; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(html)))
+        }
         if let calendar {
             alternatives.append(leaf(type: "text/calendar; charset=utf-8; method=\(calendar.method)", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8))))
         }
@@ -108,13 +111,15 @@ public struct OutgoingMessage: Sendable {
 
         var mixed: [String] = []
         if let calendar {
-            mixed.append(leaf(type: "application/ics; name=\"invite.ics\"", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8)),
+            mixed.append(leaf(
+                type: "application/ics; name=\"invite.ics\"", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8)),
                 disposition: "attachment; filename=\"invite.ics\""
             ))
         }
         for a in attachments {
             let name = parameterValue(a.filename)
-            mixed.append(leaf(type: "\(a.mimeType); name=\(name)", encoding: "base64", body: Base64Lines.encode(a.data),
+            mixed.append(leaf(
+                type: "\(a.mimeType); name=\(name)", encoding: "base64", body: Base64Lines.encode(a.data),
                 disposition: "attachment; filename=\(name)"
             ))
         }
@@ -170,7 +175,8 @@ public extension ParsedMessage {
         var to: [EmailAddress] = []
         var cc: [EmailAddress] = []
         switch kind {
-        case .reply: to = sender
+        case .reply:
+            to = sender
         case .replyAll:
             let mine = myAddresses.union([me.address.lowercased()])
             to = sender.filter { !mine.contains($0.address.lowercased()) }
@@ -178,7 +184,8 @@ public extension ParsedMessage {
             to += self.to.filter { a in !mine.contains(a.address.lowercased()) && seen.insert(a.address.lowercased()).inserted }
             cc = self.cc.filter { a in !mine.contains(a.address.lowercased()) && seen.insert(a.address.lowercased()).inserted }
             if to.isEmpty && cc.isEmpty { to = sender } // only I was involved: reply to the sender
-        case .forward: break
+        case .forward:
+            break
         }
         // "SV: x" / "Antw: x" → "Re: x", "WG: x" → "Fwd: x"
         let newSubject = kind == .forward ? "Fwd: " + MessageThreads.stripPrefixes(subject, MessageThreads.forwardPrefixes)
@@ -302,9 +309,13 @@ public enum HTMLText {
     private static let plainDropped = NSRegularExpression(constant: "(?is)<(script|style|head|title|xml|svg|noscript)\\b[^>]*>.*?</\\1\\s*>")
     private static let plainLayout: [(NSRegularExpression, String)] = [
         ("[ \\t\\r\\n\\f]+", " "),                                  // source whitespace is not layout
-        ("(?i)<br\\s*/?>", "\n"), ("(?i)</?p\\b[^>]*>", "\n\n"), ("(?i)<li\\b[^>]*>", "\n- "),
+        ("(?i)<br\\s*/?>", "\n"),
+        ("(?i)</?p\\b[^>]*>", "\n\n"),
+        ("(?i)<li\\b[^>]*>", "\n- "),
         ("(?i)</?(div|tr|table|tbody|thead|ul|ol|h[1-6]|blockquote|section|article|header|footer|center|hr)\\b[^>]*>", "\n"),
-        ("(?i)</t[dh]\\s*>", " "), ("<[^>]+>", "")].map { (NSRegularExpression(constant: $0.0), $0.1) }
+        ("(?i)</t[dh]\\s*>", " "),
+        ("<[^>]+>", ""),
+    ].map { (NSRegularExpression(constant: $0.0), $0.1) }
     private static let spaces = NSRegularExpression(constant: " {2,}")
     private static let blankLines = NSRegularExpression(constant: "\n{3,}")
     private static let entity = NSRegularExpression(constant: "&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,7});")
@@ -327,7 +338,8 @@ public enum HTMLText {
             "ndash": "–", "mdash": "—", "hellip": "…", "lsquo": "‘", "rsquo": "’", "ldquo": "“", "rdquo": "”", "sbquo": "‚", "bdquo": "„",
             "laquo": "«", "raquo": "»", "bull": "•", "middot": "·", "copy": "©", "reg": "®", "trade": "™", "euro": "€", "deg": "°",
             "auml": "ä", "ouml": "ö", "uuml": "ü", "Auml": "Ä", "Ouml": "Ö", "Uuml": "Ü", "szlig": "ß", "eacute": "é", "egrave": "è",
-            "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{00AD}", "times": "×", "para": "¶", "sect": "§"]
+            "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{00AD}", "times": "×", "para": "¶", "sect": "§",
+        ]
         let ns = text as NSString
         var out = ""
         var last = 0
@@ -379,7 +391,8 @@ public enum HTMLText {
         if markdown { for (rx, tag) in emphasis { s = rx.replacing(in: s) { "<\(tag)>\($0[1])</\(tag)>" } } }
         // Line breaks as <br>, not only through white-space:pre-wrap: Outlook and others drop that style when they
         // quote or forward a mail, and all lines then ran into one paragraph. pre-wrap stays for runs of spaces.
-        s = quoteBlocks(s, color: quoteColor, render: markdown ? markdownBlocks : { $0.joined(separator: "\n") }).replacingOccurrences(of: "\n", with: "<br>")
+        s = quoteBlocks(s, color: quoteColor, render: markdown ? markdownBlocks : { $0.joined(separator: "\n") })
+            .replacingOccurrences(of: "\n", with: "<br>")
         func unpark(_ t: String) -> String { placeholder.replacing(in: t) { unpark(parked[Int($0[1])!]) } }
         return "<div style=\"white-space:pre-wrap\">\(unpark(s))</div>"
     }
@@ -394,7 +407,8 @@ public enum HTMLText {
         ("(?<![\\p{L}\\p{N}*])\\*\\*(?![\\s*])([^\\n]*?[^\\s*])\\*\\*(?![\\p{L}\\p{N}*])", "strong"),
         ("(?<![\\p{L}\\p{N}_])__(?![\\s_])([^\\n]*?[^\\s_])__(?![\\p{L}\\p{N}_])", "strong"),
         ("(?<![\\p{L}\\p{N}*])\\*(?![\\s*])([^\\n*]*?[^\\s*])\\*(?![\\p{L}\\p{N}*])", "em"),
-        ("(?<![\\p{L}\\p{N}_])_(?![\\s_])([^\\n_]*?[^\\s_])_(?![\\p{L}\\p{N}_])", "em")].map { (NSRegularExpression(constant: $0.0), $0.1) }
+        ("(?<![\\p{L}\\p{N}_])_(?![\\s_])([^\\n_]*?[^\\s_])_(?![\\p{L}\\p{N}_])", "em"),
+    ].map { (NSRegularExpression(constant: $0.0), $0.1) }
     private static let heading = NSRegularExpression(constant: "^(#{1,4}) +(\\S.*)$")
     private static let listItem = NSRegularExpression(constant: "^(?:([-*+])|([0-9]{1,3})[.)]) +(\\S.*)$")
 

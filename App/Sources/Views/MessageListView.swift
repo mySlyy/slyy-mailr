@@ -30,12 +30,15 @@ struct MessageListView: View {
                             // Click: only the unread mail of this folder; again: all.
                             Button { model.toggleUnreadOnly() } label: {
                                 Text(model.unreadOnly ? String(localized: "Unread only · show all") : statusLine)
-                                    .font(Slyy.font(12)).foregroundStyle(model.unreadOnly ? Slyy.accent : Slyy.muted).underline(model.unreadOnly)
-                            }.buttonStyle(.plain).help(model.unreadOnly ? String(localized: "Show all mail") : String(localized: "Show only unread mail"))
+                                    .font(Slyy.font(12)).foregroundStyle(model.unreadOnly ? Slyy.accent : Slyy.muted)
+                                    .underline(model.unreadOnly)
+                            }.buttonStyle(.plain)
+                            .help(model.unreadOnly ? String(localized: "Show all mail") : String(localized: "Show only unread mail"))
                         } else { Text(statusLine).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
                     }
                 }
-                TextField("Search subject, sender, text", text: $model.searchText).textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
+                TextField("Search subject, sender, text", text: $model.searchText)
+                    .textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
                     .onChange(of: searchFocused) { _, f in model.typingInField = f }.onSubmit { Task { await model.search() } }
                     .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }
                 if model.havenState == .connected && !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -86,7 +89,8 @@ struct MessageListView: View {
                             .buttonStyle(.slyyOutline).padding(12).onAppear { Task { await model.loadMore() } }
                     }
                 }
-            }.overlay { EmptyListNote() }.refreshable { await model.refresh() }.onChange(of: scrollTarget) { _, key in if let key { proxy.scrollTo(key) } }
+            }.overlay { EmptyListNote() }.refreshable { await model.refresh() }
+            .onChange(of: scrollTarget) { _, key in if let key { proxy.scrollTo(key) } }
             }
         }.background(Color.white)
         #if os(macOS)
@@ -261,7 +265,8 @@ struct MentionsDivider: View {
                 Text("\(model.searchMentionIDs.count)").font(Slyy.mono(11))
                 Spacer()
             }.font(Slyy.font(12)).foregroundStyle(Slyy.muted).contentShape(Rectangle())
-        }.buttonStyle(.plain).help(model.mentionsFolded ? LocalizedStringKey("Show these results") : LocalizedStringKey("Hide these results"))
+        }.buttonStyle(.plain)
+        .help(model.mentionsFolded ? LocalizedStringKey("Show these results") : LocalizedStringKey("Hide these results"))
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6).bottomHairline()
     }
 }
@@ -294,7 +299,9 @@ struct MessageActions: View {
             }
         }
         // A task in the calendar to chase this mail later (one message, accounts with a calendar).
-        if list.count == 1, let only = list.first, model.hasCalendar { Button("Follow up…") { model.requestFollowUp(only, parsed: parsed) } }
+        if list.count == 1, let only = list.first, model.hasCalendar {
+            Button("Follow up…") { model.requestFollowUp(only, parsed: parsed) }
+        }
         Menu("Move to") { ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f) } } } }
         if list.count == 1, let only = list.first {
             Button("Edit as New Message") { model.compose(.again(only)) }
@@ -444,7 +451,8 @@ struct PhoneInboxView: View {
                     Text("\(selection.count) selected").font(Slyy.font(14)).foregroundStyle(Slyy.muted)
                     Button("Done") { endSelecting() }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                 } else {
-                    Button("Select") { selecting = true }.buttonStyle(.plain).font(Slyy.font(15)).frame(minHeight: 44).disabled(model.messages.isEmpty)
+                    Button("Select") { selecting = true }
+                        .buttonStyle(.plain).font(Slyy.font(15)).frame(minHeight: 44).disabled(model.messages.isEmpty)
                     IconOutlineButton(icon: SlyyIcon.video, label: "Meet now", size: 44) { model.meetNow() }
                     Button { model.compose(.new) } label: {
                         Image(systemName: SlyyIcon.compose).foregroundStyle(.white).frame(width: 44, height: 44).background(Slyy.ink)
@@ -452,7 +460,8 @@ struct PhoneInboxView: View {
                 }
             }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 8)
 
-            TextField("Search", text: $model.searchText).textFieldStyle(SlyyFieldStyle()).font(Slyy.bodyPhone).onSubmit { Task { await model.search() } }
+            TextField("Search", text: $model.searchText)
+                .textFieldStyle(SlyyFieldStyle()).font(Slyy.bodyPhone).onSubmit { Task { await model.search() } }
                 .onChange(of: model.searchText) { _, _ in model.searchTextChanged() }.padding(.horizontal, 18).padding(.bottom, 10)
 
             if let e = nextEvent {
@@ -463,7 +472,9 @@ struct PhoneInboxView: View {
                         Text("\(e.summary), \(e.start.formatted(date: .omitted, time: .shortened))").font(Slyy.font(15, .semibold)).lineLimit(1)
                     }
                     Spacer()
-                    if let v = e.videoURL { Button("Join") { model.join(v) }.buttonStyle(.slyyAccent(height: 32)) }
+                    if let v = e.videoURL {
+                        Button("Join") { model.join(v) }.buttonStyle(.slyyAccent(height: 32))
+                    }
                 }.padding(.horizontal, 14).padding(.vertical, 12).background(Slyy.tint).padding(.horizontal, 18).padding(.bottom, 12)
             }
 
@@ -478,7 +489,8 @@ struct PhoneInboxView: View {
                     ForEach(model.messages) { m in
                         if m.id == mentionID { MentionsDivider().listRowSeparator(.hidden) }
                         if !model.foldedMention(m) {
-                            NavigationLink(value: m) { MessageRow(message: m, showRecipients: false, phone: true) }.modifier(PhoneRow(list: [m])).tag(m.id)
+                            NavigationLink(value: m) { MessageRow(message: m, showRecipients: false, phone: true) }
+                            .modifier(PhoneRow(list: [m])).tag(m.id)
                         }
                     }
                 }
@@ -491,7 +503,8 @@ struct PhoneInboxView: View {
             #if os(iOS)
             .environment(\.editMode, Binding(get: { selecting ? .active : .inactive }, set: { selecting = $0.isEditing }))
             #endif
-            .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.overlay { EmptyListNote() }.refreshable { await model.refresh() }
+            .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.overlay { EmptyListNote() }
+            .refreshable { await model.refresh() }
             if selecting { bulkBar }
         }.background(Color.white)
         #if os(iOS)
@@ -524,19 +537,22 @@ struct ThreadRow: View {
                     if let onToggle {
                         Button(action: onToggle) {
                             Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.ink2).frame(width: 16, height: 16).contentShape(Rectangle())
+                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(Slyy.ink2)
+                                .frame(width: 16, height: 16).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityLabel(expanded ? "Fold conversation" : "Unfold conversation")
                     }
                     Text(thread.participants(mine: mine).map { $0 == "Me" ? String(localized: "Me") : $0 }.joined(separator: ", "))
                         .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular)).lineLimit(1)
-                    Text("\(thread.count + queued)").font(Slyy.mono(10)).foregroundStyle(Slyy.ink2).padding(.horizontal, 5).padding(.vertical, 1)
+                    Text("\(thread.count + queued)")
+                        .font(Slyy.mono(10)).foregroundStyle(Slyy.ink2).padding(.horizontal, 5).padding(.vertical, 1)
                         .hairlineBorder(Slyy.lineStrong)
                     Spacer(minLength: 6)
                     Text(MessageRow.shortDate(thread.date)).font(Slyy.font(12)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
                 }
                 HStack(spacing: 6) {
                     if thread.isInvite { MonoTag(text: "INVITE") }
-                    Text(MessageBody.displaySubject(thread.subject)).font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
+                    Text(MessageBody.displaySubject(thread.subject))
+                        .font(Slyy.font(phone ? 15 : 14, thread.unreadCount > 0 ? .semibold : .regular))
                         .foregroundStyle(thread.unreadCount > 0 ? Slyy.ink : Slyy.ink2).lineLimit(1)
                 }
                 HStack(spacing: 6) {
@@ -613,7 +629,8 @@ struct PhoneRow: ViewModifier {
     func body(content: Content) -> some View {
         let seen = list.allSatisfy(\.isSeen)
         let flagged = list.allSatisfy(\.isFlagged)
-        content.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.white).swipeActions(edge: .leading, allowsFullSwipe: true) {
+        content.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.white)
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button { Task { await model.toggleFlag("\\Seen", for: list) } } label: {
                     Label(seen ? "Unread" : "Read", systemImage: seen ? "envelope.badge" : "envelope.open")
                 }.tint(Slyy.accent)

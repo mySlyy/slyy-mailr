@@ -36,7 +36,9 @@ final class FakeIMAPStore: @unchecked Sendable {
         return String(rest[..<b])
     }
 
-    private static func allQuoted(_ s: String) -> [String] { s.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element) }
+    private static func allQuoted(_ s: String) -> [String] {
+        s.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
+    }
 
     /// FETCH replies with the headers (or the whole source for BODY.PEEK[]) as a literal.
     private func fetch(_ mails: [(seq: Int, mail: Mail)], items: String, tag: String) -> [String] {
@@ -165,7 +167,6 @@ final class DraftTests: XCTestCase {
 
     let account = AccountSettings.test("r4@example.com")
 
-
     func testAutosavesWithoutUIDPLUSLeaveOneDraft() async throws {
         let store = FakeIMAPStore(uidplus: false)
         let mail = store.service(account)
@@ -289,13 +290,13 @@ extension FakeIMAPStore {
         return MailService(account: account, password: "secret")
     }
 
-
     /// UIDs in a folder that are not marked \Deleted (what Mailr lists).
     func live(_ folder: String) -> [UInt32] { (folders[folder] ?? []).filter { !$0.deleted }.map(\.uid) }
 }
 
 extension OutgoingMessage {
     static func draft(_ id: String = "<draft-1@example.com>", text: String) -> OutgoingMessage {
-        OutgoingMessage(from: EmailAddress(address: "r4@example.com"), to: [EmailAddress(address: "x@example.com")], subject: "Draft", text: text, messageID: id)
+        OutgoingMessage(from: EmailAddress(address: "r4@example.com"), to: [EmailAddress(address: "x@example.com")],
+                        subject: "Draft", text: text, messageID: id)
     }
 }

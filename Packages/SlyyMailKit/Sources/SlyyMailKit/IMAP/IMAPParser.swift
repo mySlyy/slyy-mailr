@@ -66,7 +66,9 @@ public struct IMAPParser {
     }
 
     mutating func response() -> IMAPResponse {
-        if bytes.first == UInt8(ascii: "+") { return .continuation(String(decoding: bytes.dropFirst().drop(while: { $0 == 0x20 }), as: UTF8.self)) }
+        if bytes.first == UInt8(ascii: "+") {
+            return .continuation(String(decoding: bytes.dropFirst().drop(while: { $0 == 0x20 }), as: UTF8.self))
+        }
         if bytes.first == UInt8(ascii: "*") {
             i = 1
             return .untagged(values())

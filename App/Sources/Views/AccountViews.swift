@@ -111,7 +111,9 @@ struct AccountSetupView: View {
             HStack {
                 SlyyLogo(size: 22)
                 Spacer()
-                if adding { Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction).disabled(working) }
+                if adding {
+                    Button("Cancel") { dismiss() }.buttonStyle(.slyyOutline).keyboardShortcut(.cancelAction).disabled(working)
+                }
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text(adding ? LocalizedStringKey("Add another account") : LocalizedStringKey("Add your account")).font(Slyy.font(24, .semibold))
@@ -132,7 +134,8 @@ struct AccountSetupView: View {
                     if working { ProgressView().controlSize(.small).tint(.white) }
                     Text(working ? status : String(localized: "Sign in"))
                 }
-            }.buttonStyle(.slyyPrimary(fullWidth: true, height: 44)).disabled(working || !emailValid || password.isEmpty).keyboardShortcut(.defaultAction)
+            }.buttonStyle(.slyyPrimary(fullWidth: true, height: 44)).disabled(working || !emailValid || password.isEmpty)
+            .keyboardShortcut(.defaultAction)
 
             if let s = settings {
                 VStack(alignment: .leading, spacing: 6) {
@@ -251,17 +254,20 @@ enum SignInError {
             return String(localized: "\(p.name) refused the password. \(p.name) needs an app password here, not your normal password: follow the steps above.")
         }
         switch error {
-        case IMAPError.authenticationFailed: return String(localized: "Email or password is wrong (mail server \(s.imap.host)).")
+        case IMAPError.authenticationFailed:
+            return String(localized: "Email or password is wrong (mail server \(s.imap.host)).")
         case IMAPError.startTLSRequired:
             return String(localized: "\(s.imap.host) offers no STARTTLS; Slyy will not send your password unencrypted. Try port 993 with TLS.")
         case SMTPError.startTLSRequired:
             return String(localized: "\(s.smtp.host) offers no STARTTLS; Slyy will not send your password unencrypted. Try port 465 with TLS.")
         case SMTPError.unexpectedReply(let cmd, let code, _) where cmd.hasPrefix("AUTH") && code == 535:
             return String(localized: "The outgoing server \(s.smtp.host) rejected the password.")
-        case TransportError.timeout: return String(localized: "No answer from \(server.host). Check the server name and port.")
+        case TransportError.timeout:
+            return String(localized: "No answer from \(server.host). Check the server name and port.")
         case TransportError.connectionFailed, TransportError.closed:
             return String(localized: "Cannot reach \(server.host):\(server.port). Check the server name, port and your network.")
-        default: return error.userText
+        default:
+            return error.userText
         }
     }
 }
@@ -412,7 +418,8 @@ struct SettingsView: View {
                     ScrollView {
                         // Same margin left and right of the form; centred when the window is wider.
                         SettingsSectionView(section: section)
-                            .frame(maxWidth: 600, alignment: .leading).padding(.horizontal, 40).padding(.vertical, 28).frame(maxWidth: .infinity)
+                            .frame(maxWidth: 600, alignment: .leading).padding(.horizontal, 40).padding(.vertical, 28)
+                            .frame(maxWidth: .infinity)
                             #if os(macOS)
                             .background(GeometryReader { g in Color.clear.preference(key: MaxHeight<SettingsForm>.self, value: g.size.height) })
                             #endif
@@ -479,7 +486,8 @@ struct SettingsView: View {
                         HStack(spacing: 0) {
                             Rectangle().fill(section == s ? Slyy.accent : Color.clear).frame(width: 2)
                             Text(s.title).font(Slyy.font(14, section == s ? .semibold : .regular))
-                                .foregroundStyle(section == s ? Slyy.ink : Slyy.ink2).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8)
+                                .foregroundStyle(section == s ? Slyy.ink : Slyy.ink2).lineLimit(1).padding(.horizontal, 12)
+                                .padding(.vertical, 8)
                             Spacer(minLength: 0)
                         }.fixedSize(horizontal: false, vertical: true) // rows keep their height; the list sits at the top
                         .background(section == s ? Slyy.panel : Color.clear).contentShape(Rectangle())
@@ -498,7 +506,8 @@ struct SettingsView: View {
                 Section {
                     ForEach(group.sections) { s in
                         NavigationLink {
-                            ScrollView { SettingsSectionView(section: s).padding(18) }.background(Color.white).navigationTitle(Text(s.title))
+                            ScrollView { SettingsSectionView(section: s).padding(18) }
+                                .background(Color.white).navigationTitle(Text(s.title))
                         } label: { Text(s.title).font(Slyy.font(15)) }
                     }
                 } header: { if let title = group.title { Text(title) } }
@@ -633,7 +642,8 @@ struct AccountsForm: View {
     /// Add account…, Test connections and (Mac) Export settings… (#200).
     @ViewBuilder var actions: some View {
         Button { adding = true } label: { Label("Add account…", systemImage: "plus") }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
-        Button { testing = true } label: { Label("Test connections", systemImage: "checkmark.circle") }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
+        Button { testing = true } label: { Label("Test connections", systemImage: "checkmark.circle") }
+            .buttonStyle(SlyyOutlineButtonStyle(strong: true))
         #if os(macOS)
         Button { exporting = true } label: { Label("Export settings\u{2026}", systemImage: "square.and.arrow.up") }
             .buttonStyle(SlyyOutlineButtonStyle(strong: true))
@@ -652,9 +662,11 @@ struct AccountsForm: View {
                 Spacer(minLength: 6)
                 if shown && model.passwordRejected { MonoTag(text: String(localized: "PASSWORD REJECTED"), background: Slyy.danger) }
                 if shown {
-                    MonoTag(text: String(localized: "SHOWN · DEFAULT"), background: Slyy.ink2).help("Shown in the mail window; new mail is written from it")
+                    MonoTag(text: String(localized: "SHOWN · DEFAULT"), background: Slyy.ink2)
+                        .help("Shown in the mail window; new mail is written from it")
                 } else if let n = model.otherUnread[a.id], n > 0 { Text("\(n) unread").hint() }
-            }.padding(.horizontal, 12).padding(.vertical, 9).background(a.id == selected?.id ? Slyy.panel : Color.clear).contentShape(Rectangle())
+            }.padding(.horizontal, 12).padding(.vertical, 9).background(a.id == selected?.id ? Slyy.panel : Color.clear)
+            .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityAddTraits(a.id == selected?.id ? .isSelected : [])
     }
 }
@@ -689,7 +701,10 @@ struct AccountDetailForm: View {
                     Text(account.email).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
                 }
                 Spacer()
-                if !shown { Button("Show this account") { Task { await model.switchAccount(account.id) } }.buttonStyle(SlyyOutlineButtonStyle(strong: true)) }
+                if !shown {
+                    Button("Show this account") { Task { await model.switchAccount(account.id) } }
+                        .buttonStyle(SlyyOutlineButtonStyle(strong: true))
+                }
             }
             settingsField("Name in the sidebar") { TextField(fallbackLabel, text: $label).textFieldStyle(SlyyFieldStyle(padding: 8)) }
             settingsField("Colour") {
@@ -776,7 +791,8 @@ struct AccountForm: View {
                 Divider().padding(.vertical, 6)
                 Button("Remove account…") { confirmRemove = true }.buttonStyle(.plain).foregroundStyle(Slyy.danger)
                 Text("Removing the account deletes its password and cached mail from this device. Mail on the server is not touched.").hint()
-            }.onAppear { name = a.displayName; signature = a.signature }.confirmationDialog("Remove this account?", isPresented: $confirmRemove) {
+            }.onAppear { name = a.displayName; signature = a.signature }
+            .confirmationDialog("Remove this account?", isPresented: $confirmRemove) {
                 Button("Remove", role: .destructive) {
                     Task {
                         await model.removeAccount(a.id)
@@ -913,7 +929,8 @@ struct CalendarToggle<Content: View>: View {
     @ViewBuilder var label: () -> Content
 
     var body: some View {
-        Toggle(isOn: Binding(get: { !model.hiddenCalendars.contains(calendar.id) },
+        Toggle(isOn: Binding(
+            get: { !model.hiddenCalendars.contains(calendar.id) },
             set: { on in if on { model.hiddenCalendars.remove(calendar.id) } else { model.hiddenCalendars.insert(calendar.id) } }
         ), label: label).toggleStyle(SlyyCheckboxStyle())
     }
@@ -952,7 +969,8 @@ struct VideoServerForm: View {
                 Text(preview).font(Slyy.mono(12)).foregroundStyle(Slyy.ink2).textSelection(.enabled).lineLimit(1)
             }.font(Slyy.font(12)).foregroundStyle(Slyy.muted)
             HStack(spacing: 10) {
-                Button("Private room per meeting") { server = JitsiRoom.defaultServer }.buttonStyle(.slyyOutline).disabled(server == JitsiRoom.defaultServer)
+                Button("Private room per meeting") { server = JitsiRoom.defaultServer }
+                    .buttonStyle(.slyyOutline).disabled(server == JitsiRoom.defaultServer)
                 // Tests the link in the field; an unsaved change is saved first, so the test and later mails agree.
                 Button {
                     Task {
@@ -985,12 +1003,15 @@ struct UpdatesSection: View {
                 Text(version).font(Slyy.mono(12))
             }
             if AppUpdater.shared.isAvailable {
-                Toggle("Check for updates automatically", isOn: $checks).onChange(of: checks) { _, v in AppUpdater.shared.checksAutomatically = v }
+                Toggle("Check for updates automatically", isOn: $checks)
+                    .onChange(of: checks) { _, v in AppUpdater.shared.checksAutomatically = v }
                 Toggle("Download and install updates automatically", isOn: $auto)
                     .disabled(!checks).onChange(of: auto) { _, v in AppUpdater.shared.installsAutomatically = v }
                 HStack {
                     Button("Check now") { AppUpdater.shared.checkForUpdates() }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
-                    if let last = AppUpdater.shared.lastCheck { Text("Last checked \(last.formatted(date: .abbreviated, time: .shortened))").hint() }
+                    if let last = AppUpdater.shared.lastCheck {
+                        Text("Last checked \(last.formatted(date: .abbreviated, time: .shortened))").hint()
+                    }
                 }
                 Text("Updates are signed by Slyy and notarized by Apple; they install when you quit the app.").hint()
                 #if os(macOS)
@@ -1075,7 +1096,8 @@ struct AliasesEditor: View {
                         Button {
                             if isDefault(a.email) { defaultSender = nil }
                             aliases.removeAll { $0.id == a.id }
-                        } label: { Image(systemName: "trash") }.buttonStyle(.plain).foregroundStyle(Slyy.danger).accessibilityLabel("Remove \(a.email)")
+                        } label: { Image(systemName: "trash") }
+                            .buttonStyle(.plain).foregroundStyle(Slyy.danger).accessibilityLabel("Remove \(a.email)")
                     }
                     TextField("Signature for this address (optional)", text: $a.signature, axis: .vertical)
                     if let problem = problem(a) { Text(problem).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }
@@ -1145,7 +1167,8 @@ struct AppPasswordGuide: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(workspace ? LocalizedStringKey("Google Workspace needs an app password") : "Gmail needs an app password").font(Slyy.font(14, .semibold))
+            Text(workspace ? LocalizedStringKey("Google Workspace needs an app password") : "Gmail needs an app password")
+                .font(Slyy.font(14, .semibold))
             VStack(alignment: .leading, spacing: 4) {
                 step(1, "Turn on 2-Step Verification in your Google account (app passwords need it).")
                 step(2, "Open Google\u{2019}s app-password page and create one named \u{201C}Slyy Mailr\u{201D}.")
@@ -1153,7 +1176,8 @@ struct AppPasswordGuide: View {
             }
             Button {
                 openExternally(provider.appPasswordURL)
-            } label: { Label("Open Google app passwords", systemImage: "arrow.up.right.square") }.buttonStyle(.plain).foregroundStyle(Slyy.accent)
+            } label: { Label("Open Google app passwords", systemImage: "arrow.up.right.square") }
+            .buttonStyle(.plain).foregroundStyle(Slyy.accent)
             if workspace {
                 Text("If the page says app passwords are not available, your Google Workspace admin has to allow 2-Step Verification and IMAP access for your account (Admin console \u{2192} Security and Apps \u{2192} Gmail \u{2192} End user access).").hint()
             }
@@ -1185,7 +1209,9 @@ struct BookingLinkForm: View {
                     .onSubmit { if changed && valid { Task { _ = await save() } } }
             }
             Text("A page where people pick a free time with you. In the writer, the person-with-clock button pastes it where the cursor is. Empty removes the button.").hint()
-            if !valid { Text("Enter a full link, e.g. https://…").font(Slyy.font(12)).foregroundStyle(Slyy.orange) }
+            if !valid {
+                Text("Enter a full link, e.g. https://…").font(Slyy.font(12)).foregroundStyle(Slyy.orange)
+            }
             SectionSaveBar(title: "Save", changed: changed && valid, state: state) { _ = await save() }
         }.onAppear { link = model.account?.bookingURL ?? "" }
     }

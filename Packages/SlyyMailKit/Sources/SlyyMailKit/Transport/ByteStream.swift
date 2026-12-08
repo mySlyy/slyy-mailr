@@ -117,7 +117,9 @@ public final class BufferedStream: @unchecked Sendable {
 
     /// Reads `count` bytes straight into `out` (an IMAP literal into the response being assembled).
     public func readExactly<C: RangeReplaceableCollection>(_ count: Int, appendingTo out: inout C) async throws where C.Element == UInt8 {
-        while buffer.count - offset < count { buffer.append(contentsOf: try await stream.read(maxLength: max(64 * 1024, count - (buffer.count - offset)))) }
+        while buffer.count - offset < count {
+            buffer.append(contentsOf: try await stream.read(maxLength: max(64 * 1024, count - (buffer.count - offset))))
+        }
         out.append(contentsOf: buffer[offset..<(offset + count)])
         consume(to: offset + count)
     }
