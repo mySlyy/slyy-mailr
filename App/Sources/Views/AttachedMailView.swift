@@ -45,23 +45,7 @@ struct AttachedMailView: View {
     func mail(_ p: ParsedMessage, _ r: RenderedMessage) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(MessageBody.subjectLine(p.subject)).font(Slyy.font(20, .semibold)).textSelection(.enabled)
-                    HStack(alignment: .firstTextBaseline) {
-                        if let from = p.from.first {
-                            Text(verbatim: from.name.isEmpty ? from.address : "\(from.name)  <\(from.address)>")
-                                .font(Slyy.font(14)).textSelection(.enabled)
-                        }
-                        Spacer()
-                        if let date = p.date {
-                            Text(date.formatted(date: .abbreviated, time: .shortened)).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
-                        }
-                    }
-                    if !p.to.isEmpty || !p.cc.isEmpty {
-                        Text(MessageHeaderRow.recipientLine(to: p.to, cc: p.cc))
-                            .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(2).textSelection(.enabled)
-                    }
-                }
+                MailHeader(parsed: p)
                 if !r.files.isEmpty { AttachmentChips(attachments: r.files) }
                 if r.hasRemoteContent && !allowImages { RemoteImagesBanner { allowImages = true } }
             }.padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 8).mailColumn(zoom: model.bodyZoom)

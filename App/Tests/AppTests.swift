@@ -479,6 +479,20 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(ComposeDraft.signatureBlock("Anna"), "\n\n-- \nAnna")
     }
 
+    func testHeaderDetailsListEveryAddressAndTheChoiceHolds() {
+        let p = ParsedMessage(data: Data("From: Anna <a@x.de>\r\nReply-To: r@x.de\r\nTo: Ben <b@x.de>, c@x.de\r\nDate: Tue, 1 Dec 2026 10:00:00 +0100\r\nSubject: Hi\r\n\r\nx\r\n".utf8))
+        let d = MailHeaderDetails(p)
+        XCTAssertEqual(d.rows.map(\.0), ["From", "Reply-To", "To"], "no Cc row without Cc")
+        XCTAssertEqual(d.rows.map { $0.1.map(\.displayValue) }, [["Anna <a@x.de>"], ["r@x.de"], ["Ben <b@x.de>", "c@x.de"]])
+        XCTAssertNotNil(d.date)
+        XCTAssertNil(d.subject, "the single mail shows its subject above")
+        XCTAssertEqual(MailHeaderDetails(p, subject: true).subject, "Hi")
+        let m = AppModel.sample()
+        XCTAssertFalse(m.showHeaderDetails)
+        m.showHeaderDetails = true // one model per session: the next mail opens with its details shown
+        XCTAssertTrue(m.showHeaderDetails)
+    }
+
     func testBodiesComeFromTheShownConversationWithoutServer() async throws {
         let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first)

@@ -371,6 +371,8 @@ final class AppModel {
     private(set) var openConversation: [MessageSummary] = []
     /// Reader accordion: which messages of the open conversation are unfolded, and their loaded bodies.
     var expandedMessages: Set<String> = []
+    /// The reader's header shows every address (a click on it toggles); the next mail opens the same way, until the app quits.
+    var showHeaderDetails = false
     private(set) var conversationBodies: [String: ParsedMessage] = [:]
     /// List accordion: conversations unfolded in the message list.
     var expandedThreads: Set<String> = []

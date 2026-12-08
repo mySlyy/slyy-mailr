@@ -29,7 +29,7 @@ struct MessageDetailView: View {
                     if !phone { actionBar(m, s) }
                     VStack(alignment: .leading, spacing: 0) {
                         VStack(alignment: .leading, spacing: 16) {
-                            header(m, s)
+                            MailHeader(parsed: m, summary: s, phone: phone)
                             DateMentionLine(summary: s, parsed: m)
                             if let invite = r.invite { InviteCard(invite: invite.event, method: invite.method, phone: phone) }
                             if !r.files.isEmpty || !r.pendingFiles.isEmpty {
@@ -128,31 +128,47 @@ struct MessageDetailView: View {
         }.padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 8)
         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.background(Color.white)
     }
+}
 
-    func header(_ m: ParsedMessage, _ s: MessageSummary) -> some View {
+/// One mail's header (the reader, an attached mail): subject, sender, date (in the reader with ↗ and ⋮), "To …". A click on the sender or
+/// recipient line flaps out every address with its actions (MailHeaderDetails); the choice holds for the session (`showHeaderDetails`).
+struct MailHeader: View {
+    @Environment(AppModel.self) private var model
+    let parsed: ParsedMessage
+    /// The reader's message (its date, ↗ and ⋮); nil for an attached mail.
+    var summary: MessageSummary? = nil
+    var phone = false
+
+    var body: some View {
+        let m = parsed, open = model.showHeaderDetails
         VStack(alignment: .leading, spacing: 4) {
             Text(MessageBody.subjectLine(m.subject)).font(Slyy.font(phone ? 21 : 22, .semibold)).tracking(-0.2).textSelection(.enabled)
-            HStack(alignment: .firstTextBaseline) {
-                if let from = m.from.first {
-                    Menu { AddressActions(address: from) } label: {
-                        (Text(from.name.isEmpty ? from.address : from.name).font(Slyy.font(14, .semibold)).foregroundStyle(Slyy.ink)
+            // The buttons and menus keep their clicks; anywhere else in these lines shows or hides the details.
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    if let from = m.from.first {
+                        (Text(from.display).font(Slyy.font(14, .semibold)).foregroundStyle(Slyy.ink)
                          + Text(from.name.isEmpty ? "" : "  <\(from.address)>").font(Slyy.font(14)).foregroundStyle(Slyy.muted))
-                    }.menuStyle(.button).buttonStyle(.plain).lineLimit(1).truncationMode(.middle)
+                            .lineLimit(1).truncationMode(.middle).contextMenu { AddressActions(address: from) }
+                    }
+                    Spacer(minLength: 8)
+                    // A long sender name gives way (truncates), never the date: squeezed, it wrapped one character per line.
+                    if let date = m.date ?? summary?.date {
+                        Text(date.formatted(date: .abbreviated, time: .shortened)).font(Slyy.font(13)).foregroundStyle(Slyy.muted).fixedSize()
+                    }
+                    if let summary {
+                        OpenInWindowButton(summary: summary)
+                        MessageMoreMenu(summary: summary, parsed: m)
+                    }
                 }
-                Spacer(minLength: 8)
-                // A long sender name gives way (truncates), never the date: squeezed, it wrapped one character per line.
-                Text((m.date ?? s.date).formatted(date: .abbreviated, time: .shortened))
-                    .font(Slyy.font(13)).foregroundStyle(Slyy.muted).fixedSize()
-                OpenInWindowButton(summary: s)
-                MessageMoreMenu(summary: s, parsed: m)
-            }
-            if !m.to.isEmpty || !m.cc.isEmpty {
-                Text(MessageHeaderRow.recipientLine(to: m.to, cc: m.cc))
-                    .font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(2).textSelection(.enabled)
-            }
+                if !open && (!m.to.isEmpty || !m.cc.isEmpty) {
+                    Text(MessageHeaderRow.recipientLine(to: m.to, cc: m.cc)).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(2)
+                }
+            }.contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.15)) { model.showHeaderDetails.toggle() } }
+            .help(open ? LocalizedStringKey("Hide details") : LocalizedStringKey("Show details")).accessibilityAddTraits(.isButton)
+            if open { MailHeaderDetails(m, summary) }
         }
     }
-
 }
 
 /// Invitation card from the wireframe: date badge, title, when, organizer, Join; RSVP strip below.
@@ -522,7 +538,7 @@ struct MessageHeaderRow: View {
                 if !single { OpenInWindowButton(summary: summary) }
                 MessageMoreMenu(summary: summary, parsed: parsed, onCompose: onCompose).padding(.trailing, foldable ? 8 : 0)
             }.background(foldable ? (open ? Slyy.sidebar : Color.white) : Color.clear)
-            if showHeaders { MailHeaderDetails(summary: summary, parsed: parsed).padding(.leading, foldable ? 34 : 0) }
+            if showHeaders { MailHeaderDetails(parsed, summary, subject: true).padding(.leading, foldable ? 34 : 0) }
         }
     }
 }
@@ -784,43 +800,48 @@ struct OpenInWindowButton: View {
     }
 }
 
-/// The mail's headers (From, Reply-To, To, Cc, date, subject), flapped out from MessageHeaderRow.
+/// A mail's headers flapped out (MailHeader, MessageHeaderRow): From, Reply-To, To, Cc, each address "Name <address>" with its actions on a
+/// click, then the date (and, in a conversation, the message's own subject).
 struct MailHeaderDetails: View {
-    let summary: MessageSummary
-    let parsed: ParsedMessage?
+    let rows: [(String, [EmailAddress])]
+    let date: Date?
+    let subject: String?
 
-    /// Address rows (each address right-clickable) and text rows.
-    var addressRows: [(LocalizedStringKey, [EmailAddress])] {
-        var r: [(LocalizedStringKey, [EmailAddress])] = [("From", parsed?.from ?? summary.from)]
-        if let rt = parsed?.replyTo, !rt.isEmpty { r.append(("Reply-To", rt)) }
-        r.append(("To", parsed?.to ?? summary.to))
-        let cc = parsed?.cc ?? summary.cc
-        if !cc.isEmpty { r.append(("Cc", cc)) }
-        return r
+    init(_ p: ParsedMessage?, _ s: MessageSummary? = nil, subject: Bool = false) {
+        rows = Self.addressRows(from: p?.from ?? s?.from ?? [], replyTo: p?.replyTo ?? [], to: p?.to ?? s?.to ?? [], cc: p?.cc ?? s?.cc ?? [])
+        date = p?.date ?? s?.date
+        self.subject = subject ? p?.subject ?? s?.subject : nil
+    }
+
+    /// The labelled address rows, those without addresses left out.
+    static func addressRows(from: [EmailAddress], replyTo: [EmailAddress], to: [EmailAddress], cc: [EmailAddress]) -> [(String, [EmailAddress])] {
+        [("From", from), ("Reply-To", replyTo), ("To", to), ("Cc", cc)].filter { !$0.1.isEmpty }
     }
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
-            ForEach(Array(addressRows.enumerated()), id: \.offset) { _, row in
+            ForEach(rows, id: \.0) { label, list in
                 GridRow {
-                    Text(row.0).foregroundStyle(Slyy.muted)
-                    // Each address on its own: right-click → write, call, copy, add to the address book.
+                    Text(LocalizedStringKey(label)).foregroundStyle(Slyy.muted)
+                    // Each address on its own: a click → write, call, copy, add to the address book.
                     AddressFlow(spacing: 4) {
-                        ForEach(Array(row.1.enumerated()), id: \.offset) { i, a in
-                            Text(a.displayValue + (i < row.1.count - 1 ? "," : "")).contextMenu { AddressActions(address: a) }
+                        ForEach(Array(list.enumerated()), id: \.offset) { i, a in
+                            Menu { AddressActions(address: a) } label: { Text(verbatim: a.displayValue + (i < list.count - 1 ? "," : "")) }
+                                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                         }
                     }
                 }
             }
-            GridRow {
-                Text("Date").foregroundStyle(Slyy.muted)
-                Text((parsed?.date ?? summary.date).formatted(date: .complete, time: .standard)).textSelection(.enabled)
-            }
-            GridRow {
-                Text("Subject").foregroundStyle(Slyy.muted)
-                Text(parsed?.subject ?? summary.subject).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }
+            if let date { row("Date", date.formatted(date: .complete, time: .standard)) }
+            if let subject { row("Subject", subject) }
         }.font(Slyy.font(12)).padding(.vertical, 8).padding(.trailing, 12).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func row(_ label: LocalizedStringKey, _ value: String) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(Slyy.muted)
+            Text(value).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
