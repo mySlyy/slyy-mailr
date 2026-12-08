@@ -165,9 +165,7 @@ final class TaskTests: XCTestCase {
 
     /// The task query asks for VTODOs (due in range, or not completed); done ones outside the range are dropped.
     func testTaskQueryAndCalendarComponents() async throws {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.protocolClasses = [CalDAVRecorder.self]
-        let client = CalDAVClient(baseURL: URL(string: "https://dav.example.org/")!, username: "u", password: "p", configuration: cfg)
+        let client = CalDAVRecorder.calDAV("https://dav.example.org/")
         let open = ICalendarWriter.object(CalendarTask(uid: "open", summary: "o", due: day(2026, 1, 1), isAllDay: true))
         let doneOld = ICalendarWriter.object(CalendarTask(uid: "old", summary: "d", due: day(2026, 1, 1), isAllDay: true, isDone: true))
         let doneNow = ICalendarWriter.object(CalendarTask(uid: "now", summary: "n", due: day(2026, 12, 8, 9), isDone: true))
@@ -191,9 +189,7 @@ final class TaskTests: XCTestCase {
     }
 
     func testCalendarListReadsTaskSupport() async throws {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.protocolClasses = [CalDAVRecorder.self]
-        let client = CalDAVClient(baseURL: URL(string: "https://dav.example.org/home/")!, username: "u", password: "p", configuration: cfg)
+        let client = CalDAVRecorder.calDAV("https://dav.example.org/home/")
         func cal(_ href: String, _ comps: [String]?) -> String {
             let set = comps.map { "<C:supported-calendar-component-set>" + $0.map { #"<C:comp name="\#($0)"/>"# }.joined() + "</C:supported-calendar-component-set>" } ?? ""
             return "<D:response><D:href>\(href)</D:href><D:propstat><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype><D:displayname>\(href)</D:displayname>\(set)<D:current-user-privilege-set><D:privilege><D:all/></D:privilege></D:current-user-privilege-set></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>"

@@ -39,9 +39,7 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
 }
 
 /// Finding 2: IDLE tells new/removed mail (EXISTS, EXPUNGE) from flag changes (FETCH): a flag change (e.g. our STORE echo) needs no resync.
-final class IdleClassificationTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class IdleClassificationTests: TransportTestCase {
     func client(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws
         -> (IMAPClient, ScriptedServer, IMAPIdleSerializationTests.IdleState) {
         let state = IMAPIdleSerializationTests.IdleState()
@@ -115,9 +113,7 @@ final class IdleClassificationTests: XCTestCase {
 
 /// Finding 4: the watcher's reconnect backoff starts over only once the folder is really watched (IDLE accepted),
 /// not right after login: a server that logs in but refuses IDLE must not be hit every 2 s forever.
-final class WatcherBackoffTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class WatcherBackoffTests: TransportTestCase {
     let account = AccountSettings.test("r4@example.com")
 
     func connections(within seconds: TimeInterval, unit: UInt64, idle: @escaping (String) -> (lines: [String], close: Bool)) async throws -> Int {

@@ -5,9 +5,7 @@ import Glibc
 #endif
 
 /// CR71-CR78 (check 2, low): shared search/identity/connect helpers, one Subject decode, calendar methods, a copy-free socket stream.
-final class LibraryLowCRIETests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class LibraryLowCRIETests: TransportTestCase {
     private let account = AccountSettings.test("l1@example.com", smtpPort: 587)
 
     private func summary(_ uid: UInt32, _ folder: String, id: String?) -> MessageSummary {

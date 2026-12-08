@@ -240,9 +240,7 @@ final class ScriptedReaderConnection: FakeLineStream, @unchecked Sendable {
 
 // MARK: - BODYSTRUCTURE, text first, reader connection
 
-final class TextFirstTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class TextFirstTests: TransportTestCase {
     static func structure(_ s: String) -> BodyStructure? {
         guard case .untagged(let v) = IMAPParser.parse(Array("* 1 FETCH (BODYSTRUCTURE \(s))".utf8)), let items = v.last?.list else { return nil }
         return IMAPClient.fetchMap(items)["BODYSTRUCTURE"].flatMap(BodyStructure.parse)

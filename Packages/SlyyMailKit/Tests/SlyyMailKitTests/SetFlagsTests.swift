@@ -2,9 +2,7 @@ import XCTest
 @testable import SlyyMailKit
 
 /// "Not Junk" swaps $Junk for $NotJunk: one call per folder, both STOREs after a single SELECT.
-final class SetFlagsTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class SetFlagsTests: TransportTestCase {
     func testSetFlagsAddsAndRemovesInOneSelectPerFolder() async throws {
         let lock = NSLock()
         var lines: [String] = []

@@ -3,9 +3,7 @@ import XCTest
 
 /// Permanent deletion only ever removes the targeted messages: UID EXPUNGE with UIDPLUS. Without it a plain EXPUNGE would take along
 /// messages another client only marked deleted, so nothing changes (unsupported), except stale drafts, which are only marked \Deleted.
-final class ExpungeFallbackTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class ExpungeFallbackTests: TransportTestCase {
     /// A tiny stateful mailbox (UIDs 1...5) without MOVE, and without UIDPLUS unless `uidplus`.
     final class Mailbox: @unchecked Sendable {
         var uidplus = false

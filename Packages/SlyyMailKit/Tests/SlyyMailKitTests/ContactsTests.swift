@@ -135,9 +135,7 @@ final class CardDAVDiscoveryTests: XCTestCase {
     }
 
     func client(_ base: String) -> CardDAVClient {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.protocolClasses = [DAVStubProtocol.self]
-        return CardDAVClient(dav: CalDAVClient(baseURL: URL(string: base)!, username: "u@example.de", password: "pw", configuration: cfg))
+        return CardDAVClient(dav: DAVStubProtocol.calDAV(base, username: "u@example.de", password: "pw"))
     }
 
     static func multistatus(_ responses: String) -> String {
@@ -218,14 +216,12 @@ final class CardDAVDiscoveryTests: XCTestCase {
             DAVStubProtocol.key("PROPFIND", "/SOGo/dav/"): (207, [:], Self.multistatus(Self.ok("/SOGo/dav/", "<D:current-user-principal><D:href>\(user)</D:href></D:current-user-principal>"))),
             DAVStubProtocol.key("PROPFIND", "/SOGo/dav/u@example.de/"): (207, [:], Self.multistatus(Self.ok(user, #"<c:calendar-home-set xmlns:c="urn:ietf:params:xml:ns:caldav"><D:href>\#(user)Calendar/</D:href></c:calendar-home-set>"#))),
         ]
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.protocolClasses = [DAVStubProtocol.self]
-        let cal = CalDAVClient(baseURL: URL(string: "https://mail.example.de/")!, username: "u", password: "p", configuration: cfg)
+        let cal = DAVStubProtocol.calDAV("https://mail.example.de/")
         let home = try await cal.discover()
         XCTAssertEqual(home.absoluteString, "https://mail.example.de/SOGo/dav/u%40example.de/Calendar/")
         // A base with a path skips the well-known URL, as before.
         DAVStubProtocol.log = []
-        let cal2 = CalDAVClient(baseURL: URL(string: "https://mail.example.de/SOGo/dav/")!, username: "u", password: "p", configuration: cfg)
+        let cal2 = DAVStubProtocol.calDAV("https://mail.example.de/SOGo/dav/")
         _ = try await cal2.discover()
         XCTAssertFalse(DAVStubProtocol.log.contains(DAVStubProtocol.key("PROPFIND", "/.well-known/caldav")))
     }

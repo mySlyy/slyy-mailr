@@ -2,9 +2,7 @@ import XCTest
 @testable import SlyyMailKit
 
 /// CR13 (one Message-ID normalizer), CR14 (UIDVALIDITY and the cache), CR21 (one SEARCH for restore), CR22 (one SMTP path).
-final class MailCoreCRIETests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class MailCoreCRIETests: TransportTestCase {
     let account = AccountSettings.test("r6@example.com")
 
     final class SMTPLog: @unchecked Sendable { var lines: [String] = []; var failRcpt = false }

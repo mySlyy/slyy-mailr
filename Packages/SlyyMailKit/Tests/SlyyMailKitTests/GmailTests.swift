@@ -2,9 +2,7 @@ import XCTest
 @testable import SlyyMailKit
 
 /// Gmail's IMAP has no Archive folder (archiving = All Mail) and files sent mail by itself.
-final class GmailTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class GmailTests: TransportTestCase {
     func gmailServer() -> ScriptedServer {
         ScriptedServer(greeting: "* OK Gimap ready") { line in
             let parts = line.split(separator: " ", maxSplits: 2).map(String.init)

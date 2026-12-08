@@ -38,9 +38,7 @@ final class DroppingIMAPConnection: FakeLineStream, @unchecked Sendable {
 
 /// After a dropped connection MailService reconnects, but replays only operations that are safe to repeat:
 /// a replayed APPEND would file a second copy in Sent/Drafts, a replayed COPY a second copy in the target.
-final class IMAPRetryTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class IMAPRetryTests: TransportTestCase {
     /// Every connection runs `script`; `dropOn` names the command (e.g. "APPEND") whose first occurrence drops the connection.
     final class Server: @unchecked Sendable {
         private let lock = NSLock()

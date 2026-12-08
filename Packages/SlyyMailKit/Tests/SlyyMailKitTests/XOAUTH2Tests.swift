@@ -131,6 +131,11 @@ final class ScriptedServer: FakeLineStream, @unchecked Sendable {
     }
 }
 
+/// A test case on fake connections: `Transport.factory` is reset after each test.
+class TransportTestCase: XCTestCase {
+    override func tearDown() { Transport.factory = nil }
+}
+
 /// Awaits `body`, which must throw: its error, or nil after recording a failure with `message`.
 @discardableResult
 func assertThrows<T>(_ message: String = "expected an error", file: StaticString = #filePath, line: UInt = #line,
@@ -162,11 +167,9 @@ extension Calendar {
     }
 }
 
-final class XOAUTH2LoginTests: XCTestCase {
+final class XOAUTH2LoginTests: TransportTestCase {
     let good = XOAUTH2.initialResponse(user: "anna@example.com", accessToken: "GOOD")
     let endpoint = ServerEndpoint(host: "imap.test", port: 143, security: .plain)
-
-    override func tearDown() { Transport.factory = nil }
 
     func testXOAUTH2InitialResponse() {
         XCTAssertEqual(XOAUTH2.initialResponse(user: "anna@example.com", accessToken: "tok"), "dXNlcj1hbm5hQGV4YW1wbGUuY29tAWF1dGg9QmVhcmVyIHRvawEB")

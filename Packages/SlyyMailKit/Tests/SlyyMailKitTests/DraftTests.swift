@@ -162,9 +162,7 @@ final class FakeIMAPStore: @unchecked Sendable {
 }
 
 /// Saving drafts: every autosave replaces the previous copy, with or without UIDPLUS (APPENDUID).
-final class DraftTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class DraftTests: TransportTestCase {
     let account = AccountSettings.test("r4@example.com")
 
     func testAutosavesWithoutUIDPLUSLeaveOneDraft() async throws {
@@ -233,9 +231,7 @@ final class DraftTests: XCTestCase {
 }
 
 /// Drafts count bug ("Drafts 2" over an empty list): replaced and discarded copies must really leave Drafts.
-final class DraftExpungeTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class DraftExpungeTests: TransportTestCase {
     let account = AccountSettings.test("r4@example.com")
 
     /// The state behind the report: \Deleted but unexpunged drafts still count (SELECT/STATUS: 2) and come back flagged, to hide.

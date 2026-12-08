@@ -2,9 +2,7 @@ import XCTest
 @testable import SlyyMailKit
 
 /// CRIE-CG-005: attendee mails go out after the calendar is saved; if one fails, the change stays saved, only unsent mails are reported.
-final class CalendarNoticeTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class CalendarNoticeTests: TransportTestCase {
     func testOnlyTheUnsentNoticesAreReported() async throws {
         // SMTP that accepts the first message and refuses every later one (552 at the end of DATA).
         let server = ScriptedServer.smtp(endOfData: { $0 == 1 ? "250 queued" : "552 mailbox full" })

@@ -74,9 +74,7 @@ final class CalDAVRecorder: URLStub {
 /// Finding an event by UID asks the server for that UID instead of downloading ±2 years (CRIE CR8).
 final class CalDAVUIDQueryTests: XCTestCase {
     func testObjectByUIDSendsAUIDFilterAndKeepsOnlyTheExactUID() async throws {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.protocolClasses = [CalDAVRecorder.self]
-        let client = CalDAVClient(baseURL: URL(string: "https://dav.example.org/")!, username: "u", password: "p", configuration: cfg)
+        let client = CalDAVRecorder.calDAV("https://dav.example.org/")
         func ics(_ uid: String) -> String { "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:\(uid)\nDTSTART:20400101T100000Z\nSUMMARY:x\nEND:VEVENT\nEND:VCALENDAR" }
         func ok(_ href: String, _ uid: String) -> String {
             "<D:response><D:href>\(href)</D:href><D:propstat><D:prop><D:getetag>\"e\"</D:getetag><C:calendar-data>\(ics(uid))</C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>"

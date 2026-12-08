@@ -2,9 +2,7 @@ import XCTest
 @testable import SlyyMailKit
 
 /// CR46: the conversation search keeps the root and the message's own id, and the same 8 ids every time.
-final class ConversationSearchTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class ConversationSearchTests: TransportTestCase {
     let account = AccountSettings.test("r5@example.com")
 
     func testUniqueKeepsOrderAndCollapsesCaseAndWhitespace() {

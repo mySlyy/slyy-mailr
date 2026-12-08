@@ -10,6 +10,18 @@ class URLStub: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
+    /// A session configuration whose requests all go to this stub.
+    class var configuration: URLSessionConfiguration {
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.protocolClasses = [self]
+        return cfg
+    }
+
+    /// A CalDAV client on `base` whose requests go to this stub.
+    class func calDAV(_ base: String, username: String = "u", password: String = "p") -> CalDAVClient {
+        CalDAVClient(baseURL: URL(string: base)!, username: username, password: password, configuration: configuration)
+    }
+
     func respond(_ status: Int, headers: [String: String], body: String = "") {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!,
                             cacheStoragePolicy: .notAllowed)
@@ -43,11 +55,7 @@ final class AutoConfigRegressionTests: XCTestCase {
     </emailProvider></clientConfig>
     """
 
-    var session: URLSession {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.protocolClasses = [StubURLProtocol.self]
-        return URLSession(configuration: cfg)
-    }
+    var session: URLSession { URLSession(configuration: StubURLProtocol.configuration) }
 
     override func tearDown() {
         AutoConfig.mxLookup = { await DNS.mxHosts(for: $0) }
@@ -169,9 +177,7 @@ final class ConcurrencyRegressionTests: XCTestCase {
 
 /// IDLE and normal commands on one IMAPClient must share the connection's command slot:
 /// nothing may be written between "IDLE" and "DONE", and a command issued meanwhile ends the IDLE and runs after it.
-final class IMAPIdleSerializationTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class IMAPIdleSerializationTests: TransportTestCase {
     final class IdleState: @unchecked Sendable {
         private let lock = NSLock()
         private var _idleTag: String?

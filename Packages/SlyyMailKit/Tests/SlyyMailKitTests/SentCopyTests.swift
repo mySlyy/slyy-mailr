@@ -2,9 +2,7 @@ import XCTest
 @testable import SlyyMailKit
 
 /// "Why can't I find Drafts sent in the Sent folder?": where a sent mail's copy goes; a copy the server refuses is reported, not lost.
-final class SentCopyTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class SentCopyTests: TransportTestCase {
     let account = AccountSettings.test("sentcopy@example.com")
 
     func draft(text: String) -> OutgoingMessage {

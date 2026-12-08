@@ -3,9 +3,7 @@ import XCTest
 
 /// Mails attached to mails (Outlook "attach as item", forwards as attachment): the reader shows them as a chip that
 /// Mailr opens itself; parsing them, and loading such a mail from the server, never hangs or loses the body.
-final class AttachedMailTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class AttachedMailTests: TransportTestCase {
     // MARK: Realistic Outlook mails
 
     static func wordHTML(_ text: String, image: Bool = false) -> String {

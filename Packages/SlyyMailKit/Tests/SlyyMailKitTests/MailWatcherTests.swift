@@ -58,9 +58,7 @@ final class RefusingIMAPConnection: FakeLineStream, @unchecked Sendable {
     }
 }
 
-final class MailWatcherTests: XCTestCase {
-    override func tearDown() { Transport.factory = nil }
-
+final class MailWatcherTests: TransportTestCase {
     /// R9: a refused SELECT must not leak the logged-in connection; each retry reuses at most one connection.
     func testWatcherClosesConnectionWhenServerRefusesInbox() async throws {
         let ledger = ConnectionLedger()
