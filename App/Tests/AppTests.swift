@@ -1824,10 +1824,10 @@ final class ClipboardAttachmentTests: XCTestCase {
         add("plain end\n")
         XCTAssertEqual(RichTextMarkdown.markdown(s), "## Big News\nHi **dear** *you*, see [the site](https://slyy.ai).\n\n- one\n- two\n1. first\n2. second\nplain end")
         XCTAssertEqual(RichTextMarkdown.markdown(NSAttributedString(string: "just text\n")), "just text", "no formatting: pasted as before")
-        let html = "<h1>Title</h1><p>A <b>bold</b> <i>word</i> and <a href=\"https://slyy.ai\">a link</a></p><ul><li>x</li><li>y</li></ul><ol><li>z</li></ol>"
+        let html = "<h1>Title</h1><p>A <b>bold</b> <i>word</i> and <a href=\"https://slyy.ai/help\">a link</a></p><ul><li>x</li><li>y</li></ul><ol><li>z</li></ol>"
         let md = RichTextMarkdown.markdown(try NSAttributedString(data: Data(html.utf8), options: [.documentType: NSAttributedString.DocumentType.html,
                                                                   .characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil))
-        for part in ["# Title", "A **bold** *word* and [a link](https://slyy.ai)", "- x\n- y", "1. z"] { XCTAssertTrue(md.contains(part), md) }
+        for part in ["# Title", "A **bold** *word* and [a link](https://slyy.ai/help)", "- x\n- y", "1. z"] { XCTAssertTrue(md.contains(part), md) }
     }
     #endif
 
