@@ -269,7 +269,7 @@ struct ComposeView: View {
         return tv
     }
 
-    /// ⌘B, ⌘I, ⇧⌘8, ⇧⌘7, ⌥⌘1 … ⌥⌘4 (see `WriterKeyCatcher`) and the footer's Markdown menu: Markdown for the selection
+    /// ⌘B, ⌘I, ⌘E, ⇧⌘8, ⇧⌘7, ⇧⌘9, ⌥⌘C, ⌥⌘1 … ⌥⌘4 (see `WriterKeyCatcher`) and the footer's Markdown menu: Markdown for the selection
     /// in my text, one undo step (insertText registers it). False outside my text: the key goes on as usual.
     @discardableResult func applyMarkdown(_ action: MarkdownEdit.Action) -> Bool {
         guard !previewing, let tv = bodyTextView() else { return false }
@@ -596,13 +596,14 @@ struct ComposeView: View {
     #if os(macOS)
     /// The formatting `applyMarkdown` and ⌘K offer, with their keys; for the selection in my text.
     var markdownMenu: some View {
-        let items: [(LocalizedStringKey, String, MarkdownEdit.Action?)] = [("Bold", "⌘B", .bold), ("Italic", "⌘I", .italic), ("Link", "⌘K", nil),
-            ("Bulleted list", "⇧⌘8", .bullets), ("Numbered list", "⇧⌘7", .numbers)]
+        let items: [(LocalizedStringKey, String, MarkdownEdit.Action?)] = [("Bold", "⌘B", .bold), ("Italic", "⌘I", .italic),
+            ("Inline code", "⌘E", .code), ("Link", "⌘K", nil), ("Bulleted list", "⇧⌘8", .bullets), ("Numbered list", "⇧⌘7", .numbers),
+            ("Quote", "⇧⌘9", .quote), ("Code block", "⌥⌘C", .codeBlock)]
             + (1...4).map { n -> (LocalizedStringKey, String, MarkdownEdit.Action?) in ("Heading \(n)", "⌥⌘\(n)", .heading(n)) }
         return Menu {
             ForEach(items.indices, id: \.self) { i in
                 Button { if let a = items[i].2 { applyMarkdown(a) } else { markLink() } } label: { Text(items[i].0) + Text(verbatim: "  " + items[i].1) }
-                if i == 2 || i == 4 { Divider() }
+                if i == 3 || i == 7 { Divider() }
             }
         } label: { Text(verbatim: "Markdown") }.menuStyle(.button).buttonStyle(.plain).fixedSize()
         .help("Formatting for the selection; shown formatted in the Preview")
@@ -1013,8 +1014,8 @@ struct MeetingEditor: View {
 /// Esc anywhere in the editor's window calls `onEscape`, also while the cursor is in the text (an NSTextView keeps Esc for word completion,
 /// so the Cancel button's shortcut wouldn't fire). ⌘V in the mail text asks `onPaste` first: true means it attached what is on the
 /// clipboard (an image) or pasted rich text as Markdown; false leaves the key to the text view, so plain text pastes as always (the Edit
-/// menu's Paste, ⇧⌘V and ⌘K are not touched). ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on. ⇧⌘7 / ⇧⌘8
-/// and ⌥⌘1 … ⌥⌘4 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German). Popovers and sheets are other
+/// menu's Paste, ⇧⌘V and ⌘K are not touched). ⌘B, ⌘I, ⌘E, ⇧⌘8, ⇧⌘7, ⇧⌘9, ⌥⌘C and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them
+/// on. ⇧⌘7 / ⇧⌘8 / ⇧⌘9 and ⌥⌘1 … ⌥⌘4 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German). Popovers and sheets are other
 /// windows and keep their own keys; so does text being composed in an input method.
 struct WriterKeyCatcher: NSViewRepresentable {
     var onEscape: () -> Void
@@ -1058,9 +1059,9 @@ struct WriterKeyCatcher: NSViewRepresentable {
                     return nil
                 }
                 let key = event.charactersIgnoringModifiers?.lowercased()
-                let action: MarkdownEdit.Action? = mods == .command ? (key == "b" ? .bold : key == "i" ? .italic : nil)
-                    : mods == [.command, .shift] ? (event.keyCode == 28 ? .bullets : event.keyCode == 26 ? .numbers : nil) // 8, 7
-                    : mods == [.command, .option] ? [18, 19, 20, 21].firstIndex(of: event.keyCode).map { .heading($0 + 1) } : nil // 1 … 4
+                let action: MarkdownEdit.Action? = mods == .command ? (key == "b" ? .bold : key == "i" ? .italic : key == "e" ? .code : nil)
+                    : mods == [.command, .shift] ? ([28: .bullets, 26: .numbers, 25: .quote] as [UInt16: MarkdownEdit.Action])[event.keyCode] // 8, 7, 9
+                    : mods == [.command, .option] ? (key == "c" ? .codeBlock : [18, 19, 20, 21].firstIndex(of: event.keyCode).map { .heading($0 + 1) }) : nil // 1 … 4
                 if let action, self.keys.onMarkdown(action) { return nil }
                 return event
             }

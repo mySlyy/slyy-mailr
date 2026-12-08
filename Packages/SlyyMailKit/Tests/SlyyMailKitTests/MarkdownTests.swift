@@ -71,6 +71,13 @@ final class MarkdownHTMLTests: XCTestCase {
         XCTAssertTrue(html.contains("<li>zwei</li></ul></blockquote>Antwort"), html)
     }
 
+    func testCodeBlocks() {
+        XCTAssertEqual(md("Bitte:\n```swift\nlet a = **b** < c\n> d https://x.de\n```\nDanke"),
+                       "Bitte:<br><pre style=\"margin:0\"><code>let a = **b** &lt; c\n&gt; d https://x.de</code></pre>Danke", "as written, escaped")
+        XCTAssertEqual(md("```\n```"), "<pre style=\"margin:0\"><code></code></pre>")
+        XCTAssertEqual(md("```\noffen"), "```<br>offen", "no closing fence: not a block")
+    }
+
     func testPlainModeAndPlainPartUnchanged() {
         XCTAssertEqual(HTMLText.fromPlain("**x** - y\n- z"), "<div style=\"white-space:pre-wrap\">**x** - y<br>- z</div>", "received text mail as written")
         XCTAssertEqual(LinkMarkup.toPlain("**x** [a](https://b.de)\n- z"), "**x** a (https://b.de)\n- z")
@@ -115,6 +122,24 @@ final class MarkdownEditTests: XCTestCase {
         XCTAssertEqual(run(.bold, "Hallo **|**"), "Hallo |", "again: off")
         XCTAssertEqual(run(.italic, "a|"), "a*|*")
         XCTAssertEqual(run(.italic, "😀|"), "😀*|*", "UTF-16 offsets")
+    }
+
+    func testInlineCode() {
+        XCTAssertEqual(run(.code, "Run [make all] now"), "Run `[make all]` now")
+        XCTAssertEqual(run(.code, "Run `[make all]` now"), "Run [make all] now", "again: off")
+        XCTAssertEqual(run(.code, "Run [`make`]"), "Run [make]")
+        XCTAssertEqual(run(.code, "a |"), "a `|`")
+        XCTAssertEqual(run(.code, "[- eins]"), "- `[eins]`", "the bullet stays outside")
+    }
+
+    func testQuoteAndCodeBlock() {
+        XCTAssertEqual(run(.quote, "[a\n- b]"), "[> a\n> - b]")
+        XCTAssertEqual(run(.quote, "[> a\n>b]"), "[a\nb]", "again: off")
+        XCTAssertEqual(run(.quote, "x|"), "> x|")
+        XCTAssertEqual(run(.codeBlock, "x\n[a\nb]\ny"), "x\n```\n[a\nb]\n```\ny")
+        XCTAssertEqual(run(.codeBlock, "x\n```\n[a\nb]\n```\ny"), "x\n[a\nb]\ny", "again: off")
+        XCTAssertEqual(run(.codeBlock, "[```\na\n```]"), "[a]", "the fences selected too")
+        XCTAssertEqual(run(.codeBlock, "|"), "```\n|\n```")
     }
 
     func testEmphasisPerLine() {

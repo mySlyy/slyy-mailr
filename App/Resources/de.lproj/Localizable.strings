@@ -687,6 +687,9 @@
 "Italic" = "Kursiv";
 "Bulleted list" = "Aufzählung";
 "Numbered list" = "Nummerierte Liste";
+"Inline code" = "Code im Text";
+"Quote" = "Zitat";
+"Code block" = "Codeblock";
 "Heading %lld" = "Überschrift %lld";
 "Couldn't load %@: %@" = "%@ konnte nicht geladen werden: %@";
 "Sent, but the copy could not be saved in Sent: %@" = "Die E-Mail wurde gesendet, aber ihre Kopie konnte nicht im Ordner für gesendete E-Mails gespeichert werden: %@";

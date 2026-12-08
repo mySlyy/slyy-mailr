@@ -375,14 +375,17 @@ public enum HTMLText {
     /// Plain text → simple HTML with clickable links (used for display of text-only mail).
     /// "[text](https://…)" (inserted with ⌘K in the writer) becomes a link labelled "text".
     /// `quoteColor`: the colour of "> " blocks (a pasted snippet of the original stays in the normal colour
-    /// inside a coloured reply). `markdown` (my text in the writer): also **bold**, *italic*, `code`, lists and
+    /// inside a coloured reply). `markdown` (my text in the writer): also **bold**, *italic*, `code`, ``` code blocks, lists and
     /// # headings (see `markdownInline`, `markdownBlocks`); mail received as text is shown as it was written.
     public static func fromPlain(_ text: String, quoteColor: String = "inherit", markdown: Bool = false) -> String {
         var parked: [String] = []
         // Code, links and addresses are parked as placeholders, so later rules (bare URLs, emphasis) don't touch them.
         func park(_ html: String) -> String { parked.append(html); return "\u{2}\(parked.count - 1)\u{2}" }
         var s = escape(text)
-        if markdown { s = codeSpan.replacing(in: s) { park("<code>\($0[1])</code>") } }
+        if markdown {
+            s = codeFence.replacing(in: s) { park("<pre style=\"margin:0\"><code>\($0[1].dropLast())</code></pre>") }
+            s = codeSpan.replacing(in: s) { park("<code>\($0[1])</code>") }
+        }
         s = LinkMarkup.regex.replacing(in: s) { park("<a href=\"\($0[2])\">\($0[1])</a>") }
         s = bareURL.replacing(in: s) { park("<a href=\"\($0[1])\">\($0[1])</a>") }
         if markdown { for (rx, tag) in emphasis { s = rx.replacing(in: s) { "<\(tag)>\($0[1])</\(tag)>" } } }
@@ -396,6 +399,8 @@ public enum HTMLText {
 
     private static let placeholder = NSRegularExpression(constant: "\u{2}([0-9]+)\u{2}")
     private static let codeSpan = NSRegularExpression(constant: "`([^`\n]+)`")
+    /// A ``` line, the lines up to the next ``` line (as they are: no Markdown, no links), that line and its break.
+    private static let codeFence = NSRegularExpression(constant: "(?m)^[ \t]*```[^`\n]*\n((?:.*\n)*?)[ \t]*```[ \t]*$\n?")
     /// On escaped text, within one line. A marker opens only after a non-letter and closes only before one, so
     /// snake_case, file_name and 2*3*4 stay as they are; "* " (a bullet, or a lone asterisk) is never emphasis.
     private static let emphasis: [(NSRegularExpression, String)] = [
