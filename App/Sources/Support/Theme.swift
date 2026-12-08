@@ -1,10 +1,5 @@
 import SwiftUI
 import CoreText
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 /// Slyy look from the wireframes: Hanken Grotesk + Martian Mono, white ground, near-black ink, one blue accent, square corners, 1 px lines.
 enum Slyy {

@@ -1,8 +1,5 @@
 import SwiftUI
 import SlyyMailKit
-#if os(macOS)
-import AppKit
-#endif
 
 // Settings export/import (#200, docs/proposals/settings-transfer.md): export sheet (Mac), import preview, connection checklist.
 

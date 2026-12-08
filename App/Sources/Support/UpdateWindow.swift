@@ -1,6 +1,5 @@
 #if os(macOS) && canImport(Sparkle)
 import SwiftUI
-import AppKit
 import Sparkle
 
 /// What the update window shows. Sparkle checks, verifies (EdDSA) and installs; the window is ours (Markdown notes, no web view).

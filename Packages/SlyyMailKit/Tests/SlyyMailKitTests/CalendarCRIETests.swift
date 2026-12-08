@@ -54,12 +54,9 @@ final class RecurrenceRangeTests: XCTestCase {
 }
 
 /// Records the requests a CalDAVClient sends (with bodies) and answers from `answer`.
-final class CalDAVRecorder: URLProtocol {
+final class CalDAVRecorder: URLStub {
     nonisolated(unsafe) static var bodies: [String] = []
     nonisolated(unsafe) static var answer = (207, "")
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
         var body = request.httpBody ?? Data()
@@ -70,13 +67,8 @@ final class CalDAVRecorder: URLProtocol {
             stream.close()
         }
         Self.bodies.append("\(request.httpMethod ?? "") \(request.url!.path)\n" + String(decoding: body, as: UTF8.self))
-        let resp = HTTPURLResponse(url: request.url!, statusCode: Self.answer.0, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/xml"])!
-        client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(Self.answer.1.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        respond(Self.answer.0, headers: ["Content-Type": "application/xml"], body: Self.answer.1)
     }
-
-    override func stopLoading() {}
 }
 
 /// Finding an event by UID asks the server for that UID instead of downloading ±2 years (CRIE CR8).

@@ -1,8 +1,5 @@
 import SwiftUI
 import SlyyMailKit
-#if os(macOS)
-import AppKit
-#endif
 
 /// Desktop message list (middle column).
 struct MessageListView: View {

@@ -1,8 +1,5 @@
 import SwiftUI
 import SlyyMailKit
-#if os(macOS)
-import AppKit
-#endif
 
 /// Server fields shared by setup and settings (the "Server settings" card in the wireframe).
 struct ServerSettingsForm: View {

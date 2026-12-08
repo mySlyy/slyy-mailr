@@ -61,3 +61,44 @@ enum ClipboardAttachment {
 
     static func fileExtension(_ type: UTType) -> String { type == .jpeg ? "jpg" : type.preferredFilenameExtension ?? "png" }
 }
+
+#if os(macOS)
+/// ⌘V of copied rich text into my text (see `ComposeView.pasteRichText`): bold, italic, links, lists and headings (a clearly larger bold
+/// paragraph, as HTML h1 … h3) become the Markdown the writer sends. Line breaks stay; markers never go around spaces; nothing is escaped.
+enum RichTextMarkdown {
+    static func markdown(_ s: NSAttributedString) -> String {
+        let ns = s.string as NSString, all = NSRange(location: 0, length: ns.length)
+        var sizes: [CGFloat: Int] = [:], lines: [String] = [], number = 0
+        s.enumerateAttribute(.font, in: all) { f, r, _ in sizes[(f as? NSFont)?.pointSize ?? 12, default: 0] += r.length }
+        let base = sizes.max { $0.value < $1.value }?.key ?? 12 // the body text's size: the most characters have it
+        ns.enumerateSubstrings(in: all, options: [.byLines, .substringNotRequired]) { _, line, _, _ in
+            var r = line, prefix = ""
+            if r.length > 0, let list = (s.attribute(.paragraphStyle, at: r.location, effectiveRange: nil) as? NSParagraphStyle)?.textLists.last {
+                // The list's own marker ("\t•\t", "\t1.\t") is in the text: it makes way for the Markdown one.
+                let marker = (ns.substring(with: r) as NSString).range(of: "^\t?[^\t]*\t", options: .regularExpression)
+                if marker.location != NSNotFound { r = NSRange(location: r.location + marker.length, length: r.length - marker.length) }
+                number = list.marker(forItemNumber: 1) != list.marker(forItemNumber: 2) ? number + 1 : 0
+                prefix = number > 0 ? "\(number). " : "- "
+            } else { number = 0 }
+            var runs: [(text: String, bold: Bool, italic: Bool, link: String?, size: CGFloat)] = []
+            s.enumerateAttributes(in: r) { a, rr, _ in
+                let font = a[.font] as? NSFont, traits = font?.fontDescriptor.symbolicTraits ?? []
+                let run = (text: ns.substring(with: rr), bold: traits.contains(.bold), italic: traits.contains(.italic),
+                           link: (a[.link] as? URL)?.absoluteString ?? a[.link] as? String, size: font?.pointSize ?? base)
+                if let last = runs.last, (last.bold, last.italic, last.link) == (run.bold, run.italic, run.link) { runs[runs.count - 1].text += run.text } else { runs.append(run) }
+            }
+            let shown = runs.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }, size = shown.first?.size ?? 0
+            let heading = prefix.isEmpty && !shown.isEmpty && shown.allSatisfy { $0.bold } && size >= base * 1.15
+            if heading { prefix = String(repeating: "#", count: size >= base * 1.8 ? 1 : size >= base * 1.4 ? 2 : 3) + " " }
+            let text = runs.map { run -> String in
+                let core = run.text.trimmingCharacters(in: .whitespaces), mark = (run.bold && !heading ? "**" : "") + (run.italic ? "*" : "")
+                guard !core.isEmpty, let at = run.text.range(of: core) else { return run.text }
+                let md = mark + core + String(mark.reversed())
+                return run.text.replacingCharacters(in: at, with: run.link.map { $0 == core ? md : "[\(md)](\($0))" } ?? md)
+            }.joined()
+            lines.append(prefix.isEmpty ? text : prefix + text.trimmingCharacters(in: .whitespaces))
+        }
+        return lines.joined(separator: "\n").replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression)
+    }
+}
+#endif

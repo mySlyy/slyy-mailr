@@ -1,6 +1,5 @@
 #if os(macOS)
 import SwiftUI
-import AppKit
 
 /// A mail's image at full resolution in its own window (one click on it in a mail): ⌘+ / ⌘− zoom, ⌘0 back to 100 %,
 /// Esc closes.

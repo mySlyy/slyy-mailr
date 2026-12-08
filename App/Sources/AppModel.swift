@@ -1,12 +1,7 @@
 import SwiftUI
 import SlyyMailKit
 import UserNotifications
-#if os(macOS)
-import AppKit
 import Security
-#else
-import UIKit
-#endif
 
 enum SidebarItem: Hashable {
     case folder(String)

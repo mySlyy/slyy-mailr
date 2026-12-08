@@ -163,7 +163,6 @@ final class AppDelegate: NSObject, UNUserNotificationCenterDelegate {
 }
 
 #if os(macOS)
-import AppKit
 extension AppDelegate: NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         setup()
@@ -174,7 +173,6 @@ extension AppDelegate: NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 #else
-import UIKit
 extension AppDelegate: UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         setup()

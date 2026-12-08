@@ -1,10 +1,5 @@
 import XCTest
 import SwiftUI
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 import SlyyMailKit
 import UniformTypeIdentifiers
 @testable import SlyyMailr
@@ -1808,6 +1803,33 @@ final class ClipboardAttachmentTests: XCTestCase {
         XCTAssertEqual(ClipboardAttachment.image(source, type: "public.png", convert: false)?.data, source, "kept as it is")
         XCTAssertNil(ClipboardAttachment.image(Data("no image".utf8), type: "public.tiff", convert: true))
     }
+
+    #if os(macOS)
+    /// Bug: ⌘V of copied rich text lost all formatting. Now bold, italic, links, lists and headings come as Markdown.
+    func testRichTextPastesAsMarkdown() throws {
+        let body = try XCTUnwrap(NSFont(name: "Helvetica", size: 12)), fm = NSFontManager.shared, bold = fm.convert(body, toHaveTrait: .boldFontMask)
+        let s = NSMutableAttributedString()
+        func add(_ text: String, _ extra: [NSAttributedString.Key: Any] = [:]) {
+            s.append(NSAttributedString(string: text, attributes: ([.font: body] as [NSAttributedString.Key: Any]).merging(extra) { $1 }))
+        }
+        for (text, extra) in [("Big News\n", [.font: fm.convert(bold, toSize: 18)]), ("Hi ", [:]), ("dear ", [.font: bold]),
+                              ("you", [.font: fm.convert(body, toHaveTrait: .italicFontMask)]), (", see ", [:]),
+                              ("the site", [.link: URL(string: "https://slyy.ai")!]), (".\n\n", [:])] as [(String, [NSAttributedString.Key: Any])] { add(text, extra) }
+        let items: [(NSTextList.MarkerFormat, String)] = [(.disc, "one"), (.disc, "two"), (.decimal, "first"), (.decimal, "second")]
+        for (n, (format, item)) in items.enumerated() {
+            let style = NSMutableParagraphStyle(), list = NSTextList(markerFormat: format, options: 0)
+            style.textLists = [list]
+            add("\t\(list.marker(forItemNumber: n % 2 + 1))\t\(item)\n", [.paragraphStyle: style])
+        }
+        add("plain end\n")
+        XCTAssertEqual(RichTextMarkdown.markdown(s), "## Big News\nHi **dear** *you*, see [the site](https://slyy.ai).\n\n- one\n- two\n1. first\n2. second\nplain end")
+        XCTAssertEqual(RichTextMarkdown.markdown(NSAttributedString(string: "just text\n")), "just text", "no formatting: pasted as before")
+        let html = "<h1>Title</h1><p>A <b>bold</b> <i>word</i> and <a href=\"https://slyy.ai\">a link</a></p><ul><li>x</li><li>y</li></ul><ol><li>z</li></ol>"
+        let md = RichTextMarkdown.markdown(try NSAttributedString(data: Data(html.utf8), options: [.documentType: NSAttributedString.DocumentType.html,
+                                                                  .characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil))
+        for part in ["# Title", "A **bold** *word* and [a link](https://slyy.ai)", "- x\n- y", "1. z"] { XCTAssertTrue(md.contains(part), md) }
+    }
+    #endif
 
     func testPastedImagesGetTheirOwnNames() {
         func name(_ existing: [String], suggested: String? = nil, ext: String = "png") -> String {

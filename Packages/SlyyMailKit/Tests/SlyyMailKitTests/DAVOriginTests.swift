@@ -4,20 +4,14 @@ import XCTest
 /// CRIE-CG-001: DAV credentials go only to the configured server (same scheme, host and port, https).
 final class DAVOriginTests: XCTestCase {
     /// Answers every request with a redirect to `location`, and records what reached it.
-    final class Redirector: URLProtocol {
+    final class Redirector: URLStub {
         nonisolated(unsafe) static var location = ""
         nonisolated(unsafe) static var seen: [(url: String, auth: Bool)] = []
-        override class func canInit(with request: URLRequest) -> Bool { true }
-        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func startLoading() {
             let url = request.url!
             Redirector.seen.append((url.absoluteString, request.value(forHTTPHeaderField: "Authorization") != nil))
-            let resp = HTTPURLResponse(url: url, statusCode: 301, httpVersion: "HTTP/1.1", headerFields: ["Location": Redirector.location])!
-            client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data())
-            client?.urlProtocolDidFinishLoading(self)
+            respond(301, headers: ["Location": Redirector.location])
         }
-        override func stopLoading() {}
     }
 
     func testRules() {

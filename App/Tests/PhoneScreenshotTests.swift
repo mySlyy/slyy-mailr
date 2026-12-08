@@ -1,7 +1,6 @@
 #if os(iOS)
 import XCTest
 import SwiftUI
-import UIKit
 import SlyyMailKit
 @testable import SlyyMailr
 

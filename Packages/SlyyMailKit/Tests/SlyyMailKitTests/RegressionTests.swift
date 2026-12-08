@@ -4,12 +4,23 @@ import XCTest
 import Glibc
 #endif
 
-/// Serves canned HTTP responses for autoconfig tests.
-final class StubURLProtocol: URLProtocol {
-    nonisolated(unsafe) static var routes: [String: (Int, String)] = [:]
-
+/// The tests' URL stubs: they take every request; `respond` answers it.
+class URLStub: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    func respond(_ status: Int, headers: [String: String], body: String = "") {
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!,
+                            cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// Serves canned HTTP responses for autoconfig tests.
+final class StubURLProtocol: URLStub {
+    nonisolated(unsafe) static var routes: [String: (Int, String)] = [:]
 
     override func startLoading() {
         let url = request.url!
@@ -18,13 +29,8 @@ final class StubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.serverCertificateUntrusted))
             return
         }
-        let resp = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/xml"])!
-        client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        respond(status, headers: ["Content-Type": "text/xml"], body: body)
     }
-
-    override func stopLoading() {}
 }
 
 final class AutoConfigRegressionTests: XCTestCase {

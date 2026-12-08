@@ -109,7 +109,7 @@ final class VCardTests: XCTestCase {
 }
 
 /// Serves scripted DAV answers by method and path, and records the requests.
-final class DAVStubProtocol: URLProtocol {
+final class DAVStubProtocol: URLStub {
     nonisolated(unsafe) static var routes: [String: (Int, [String: String], String)] = [:]
     nonisolated(unsafe) static var log: [String] = []
 
@@ -119,21 +119,13 @@ final class DAVStubProtocol: URLProtocol {
         return "\(method) \(p)"
     }
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
     override func startLoading() {
         let url = request.url!
         let k = DAVStubProtocol.key(request.httpMethod ?? "GET", url.path)
         DAVStubProtocol.log.append(k)
         let (status, headers, body) = DAVStubProtocol.routes[k] ?? (404, [:], "")
-        let resp = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers.merging(["Content-Type": "application/xml"]) { a, _ in a })!
-        client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        respond(status, headers: headers.merging(["Content-Type": "application/xml"]) { a, _ in a }, body: body)
     }
-
-    override func stopLoading() {}
 }
 
 final class CardDAVDiscoveryTests: XCTestCase {

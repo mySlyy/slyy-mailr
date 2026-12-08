@@ -1,10 +1,5 @@
 import SwiftUI
 import SlyyMailKit
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 /// Contacts from the server's address books (CardDAV; new ones are added from an address in a mail): a searchable list.
 /// Desktop: middle pane (the detail is ContactDetailPane); iPhone (`phone`): rows are NavigationLinks with a

@@ -4,9 +4,6 @@ import UniformTypeIdentifiers
 #if os(iOS)
 import PhotosUI
 import GameController
-import UIKit
-#else
-import AppKit
 #endif
 
 struct ComposeView: View {
@@ -235,14 +232,14 @@ struct ComposeView: View {
 
     #if os(macOS)
     /// ⌘V in my text or the quote (see `WriterKeyCatcher`): clipboard images and Finder files are attached (plain text views would paste
-    /// nothing, or the file name). False: the text view pastes as usual, so text, also with a picture of it (Word, Pages), pastes as text.
+    /// nothing, or the file name); copied rich text goes into my text as Markdown (`pasteRichText`). False: the text view pastes as usual.
     func pasteAttachments() -> Bool {
         guard !previewing else { return false }
         let pb = NSPasteboard.general
         let types = (pb.types ?? []).map(\.rawValue)
         switch ClipboardAttachment.kind(of: types) {
         case .text:
-            return false
+            return pasteRichText(pb)
         case .files:
             let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
             guard !urls.isEmpty else { return false }
@@ -253,6 +250,17 @@ struct ComposeView: View {
             addImage(data, type: pick.type, convert: pick.convert)
             return true
         }
+    }
+
+    /// Rich text (Safari, Mail, Pages, Word) into my text: its bold, italic, links, lists and headings as Markdown at the cursor, one undo
+    /// step. False (plain text, text without formatting, the quote): the text view pastes as before. ⇧⌘V stays plain (Paste as Quotation).
+    func pasteRichText(_ pb: NSPasteboard) -> Bool {
+        guard let tv = bodyTextView(), let type = pb.availableType(from: [.rtfd, .rtf, .html]), let data = pb.data(forType: type),
+              let rich = try? NSAttributedString(data: data, options: [.documentType: type == .html ? NSAttributedString.DocumentType.html
+                  : type == .rtf ? NSAttributedString.DocumentType.rtf : .rtfd, .characterEncoding: String.Encoding.utf8.rawValue], documentAttributes: nil),
+              case let md = RichTextMarkdown.markdown(rich), md != rich.string.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        tv.insertText(md, replacementRange: tv.selectedRange())
+        return true
     }
 
     /// My own text's editor while it has the cursor: not the quote below (a text box too), not a field editor.
@@ -1004,8 +1012,8 @@ struct MeetingEditor: View {
 #if os(macOS)
 /// Esc anywhere in the editor's window calls `onEscape`, also while the cursor is in the text (an NSTextView keeps Esc for word completion,
 /// so the Cancel button's shortcut wouldn't fire). ⌘V in the mail text asks `onPaste` first: true means it attached what is on the
-/// clipboard (an image); false leaves the key to the text view, so text pastes as always (the Edit menu's Paste, ⇧⌘V and ⌘K are not
-/// touched). ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on. ⇧⌘7 / ⇧⌘8
+/// clipboard (an image) or pasted rich text as Markdown; false leaves the key to the text view, so plain text pastes as always (the Edit
+/// menu's Paste, ⇧⌘V and ⌘K are not touched). ⌘B, ⌘I, ⇧⌘8, ⇧⌘7 and ⌥⌘1 … ⌥⌘4 go to `onMarkdown` before any menu sees them; false (not in my text) passes them on. ⇧⌘7 / ⇧⌘8
 /// and ⌥⌘1 … ⌥⌘4 by key position: the shifted character differs by layout ("&" / "*" US, "/" / "(" German). Popovers and sheets are other
 /// windows and keep their own keys; so does text being composed in an input method.
 struct WriterKeyCatcher: NSViewRepresentable {
@@ -1020,28 +1028,18 @@ struct WriterKeyCatcher: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) {
-        context.coordinator.onEscape = onEscape
-        context.coordinator.onPaste = onPaste
-        context.coordinator.onMarkdown = onMarkdown
-    }
+    func updateNSView(_ view: NSView, context: Context) { context.coordinator.keys = self }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.stop() }
 
-    func makeCoordinator() -> Coordinator { Coordinator(onEscape: onEscape, onPaste: onPaste, onMarkdown: onMarkdown) }
+    func makeCoordinator() -> Coordinator { Coordinator(keys: self) }
 
     final class Coordinator {
         weak var view: NSView?
-        var onEscape: () -> Void
-        var onPaste: () -> Bool
-        var onMarkdown: (MarkdownEdit.Action) -> Bool
+        var keys: WriterKeyCatcher // the latest closures (updateNSView)
         private var monitor: Any?
 
-        init(onEscape: @escaping () -> Void, onPaste: @escaping () -> Bool, onMarkdown: @escaping (MarkdownEdit.Action) -> Bool) {
-            self.onEscape = onEscape
-            self.onPaste = onPaste
-            self.onMarkdown = onMarkdown
-        }
+        init(keys: WriterKeyCatcher) { self.keys = keys }
 
         func start() {
             guard monitor == nil else { return }
@@ -1051,19 +1049,19 @@ struct WriterKeyCatcher: NSViewRepresentable {
                 if text?.hasMarkedText() == true { return event }
                 let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
                 if event.keyCode == 53, mods.isEmpty {
-                    self.onEscape()
+                    self.keys.onEscape()
                     return nil
                 }
                 // ⌘V in my text or the quote, not in a field (To, Subject: there a copied file's name is wanted).
                 if mods == .command, event.charactersIgnoringModifiers == "v", let text, text.isEditable, !text.isFieldEditor,
-                   self.onPaste() {
+                   self.keys.onPaste() {
                     return nil
                 }
                 let key = event.charactersIgnoringModifiers?.lowercased()
                 let action: MarkdownEdit.Action? = mods == .command ? (key == "b" ? .bold : key == "i" ? .italic : nil)
                     : mods == [.command, .shift] ? (event.keyCode == 28 ? .bullets : event.keyCode == 26 ? .numbers : nil) // 8, 7
                     : mods == [.command, .option] ? [18, 19, 20, 21].firstIndex(of: event.keyCode).map { .heading($0 + 1) } : nil // 1 … 4
-                if let action, self.onMarkdown(action) { return nil }
+                if let action, self.keys.onMarkdown(action) { return nil }
                 return event
             }
         }
