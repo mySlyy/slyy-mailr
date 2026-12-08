@@ -21,4 +21,4 @@
 ## Reducing lines of code
 - Only real refactors: remove duplication, extract shared helpers, simplify logic.
 - Never jam statements, blocks or modifier chains onto one line to save lines. Code stays readable.
-- No loss of functionality, ever.
+- Every refactor, for any reason: no loss of functionality, ever.
