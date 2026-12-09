@@ -57,9 +57,7 @@ final class MailCoreCRIETests: TransportTestCase {
         store.folders["INBOX"] = [.init(uid: 1, messageID: "<old@x>", subject: "old")]
         store.nextUID = 2
         use(store)
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("crie-cache-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let cache = MessageCache(root: root)
+        let cache = tempCache()
         let mail = MailService(account: account, password: "secret", cache: cache)
 
         let before = try await mail.messages(in: "INBOX", page: 0).messages
@@ -79,9 +77,7 @@ final class MailCoreCRIETests: TransportTestCase {
     }
 
     func testCacheValidateKeepsSameValidity() {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("crie-cache-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        let cache = MessageCache(root: root)
+        let cache = tempCache()
         let id = UUID()
         cache.validate(uidValidity: 5, folder: "INBOX", account: id)
         cache.storeBody(Data("x".utf8), uid: 3, folder: "INBOX", account: id)

@@ -332,12 +332,6 @@ final class TextFirstTests: TransportTestCase {
         return MailService(account: account, password: "secret", cache: cache)
     }
 
-    func tempCache() -> MessageCache {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("slyy-textfirst-\(UUID().uuidString)")
-        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-        return MessageCache(root: dir)
-    }
-
     func testTextFirstFetchesOnlyTheTextParts() async throws {
         let server = outlookServer()
         let cache = tempCache()

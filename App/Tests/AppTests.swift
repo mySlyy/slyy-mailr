@@ -188,6 +188,13 @@ final class AppLogicTests: XCTestCase {
     /// Forgets the account list and the shown account a test stored.
     func forgetStoredAccounts() { ["accounts.v1", "activeAccount"].forEach { UserDefaults.standard.removeObject(forKey: $0) } }
 
+    /// The sample's account and `secondAccount()` (with `unread` unread mails, if any), both set up in `m`.
+    func twoAccounts(_ m: AppModel, unread: Int? = nil) throws -> (AccountSettings, AccountSettings) {
+        let work = try XCTUnwrap(m.account), privat = secondAccount()
+        m.setSampleAccounts([work, privat], otherUnread: unread.map { [privat.id: $0] } ?? [:])
+        return (work, privat)
+    }
+
     func secondAccount(_ email: String = "anna.weber@posteo.de", label: String? = "Privat") -> AccountSettings {
         var a = AccountSettings(email: email, displayName: "Anna Weber", imap: ServerEndpoint(host: "posteo.de", port: 993, security: .tls),
                                 smtp: ServerEndpoint(host: "posteo.de", port: 465, security: .tls))
@@ -198,9 +205,7 @@ final class AppLogicTests: XCTestCase {
     func testAccountNamesColoursAndOtherUnread() throws {
         let m = AppModel.sample()
         defer { forgetStoredAccounts() }
-        let work = try XCTUnwrap(m.account)
-        let privat = secondAccount()
-        m.setSampleAccounts([work, privat], otherUnread: [privat.id: 3])
+        let (work, privat) = try twoAccounts(m, unread: 3)
         XCTAssertEqual(m.label(of: work), "slyy.ai", "no label: the domain")
         XCTAssertEqual(m.label(of: privat), "Privat")
         XCTAssertEqual(m.color(of: work), Color(sixDigitHex: "#2B3BFF"))
@@ -229,9 +234,7 @@ final class AppLogicTests: XCTestCase {
     func testRemovingAnotherAccountKeepsTheShownOne() async throws {
         let m = AppModel.sample()
         defer { forgetStoredAccounts() }
-        let work = try XCTUnwrap(m.account)
-        let privat = secondAccount()
-        m.setSampleAccounts([work, privat], otherUnread: [privat.id: 3])
+        let (work, privat) = try twoAccounts(m, unread: 3)
         let shownMessages = m.messages.count
         await m.removeAccount(privat.id)
         XCTAssertEqual(m.account?.id, work.id)
@@ -252,9 +255,7 @@ final class AppLogicTests: XCTestCase {
             other.notJunkSenders = oldNotJunk
             forgetStoredAccounts()
         }
-        let work = try XCTUnwrap(m.account)
-        let privat = secondAccount()
-        m.setSampleAccounts([work, privat])
+        let (work, privat) = try twoAccounts(m)
         var t = m.exportTransfer(recentRecipients: false)
         XCTAssertEqual(t.payload.accounts.map(\.id), [work.id, privat.id], "all accounts in their order")
         XCTAssertEqual(t.payload.defaultAccount, work.id)
@@ -295,9 +296,7 @@ final class AppLogicTests: XCTestCase {
         let m = AppModel.sample()
         let other = AppModel.sample()
         defer { forgetStoredAccounts() }
-        let work = try XCTUnwrap(m.account)
-        let privat = secondAccount()
-        m.setSampleAccounts([work, privat])
+        let (work, privat) = try twoAccounts(m)
         var t = m.exportTransfer(recentRecipients: false)
         t.payload.secrets = SettingsTransfer.Secrets(passwords: [work.id.uuidString: "pw-work", privat.id.uuidString: "pw-privat"])
         var mine = work
@@ -369,9 +368,7 @@ final class AppLogicTests: XCTestCase {
     /// shown one (sendProblem then only checks what that account needs: its password on this device).
     func testMailWrittenInAnotherAccountKeepsItsAccount() throws {
         let m = AppModel.sample()
-        let work = try XCTUnwrap(m.account)
-        let privat = secondAccount()
-        m.setSampleAccounts([work, privat])
+        let (work, privat) = try twoAccounts(m)
         m.compose(.new)
         var d = try XCTUnwrap(m.composeDraft)
         XCTAssertEqual(d.accountID, work.id)

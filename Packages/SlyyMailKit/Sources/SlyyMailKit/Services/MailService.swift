@@ -260,9 +260,13 @@ public actor MailService {
         // Root first, the message itself second, then its parent and the newer references (only 8 are searched).
         let ids = MessageID.unique([s.references?.first, s.messageID, s.inReplyTo].compactMap { $0 } + (s.references ?? []).reversed())
         guard !ids.isEmpty else { return [s] }
-        // The message's folder, Sent (my replies) and the Inbox (their replies, when a Sent message is opened).
+        // The message's folder, Sent (my replies), the Inbox (their replies, when a Sent message is opened) and the archive
+        // (earlier mails of an archived conversation; All Mail without an Archive, as `archive` uses), never created here.
         var folders = [s.folder]
         for use in [SpecialUse.sent, .inbox] { if let f = try? await folderPath(use), !folders.contains(f) { folders.append(f) } }
+        var archive = try? await folder(.archive)
+        if archive == nil { archive = try? await folder(.all) }
+        if let f = archive?.serverPath, !folders.contains(f) { folders.append(f) }
         func search(_ ids: [String]) async -> [MessageSummary] {
             var found: [MessageSummary] = []
             for f in folders { found += (try? await withIMAP { try await $0.conversation(folder: f, messageIDs: ids) }) ?? [] }

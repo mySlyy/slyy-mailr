@@ -18,9 +18,13 @@ final class ConversationSearchTests: TransportTestCase {
         }
     }
 
-    /// The store after opening the conversation of `s`.
-    func opened(_ s: MessageSummary) async throws -> FakeIMAPStore {
+    /// The store after opening the conversation of `s` (with an Archive folder if `archive`).
+    func opened(_ s: MessageSummary, archive: Bool = false) async throws -> FakeIMAPStore {
         let store = FakeIMAPStore(uidplus: true), mail = store.service(account)
+        if archive {
+            store.list.append(#"* LIST (\HasNoChildren \Archive) "/" "Archive""#)
+            store.folders["Archive"] = []
+        }
         _ = try await mail.conversation(of: s)
         await mail.disconnect()
         return store
@@ -45,12 +49,17 @@ final class ConversationSearchTests: TransportTestCase {
         XCTAssertEqual(runs[1], runs[2], "the same ids every time")
     }
 
-    /// A conversation opened from a Sent message also searches the Inbox (their replies), not just Sent.
-    func testSentMessageAlsoSearchesInbox() async throws {
+    /// A conversation opened from a Sent message also searches the Inbox (their replies), not just Sent; and the Archive
+    /// (an archived conversation's earlier mails, when a new reply arrives), which is not created when missing.
+    func testSentMessageAlsoSearchesInboxAndArchive() async throws {
         let s = MessageSummary(uid: 1, folder: "Sent", flags: ["\\Seen"], date: Date(), subject: "Bug", messageID: "<own@x>")
         let store = try await opened(s)
         let selects = store.log.filter { $0.contains("SELECT") }.joined(separator: "\n")
         XCTAssertTrue(selects.contains("INBOX"), "the Inbox is searched too")
         XCTAssertEqual(searchedIDs(store).count, 2, "Sent and Inbox, each once")
+        XCTAssertFalse(store.log.contains { $0.contains("CREATE") }, "a missing archive is not created")
+        let archived = try await opened(s, archive: true)
+        XCTAssertTrue(archived.log.contains { $0.contains("SELECT") && $0.contains("Archive") })
+        XCTAssertEqual(searchedIDs(archived).count, 3, "Sent, Inbox and Archive")
     }
 }

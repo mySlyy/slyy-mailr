@@ -85,6 +85,11 @@ final class FDByteStream: ByteStream, @unchecked Sendable {
 /// A local Unix-domain socket (Slyy Haven's `haven.sock`). Same code on macOS, iOS and Linux.
 public enum UnixSocketStream {
     public static func connect(path: String) throws -> ByteStream {
+        FDByteStream(fd: try unixSocket(path) { sysConnect($0, $1, $2) })
+    }
+
+    /// A socket with the address of `path`, handed to `use` (connect; bind in the tests' fake Haven); closed if that fails.
+    static func unixSocket(_ path: String, _ use: (Int32, UnsafePointer<sockaddr>, socklen_t) -> Int32) throws -> Int32 {
         var addr = sockaddr_un()
         let capacity = MemoryLayout.size(ofValue: addr.sun_path)
         guard path.utf8.count < capacity else { throw TransportError.connectionFailed("socket path too long") }
@@ -96,12 +101,12 @@ public enum UnixSocketStream {
             raw[path.utf8.count] = 0
         }
         let len = socklen_t(MemoryLayout<sockaddr_un>.size)
-        let rc = withUnsafePointer(to: &addr) { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) { sysConnect(fd, $0, len) } }
+        let rc = withUnsafePointer(to: &addr) { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) { use(fd, $0, len) } }
         guard rc == 0 else {
             _ = sysClose(fd)
             throw TransportError.connectionFailed("nothing listening at \(path)")
         }
-        return FDByteStream(fd: fd)
+        return fd
     }
 }
 

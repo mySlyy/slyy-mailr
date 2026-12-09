@@ -134,6 +134,13 @@ final class ScriptedServer: FakeLineStream, @unchecked Sendable {
 /// A test case on fake connections: `Transport.factory` is reset after each test.
 class TransportTestCase: XCTestCase {
     override func tearDown() { Transport.factory = nil }
+
+    /// An empty message cache, removed after the test.
+    func tempCache() -> MessageCache {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("slyy-cache-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        return MessageCache(root: dir)
+    }
 }
 
 /// Awaits `body`, which must throw: its error, or nil after recording a failure with `message`.

@@ -21,21 +21,8 @@ final class FakeHaven: @unchecked Sendable {
     init() throws {
         path = NSTemporaryDirectory() + "haven-\(UUID().uuidString.prefix(8)).sock"
         unlink(path)
-        #if canImport(Darwin)
-        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        #else
-        let fd = socket(AF_UNIX, Int32(SOCK_STREAM.rawValue), 0)
-        #endif
-        var addr = sockaddr_un()
-        addr.sun_family = sa_family_t(AF_UNIX)
-        withUnsafeMutableBytes(of: &addr.sun_path) { raw in
-            raw.copyBytes(from: path.utf8)
-            raw[path.utf8.count] = 0
-        }
-        let rc = withUnsafePointer(to: &addr) { p in
-            p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-        }
-        guard rc == 0, listen(fd, 4) == 0 else { throw TransportError.connectionFailed("bind failed") }
+        let fd = try UnixSocketStream.unixSocket(path) { bind($0, $1, $2) }
+        guard listen(fd, 4) == 0 else { throw TransportError.connectionFailed("listen failed") }
         listenFD = fd
         Thread.detachNewThread { [self] in serve() }
     }
