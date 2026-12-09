@@ -54,8 +54,7 @@ public enum SpecialUse: String, Codable, Sendable, CaseIterable {
 
     /// Fallback by well-known names.
     static func from(name: String) -> SpecialUse? {
-        let n = name.lowercased()
-        return allCases.first { names[$0]?.contains(n) ?? false }
+        allCases.first { names[$0]?.contains(name.lowercased()) ?? false }
     }
 
     /// Rank of a folder name among the well-known names of `use` (lower is preferred; unknown names last).
@@ -190,8 +189,7 @@ public actor IMAPClient {
 
     /// Opens the connection, checks the greeting, reads capabilities, upgrades with STARTTLS if set. The caller disconnects on error.
     func openSession() async throws {
-        let stream = try await Transport.connect(endpoint)
-        let io = BufferedStream(stream)
+        let io = BufferedStream(try await Transport.connect(endpoint))
         self.io = io
         let greeting = try await readResponse()
         guard case .untagged(let g) = greeting, let status = g.first?.text?.uppercased(), status == "OK" || status == "PREAUTH" else {

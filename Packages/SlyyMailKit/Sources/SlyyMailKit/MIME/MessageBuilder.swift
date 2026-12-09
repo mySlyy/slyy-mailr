@@ -90,8 +90,7 @@ public struct OutgoingMessage: Sendable {
             h.append("\(name): \(value)")
         }
 
-        let body = renderBody()
-        return Data((h.joined(separator: "\r\n") + "\r\n" + body).utf8)
+        return Data((h.joined(separator: "\r\n") + "\r\n" + renderBody()).utf8)
     }
 
     private func boundary() -> String { "=_slyy_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))" }

@@ -104,8 +104,7 @@ public final class CardDAVClient: @unchecked Sendable {
     /// Creates an address book under the home collection (extended MKCOL, RFC 5689).
     @discardableResult
     public func makeAddressBook(name: String) async throws -> AddressBook {
-        let home = try await discover()
-        let url = home.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
+        let url = try await discover().appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
         let body = """
         <?xml version="1.0" encoding="utf-8"?>
         <d:mkcol \(Self.namespaces)><d:set><d:prop>

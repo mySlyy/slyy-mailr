@@ -28,8 +28,7 @@ public enum JitsiRoom {
         guard !s.isEmpty else { return nil }
         if !s.lowercased().hasPrefix("http") { s = "https://" + s }
         guard let url = URL(string: s), url.host != nil else { return nil }
-        let path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        return path.isEmpty ? nil : url
+        return url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/")).isEmpty ? nil : url
     }
 
     /// A meeting link typed or edited by hand: a full http(s) link with a host, else nil (the editor keeps the last valid one).

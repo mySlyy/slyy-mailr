@@ -29,8 +29,7 @@ public actor ContactsService {
     /// All contacts of all address books, newest first.
     public func contacts() async throws -> [Contact] {
         guard let carddav else { return [] }
-        let list = try await addressBooks()
-        let all = try await list.concurrentFlatMap { try await carddav.contacts(in: $0) }
+        let all = try await addressBooks().concurrentFlatMap { try await carddav.contacts(in: $0) }
         return Contact.sortedByNewest(AccountScope.tag(all, account.id))
     }
 

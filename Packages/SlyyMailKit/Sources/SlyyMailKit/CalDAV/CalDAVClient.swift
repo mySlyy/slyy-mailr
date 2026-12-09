@@ -224,8 +224,7 @@ public final class CalDAVClient: @unchecked Sendable {
     /// Creates a calendar under the home collection, for events and tasks (as SOGo's default calendar).
     @discardableResult
     public func makeCalendar(name: String, color: String = "#2F6FED", components: [String] = ["VEVENT", "VTODO"]) async throws -> CalDAVCalendar {
-        let home = try await discover()
-        let url = home.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
+        let url = try await discover().appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: true)
         let body = """
         <?xml version="1.0" encoding="utf-8"?>
         <c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/"><d:set><d:prop>

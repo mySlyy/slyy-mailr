@@ -80,8 +80,7 @@ public actor SMTPClient {
         let r = try await send("AUTH XOAUTH2 " + XOAUTH2.initialResponse(user: user, accessToken: token), redact: true)
         if r.code == 334 {
             // Error details come as a challenge; an empty line ends the exchange with the final failure.
-            let final = try await send("")
-            try expect(final, 235, "AUTH XOAUTH2")
+            try expect(try await send(""), 235, "AUTH XOAUTH2")
             return
         }
         try expect(r, 235, "AUTH XOAUTH2")

@@ -124,8 +124,7 @@ public enum AccountCheck {
             ]
         }
         async let incoming = outcome(timeout) {
-            let caps = try await probes.imap(a, pw)
-            return .signedIn(idle: caps.contains("IDLE"))
+            .signedIn(idle: try await probes.imap(a, pw).contains("IDLE"))
         }
         async let outgoing = outcome(timeout) {
             try await probes.smtp(a, pw)
