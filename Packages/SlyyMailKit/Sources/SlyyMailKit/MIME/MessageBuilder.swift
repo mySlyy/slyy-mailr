@@ -467,7 +467,11 @@ public enum HTMLText {
         var out = ""
         var current = 0
         for g in groups {
-            if g.depth > current { out += String(repeating: open, count: g.depth - current) }
+            if g.depth > current {
+                // A <br> right before a block shows no line: the blank line before a quote needs a second one.
+                if out.hasSuffix("\n") { out += "\n" }
+                out += String(repeating: open, count: g.depth - current)
+            }
             if g.depth < current { out += String(repeating: "</blockquote>", count: current - g.depth) }
             current = g.depth
             out += render(g.lines)

@@ -1,5 +1,3 @@
-Slyy Mailr 0.14.8 — easier to read
+Slyy Mailr 0.14.9 — blank lines before quotes
 
-- Mail text in the reader and the writer is 1 pt larger.
-- More reliable automated tests for Ask Haven.
-- Leaner code, no change in behaviour.
+- An empty line before a quote now shows in the preview and the sent mail, as it does after a quote.

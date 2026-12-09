@@ -467,5 +467,7 @@ final class DisplayAddressTests: XCTestCase {
         XCTAssertTrue(html.contains("Viele Grüße<br>Ashant<br>"), html)
         XCTAssertFalse(html.contains("\n"), "no bare newline left to collapse")
         XCTAssertTrue(html.contains("</blockquote>after"), html)
+        XCTAssertTrue(html.contains("Ashant<br><br><blockquote"), "the blank line before a quote stays visible")
+        XCTAssertTrue(HTMLText.fromPlain("Nice\n> b").contains("Nice<blockquote"), "no blank line, none added")
     }
 }
