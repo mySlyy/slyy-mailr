@@ -19,7 +19,7 @@ final class AppLogicTests: XCTestCase {
 
     func testPreviewUsesTheMailTextSizeOfTheWriter() {
         let preview = MailHTMLView.document("<p>Hi</p>", allowRemote: false, textSize: Slyy.mailTextSize)
-        XCTAssertTrue(preview.contains("font-size: 14px;"))
+        XCTAssertTrue(preview.contains("font-size: 15px;"))
         XCTAssertFalse(MailHTMLView.document("<p>Hi</p>", allowRemote: false).contains("font-size:"), "nil: the system size")
         #if os(macOS)
         XCTAssertEqual(MailHTMLView.defaultTextSize, Slyy.mailTextSize)
@@ -34,7 +34,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(Slyy.mailTextInset(zoom: 1), 24, "text at 100 % starts where headers and action bars do")
         XCTAssertEqual(Slyy.mailColumnWidth(zoom: 1), 738)
         XCTAssertEqual(Slyy.mailColumnWidth(zoom: 2), 1460)
-        XCTAssertEqual(Slyy.mailFontSize(zoom: 1.5), 21)
+        XCTAssertEqual(Slyy.mailFontSize(zoom: 1.5), 22.5)
         var last: CGFloat = 0
         for z in AppModel.zoomSteps.map({ CGFloat($0) }) {
             let column = Slyy.mailColumnWidth(zoom: z)

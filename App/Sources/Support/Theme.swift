@@ -44,11 +44,11 @@ enum Slyy {
 
     static let body = font(14)
     /// Text size of a mail in the writer, the reader and the preview, at 100 %; ⌘+ / ⌘− scale all of them alike.
-    static let mailTextSize: CGFloat = 14
+    static let mailTextSize: CGFloat = 15
 
     // MARK: The mail column (reader, conversation window, writer, preview: one rule)
 
-    /// Line length of mail text at 100 % (~90 characters of 14 pt text): wide enough that a 600 px newsletter fits in
+    /// Line length of mail text at 100 % (~85 characters of 15 pt text): wide enough that a 600 px newsletter fits in
     /// a conversation's message box at every zoom step. Scales with the zoom, so bigger text widens the column.
     static let mailMeasure: CGFloat = 690
     /// Space between the column's edges and its headers, action bars and message boxes (iPhone: its own, smaller).
