@@ -212,6 +212,8 @@ final class AppModel {
     var totalMessages = 0
     private var page = 0
     var selectedMessageIDs: Set<String> = []
+    /// The selected conversation row (its newest message's id; only while that is the whole selection): Y and the reader's buttons act on it.
+    var selectedThreadRow: String?
     private(set) var openSummary: MessageSummary?
     private(set) var openMessage: ParsedMessage?
     private(set) var isLoadingMessage = false
@@ -220,13 +222,15 @@ final class AppModel {
     private(set) var bodyErrors: [String: String] = [:]
     /// Longest wait for a mail's text (`MailService.messageText`); then the fetch and its connection close, Try again opens anew.
     static let bodyTimeout: Double = 45
+    /// Bodies fetched lately, by MessageSummary.id: a mail opened again shows at once (text-first bodies have no disk cache).
+    @ObservationIgnored private var recentBodies = RecentCache<ParsedMessage>(limit: 30)
     /// Body fetches still running, by MessageSummary.id (one per message; emptied with the conversation).
     @ObservationIgnored private var bodyLoads: [String: Task<ParsedMessage, Error>] = [:]
     /// The newest open(): only it ends the reader's spinner (an older, slower one must not end it early).
     @ObservationIgnored private var openToken = 0
     /// Which conversation the reader shows: bumped on each change, so work for the previous one never writes into the new one.
     @ObservationIgnored private var conversationToken = 0
-    /// open()'s follow-up for its conversation (search, then auto-unfold); cancelled when another conversation opens.
+    /// open()'s follow-up for its conversation (the server lookup); cancelled when another conversation opens.
     @ObservationIgnored private var conversationWork: Task<Void, Never>?
     /// Background fetches of whole messages for large inline images (`bodyWithInlineImages`) of the shown conversation; cancelled with it.
     @ObservationIgnored private var inlineImageLoads: [Task<Void, Never>] = []
@@ -379,6 +383,8 @@ final class AppModel {
 
     /// My recent replies (first page of Sent), so a conversation in the Inbox also shows what I answered.
     private(set) var companions: [MessageSummary] = [] { didSet { rebuildThreads() } }
+    /// Mail conversation lookups found that the list lacked (older pages, other folders), grouped in like companions (until the folder changes).
+    private(set) var lookedUp: [MessageSummary] = [] { didSet { rebuildThreads() } }
 
     // Snooze
     /// This account's snoozed messages (per device, not synced: see SnoozeStore). Hidden from the list until due.
@@ -394,18 +400,42 @@ final class AppModel {
     /// A shown message's HTML, invite, remote-content flag and chips, by MessageSummary.id; emptied with the conversation,
     /// and at most the 30 most recently shown (it holds inline images and attachments).
     @ObservationIgnored private var renderedCache = RecentCache<RenderedMessage>(limit: 30)
-    /// Conversations unfold at most this many unread messages by themselves (each unfolded one is a web view).
-    static let autoUnfoldLimit = 3
     /// Conversations of the list, regrouped only when messages or companions change (the list reads them per row).
     private(set) var threads: [MessageThread] = []
     /// Message id → index in `threads`.
     @ObservationIgnored private var threadIndex: [String: Int] = [:]
 
     private func rebuildThreads() {
-        threads = MessageThreads.group(messages, companions: companions)
+        let before = threads
+        threads = MessageThreads.group(messages, companions: companions + lookedUp)
         var index: [String: Int] = [:]
         for (i, t) in threads.enumerated() { for m in t.messages where index[m.id] == nil { index[m.id] = i } }
         threadIndex = index
+        // A conversation regrouped with more mail can get another id: its unfolded row stays unfolded.
+        let kept = Set(expandedThreads.map { id in
+            let now = before.first { $0.id == id }?.messages.compactMap { index[$0.id] }.first
+            return now.map { threads[$0].id } ?? id
+        })
+        if kept != expandedThreads { expandedThreads = kept }
+    }
+
+    /// `s`'s conversation, the same set the list shows: its row's messages, else (not listed) its conversation among what lookups found.
+    func conversation(of s: MessageSummary) -> [MessageSummary] {
+        if showsThreads, let i = threadIndex[s.id] { return threads[i].messages }
+        return MessageThreads.conversation(of: s, among: [s] + lookedUp)
+    }
+
+    /// Looks `s`'s conversation up on the server (its folder, Sent, Inbox) and adds what the list lacks, then returns it as the list shows it.
+    func lookUpConversation(of s: MessageSummary) async -> [MessageSummary] {
+        if let found = try? await mail?.conversation(of: s) { addLookedUp(found) }
+        return conversation(of: s)
+    }
+
+    /// Mail found for a conversation, as far as the list lacks it (and would show it: not snoozed, deleted or an older copy).
+    func addLookedUp(_ found: [MessageSummary]) {
+        let known = Set((messages + companions + lookedUp).map(\.id))
+        let new = listable(found).filter { !known.contains($0.id) }
+        if !new.isEmpty { lookedUp += new }
     }
 
     /// The messages of a conversation that live in the current folder: list actions (archive, delete, move) never touch my copies in Sent.
@@ -928,6 +958,7 @@ final class AppModel {
         companions = []
         companionsSentTotal = nil
         junkChecked = nil
+        recentBodies.removeAll()
         clearOpenAndSearch()
         expandedThreads = []
         quoteSelection = [:]
@@ -1089,14 +1120,14 @@ final class AppModel {
     #endif
 
     /// A whole conversation (`single`: just this message) for its own window (double-click in the list); the main reader is not touched.
-    /// Returns as soon as the list is known, without bodies: the window loads them itself (`windowLoadOrder`, `windowBody`), so its first
+    /// Returns as soon as the list is known, without bodies: the window loads them itself (`windowBody`), so its first
     /// message never waits for the others. Opening the window reads it: its unread mail is marked read in one command per folder.
-    /// `unfolded`: the messages the window shows open (the rest folded): the newest and the newest unread ones.
+    /// `unfolded`: the messages the window shows open (the rest folded): the newest, and `s` when older (`unfolded(_:opened:)`).
     func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], unfolded: Set<String>) {
         guard let mail else { return ([s], [s.id]) }
         var list = [s]
-        if !single, let c = try? await mail.conversation(of: s) { list = c }
-        let unfolded = Self.windowUnfolded(list)
+        if !single { list = await lookUpConversation(of: s) }
+        let unfolded = Self.unfolded(list, opened: s)
         let unread = list.filter { !$0.isSeen }
         if !unread.isEmpty {
             setLocalFlag("\\Seen", on: true, ids: Set(unread.map(\.id))) // the list shows them read too
@@ -1105,11 +1136,6 @@ final class AppModel {
             for i in list.indices { list[i].flags.insert("\\Seen") } // and so does the window
         }
         return (list, unfolded)
-    }
-
-    /// The bodies a conversation window loads itself, newest first: its unfolded messages (newest, newest unread). Folded: on unfold.
-    static func windowLoadOrder(_ conversation: [MessageSummary], unfolded: Set<String>) -> [MessageSummary] {
-        conversation.reversed().filter { unfolded.contains($0.id) }
     }
 
     /// One message's body for a window (not kept for the reader): nil when it fails or takes longer than `bodyTimeout`.
@@ -1140,7 +1166,7 @@ final class AppModel {
     /// reader's body when complete, else fetched now on the reader connection (cached; it then replaces the reader's text-first body). No
     /// overall deadline (big files take a while); a stalled read ends after the read timeout. Without an account: `CancellationError`.
     func completeMessage(_ s: MessageSummary) async throws -> ParsedMessage {
-        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil), p.isComplete { return p }
+        if let p = conversationBodies[s.id], p.isComplete { return p }
         guard let mail else { throw CancellationError() }
         completing.insert(s.id)
         defer { completing.remove(s.id) }
@@ -1190,16 +1216,9 @@ final class AppModel {
     /// The attached mail of a window; nil after a restart (or once five newer ones were opened).
     func attachedMail(_ ref: AttachedMailRef) -> Attachment? { attachedMails.value(for: ref.id.uuidString) }
 
-    /// The unread messages a conversation unfolds by itself: the newest `autoUnfoldLimit` (oldest first, as listed).
-    static func autoUnfolded(_ conversation: [MessageSummary]) -> [MessageSummary] {
-        Array(conversation.filter { !$0.isSeen }.suffix(autoUnfoldLimit))
-    }
-
-    /// A conversation window opens the newest message and the newest unread ones; older ones start folded.
-    static func windowUnfolded(_ conversation: [MessageSummary]) -> Set<String> {
-        var ids = Set(autoUnfolded(conversation).map(\.id))
-        if let newest = conversation.last { ids.insert(newest.id) }
-        return ids
+    /// A conversation (reader or window) opens with its newest message unfolded, and `s` (the one clicked, when older); the rest folded.
+    static func unfolded(_ conversation: [MessageSummary], opened s: MessageSummary) -> Set<String> {
+        Set([s.id] + conversation.suffix(1).map(\.id))
     }
 
     /// Background refresh (iOS): checks the Inbox, announces new mail and updates the badge.
@@ -1261,13 +1280,9 @@ final class AppModel {
         dropReaderWork()
         openSummary = nil
         openMessage = nil
-        // Nothing is shown any more: let go of the conversation's bodies and renderings (inline images, attachments).
-        openConversation = []
-        conversationBodies = [:]
-        bodyErrors = [:]
-        renderedCache.removeAll()
-        expandedMessages = []
+        resetReader() // nothing is shown any more: let go of the conversation's bodies and renderings (inline images, attachments)
         selectedMessageIDs = []
+        lookedUp = []
         searchText = ""
         endSearch()
         unreadOnly = false
@@ -1638,14 +1653,12 @@ final class AppModel {
         if !sameConversation { dropReaderWork(keeping: s.id, keepLoads: related) } // clicked again while loading: wait for that fetch
         openSummary = s
         openMessage = nil
-        if !sameConversation {
-            openConversation = []
-            conversationBodies = [:]
-            bodyErrors = [:]
-            renderedCache.removeAll()
-            expandedMessages = [s.id]
+        if !sameConversation { // at once the conversation as the list shows it (the lookup adds what the list lacks)
+            let convo = threaded ? conversation(of: s) : []
+            resetReader(convo, unfolded: Self.unfolded(convo, opened: s))
         }
         bodyErrors[s.id] = nil
+        loadNewestFirst(opening: s)
         openToken += 1
         let token = openToken
         isLoadingMessage = true
@@ -1658,24 +1671,20 @@ final class AppModel {
             expandedMessages.insert(s.id)
             reloadCards()
             if threaded && !sameConversation {
-                // After the clicked mail: the conversation, then its newest unread bodies, newest first. All of it is
-                // cancelled (and checked) when another conversation opens, so it never writes into that one.
+                // After the clicked mail: the server lookup, for what the list lacks. Cancelled (and checked) when another
+                // conversation opens, so it never writes into that one.
                 let token = conversationToken
                 conversationWork?.cancel()
                 conversationWork = Task {
                     try? await Task.sleep(until: clicked + Self.conversationDelay, clock: .continuous)
                     guard !Task.isCancelled, conversationToken == token else { return }
-                    let convo = (try? await mail?.conversation(of: s)) ?? [s]
+                    let convo = await lookUpConversation(of: s)
                     // Another mail of this conversation opened meanwhile (same token) gets the conversation too.
                     guard !Task.isCancelled, conversationToken == token,
                           let shown = openSummary, shown.id == s.id || convo.contains(where: { $0.id == shown.id }) else { return }
                     openConversation = convo
+                    expandedMessages.formUnion(Self.unfolded(convo, opened: s)) // a newer mail the list lacked
                     reloadCards()
-                    // The newest unread messages start unfolded, like the one just opened (not all: each is a web view).
-                    for u in Self.autoUnfolded(convo).reversed() {
-                        guard !Task.isCancelled, conversationToken == token else { return }
-                        await unfold(u, focusing: false)
-                    }
                 }
             }
             contacts.add(m.from + m.to + m.cc)
@@ -1693,6 +1702,23 @@ final class AppModel {
             bodyFailed(s, error, shown: focused && openToken == token && openMessage == nil, tries: tries) { await self.open(s, tries: $0) }
             reloadCards()
         }
+    }
+
+    /// Bodies fetched before show at once; the newest one's fetch starts first (before the opened one's and the lookup), waited for as an unfold.
+    private func loadNewestFirst(opening s: MessageSummary) {
+        for m in openConversation where expandedMessages.contains(m.id) { _ = knownBody(m) }
+        guard let newest = openConversation.last, newest.id != s.id, needsBody(newest.id), let mail else { return }
+        _ = startBodyLoad(newest, mail)
+        Task { await unfold(newest, focusing: false) }
+    }
+
+    /// The reader shows `conversation` afresh: no bodies, errors or renderings of the one before; `unfolded` open.
+    private func resetReader(_ conversation: [MessageSummary] = [], unfolded: Set<String> = []) {
+        openConversation = conversation
+        conversationBodies = [:]
+        bodyErrors = [:]
+        renderedCache.removeAll()
+        expandedMessages = unfolded
     }
 
     /// Stops the reader's work for the conversation shown so far: open()'s follow-up, the inline-image fetches and
@@ -1834,7 +1860,7 @@ final class AppModel {
     /// starts afresh on a new connection, not behind it. The fetch keeps its body itself when it finishes (`keepBody`), even when every caller stopped
     /// waiting (a restarted follow-up, a click): a card still shown then fills instead of offering Try again for nothing.
     private func loadBody(_ s: MessageSummary) async throws -> ParsedMessage {
-        if let p = conversationBodies[s.id] ?? (openSummary?.id == s.id ? openMessage : nil) { return p }
+        if let p = knownBody(s) { return p }
         let mail = try await connectedMail()
         let load = bodyLoads[s.id] ?? startBodyLoad(s, mail)
         do {
@@ -1862,11 +1888,20 @@ final class AppModel {
         return load
     }
 
-    /// A finished fetch: its body kept for the conversation (once; then its large inline images are fetched).
-    private func keepBody(_ p: ParsedMessage, for s: MessageSummary, from load: Task<ParsedMessage, Error>) {
+    /// `s`'s body kept for the conversation, else one fetched lately (then kept). Never the open mail's body for another card's.
+    private func knownBody(_ s: MessageSummary) -> ParsedMessage? {
+        if let p = conversationBodies[s.id] { return p }
+        guard let p = recentBodies.value(for: s.id) else { return nil }
+        keepBody(p, for: s)
+        return p
+    }
+
+    /// A finished fetch (or a body fetched lately): kept for the conversation (once; then its large inline images are fetched).
+    private func keepBody(_ p: ParsedMessage, for s: MessageSummary, from load: Task<ParsedMessage, Error>? = nil) {
         if bodyLoads[s.id] == load { bodyLoads[s.id] = nil }
         guard conversationBodies[s.id] == nil else { return }
         conversationBodies[s.id] = p
+        recentBodies.insert(p, for: s.id)
         bodyErrors[s.id] = nil
         if openSummary?.id == s.id, openMessage == nil { openMessage = p }
         guard !p.pendingInlineImages.isEmpty else { return }
@@ -1911,9 +1946,10 @@ final class AppModel {
 
     var selectedMessages: [MessageSummary] { messages.filter { selectedMessageIDs.contains($0.id) } }
 
-    /// What an action on this message (the open one, the reader's buttons, ⌫/#) acts on: the selection when it is
-    /// several messages or includes this one, else just this message; without a message, the selection.
-    func actionTargets(for m: MessageSummary?) -> [MessageSummary] {
+    /// What an action on this message (the open one, the reader's buttons, Y, ⌫/#) acts on: a selected conversation row's mail, as its
+    /// menu (not for ⌫/#: they delete one mail), else the selection when it is several or includes this one, else this one; or the selection.
+    func actionTargets(for m: MessageSummary?, row: Bool = true) -> [MessageSummary] {
+        if row, showsThreads, let id = selectedThreadRow, selectedMessageIDs == [id], let i = threadIndex[id] { return actionable(threads[i].messages) }
         let selection = selectedMessages
         guard let m else { return selection }
         return selection.count > 1 || selection.contains(where: { $0.id == m.id }) ? selection : [m]
@@ -1921,7 +1957,7 @@ final class AppModel {
 
     /// Move to Trash for ⌫, # and the reader: the selection, or `fallback` (the open message) as actionTargets says.
     func deleteSelection(fallback: MessageSummary? = nil, undo: UndoManager? = nil) async {
-        await delete(actionTargets(for: fallback), undo: undo)
+        await delete(actionTargets(for: fallback, row: false), undo: undo)
     }
 
     /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too). The folder's unread count
@@ -1937,10 +1973,10 @@ final class AppModel {
         }
         let folder = currentFolder
         let before = messages.filter { $0.folder == folder && !$0.isSeen }.count
-        let m = apply(messages), c = apply(companions), o = apply(openConversation)
-        if m != messages { messages = m }
-        if c != companions { companions = c }
-        if o != openConversation { openConversation = o }
+        for shown in [\.messages, \.companions, \.lookedUp, \.openConversation] as [ReferenceWritableKeyPath<AppModel, [MessageSummary]>] {
+            let changed = apply(self[keyPath: shown])
+            if changed != self[keyPath: shown] { self[keyPath: shown] = changed }
+        }
         if let s = openSummary, ids.contains(s.id) { if on { openSummary?.flags.insert(flag) } else { openSummary?.flags.remove(flag) } }
         if flag == "\\Seen", let f = folders.firstIndex(where: { $0.serverPath == folder }) {
             let after = messages.filter { $0.folder == folder && !$0.isSeen }.count
@@ -2002,6 +2038,7 @@ final class AppModel {
         messages.removeAll { ids.contains($0.id) }
         selectedMessageIDs.subtract(ids)
         companions.removeAll { ids.contains($0.id) }
+        lookedUp.removeAll { ids.contains($0.id) }
         let remaining = openConversation.filter { !ids.contains($0.id) }
         // Only part of the open conversation went (e.g. one message moved to the Trash): it stays open.
         let keepConversation = remaining.count < openConversation.count && remaining.contains { $0.folder == currentFolder }
@@ -2017,7 +2054,7 @@ final class AppModel {
                 if next.folder == currentFolder, selectedMessageIDs.isEmpty { selectedMessageIDs = [next.id] }
                 if openMessage == nil { Task { await unfold(next) } } else { expandedMessages.insert(next.id) }
             }
-        } else if let s = openSummary, ids.contains(s.id) {
+        } else if let s = openSummary, ids.contains(s.id) || remaining.count < openConversation.count { // or just my Sent copies stay
             openSummary = nil
             openMessage = nil
             if let next, !isEditableDraft(next) {
@@ -3288,8 +3325,11 @@ extension AppModel {
         openSummary = summary
         openMessage = message
         openConversation = conversation
-        conversationBodies = bodies
+        conversationBodies = bodies.merging(message.map { [summary.id: $0] } ?? [:]) { kept, _ in kept }
     }
+
+    /// Tests: a body as if fetched lately (`recentBodies`).
+    func rememberBodyForTesting(_ p: ParsedMessage, for s: MessageSummary) { recentBodies.insert(p, for: s.id) }
 
     /// Tests: the list shows search results for `query` (nil: the folder again).
     func setSearchForTesting(_ query: String?) { activeSearch = query }

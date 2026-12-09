@@ -493,25 +493,17 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(m.showHeaderDetails)
     }
 
+    /// The open message's body, no server needed; loading it (e.g. Reply on a folded message) does not mark it read.
     func testBodiesComeFromTheShownConversationWithoutServer() async throws {
         let m = AppModel.sample()
-        let s = try XCTUnwrap(m.messages.first)
+        let s = try XCTUnwrap(m.messages.first { !$0.isSeen })
         let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nBitte bis 3.12.2030 antworten.\r\n".utf8))
         m.showForTesting(s, message: p, conversation: [s])
         let shown = await m.body(of: s)
         XCTAssertEqual(shown?.subject, "Termin", "the open message's body, no server needed")
+        XCTAssertEqual(m.messages.first { $0.id == s.id }?.isSeen, false, "only the reader's timer or a window marks read")
         let suggestion = await m.dateSuggestion(for: s)
         XCTAssertEqual(suggestion, DateMentions.find(in: p.textBody ?? "", sentAt: s.date).first, "found in the shown body")
-    }
-
-    func testLoadingAFoldedMessageDoesNotMarkItRead() async throws {
-        let m = AppModel.sample()
-        let s = try XCTUnwrap(m.messages.first { !$0.isSeen })
-        let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
-        m.showForTesting(s, message: p, conversation: [s])
-        let shown = await m.body(of: s) // e.g. Reply on a folded message
-        XCTAssertNotNil(shown)
-        XCTAssertEqual(m.messages.first { $0.id == s.id }?.isSeen, false, "only the reader's timer or a window marks read")
     }
 
     /// Opening another mail of the conversation (linked by References) keeps it, its fetches go on; another conversation's mail is not.
@@ -1588,35 +1580,40 @@ final class AppLogicTests: XCTestCase {
               case .forward = ComposeKind.answer(.forward, p) else { return XCTFail("wrong compose kind") }
     }
 
-    /// Each unfolded message is a web view: a long unread conversation must not open all of them.
-    func testConversationsUnfoldOnlyTheNewestUnread() {
-        func msg(_ uid: UInt32, seen: Bool) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date().addingTimeInterval(Double(uid)), size: 1,
-                           from: [EmailAddress(name: "K", address: "k@x.de")], subject: "S")
-        }
-        let unread = (1...8).map { msg($0, seen: $0 == 3) }
-        XCTAssertEqual(AppModel.autoUnfolded(unread).map(\.uid), [6, 7, 8], "the newest 3 unread, oldest first")
-        XCTAssertEqual(AppModel.autoUnfolded([msg(1, seen: false), msg(2, seen: true)]).map(\.uid), [1])
-        XCTAssertTrue(AppModel.autoUnfolded([msg(1, seen: true)]).isEmpty)
-
-        let window = [msg(1, seen: false), msg(2, seen: false), msg(3, seen: true), msg(4, seen: true)]
-        XCTAssertEqual(AppModel.windowUnfolded(window), Set([window[0].id, window[1].id, window[3].id]),
-                       "a window opens the newest message and the newest unread ones; the rest start folded")
-        XCTAssertEqual(AppModel.windowUnfolded(window.map { m in var r = m; r.flags.insert("\\Seen"); return r }), [window[3].id])
-        XCTAssertEqual(AppModel.windowUnfolded(unread), Set(unread.suffix(3).map(\.id)))
+    /// A conversation (reader or window) opens with only its newest message unfolded, unread or not, and the older one clicked.
+    func testConversationsUnfoldOnlyTheNewest() {
+        let convo = (UInt32(1)...4).map { MessageSummary(uid: $0, folder: "INBOX", flags: $0 == 2 ? ["\\Seen"] : [], date: Date(), subject: "S") }
+        XCTAssertEqual(AppModel.unfolded(convo, opened: convo[3]), [convo[3].id], "unread older mails start folded too")
+        XCTAssertEqual(AppModel.unfolded(convo, opened: convo[1]), [convo[1].id, convo[3].id])
+        XCTAssertEqual(AppModel.unfolded([], opened: convo[0]), [convo[0].id])
     }
 
-    /// A conversation window lists at once and loads only open messages' bodies (newest, then newest unread); folded ones wait.
-    func testConversationWindowLoadsTheOpenMessagesNewestFirst() {
-        func msg(_ uid: UInt32, seen: Bool) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date().addingTimeInterval(Double(uid)), size: 1,
-                           from: [EmailAddress(name: "K", address: "k@x.de")], subject: "S")
-        }
-        let window = [msg(1, seen: false), msg(2, seen: true), msg(3, seen: false), msg(4, seen: true), msg(5, seen: true)]
-        let order = AppModel.windowLoadOrder(window, unfolded: AppModel.windowUnfolded(window))
-        XCTAssertEqual(order.map(\.uid), [5, 3, 1], "the newest first, then the unread ones, newest first; folded ones not at all")
-        XCTAssertEqual(AppModel.windowLoadOrder(window, unfolded: []).map(\.uid), [])
-        XCTAssertEqual(AppModel.windowLoadOrder([window[0]], unfolded: [window[0].id]).map(\.uid), [1])
+    /// The reader shows the list's conversation at once (a lookup's finds grouped into both, once), the newest unfolded and its body
+    /// asked for first, before any lookup; a body fetched lately shows at once. A selected conversation row's Y, menu and reader buttons
+    /// act on all its mail in this folder (my copies in Sent stay, as the row's menu does); a sub-row and ⌫/# on just that mail.
+    func testListAndReaderShareTheConversation() async throws {
+        let m = AppModel.sample(), p = ParsedMessage(data: Data("Subject: Termin\r\n\r\nHallo\r\n".utf8))
+        let reply = try XCTUnwrap(m.messages.first { $0.uid == 3 }), original = try XCTUnwrap(m.messages.first { $0.uid == 6 })
+        let mine = MessageSummary(uid: 90, folder: "Sent", flags: ["\\Seen"], date: original.date.addingTimeInterval(60), subject: "Re: Angebot",
+                                  messageID: "<90@slyy.ai>", inReplyTo: "<6@slyy.ai>", references: ["<6@slyy.ai>"])
+        m.addLookedUp([mine, reply])
+        let row = try XCTUnwrap(m.threads.first { $0.messages.contains { $0.id == reply.id } }).messages.map(\.id)
+        XCTAssertEqual(row, [original.id, mine.id, reply.id])
+        _ = Task { await m.open(original) } // a click on the older sub-row; no server here (it ends in Try again)
+        for _ in 0..<20 where m.openSummary?.id != original.id { await Task.yield() }
+        XCTAssertEqual(m.openConversation.map(\.id), row, "the list's set, before any lookup")
+        XCTAssertEqual(m.expandedMessages, [original.id, reply.id])
+        m.selectedMessageIDs = [reply.id]
+        m.selectedThreadRow = reply.id
+        XCTAssertEqual(m.actionTargets(for: reply).map(\.id), [original.id, reply.id], "the conversation row")
+        XCTAssertEqual(m.actionTargets(for: reply, row: false).map(\.id), [reply.id], "⌫ / #: one mail")
+        m.selectedThreadRow = nil
+        XCTAssertEqual(m.actionTargets(for: reply).map(\.id), [reply.id], "its sub-row")
+        let again = AppModel.sample()
+        again.rememberBodyForTesting(p, for: reply)
+        await again.open(reply)
+        XCTAssertEqual(again.openMessage?.subject, "Termin", "fetched lately: shown at once, no spinner, no server")
+        XCTAssertEqual(again.expandedMessages, [reply.id])
     }
 
     /// Opening another conversation cancels the body fetches of the one shown before (nobody will see them), but not

@@ -273,8 +273,7 @@ public actor MailService {
         let asked = Set(ids.compactMap(MessageID.key))
         let more = MessageID.unique(all.filter { $0.threadKey.map { !asked.contains($0) } ?? false }.compactMap(\.messageID))
         if !more.isEmpty { all += await search(more) }
-        let thread = MessageThreads.group(MessageThreads.unique(all)).first { t in t.messages.contains { $0.id == s.id || ($0.threadKey != nil && $0.threadKey == s.threadKey) } }
-        return thread?.messages ?? [s]
+        return MessageThreads.conversation(of: s, among: all)
     }
 
     public func setFlag(_ flag: String, on: Bool, for messages: [MessageSummary]) async throws {

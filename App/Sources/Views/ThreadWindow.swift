@@ -6,7 +6,7 @@ struct SingleMessage: Codable, Hashable {
     let summary: MessageSummary
 }
 
-/// A conversation in its own window (double-click a message in the list), oldest first: the newest message and the newest unread ones open,
+/// A conversation in its own window (double-click a message in the list), oldest first: the newest message open (and the one clicked),
 /// older ones folded (a click unfolds them), each open one with Reply / Reply all / Forward. ⌘R, ⇧⌘R (Reply all), ⌘F answer the newest
 /// message; ⌘+ / ⌘− change the text size. With `single`, just that one message.
 struct ThreadWindow: View {
@@ -100,7 +100,7 @@ struct ThreadWindow: View {
             unfolded = r.unfolded
             loading = false
             // Shown at once; the open messages' bodies follow one by one, newest first, each as soon as it is there.
-            for m in AppModel.windowLoadOrder(messages, unfolded: unfolded) {
+            for m in messages.reversed() where unfolded.contains(m.id) {
                 if Task.isCancelled { return }
                 await load(m)
             }

@@ -116,15 +116,19 @@ public enum MessageThreads {
     /// conversation with at least one message of the folder, and one also in the folder (Bcc to myself) is not shown twice.
     public static func group(_ messages: [MessageSummary], companions: [MessageSummary]) -> [MessageThread] {
         guard !companions.isEmpty else { return group(messages) }
-        let own = Set(messages.compactMap(\.threadKey))
-        let extra = companions.filter { c in c.threadKey.map { !own.contains($0) } ?? false }
         let primary = Set(messages.map(\.id))
         let folder = Set(messages.map(\.folder)).count == 1 ? messages.first?.folder : nil
-        return group(messages + extra).filter { t in t.messages.contains { primary.contains($0.id) } }
+        return group(unique(messages + companions.filter { $0.threadKey != nil })).filter { t in t.messages.contains { primary.contains($0.id) } }
             .map { var t = $0; t.listedFolder = folder; return t }
     }
 
-    /// Each message once (first occurrence wins), by `identity`.
+    /// `s`'s conversation among `messages` (oldest first; just `s` when none has it): the one rule the list and the reader group by.
+    public static func conversation(of s: MessageSummary, among messages: [MessageSummary]) -> [MessageSummary] {
+        let t = group(unique(messages)).first { t in t.messages.contains { $0.id == s.id || ($0.threadKey != nil && $0.threadKey == s.threadKey) } }
+        return t?.messages ?? [s]
+    }
+
+    /// Each message once (first occurrence wins), by `identity`: a copy in another folder (Bcc to myself, Sent and Inbox) is left out.
     static func unique(_ messages: [MessageSummary]) -> [MessageSummary] {
         var seen = Set<String>()
         return messages.filter { seen.insert($0.identity).inserted }

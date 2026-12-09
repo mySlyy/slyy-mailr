@@ -34,6 +34,26 @@ final class ThreadTests: XCTestCase {
         XCTAssertEqual(MessageThreads.group(inbox, companions: []).count, 2)
     }
 
+    /// The list and the reader group by one rule: my two replies minutes apart (one without threading headers, joined by subject, then
+    /// answered), my last reply in Sent and as a Bcc copy in the Inbox: six mails in both; the lookup alone (header search) reaches four.
+    func testListAndReaderShowTheSameConversation() {
+        func mail(_ uid: UInt32, _ folder: String, id: String, refs: [String] = [], minutes: Double) -> MessageSummary {
+            var m = summary(uid, uid == 1 ? "Odoo" : "Re: Odoo", id: id, inReplyTo: refs.last, refs: refs.isEmpty ? nil : refs, minutes: minutes)
+            m.folder = folder
+            return m
+        }
+        let inbox = [mail(1, "INBOX", id: "<n1@x>", minutes: 660), mail(2, "INBOX", id: "<n2@x>", refs: ["<n1@x>", "<m1@x>"], minutes: 986),
+                     mail(9, "INBOX", id: "<m3@x>", refs: ["<n1@x>", "<n2@x>"], minutes: 1296)]
+        let sent = [mail(4, "Sent", id: "<m1@x>", refs: ["<n1@x>"], minutes: 732), mail(5, "Sent", id: "<m2@x>", minutes: 746),
+                    mail(7, "Sent", id: "<r2@x>", refs: ["<m2@x>"], minutes: 800), mail(6, "Sent", id: "<m3@x>", refs: ["<n1@x>", "<n2@x>"], minutes: 1296)]
+        let row = MessageThreads.group(inbox, companions: sent).map { $0.messages.map(\.id) }
+        XCTAssertEqual(row, [["INBOX#1", "Sent#4", "Sent#5", "Sent#7", "INBOX#2", "INBOX#9"]])
+        let lookup = inbox + [sent[0], sent[3]], listed = inbox + sent
+        for s in listed { XCTAssertEqual(MessageThreads.conversation(of: s, among: listed + lookup).map(\.id), row[0]) }
+        XCTAssertEqual(MessageThreads.conversation(of: sent[3], among: lookup).count, 4)
+        XCTAssertEqual(MessageThreads.conversation(of: summary(7, "Other", id: "<o@x>", minutes: 1), among: listed).count, 1)
+    }
+
     func testIDsAndBaseSubject() {
         XCTAssertEqual(MessageThreads.ids(in: "<a@x>  <b@y>\r\n <c@z>"), ["<a@x>", "<b@y>", "<c@z>"])
         XCTAssertEqual(MessageThreads.baseSubject("Re: AW: Fwd: Angebot"), "Angebot")

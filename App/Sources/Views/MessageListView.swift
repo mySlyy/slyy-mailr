@@ -62,7 +62,7 @@ struct MessageListView: View {
                             listRow(ThreadRow(thread: t, mine: model.account?.myAddresses ?? [], showRecipients: isSentLike,
                                               selected: t.messages.contains { model.selectedMessageIDs.contains($0.id) },
                                               expanded: model.expandedThreads.contains(t.id), queued: queued.count, onToggle: { model.toggleThread(t.id) }),
-                                    open: t.latest, list: list).id("t:" + t.id)
+                                    open: t.latest, list: list, conversation: true).id("t:" + t.id)
                             if t.count + queued.count > 1 && model.expandedThreads.contains(t.id) {
                                 ForEach(queued) { p in QueuedChildRow(pending: p) }
                                 ForEach(t.messages.reversed()) { m in
@@ -138,9 +138,10 @@ struct MessageListView: View {
 
     var isSentLike: Bool { ([.sent, .drafts] as [SpecialUse?]).contains(model.currentFolderInfo?.specialUse) }
 
-    /// A row: a click selects `m`, a double-click opens it; drag and right-click act on `list`.
-    func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary]) -> some View {
-        row.contentShape(Rectangle()).onTapGesture { select(m) }.simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
+    /// A row: a click selects `m` (a `conversation` row: the whole conversation, for Y and the reader's buttons), a double-click opens it;
+    /// drag and right-click act on `list`.
+    func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary], conversation: Bool = false) -> some View {
+        row.contentShape(Rectangle()).onTapGesture { select(m, conversation: conversation) }.simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
             .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }.contextMenu { MessageActions(list: list) }
     }
 
@@ -167,6 +168,7 @@ struct MessageListView: View {
         cursor = row.key
         scrollTarget = row.key
         model.selectedMessageIDs = [row.message.id]
+        model.selectedThreadRow = row.key.hasPrefix("t:") ? row.message.id : nil
         if !model.isEditableDraft(row.message) { Task { await model.open(row.message) } }
     }
 
@@ -187,7 +189,7 @@ struct MessageListView: View {
         #endif
     }
 
-    func select(_ m: MessageSummary) {
+    func select(_ m: MessageSummary, conversation: Bool = false) {
         model.havenQuestion = nil // picking a mail closes Haven's answer pane
         // Clicking a mail leaves the search field, so #, ⌘A and U act on mail again; a plain click selects just this one (not on the field's text).
         searchFocused = false
@@ -207,6 +209,7 @@ struct MessageListView: View {
         }
         #endif
         model.selectedMessageIDs = [m.id]
+        model.selectedThreadRow = conversation ? m.id : nil
         Task { await model.open(m) }
     }
 
