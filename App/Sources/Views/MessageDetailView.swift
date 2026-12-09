@@ -315,12 +315,14 @@ struct AttachmentFile: Transferable {
         }
     }
 
-    /// The file in a temporary folder of its own, under its real name.
+    /// The file in a temporary folder of its own, under its real name ("attachment" without one). Quick Look, Open and
+    /// sharing need a file.
     static func write(_ data: Data, named filename: String) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent(filename.replacingOccurrences(of: "/", with: "_"))
-        try data.write(to: url)
+        let name = filename.replacingOccurrences(of: "/", with: "_").trimmingCharacters(in: .whitespaces)
+        let url = dir.appendingPathComponent(name.isEmpty ? "attachment" : name)
+        try data.write(to: url, options: .atomic)
         return url
     }
 }
@@ -397,8 +399,7 @@ enum MessageBody {
 
     /// First words of the text, for folded messages ("Hallo Frau Weber, morgen 10 Uhr passt …").
     static func preview(_ m: ParsedMessage) -> String {
-        let text = m.plainText
-        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let lines = m.plainText.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix(">") && !$0.hasPrefix("On ") && $0 != "--" }
         return String(lines.joined(separator: " ").prefix(160))
     }
@@ -633,12 +634,8 @@ struct MessageMoreMenu: View {
             var loaded = parsed
             if loaded == nil { loaded = await model.body(of: summary) }
             guard let p = loaded else { return }
-            if let onCompose {
-                model.answer(kind, p, of: summary, present: onCompose)
-            } else {
-                model.focus(summary)
-                model.answer(kind, p, of: summary)
-            }
+            if onCompose == nil { model.focus(summary) }
+            model.answer(kind, p, of: summary, present: onCompose)
         }
     }
 }
@@ -737,10 +734,7 @@ struct AttachmentChips: View {
     }
 
     /// Why the chip's part could not be loaded (shown below the chips until it is clicked again).
-    func failure(_ c: AttachmentChip) -> String? {
-        guard let p = c.part else { return nil }
-        return failures[p.part]
-    }
+    func failure(_ c: AttachmentChip) -> String? { c.part.flatMap { failures[$0.part] } }
 
     /// Goes on with the chip's file: at once when it is loaded, else once its part is (one load per part at a time).
     func use(_ c: AttachmentChip, _ action: @escaping (Attachment) -> Void) {
@@ -771,16 +765,8 @@ struct AttachmentChips: View {
         #endif
     }
 
-    /// Writes the attachment to a private temporary folder under its own name (Quick Look and Open need a file).
-    static func temporaryFile(_ a: Attachment) -> URL? {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("attachments", isDirectory: true)
-            .appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var name = a.filename.replacingOccurrences(of: "/", with: "_").trimmingCharacters(in: .whitespaces)
-        if name.isEmpty { name = "attachment" }
-        let url = dir.appendingPathComponent(name)
-        return (try? a.data.write(to: url, options: .atomic)) != nil ? url : nil
-    }
+    /// The attachment as a file in a private temporary folder, under its own name.
+    static func temporaryFile(_ a: Attachment) -> URL? { try? AttachmentFile.write(a.data, named: a.filename) }
 }
 
 /// ↗ right of the date: just this message in its own window (Mac). Replaces "Open in New Window" in the … menu.
@@ -890,8 +876,7 @@ struct MessageListActions: View {
     }
 
     func toggle(_ flag: String) {
-        let on = !list.allSatisfy { $0.flags.contains(flag) }
-        flagged(flag, on)
+        flagged(flag, !list.allSatisfy { $0.flags.contains(flag) })
         Task { await model.toggleFlag(flag, for: list) }
     }
 }

@@ -25,17 +25,15 @@ struct MessageListView: View {
                     pillButton("Fetch mail", icon: "arrow.down.circle", busy: model.isRefreshing, help: "Fetch mail now (⇧⌘N)") { Task { await model.refresh() } }
                     if model.isSearching {
                         ProgressView().controlSize(.small)
-                    } else {
-                        if model.currentUnread > 0 || model.unreadOnly {
-                            // Click: only the unread mail of this folder; again: all.
-                            Button { model.toggleUnreadOnly() } label: {
-                                Text(model.unreadOnly ? String(localized: "Unread only · show all") : statusLine)
-                                    .font(Slyy.font(12)).foregroundStyle(model.unreadOnly ? Slyy.accent : Slyy.muted)
-                                    .underline(model.unreadOnly)
-                            }.buttonStyle(.plain)
-                            .help(model.unreadOnly ? String(localized: "Show all mail") : String(localized: "Show only unread mail"))
-                        } else { Text(statusLine).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
-                    }
+                    } else if model.currentUnread > 0 || model.unreadOnly {
+                        // Click: only the unread mail of this folder; again: all.
+                        Button { model.toggleUnreadOnly() } label: {
+                            Text(model.unreadOnly ? String(localized: "Unread only · show all") : statusLine)
+                                .font(Slyy.font(12)).foregroundStyle(model.unreadOnly ? Slyy.accent : Slyy.muted)
+                                .underline(model.unreadOnly)
+                        }.buttonStyle(.plain)
+                        .help(model.unreadOnly ? String(localized: "Show all mail") : String(localized: "Show only unread mail"))
+                    } else { Text(statusLine).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
                 }
                 TextField("Search subject, sender, text", text: $model.searchText)
                     .textFieldStyle(SlyyFieldStyle(padding: 8)).focused($searchFocused)
@@ -135,14 +133,10 @@ struct MessageListView: View {
     }
 
     var statusLine: String {
-        let unread = model.currentUnread
-        return unread > 0 ? String(localized: "\(unread) unread · push on") : String(localized: "push on")
+        model.currentUnread > 0 ? String(localized: "\(model.currentUnread) unread · push on") : String(localized: "push on")
     }
 
-    var isSentLike: Bool {
-        let u = model.currentFolderInfo?.specialUse
-        return u == .sent || u == .drafts
-    }
+    var isSentLike: Bool { ([.sent, .drafts] as [SpecialUse?]).contains(model.currentFolderInfo?.specialUse) }
 
     /// A row: a click selects `m`, a double-click opens it; drag and right-click act on `list`.
     func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary]) -> some View {
@@ -416,8 +410,7 @@ struct PhoneInboxView: View {
     }
 
     var nextEvent: CalendarEvent? {
-        let now = Date()
-        return model.visibleEvents.first { !$0.isAllDay && $0.end > now && $0.start < now.addingTimeInterval(3 * 3600) }
+        model.visibleEvents.first { !$0.isAllDay && $0.end > Date() && $0.start < Date().addingTimeInterval(3 * 3600) }
     }
 
     var body: some View {

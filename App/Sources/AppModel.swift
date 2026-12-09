@@ -566,8 +566,7 @@ final class AppModel {
     private static let accountsKey = "accounts.v1"
 
     private func storedAccounts() -> [AccountSettings] {
-        guard let data = UserDefaults.standard.data(forKey: Self.accountsKey) else { return [] }
-        return (try? JSONDecoder().decode([AccountSettings].self, from: data)) ?? []
+        UserDefaults.standard.data(forKey: Self.accountsKey).flatMap { try? JSONDecoder().decode([AccountSettings].self, from: $0) } ?? []
     }
 
     /// Id of the account shown last (restored at launch).
@@ -842,16 +841,13 @@ final class AppModel {
         #if os(macOS)
         // A saved draft opens once: opened again (a double-click on it is a click and a double-click) its writer comes
         // to the front. Two writers of one draft left a crash copy behind when one of them sent it.
-        if let uid = d.draftUID, let open = openComposeWindow,
-           let id = composeWindows.first(where: { $0.value.draftUID == uid && $0.value.accountID == d.accountID })?.key {
-            open(id)
-            return
-        }
         if let open = openComposeWindow {
+            if let uid = d.draftUID, let id = composeWindows.first(where: { $0.value.draftUID == uid && $0.value.accountID == d.accountID })?.key {
+                return open(id)
+            }
             composeWindows[d.id] = d
             lastComposeWindow = d.id
-            open(d.id)
-            return
+            return open(d.id)
         }
         #endif
         composeDraft = d
@@ -965,8 +961,7 @@ final class AppModel {
         account = a
         otherUnread[a.id] = nil
         passwordRejected = false
-        let m = MailService(account: a, password: password, cache: cache)
-        mail = m
+        mail = MailService(account: a, password: password, cache: cache)
         startCalendarService(password: password)
         contactsService = ContactsService(account: a, password: password)
         otherDAV[a.id] = nil // the shown account uses the two above
@@ -1319,8 +1314,6 @@ final class AppModel {
                 // Always relearnt for the shown folder: the server's number can stay the same while what it counts
                 // changed (a hidden unread mail left, a moved-in unread mail arrived), and then the number showed 0.
                 await learnUnread(folder, force: true)
-            }
-            if reset {
                 messages = shown
                 dropVanished(loaded: r.messages, folder: folder)
             } else {
@@ -1411,10 +1404,8 @@ final class AppModel {
     /// What is hidden, not what is shown: the unread query stops at 300, the server's count does not.
     func noteUnread(_ folder: String, hidden: Int) {
         guard let f = folders.first(where: { $0.serverPath == folder }) else { return }
-        var a = countAdjust[folder] ?? CountAdjust()
-        a.unseen = max(0, hidden)
-        a.unseenAt = f.unseen
-        countAdjust[folder] = a
+        countAdjust[folder, default: CountAdjust()].unseen = max(0, hidden)
+        countAdjust[folder, default: CountAdjust()].unseenAt = f.unseen
         if f.specialUse == .inbox { updateBadge() }
     }
 
@@ -1449,10 +1440,8 @@ final class AppModel {
         guard let i = folders.firstIndex(where: { $0.serverPath == folder }) else { return }
         if folders[i].total != total { folders[i].total = total }
         let rows = folders[i].specialUse == .drafts && threaded ? MessageThreads.group(shown).count : shown.count
-        var a = countAdjust[folder] ?? CountAdjust()
-        a.total = max(0, complete ? total - rows : loaded.count - shown.count)
-        a.totalAt = total
-        countAdjust[folder] = a
+        countAdjust[folder, default: CountAdjust()].total = max(0, complete ? total - rows : loaded.count - shown.count)
+        countAdjust[folder, default: CountAdjust()].totalAt = total
     }
 
     func snoozeEntry(for s: MessageSummary) -> SnoozeEntry? {
@@ -1474,8 +1463,7 @@ final class AppModel {
     func snooze(_ list: [MessageSummary], until: Date) async {
         guard let a = account, !list.isEmpty else { return }
         let batch = UUID().uuidString
-        let entries = list.map { SnoozeEntry($0, until: until, batch: batch) }
-        snoozes = SnoozeStore.add(entries, account: a.id)
+        snoozes = SnoozeStore.add(list.map { SnoozeEntry($0, until: until, batch: batch) }, account: a.id)
         let unread = list.filter { !$0.isSeen }
         if !unread.isEmpty { setLocalFlag("\\Seen", on: true, ids: Set(unread.map(\.id))) }
         removeLocally(list) // the reader moves on as after Archive
@@ -1497,8 +1485,7 @@ final class AppModel {
 
     /// Shows a snoozed message again now (and cancels its reminder).
     func unsnooze(_ s: MessageSummary) async {
-        guard let e = snoozeEntry(for: s) else { return }
-        await unsnooze(entry: e)
+        if let e = snoozeEntry(for: s) { await unsnooze(entry: e) }
     }
 
     private func unsnooze(entry e: SnoozeEntry) async {
@@ -1550,8 +1537,7 @@ final class AppModel {
     /// Dates mentioned in a message's own text (quotes skipped), best first; memoized per message.
     func dateMentions(for s: MessageSummary, parsed p: ParsedMessage) -> [DateMention] {
         if let known = mentionCache[s.id] { return known }
-        let text = p.plainText
-        let found = DateMentions.find(in: text, sentAt: p.date ?? s.date)
+        let found = DateMentions.find(in: p.plainText, sentAt: p.date ?? s.date)
         mentionCache[s.id] = found
         return found
     }
@@ -1830,8 +1816,7 @@ final class AppModel {
 
     /// The message to answer or forward: just the selected text when some is selected in it.
     func quoted(_ p: ParsedMessage, id: String?) -> ParsedMessage {
-        guard let id, let selection = quoteSelection[id] else { return p }
-        return p.quoting(selection)
+        id.flatMap { quoteSelection[$0] }.map(p.quoting) ?? p
     }
 
     /// The body of one message, loaded (and kept) if it is not shown yet, e.g. a folded section. Not marked read:
@@ -1993,8 +1978,7 @@ final class AppModel {
         let present = Set(loaded.map(\.id))
         let open = openConversation + [openSummary].compactMap { $0 }
         let gone = open.filter { $0.folder == folder && $0.uid >= low && !present.contains($0.id) }
-        guard !gone.isEmpty else { return }
-        removeLocally(Array(Set(gone)))
+        if !gone.isEmpty { removeLocally(Array(Set(gone))) }
     }
 
     /// The row after the open (or first removed) one, else before it: what the reader shows next. A conversation counts as one row.
@@ -2197,8 +2181,7 @@ final class AppModel {
         case .reply(let m), .replyAll(let m), .forward(let m):
             // Answer from the address the mail was sent to (alias), and keep all my addresses out of Reply All.
             let id = a.identity(forReplyTo: m)
-            let kindOf: ReplyKind
-            if case .reply = kind { kindOf = .reply } else if case .replyAll = kind { kindOf = .replyAll } else { kindOf = .forward }
+            let kindOf: ReplyKind = if case .reply = kind { .reply } else if case .replyAll = kind { .replyAll } else { .forward }
             var d = ComposeDraft(m.draft(kindOf, me: id.address, myAddresses: a.myAddresses), signature: signature(for: id))
             d.from = id
             d.quotedHTML = m.htmlQuote(kindOf) // an HTML mail is quoted as HTML, not as its source
@@ -2220,8 +2203,7 @@ final class AppModel {
             }
             present(d)
         case .draft(let s), .again(let s):
-            let asDraft: Bool
-            if case .draft = kind { asDraft = true } else { asDraft = false }
+            let asDraft = if case .draft = kind { true } else { false }
             Task {
                 do {
                     let m = try await completeMessage(s) // its attachments go into the writer too
@@ -2279,9 +2261,8 @@ final class AppModel {
     /// A new mail from the default sender, with that address's signature.
     private func newDraft(_ a: AccountSettings) -> ComposeDraft {
         var d = ComposeDraft()
-        let id = a.defaultIdentity
-        d.from = id
-        d.body = ComposeDraft.signatureBlock(signature(for: id, in: a))
+        d.from = a.defaultIdentity
+        d.body = ComposeDraft.signatureBlock(signature(for: a.defaultIdentity, in: a))
         return d
     }
 
@@ -2375,8 +2356,7 @@ final class AppModel {
         sendTasks[id]?.cancel()
         sendTasks[id] = nil
         guard let i = pendingSends.firstIndex(where: { $0.id == id }) else { return }
-        let p = pendingSends.remove(at: i)
-        await keepUnsent(p.draft)
+        await keepUnsent(pendingSends.remove(at: i).draft)
         if currentFolderInfo?.specialUse == .drafts { await loadMessages(reset: true) }
         try? await reloadFolders()
     }
