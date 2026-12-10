@@ -1,5 +1,6 @@
-Slyy Mailr 0.14.12 — an Agenda in the calendar
+Slyy Mailr 0.14.13 — a calendar you can read at a glance
 
-- The calendar's switch has a fourth view, Agenda: the next 30 days as a list grouped by day, only days with events or follow-ups, today marked. Click an entry to open it; ‹ › move by 30 days.
-- Single keys switch the calendar view: D Day, W Week, M Month, A Agenda (Y still shows the year).
+- Larger text in the month grid, so the whole month reads at a glance.
+- Calendar week numbers beside each week of the month.
+- An agenda panel beside Day, Week and Month: today and the coming days, scroll up and down for earlier and later days.
 - Leaner code, no change in behaviour.
