@@ -217,7 +217,8 @@ final class AppModel {
     let cache = MessageCache.standard()
 
     // Mail
-    var sidebarSelection: SidebarItem? = .folder("INBOX")
+    /// Another screen leaves any search field behind: its typing flag would keep that screen's letter keys off.
+    var sidebarSelection: SidebarItem? = .folder("INBOX") { didSet { typingInField = false } }
     private(set) var folders: [IMAPFolder] = []
     private(set) var messages: [MessageSummary] = [] { didSet { rebuildThreads() } }
     var totalMessages = 0

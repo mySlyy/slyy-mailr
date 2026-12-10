@@ -331,6 +331,16 @@ func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, 
     Button(title, action: action).keyboardShortcut(shortcut).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
 }
 
+#if os(macOS)
+/// A plain-key shortcut in a focused text field (even one not reporting typing) goes to the field (`apply`); true if it did.
+@MainActor
+func textFieldTakes(_ apply: (NSTextView) -> Void) -> Bool {
+    guard AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
+    apply(tv)
+    return true
+}
+#endif
+
 // MARK: Shared view pieces (CRIE check 3)
 
 extension Text {

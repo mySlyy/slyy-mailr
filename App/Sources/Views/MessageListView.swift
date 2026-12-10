@@ -172,15 +172,6 @@ struct MessageListView: View {
         if !model.isEditableDraft(row.message) { Task { await model.open(row.message) } }
     }
 
-    #if os(macOS)
-    /// A plain-key shortcut in a focused text field (even one not reporting typing) goes to the field (`apply`); true if it did.
-    func textFieldTakes(_ apply: (NSTextView) -> Void) -> Bool {
-        guard AppModel.textHasKeyboard, let tv = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
-        apply(tv)
-        return true
-    }
-    #endif
-
     /// Double-click: the conversation in its own window (Mac).
     func openThread(_ m: MessageSummary) {
         if model.isEditableDraft(m) { return model.compose(.draft(m)) } // a draft opens in the writer, not a window

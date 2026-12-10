@@ -56,14 +56,30 @@ struct CalendarView: View {
             modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32) { m in
                 model.calendarMode = m; Task { await model.loadEvents(force: false) }
             }.help("Keys: D day · W week · M month · A agenda · Y year").background {
-                // d / w / m / a / y switch the view (no modifier; not while typing in a field). Year has no button.
+                // d / w / m / a / y switch the view (no modifier). Year has no button.
                 ForEach(CalendarMode.allCases) { mode in
-                    hiddenShortcut(mode.title, model.typingInField ? nil : mode.shortcut) { model.showCalendar(mode) }
+                    hiddenShortcut(mode.title, key(mode)) {
+                        #if os(macOS)
+                        let letter = String(mode.rawValue.prefix(1))
+                        if textFieldTakes({ $0.insertText(letter, replacementRange: $0.selectedRange()) }) { return }
+                        #endif
+                        model.showCalendar(mode)
+                    }
                 }
             }
             Button { model.meetNow() } label: { Label("Meet now", systemImage: SlyyIcon.video) }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true))
         }.headerBar(iOSTop: 12, bottom: 12)
+    }
+
+    /// A mode's key: on the Mac always (a focused text field, e.g. an event's title, still gets its letter), on the iPad
+    /// not while typing.
+    func key(_ mode: CalendarMode) -> KeyboardShortcut? {
+        #if os(macOS)
+        mode.shortcut
+        #else
+        model.typingInField ? nil : mode.shortcut
+        #endif
     }
 
     /// The view switch: one segment per mode, the selected one black (phone: also announced as selected).
