@@ -72,6 +72,7 @@ struct DesktopShell: View {
                 CalendarView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 Group {
                     if let e = model.selectedEvent { EventDetailView(event: e) } else if let t = model.selectedTask { TaskDetailView(task: t) }
+                    else if model.calendarMode.hasAgendaPanel { AgendaSidePanel() }
                 }.frame(width: 310).overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
             } else if model.sidebarSelection == .contacts {
                 ContactListView().frame(minWidth: 300, idealWidth: 370, maxWidth: 400)

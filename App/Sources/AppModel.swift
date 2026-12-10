@@ -20,6 +20,22 @@ enum CalendarMode: String, CaseIterable, Identifiable {
     static let agendaDays = 30
     /// Its key in the calendar, no modifier (not while typing): the first letter (d, w, m, a, y).
     var shortcut: KeyboardShortcut { KeyboardShortcut(KeyEquivalent(rawValue.first!), modifiers: []) }
+    /// Day, Week and Month show the agenda panel on their right (Mac and iPad; Agenda already is one, Year has none).
+    var hasAgendaPanel: Bool { [.day, .week, .month].contains(self) }
+
+    /// The ISO 8601 week number: weeks start on Monday, as in every calendar view; week 1 holds the first Thursday.
+    static func week(of date: Date) -> Int {
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = .current
+        return cal.component(.weekOfYear, from: date)
+    }
+
+    /// One fetch for the shown range and the agenda panel's window; the panel is left out when that spans over a year.
+    static func loadSpan(_ shown: (Date, Date), panel: (Date, Date)?) -> (Date, Date) {
+        guard let panel else { return shown }
+        let span = (min(shown.0, panel.0), max(shown.1, panel.1))
+        return span.1.timeIntervalSince(span.0) <= 400 * 86_400 ? span : shown
+    }
 }
 
 enum ComposeKind {
@@ -476,7 +492,9 @@ final class AppModel {
     var havenLink: HavenClient.Status = .ready
     private var haven: HavenClient?
     var editingEvent: CalendarEvent?
-    var selectedEvent: CalendarEvent?
+    var selectedEvent: CalendarEvent? { didSet { if selectedEvent != nil { selectedTask = nil } } }
+    /// The first day of the agenda panel beside Day, Week and Month: today, paged on its own (`pageAgendaPanel`).
+    var agendaPanelStart = Date()
     private var loadedRange: (Date, Date)?
     /// Meetings already stored by a Send whose mail then failed, by UID (a retry updates them).
     @ObservationIgnored private var savedMeetings: [String: CalendarEvent] = [:]
@@ -1370,8 +1388,7 @@ final class AppModel {
         return list.filter { m in
             if m.flags.contains("\\Deleted") { return false }
             if !keys.isEmpty, keys.contains(SnoozeStore.key(for: m)) { return false }
-            if let id = m.threadKey, newest["\(m.folder)|\(id)"] != m.uid { return false }
-            return true
+            return m.threadKey.map { newest["\(m.folder)|\($0)"] == m.uid } ?? true
         }
     }
 
@@ -2668,19 +2685,17 @@ final class AppModel {
         for s in davSources() where await s.calendar.isAvailable { available.append((id: s.id, calendar: s.calendar)) }
         guard !available.isEmpty else { return }
         // Load a wider window than visible so paging feels instant.
-        let (vs, ve) = range(for: calendarDate, mode: calendarMode)
+        let panel = !compactLayout && calendarMode.hasAgendaPanel ? range(for: agendaPanelStart, mode: .agenda) : nil
+        let (vs, ve) = CalendarMode.loadSpan(range(for: calendarDate, mode: calendarMode), panel: panel)
         if !force, let r = loadedRange, r.0 <= vs, r.1 >= ve { return }
         let from = Calendar.current.date(byAdding: .day, value: -21, to: vs)!
         let to = Calendar.current.date(byAdding: .day, value: 42, to: ve)!
         let generation = calendarGeneration
         // An account's calendar list is fetched again when forced or not known yet.
         let jobs = available.map { s in (s.id, s.calendar, force || !calendars.contains { $0.accountID == s.id }) }
-        let loaded = await withTaskGroup(of: AccountCalendarLoad.self) { group in
-            for (id, service, reload) in jobs {
-                group.addTask { await AccountCalendarLoad.fetch(id, service, calendars: reload, from: from, to: to) }
-            }
-            return await group.reduce(into: [AccountCalendarLoad]()) { $0.append($1) }
-        }
+        let loaded = (try? await jobs.concurrentFlatMap { job in // never throws: an account's error is in its load
+            [await AccountCalendarLoad.fetch(job.0, job.1, calendars: job.2, from: from, to: to)]
+        }) ?? []
         guard generation == calendarGeneration else { return } // the shown account changed meanwhile
         var freshCalendars: [UUID: [CalDAVCalendar]] = [:]
         var freshEvents: [UUID: [CalendarEvent]] = [:]
@@ -2730,6 +2745,13 @@ final class AppModel {
         Task { await loadEvents(force: false) }
     }
 
+    /// Pages the agenda panel: an agenda window earlier (-1) or later (1), or back to today (0); loads what it shows.
+    func pageAgendaPanel(by step: Int) {
+        let page = Calendar.current.date(byAdding: .day, value: step * CalendarMode.agendaDays, to: agendaPanelStart)
+        agendaPanelStart = step == 0 ? Date() : page ?? agendaPanelStart
+        Task { await loadEvents(force: false) }
+    }
+
     func newEvent(at date: Date?) {
         guard let a = account else { return }
         sidebarSelection = .calendar
@@ -2754,13 +2776,8 @@ final class AppModel {
         }
     }
 
-    static func nextHalfHour() -> Date {
-        let now = Date()
-        let cal = Calendar.current
-        let minute = cal.component(.minute, from: now)
-        let add = minute < 30 ? 30 - minute : 60 - minute
-        return cal.date(bySetting: .second, value: 0, of: cal.date(byAdding: .minute, value: add, to: now)!) ?? now
-    }
+    /// The next :00 or :30 (a new event's or meeting's start).
+    static func nextHalfHour() -> Date { SnoozeFormat.nextHalfHour(after: Date(), lead: 0) }
 
     /// Saves an event in its account's calendar (invitations go out from that account). When the event is saved but
     /// mails to attendees fail, it shows as saved and `unsentNotices` offers to send just those again.
@@ -2813,8 +2830,8 @@ final class AppModel {
 
     /// Tasks (VTODO) loaded with the events: all open ones plus done ones due in range. Mail follow-ups: "Follow up…" in its menu.
     private(set) var tasks: [CalendarTask] = []
-    /// The task whose details show (calendar aside on desktop, sheet on iPhone).
-    var selectedTask: CalendarTask?
+    /// The task whose details show (aside on desktop, sheet on iPhone); never with an event (each clears the other).
+    var selectedTask: CalendarTask? { didSet { if selectedTask != nil { selectedEvent = nil } } }
     /// "Follow up…" chosen from a message menu; RootView asks for the date.
     var followUpRequest: FollowUpRequest?
 
@@ -2937,12 +2954,9 @@ final class AppModel {
         isLoadingContacts = true
         defer { isLoadingContacts = false }
         let generation = calendarGeneration
-        let loaded = await withTaskGroup(of: (UUID, Result<[Contact], Error>).self) { group in
-            for (id, service) in sources {
-                group.addTask { do { return (id, .success(try await service.contacts())) } catch { return (id, .failure(error)) } }
-            }
-            return await group.reduce(into: [(UUID, Result<[Contact], Error>)]()) { $0.append($1) }
-        }
+        let loaded: [(UUID, Result<[Contact], Error>)] = (try? await sources.concurrentFlatMap { s in
+            do { return [(s.id, .success(try await s.service.contacts()))] } catch { return [(s.id, .failure(error))] }
+        }) ?? []
         guard generation == calendarGeneration else { return } // the shown account changed meanwhile
         var fresh: [UUID: [Contact]] = [:]
         for (id, result) in loaded {
@@ -3176,12 +3190,8 @@ final class AppModel {
     private func showInCalendar(event: CalendarEvent? = nil, task: CalendarTask? = nil) {
         calendarDate = event?.start ?? task?.due ?? Date()
         select(.calendar)
-        if let event {
-            selectedEvent = event
-        } else {
-            selectedEvent = nil
-            selectedTask = task
-        }
+        selectedEvent = event
+        if let task { selectedTask = task }
     }
 
     /// The newest invitation mail in the Inbox for an event of the shown account (same title).

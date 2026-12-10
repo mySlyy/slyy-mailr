@@ -14,7 +14,7 @@ struct CalendarView: View {
             if phone { phoneHeader } else { header }
             switch effectiveMode {
             case .agenda:
-                AgendaListView()
+                AgendaListView(start: model.calendarDate) { model.moveCalendar(by: $0, in: .agenda) }
             case .month:
                 MonthGridView()
             case .year:
@@ -29,7 +29,6 @@ struct CalendarView: View {
             }
         }.ownHeaderScreen()
         .task(id: model.account?.id) { await model.loadEvents(force: false) }.refreshable { await model.loadEvents(force: true) }
-        .onChange(of: model.selectedEvent?.id) { _, id in if id != nil { model.selectedTask = nil } }
     }
 
     var effectiveMode: CalendarMode {
@@ -39,12 +38,6 @@ struct CalendarView: View {
     var days: [Date] {
         let r = model.range(for: model.calendarDate, mode: effectiveMode)
         return Calendar.current.days(from: r.0, count: Calendar.current.dateComponents([.day], from: r.0, to: r.1).day!)
-    }
-
-    var weekNumber: Int {
-        var cal = Calendar(identifier: .iso8601)
-        cal.timeZone = .current
-        return cal.component(.weekOfYear, from: model.calendarDate)
     }
 
     var header: some View {
@@ -57,7 +50,7 @@ struct CalendarView: View {
                 .buttonStyle(.slyyOutline).keyboardShortcut(.rightArrow, modifiers: [.command]).accessibilityLabel("Next")
             (Text(model.calendarMode == .year ? model.calendarDate.formatted(.dateTime.year()) : model.calendarDate.formatted(.dateTime.month(.wide).year())).font(Slyy.font(20, .semibold))
              + Text([CalendarMode.month, .year, .agenda].contains(model.calendarMode) ? ""
-                    : "  · " + String(localized: "week \(weekNumber)")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
+                    : "  · " + String(localized: "week \(CalendarMode.week(of: model.calendarDate))")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
                 .lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1).padding(.leading, 8)
             Spacer(minLength: 8)
             modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32) { m in
@@ -113,8 +106,7 @@ struct CalendarView: View {
                     }.buttonStyle(.plain)
                 }
             }.padding(.horizontal, 10).padding(.bottom, 6).gesture(DragGesture(minimumDistance: 30).onEnded { v in
-                model.calendarDate = Calendar.current.date(byAdding: .day, value: v.translation.width < 0 ? 7 : -7, to: model.calendarDate) ?? model.calendarDate
-                Task { await model.loadEvents(force: false) }
+                model.moveCalendar(by: v.translation.width < 0 ? 1 : -1, in: .week)
             }).bottomHairline()
         }
     }
@@ -155,7 +147,7 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { d in
                 let today = Calendar.current.isDateInToday(d)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(Slyy.font(12)).foregroundStyle(today ? Slyy.accent : Slyy.muted)
+                    Text(d.formatted(.dateTime.weekday(.abbreviated))).font(Slyy.font(13)).foregroundStyle(today ? Slyy.accent : Slyy.muted)
                     Text(d.formatted(.dateTime.day()))
                         .font(Slyy.font(18, today ? .bold : .medium)).foregroundStyle(today ? Slyy.accent : Slyy.ink)
                 }.padding(8).frame(width: w, alignment: .leading)
@@ -166,7 +158,7 @@ struct TimeGridView: View {
 
     func allDayStrip(_ w: CGFloat, byDay: [Date: [CalendarEvent]], tasks: [Date: [CalendarTask]]) -> some View {
         HStack(alignment: .top, spacing: 0) {
-            Text("all-day").font(Slyy.font(11)).foregroundStyle(Slyy.muted)
+            Text("all-day").font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                 .frame(width: gutter - 6, alignment: .trailing).padding(.trailing, 6).padding(.top, 4)
             ForEach(days, id: \.self) { d in
                 VStack(spacing: 2) {
@@ -175,7 +167,7 @@ struct TimeGridView: View {
                     }
                     // Tasks due that day (and overdue ones on today), after the events.
                     ForEach((tasks[d] ?? []).filter { $0.showsAllDay(on: d) }) { t in
-                        Button { model.selectedEvent = nil; model.selectedTask = t } label: {
+                        Button { model.selectedTask = t } label: {
                             TaskChip(task: t, day: d, selected: model.selectedTask?.id == t.id)
                         }.buttonStyle(.plain)
                     }
@@ -188,27 +180,23 @@ struct TimeGridView: View {
         VStack(spacing: 0) {
             ForEach(0..<24, id: \.self) { h in
                 // Label sits just below its hour line; padding stays inside the fixed row height so rows never drift.
-                Text(String(format: "%02d:00", h)).font(Slyy.font(11)).foregroundStyle(Slyy.muted).padding(.top, 2).padding(.trailing, 6)
+                Text(String(format: "%02d:00", h)).font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.top, 2).padding(.trailing, 6)
                     .frame(width: gutter, height: hourHeight, alignment: .topTrailing).id(h)
             }
         }
     }
 
-    func columnBackground(_ day: Date) -> Color {
-        if Calendar.current.isDateInToday(day) { return Slyy.todayTint }
-        if Calendar.current.isDateInWeekend(day) { return Slyy.sidebar }
-        return Color.white
-    }
-
     /// `events`: the day's slice from CalendarEvent.byDay; `tasks`: the day's tasks shown at their time.
     func dayColumn(_ day: Date, width: CGFloat, events: [CalendarEvent], tasks: [CalendarTask]) -> some View {
         let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: day)!
+        let today = Calendar.current.isDateInToday(day)
+        let fill = today ? Slyy.todayTint : (Calendar.current.isDateInWeekend(day) ? Slyy.sidebar : Color.white)
         let timed = events.filter { !$0.isAllDay }
         let layout = Self.layout(timed)
         return ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 ForEach(0..<24, id: \.self) { _ in
-                    Rectangle().fill(columnBackground(day))
+                    Rectangle().fill(fill)
                         .frame(height: hourHeight).overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }
                 }
             }.contentShape(Rectangle()).onTapGesture(count: 2, coordinateSpace: .local) { p in
@@ -228,12 +216,12 @@ struct TimeGridView: View {
             }
             // Timed tasks: a one-line marker at their time, over the events.
             ForEach(tasks) { t in
-                Button { model.selectedEvent = nil; model.selectedTask = t } label: {
+                Button { model.selectedTask = t } label: {
                     TaskChip(task: t, day: day, showTime: true, selected: model.selectedTask?.id == t.id)
                 }.buttonStyle(.plain).frame(width: max(10, width - 10), height: 20)
                 .offset(x: 5, y: CGFloat(t.due.timeIntervalSince(day) / 3600) * hourHeight + 1)
             }
-            if Calendar.current.isDateInToday(day) {
+            if today {
                 let y = CGFloat(Date().timeIntervalSince(day) / 3600) * hourHeight
                 Rectangle().fill(Slyy.accent).frame(height: 2).offset(y: y).allowsHitTesting(false)
             }
@@ -331,6 +319,8 @@ struct AccountStripe: View {
 
 struct MonthGridView: View {
     @Environment(AppModel.self) private var model
+    /// The narrow column of ISO week numbers at the start of each row.
+    let weekColumn: CGFloat = 30
 
     var body: some View {
         let start = model.range(for: model.calendarDate, mode: .month).0
@@ -340,15 +330,19 @@ struct MonthGridView: View {
         let tasksByDay = CalendarTask.byDay(model.visibleTasks, days: days)
         VStack(spacing: 0) {
             HStack(spacing: 0) {
+                Color.clear.frame(width: weekColumn, height: 1)
                 ForEach(0..<7, id: \.self) { i in
                     Text(days[i].formatted(.dateTime.weekday(.abbreviated)))
-                        .font(Slyy.font(12)).foregroundStyle(Slyy.muted).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(Slyy.font(13)).foregroundStyle(Slyy.muted).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 8)
                 }
             }.padding(.vertical, 6).bottomHairline()
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(0..<6, id: \.self) { row in
                     GridRow {
+                        let week = CalendarMode.week(of: days[row * 7])
+                        Text("\(week)").font(Slyy.font(12)).foregroundStyle(Slyy.muted).frame(width: weekColumn)
+                            .padding(.top, 12).gridCellAnchor(.top).accessibilityLabel("week \(week)")
                         ForEach(0..<7, id: \.self) { col in
                             let day = days[row * 7 + col]
                             cell(day, inMonth: Calendar.current.component(.month, from: day) == month, events: byDay[day] ?? [], tasks: tasksByDay[day] ?? [])
@@ -364,25 +358,25 @@ struct MonthGridView: View {
         let today = Calendar.current.isDateInToday(day)
         let shownTasks = tasks.prefix(max(0, 3 - list.count))
         return VStack(alignment: .leading, spacing: 3) {
-            Text(day.formatted(.dateTime.day())).font(Slyy.font(13, today ? .bold : .regular))
+            Text(day.formatted(.dateTime.day())).font(Slyy.font(15, today ? .bold : .regular))
                 .foregroundStyle(today ? Color.white : (inMonth ? Slyy.ink : Slyy.lineStrong))
-                .frame(minWidth: 22, minHeight: 22).background(today ? Slyy.accent : Color.clear, in: Circle())
+                .frame(minWidth: 26, minHeight: 26).background(today ? Slyy.accent : Color.clear, in: Circle())
             ForEach(list.prefix(3)) { e in
                 Button { model.selectedEvent = e } label: {
                     HStack(spacing: 4) {
                         HStack(spacing: 1) {
-                            if let tag = model.accountTag(e.accountID) { Rectangle().fill(tag.color).frame(width: 2, height: 12) }
-                            Rectangle().fill(model.color(of: e)).frame(width: 3, height: 12)
+                            if let tag = model.accountTag(e.accountID) { Rectangle().fill(tag.color).frame(width: 2, height: 15) }
+                            Rectangle().fill(model.color(of: e)).frame(width: 3, height: 15)
                         }
                         Text(e.isAllDay ? e.summary : "\(e.start.formatted(date: .omitted, time: .shortened)) \(e.summary)").lineLimit(1)
-                    }.font(Slyy.font(11)).foregroundStyle(Slyy.ink)
+                    }.font(Slyy.font(13)).foregroundStyle(Slyy.ink)
                 }.buttonStyle(.plain)
             }
             ForEach(shownTasks) { t in
-                Button { model.selectedEvent = nil; model.selectedTask = t } label: { TaskMonthLine(task: t, day: day) }.buttonStyle(.plain)
+                Button { model.selectedTask = t } label: { TaskMonthLine(task: t, day: day) }.buttonStyle(.plain)
             }
             let hidden = max(0, list.count - 3) + tasks.count - shownTasks.count
-            if hidden > 0 { Text("+\(hidden) more").font(Slyy.font(11)).foregroundStyle(Slyy.muted) }
+            if hidden > 0 { Text("+\(hidden) more").font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
             Spacer(minLength: 0)
         }.padding(6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).frame(minHeight: 84)
         .background(Calendar.current.isDateInWeekend(day) ? Slyy.sidebar : Color.white).contentShape(Rectangle())
@@ -395,16 +389,20 @@ struct MonthGridView: View {
     }
 }
 
-/// The agenda (key A; the iPhone's list): the next `CalendarMode.agendaDays` from the shown date, only days with events
-/// or tasks, grouped by day (`CalendarEvent.agenda`).
+/// The agenda (key A; the iPhone's list; the desktop's side panel): the `CalendarMode.agendaDays` from `start`, only days
+/// with events or tasks, grouped by day (`CalendarEvent.agenda`); buttons above and below page to earlier and later days.
 struct AgendaListView: View {
     @Environment(AppModel.self) private var model
+    let start: Date
+    /// -1: the earlier window, 1: the later one.
+    let page: (Int) -> Void
 
     var body: some View {
-        let days = CalendarEvent.agenda(from: model.calendarDate, count: CalendarMode.agendaDays,
+        let days = CalendarEvent.agenda(from: start, count: CalendarMode.agendaDays,
                                         events: model.visibleEvents, tasks: model.visibleTasks)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                Button("Previous \(CalendarMode.agendaDays) days") { page(-1) }.buttonStyle(.slyyOutline).padding(18)
                 if days.isEmpty {
                     Text("No events").font(Slyy.font(14)).foregroundStyle(Slyy.muted)
                         .padding(.horizontal, 18).padding(.vertical, 12)
@@ -416,14 +414,13 @@ struct AgendaListView: View {
                         }
                         ForEach(day.tasks) { t in
                             AgendaTaskRow(task: t, day: day.date)
-                                .contentShape(Rectangle()).onTapGesture { model.selectedEvent = nil; model.selectedTask = t }
+                                .contentShape(Rectangle()).onTapGesture { model.selectedTask = t }
                         }
                     } header: { dayHeader(day.date) }
                 }
-                Button("Next \(CalendarMode.agendaDays) days") { model.moveCalendar(by: 1, in: .agenda) }
-                    .buttonStyle(.slyyOutline).padding(18)
+                Button("Next \(CalendarMode.agendaDays) days") { page(1) }.buttonStyle(.slyyOutline).padding(18)
             }
-        }
+        }.id(start) // a new page starts at its top
     }
 
     func dayHeader(_ d: Date) -> some View {
@@ -434,6 +431,22 @@ struct AgendaListView: View {
             Text(d.formatted(.dateTime.day().month(.wide))).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
             Spacer()
         }.textCase(nil).padding(.horizontal, 18).padding(.vertical, 8).background(Slyy.panel).bottomHairline()
+    }
+}
+
+/// The calendar's right column beside Day, Week and Month (no event open): the agenda from today, paged on its own.
+struct AgendaSidePanel: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Agenda").font(Slyy.font(17, .semibold))
+                Spacer(minLength: 8)
+                Button("Today") { model.pageAgendaPanel(by: 0) }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
+            }.frame(minHeight: 32).headerBar(iOSTop: 12, bottom: 12)
+            AgendaListView(start: model.agendaPanelStart) { model.pageAgendaPanel(by: $0) }
+        }
     }
 }
 
@@ -487,9 +500,8 @@ struct YearView: View {
     }
 
     func month(_ first: Date, busy: Set<Date>) -> some View {
-        var cal = Calendar.current
-        cal.firstWeekday = 2
-        let lead = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        let cal = Calendar.current
+        let lead = cal.dateComponents([.day], from: model.range(for: first, mode: .month).0, to: first).day!
         let count = cal.range(of: .day, in: .month, for: first)!.count
         let cells: [Date?] = Array(repeating: nil, count: lead) + (0..<count).map { cal.date(byAdding: .day, value: $0, to: first) }
         return VStack(alignment: .leading, spacing: 6) {

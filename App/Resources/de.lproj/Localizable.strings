@@ -86,6 +86,7 @@
 "View" = "Ansicht";
 "Day" = "Tag";
 "Week" = "Woche";
+"week %lld" = "KW %lld";
 "Month" = "Monat";
 "all-day" = "ganztägig";
 "+%lld more" = "+%lld weitere";
@@ -186,6 +187,7 @@
 "Quick Look" = "Vorschau";
 "No events" = "Keine Termine";
 "Next %lld days" = "Nächste %lld Tage";
+"Previous %lld days" = "Vorherige %lld Tage";
 "all day" = "ganztägig";
 "New message" = "Neue E-Mail";
 "%lld more new messages" = "%lld weitere neue E-Mails";

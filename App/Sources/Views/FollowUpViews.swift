@@ -94,10 +94,10 @@ struct TaskMonthLine: View {
     var body: some View {
         let overdue = task.isOverdue() && Calendar.current.isDateInToday(day)
         HStack(spacing: 4) {
-            Image(systemName: task.isDone ? "checkmark.circle" : "circle").font(.system(size: 9))
+            Image(systemName: task.isDone ? "checkmark.circle" : "circle").font(.system(size: 11))
             Text(task.isAllDay || overdue ? TaskFormat.title(task) : "\(task.due.formatted(date: .omitted, time: .shortened)) \(TaskFormat.title(task))")
                 .strikethrough(task.isDone).lineLimit(1)
-        }.font(Slyy.font(11)).foregroundStyle(overdue ? Slyy.danger.opacity(0.8) : Slyy.ink2).opacity(task.isDone ? 0.5 : 1)
+        }.font(Slyy.font(13)).foregroundStyle(overdue ? Slyy.danger.opacity(0.8) : Slyy.ink2).opacity(task.isDone ? 0.5 : 1)
         .accessibilityLabel(Text("Task: \(TaskFormat.title(task))"))
     }
 }

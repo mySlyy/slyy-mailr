@@ -56,7 +56,6 @@ final class MIMETests: XCTestCase {
             let tz = i % 2 == 0 ? TimeZone(identifier: "Europe/Berlin")! : TimeZone(secondsFromGMT: -18000)!
             XCTAssertEqual(RFC822Date.format(d, timeZone: tz), i % 2 == 0 ? "Thu, 26 Nov 2026 16:40:00 +0100" : "Thu, 26 Nov 2026 10:40:00 -0500")
         }
-        let berlin = TimeZone(identifier: "Europe/Berlin")!
         XCTAssertEqual(MailAssistant.date("2026-11-26T15:40:00Z", timeZone: berlin)?.0, d)
         XCTAssertEqual(MailAssistant.date("2026-11-26T15:40:00.000Z", timeZone: berlin)?.0, d)
         XCTAssertEqual(MailAssistant.date("2026-11-26T16:40", timeZone: berlin)?.0, d)

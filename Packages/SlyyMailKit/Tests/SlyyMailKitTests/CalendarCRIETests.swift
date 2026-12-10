@@ -3,10 +3,6 @@ import XCTest
 
 /// Recurring series are expanded from the visible range, not from their start (CRIE CR9).
 final class RecurrenceRangeTests: XCTestCase {
-    let berlin = TimeZone(identifier: "Europe/Berlin")!
-
-    func date(_ s: String) -> Date { ICalTime.parse(s, tzid: berlin.identifier)!.date }
-
     func series(_ rrule: String, start: String) -> CalendarEvent {
         let s = date(start)
         return CalendarEvent(uid: "r-\(rrule)", summary: "x", start: s, end: s.addingTimeInterval(3600), timeZoneID: berlin.identifier,
@@ -97,6 +93,20 @@ final class CalDAVUIDQueryTests: XCTestCase {
 #if canImport(Glibc)
 import Glibc
 
+/// A TCP socket listening on a free port of 127.0.0.1 (the tests' local servers); nil when binding or listening fails.
+func listeningSocket(backlog: Int32 = 1) -> (fd: Int32, port: Int)? {
+    let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+    var addr = sockaddr_in()
+    addr.sin_family = sa_family_t(AF_INET)
+    addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+    var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+    let bound = withUnsafeMutablePointer(to: &addr) { p in
+        p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, len) == 0 && getsockname(fd, $0, &len) == 0 }
+    }
+    guard bound, listen(fd, backlog) == 0 else { return nil }
+    return (fd, Int(UInt16(bigEndian: addr.sin_port)))
+}
+
 /// A local SMTP server that accepts everything and records each message's envelope recipients and subject.
 final class RecordingSMTPServer: @unchecked Sendable {
     struct Message { var recipients: [String]; var subject: String }
@@ -107,16 +117,9 @@ final class RecordingSMTPServer: @unchecked Sendable {
     let port: Int
 
     init() {
-        let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        let (fd, port) = listeningSocket(backlog: 8)!
         self.fd = fd
-        var addr = sockaddr_in()
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        _ = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-        listen(fd, 8)
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
-        port = Int(UInt16(bigEndian: addr.sin_port))
+        self.port = port
         Thread { [self] in
             while true {
                 let c = accept(fd, nil, nil)
@@ -220,10 +223,7 @@ final class AliasOrganizerTests: XCTestCase {
 
 /// Calendar grids split events by day once per redraw; each day's slice equals the old per-cell filter (CRIE CR29).
 final class EventsByDayTests: XCTestCase {
-    let berlin = TimeZone(identifier: "Europe/Berlin")!
     var cal: Calendar { .gregorian(berlin) }
-
-    func date(_ s: String) -> Date { ICalTime.parse(s, tzid: berlin.identifier)!.date }
 
     func event(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {
         CalendarEvent(uid: id, summary: id, start: date(start), end: date(end), isAllDay: allDay, timeZoneID: allDay ? nil : berlin.identifier)

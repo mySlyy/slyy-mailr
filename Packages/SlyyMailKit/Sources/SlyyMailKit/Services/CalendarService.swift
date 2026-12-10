@@ -328,7 +328,7 @@ private extension CalDAVClient {
 
 extension Sequence where Element: Sendable {
     /// `transform` on all elements concurrently; the results joined in the order they finish.
-    func concurrentFlatMap<T: Sendable>(_ transform: @escaping @Sendable (Element) async throws -> [T]) async throws -> [T] {
+    public func concurrentFlatMap<T: Sendable>(_ transform: @escaping @Sendable (Element) async throws -> [T]) async throws -> [T] {
         try await withThrowingTaskGroup(of: [T].self) { group in
             for element in self { group.addTask { try await transform(element) } }
             var all: [T] = []

@@ -142,12 +142,10 @@ public enum AccountCheck {
 
     /// All accounts at once; the rows come back in the accounts' order.
     public static func runAll(_ accounts: [(AccountSettings, String?)], timeout: TimeInterval = 15, probes: Probes = .live) async -> [UUID: [Result]] {
-        await withTaskGroup(of: (UUID, [Result]).self) { group in
-            for (a, pw) in accounts { group.addTask { (a.id, await run(a, password: pw, timeout: timeout, probes: probes)) } }
-            var out: [UUID: [Result]] = [:]
-            for await (id, rows) in group { out[id] = rows }
-            return out
-        }
+        let rows = (try? await accounts.concurrentFlatMap { a, pw in // never throws: a failed check is a row
+            [(a.id, await run(a, password: pw, timeout: timeout, probes: probes))]
+        }) ?? []
+        return Dictionary(rows, uniquingKeysWith: { _, last in last })
     }
 
     static func davOutcome(_ url: URL?, _ timeout: TimeInterval, _ count: @escaping @Sendable (URL) async throws -> Int) async -> Outcome {

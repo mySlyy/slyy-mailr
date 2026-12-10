@@ -2,10 +2,6 @@ import XCTest
 @testable import SlyyMailKit
 
 final class CalendarTests: XCTestCase {
-    let berlin = TimeZone(identifier: "Europe/Berlin")!
-
-    func date(_ s: String, _ tz: TimeZone? = nil) -> Date { ICalTime.parse(s, tzid: (tz ?? berlin).identifier)!.date }
-
     /// Invite as Outlook sends it: Windows TZID, folded lines, escaped text.
     let outlookInvite = """
     BEGIN:VCALENDAR\r

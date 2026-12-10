@@ -131,18 +131,9 @@ final class LibraryLowCRIETests: TransportTestCase {
     }
 
     func testConnectTCPReachesALocalListener() async throws {
-        let listener = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+        let (listener, port) = try XCTUnwrap(listeningSocket(), "binds and listens")
         defer { close(listener) }
-        var addr = sockaddr_in()
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        let bound = withUnsafeMutablePointer(to: &addr) { p in
-            p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, len) == 0 && getsockname(listener, $0, &len) == 0 }
-        }
-        XCTAssertTrue(bound)
-        XCTAssertEqual(listen(listener, 1), 0)
-        let client = try await FDByteStream.connectTCP(host: "127.0.0.1", port: Int(UInt16(bigEndian: addr.sin_port)))
+        let client = try await FDByteStream.connectTCP(host: "127.0.0.1", port: port)
         let server = FDByteStream(fd: accept(listener, nil, nil))
         try await server.write(Data("* OK\r\n".utf8))
         let got = try await client.read(maxLength: 100)

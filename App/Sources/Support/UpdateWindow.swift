@@ -55,13 +55,29 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         MainActor.assumeIsolated {
             switch prompt.phase {
-            case .found: prompt.choose(.dismiss)
+            case .found, .ready: prompt.choose(.dismiss)
             case .downloading, .checking: prompt.cancel()
-            case .ready: prompt.choose(.dismiss)
             default: prompt.acknowledge()
             }
             window = nil
         }
+    }
+
+    /// Shows `phase` with Install / Later choices (`reply`); any choice but Install closes the window.
+    @MainActor private func ask(_ phase: UpdatePrompt.Phase, _ reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        prompt.phase = phase
+        prompt.choose = { [weak self] choice in
+            reply(choice)
+            if choice != .install { MainActor.assumeIsolated { self?.close() } }
+        }
+        present()
+    }
+
+    /// Shows `phase` with one OK button: it tells Sparkle (`acknowledgement`) and closes the window.
+    @MainActor private func tell(_ phase: UpdatePrompt.Phase, _ acknowledgement: @escaping () -> Void) {
+        prompt.phase = phase
+        prompt.acknowledge = { [weak self] in acknowledgement(); MainActor.assumeIsolated { self?.close() } }
+        present()
     }
 
     // MARK: SPUUserDriver
@@ -81,13 +97,8 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
 
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         MainActor.assumeIsolated {
-            prompt.phase = .found(version: appcastItem.displayVersionString, notes: appcastItem.itemDescription ?? "",
-                                  downloaded: state.stage != .notDownloaded)
-            prompt.choose = { [weak self] choice in
-                reply(choice)
-                if choice != .install { MainActor.assumeIsolated { self?.close() } }
-            }
-            present()
+            ask(.found(version: appcastItem.displayVersionString, notes: appcastItem.itemDescription ?? "",
+                       downloaded: state.stage != .notDownloaded), reply)
         }
     }
 
@@ -96,19 +107,11 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
     func showUpdateReleaseNotesFailedToDownloadWithError(_ error: Error) {}
 
     func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        MainActor.assumeIsolated {
-            prompt.phase = .upToDate
-            prompt.acknowledge = { [weak self] in acknowledgement(); MainActor.assumeIsolated { self?.close() } }
-            present()
-        }
+        MainActor.assumeIsolated { tell(.upToDate, acknowledgement) }
     }
 
     func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
-        MainActor.assumeIsolated {
-            prompt.phase = .failed(error.localizedDescription)
-            prompt.acknowledge = { [weak self] in acknowledgement(); MainActor.assumeIsolated { self?.close() } }
-            present()
-        }
+        MainActor.assumeIsolated { tell(.failed(error.localizedDescription), acknowledgement) }
     }
 
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
@@ -133,14 +136,7 @@ final class SlyyUpdateDriver: NSObject, SPUUserDriver, NSWindowDelegate {
     func showExtractionReceivedProgress(_ progress: Double) { MainActor.assumeIsolated { prompt.phase = .extracting(progress) } }
 
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
-        MainActor.assumeIsolated {
-            prompt.phase = .ready
-            prompt.choose = { [weak self] choice in
-                reply(choice)
-                if choice != .install { MainActor.assumeIsolated { self?.close() } }
-            }
-            present()
-        }
+        MainActor.assumeIsolated { ask(.ready, reply) }
     }
 
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool, retryTerminatingApplication: @escaping () -> Void) {

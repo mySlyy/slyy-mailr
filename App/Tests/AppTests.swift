@@ -860,6 +860,34 @@ final class AppLogicTests: XCTestCase {
         }
     }
 
+    /// ISO weeks (Monday first, as the grid) at year ends; the agenda panel pages from today by its window, and the
+    /// calendar loads the grid and the panel as one span unless the grid is over a year away.
+    func testCalendarWeeksAndAgendaPanelPages() {
+        let cal = Calendar.current
+        func day(_ y: Int, _ m: Int, _ d: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: d))! }
+        XCTAssertEqual(CalendarMode.week(of: day(2025, 12, 29)), 1, "the week of Thursday 1 Jan 2026")
+        XCTAssertEqual(CalendarMode.week(of: day(2026, 12, 28)), 53, "2026 has 53 weeks")
+        XCTAssertEqual(CalendarMode.week(of: day(2027, 1, 3)), 53)
+        XCTAssertEqual(CalendarMode.week(of: day(2027, 1, 4)), 1)
+        let m = AppModel.sample()
+        XCTAssertEqual(m.range(for: day(2026, 12, 10), mode: .month).0, day(2026, 11, 30), "grid rows start on Monday")
+        XCTAssertEqual(cal.startOfDay(for: m.agendaPanelStart), cal.startOfDay(for: Date()), "the panel starts today")
+        m.agendaPanelStart = day(2026, 12, 10)
+        m.pageAgendaPanel(by: 1)
+        XCTAssertEqual(m.agendaPanelStart, day(2027, 1, 9), "next: one window later")
+        m.pageAgendaPanel(by: -2)
+        XCTAssertEqual(m.agendaPanelStart, day(2026, 11, 10), "previous: one window earlier")
+        m.pageAgendaPanel(by: 0)
+        XCTAssertTrue(cal.isDateInToday(m.agendaPanelStart), "Today")
+        XCTAssertEqual(CalendarMode.allCases.filter(\.hasAgendaPanel), [.day, .week, .month])
+        let grid = m.range(for: day(2026, 12, 10), mode: .month)
+        let panel = m.range(for: day(2027, 1, 5), mode: .agenda)
+        XCTAssertTrue(CalendarMode.loadSpan(grid, panel: panel) == (day(2026, 11, 30), day(2027, 2, 4)))
+        XCTAssertTrue(CalendarMode.loadSpan(grid, panel: nil) == grid)
+        let far = m.range(for: day(2029, 6, 1), mode: .month)
+        XCTAssertTrue(CalendarMode.loadSpan(far, panel: panel) == far, "a grid years away leaves the panel out")
+    }
+
     /// Follow-up tasks: on their due day in the agenda, overdue ones on today, done ones only on their day.
     func testTasksInTheAgendaAndOverdueOnToday() {
         let cal = Calendar.current

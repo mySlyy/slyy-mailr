@@ -174,6 +174,14 @@ extension Calendar {
     }
 }
 
+extension XCTestCase {
+    /// Europe/Berlin: the zone the calendar tests are written in.
+    var berlin: TimeZone { TimeZone(identifier: "Europe/Berlin")! }
+
+    /// An iCalendar local time ("20261019T090000") in `tz`, Berlin by default.
+    func date(_ s: String, _ tz: TimeZone? = nil) -> Date { ICalTime.parse(s, tzid: (tz ?? berlin).identifier)!.date }
+}
+
 final class XOAUTH2LoginTests: TransportTestCase {
     let good = XOAUTH2.initialResponse(user: "anna@example.com", accessToken: "GOOD")
     let endpoint = ServerEndpoint(host: "imap.test", port: 143, security: .plain)

@@ -124,16 +124,7 @@ final class SmallRegressionTests: XCTestCase {
     #if canImport(Glibc)
     /// A server that accepts but never speaks must not hang sign-in.
     func testSilentServerTimesOut() async throws {
-        let fd = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
-        var addr = sockaddr_in()
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
-        addr.sin_port = 0
-        _ = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-        listen(fd, 1)
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
-        let port = Int(UInt16(bigEndian: addr.sin_port))
+        let (fd, port) = try XCTUnwrap(listeningSocket())
         defer { close(fd) }
 
         let stream = try await Transport.connect(ServerEndpoint(host: "127.0.0.1", port: port, security: .plain), timeout: 1)

@@ -3,8 +3,6 @@ import XCTest
 
 /// Follow-up tasks (VTODO): reading, writing, placing them on calendar days.
 final class TaskTests: XCTestCase {
-    let berlin = TimeZone(identifier: "Europe/Berlin")!
-
     var gregorian: Calendar { .gregorian(berlin) }
 
     func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date { gregorian.day(y, m, d, h, min) }

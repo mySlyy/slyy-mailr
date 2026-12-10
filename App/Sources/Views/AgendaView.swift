@@ -92,9 +92,9 @@ struct AgendaLine: View {
         HStack(spacing: 0) {
             Button { Task { await model.openAgendaItem(item) } } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: AgendaFormat.icon(item.source))
+                    Image(systemName: AgendaFormat.source(item.source).icon)
                         .font(.system(size: 13)).foregroundStyle(Color.white.opacity(dim ? 0.5 : 0.62)).frame(width: 16)
-                        .accessibilityLabel(AgendaFormat.sourceName(item.source))
+                        .accessibilityLabel(AgendaFormat.source(item.source).name)
                     Text(AgendaFormat.attributed(item)).font(item.group == .now ? Slyy.font(17, .semibold) : Slyy.font(dim ? 15 : 16))
                         .foregroundStyle(Color.white.opacity(dim ? 0.78 : 1)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     if let tag = AgendaFormat.tag(item.highlight) {
@@ -113,13 +113,7 @@ struct AgendaLine: View {
     }
 
     /// Orange: overdue. Blue: within the hour or begun.
-    var barColor: Color? {
-        switch item.highlight {
-        case .overdue?: return Slyy.orange
-        case .soon?, .running?: return Slyy.accent
-        case nil: return nil
-        }
-    }
+    var barColor: Color? { item.highlight.map { $0 == .overdue ? Slyy.orange : Slyy.accent } }
 
     /// The one button: verb + person. A meeting that is now is blue (with the camera when it has a video link).
     var action: some View {
@@ -145,21 +139,13 @@ enum AgendaFormat {
         }
     }
 
-    static func icon(_ source: AgendaItem.Source) -> String {
+    /// A line's source: its icon and its name (for VoiceOver).
+    static func source(_ source: AgendaItem.Source) -> (icon: String, name: String) {
         switch source {
-        case .mail: return SlyyIcon.mail
-        case .calendar: return SlyyIcon.calendar
-        case .task: return "checkmark.square"
-        case .contact: return "person"
-        }
-    }
-
-    static func sourceName(_ source: AgendaItem.Source) -> String {
-        switch source {
-        case .mail: return String(localized: "Mail")
-        case .calendar: return String(localized: "Calendar")
-        case .task: return String(localized: "Task")
-        case .contact: return String(localized: "Contact")
+        case .mail: return (SlyyIcon.mail, String(localized: "Mail"))
+        case .calendar: return (SlyyIcon.calendar, String(localized: "Calendar"))
+        case .task: return ("checkmark.square", String(localized: "Task"))
+        case .contact: return ("person", String(localized: "Contact"))
         }
     }
 

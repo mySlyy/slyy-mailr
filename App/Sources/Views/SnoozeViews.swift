@@ -23,28 +23,17 @@ enum SnoozeFormat {
         }
     }
 
-    /// Tomorrow at 09:00.
-    static func tomorrowMorning(now: Date = Date()) -> Date {
-        at(hour: DateMentions.reminderHour, days: 1, from: now)
-    }
-
-    /// Next Monday at 09:00 (a week from today when today is Monday).
-    static func nextMondayMorning(now: Date = Date()) -> Date {
-        at(hour: DateMentions.reminderHour, days: (8 - Calendar.current.component(.weekday, from: now)) % 7 + 1, from: now)
-    }
-
     /// A reminder time that is still ahead: the suggestion, else the next working day at 09:00; never in the past.
     static func defaultTime(_ suggestion: DateMention?, now: Date = Date()) -> Date {
         let wanted = suggestion?.suggestedReminder ?? nextWorkingMorning(now: now)
         return wanted > now.addingTimeInterval(60) ? wanted : nextHalfHour(after: now)
     }
 
-    /// The next :00 or :30 at least 5 minutes ahead.
-    static func nextHalfHour(after now: Date) -> Date {
+    /// The next :00 or :30 at least `lead` seconds ahead (5 minutes; 0: the next one after `now`, a new event's start).
+    static func nextHalfHour(after now: Date, lead: TimeInterval = 300) -> Date {
         let cal = Calendar.current
-        let soon = now.addingTimeInterval(300)
-        let minute = cal.component(.minute, from: soon)
-        let add = minute < 30 ? 30 - minute : 60 - minute
+        let soon = now.addingTimeInterval(lead)
+        let add = 30 - cal.component(.minute, from: soon) % 30
         let d = cal.date(byAdding: .minute, value: add, to: soon) ?? soon
         return cal.date(bySetting: .second, value: 0, of: d) ?? d
     }
@@ -93,9 +82,7 @@ enum SnoozeFormat {
     static func workingDayOffset(now: Date) -> Int {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
-        var w = 1
-        while w < 7, let d = cal.date(byAdding: .day, value: w, to: today), cal.isDateInWeekend(d) { w += 1 }
-        return w
+        return (1..<7).first { !cal.isDateInWeekend(cal.date(byAdding: .day, value: $0, to: today)!) } ?? 7
     }
 
     /// The next working day at 09:00 (Monday after a Friday).
@@ -124,13 +111,15 @@ enum SnoozeFormat {
         list.append(QuickChoice(title: String(localized: "\(name) morning"), date: morning))
         list.append(QuickChoice(title: String(localized: "\(name) afternoon"), date: at(hour: 14, days: w, from: now)))
         if w == 1 {
-            let monday = nextMondayMorning(now: now)
+            let toMonday = (8 - cal.component(.weekday, from: now)) % 7 + 1 // a week on when today is Monday
+            let monday = at(hour: DateMentions.reminderHour, days: toMonday, from: now)
             if monday != morning { // on a Sunday, tomorrow is Monday
                 list.append(QuickChoice(title: String(localized: "\(monday.formatted(.dateTime.weekday(.wide))) morning"), date: monday))
             }
         } else {
             let tomorrow = String(localized: "Tomorrow")
-            list.append(QuickChoice(title: String(localized: "\(tomorrow) morning"), date: tomorrowMorning(now: now), weekend: true))
+            let tomorrowMorning = at(hour: DateMentions.reminderHour, days: 1, from: now)
+            list.append(QuickChoice(title: String(localized: "\(tomorrow) morning"), date: tomorrowMorning, weekend: true))
         }
         return list
     }
