@@ -1,4 +1,5 @@
-Slyy Mailr 0.14.11 — archived conversations come back whole
+Slyy Mailr 0.14.12 — an Agenda in the calendar
 
-- When a new reply arrives in a conversation you archived, opening it shows the earlier archived mails again, not just the new reply and your own answers.
+- The calendar's switch has a fourth view, Agenda: the next 30 days as a list grouped by day, only days with events or follow-ups, today marked. Click an entry to open it; ‹ › move by 30 days.
+- Single keys switch the calendar view: D Day, W Week, M Month, A Agenda (Y still shows the year).
 - Leaner code, no change in behaviour.
