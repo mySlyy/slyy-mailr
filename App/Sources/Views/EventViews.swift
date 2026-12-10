@@ -332,17 +332,15 @@ struct EventEditorView: View {
             e.timeZoneID = nil
         } else if e.timeZoneID == nil { e.timeZoneID = TimeZone.current.identifier }
         // Keep extra rule details (e.g. several weekdays) when the frequency is unchanged.
-        if let f = repeatOption.frequency {
-            if e.recurrence?.frequency != f { e.recurrence = RecurrenceRule(frequency: f) }
-        } else { e.recurrence = nil }
+        let f = repeatOption.frequency
+        if e.recurrence?.frequency != f { e.recurrence = f.map { RecurrenceRule(frequency: $0) } }
         let old = Dictionary(e.attendees.map { ($0.email.lowercased(), $0) }, uniquingKeysWith: { a, _ in a })
         let organizerEmail = e.organizer?.address.lowercased() ?? model.owner(e.accountID)?.email.lowercased() ?? ""
         e.attendees = people.filter { $0.address.lowercased() != organizerEmail }.map { a in
             old[a.address.lowercased()] ?? Attendee(email: a.address, name: a.name)
         }
-        if e.attendees.isEmpty {
-            e.organizer = isNew ? nil : e.organizer
-        } else if e.organizer == nil { e.organizer = model.owner(e.accountID)?.address }
+        if e.attendees.isEmpty, isNew { e.organizer = nil }
+        if !e.attendees.isEmpty, e.organizer == nil { e.organizer = model.owner(e.accountID)?.address }
         if await model.save(event: e, notify: notify) { dismiss() }
     }
 }

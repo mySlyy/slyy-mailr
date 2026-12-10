@@ -95,10 +95,9 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
                 let mid = (lo + hi) / 2
                 if ends[mid] > e.start { hi = mid } else { lo = mid + 1 }
             }
-            var i = lo
-            while i < days.count, e.overlaps(days[i], ends[i]) {
+            for i in lo..<days.count {
+                guard e.overlaps(days[i], ends[i]) else { break }
                 result[days[i]]?.append(e)
-                i += 1
             }
         }
         return result

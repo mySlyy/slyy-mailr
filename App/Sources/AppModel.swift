@@ -1237,19 +1237,12 @@ final class AppModel {
 
     /// Background refresh (iOS): checks the Inbox, announces new mail and updates the badge.
     func backgroundCheck() async {
-        let service: MailService
-        let a: AccountSettings
-        var temporary = false
-        if let mail, let account {
-            service = mail
-            a = account
-        } else {
-            if accounts.isEmpty { accounts = storedAccounts() }
-            guard let launch = launchAccount() else { return }
-            service = MailService(account: launch.account, password: launch.password, cache: cache)
-            a = launch.account
-            temporary = true
-        }
+        // Without a shown account: the one to launch with, on a temporary connection.
+        let temporary = mail == nil || account == nil
+        if temporary, accounts.isEmpty { accounts = storedAccounts() }
+        let launch = temporary ? launchAccount() : nil
+        let fresh = launch.map { MailService(account: $0.account, password: $0.password, cache: cache) }
+        guard let a = launch?.account ?? account, let service = fresh ?? mail else { return }
         if let r = try? await service.messages(in: "INBOX", page: 0) {
             await MailNotifier.process(inbox: r.messages, account: a.id, force: true)
         }
@@ -1848,9 +1841,8 @@ final class AppModel {
 
     /// Remembers (or, when empty, forgets) the selection in one message.
     func setQuoteSelection(_ text: String, for id: String) {
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if quoteSelection[id] != nil { quoteSelection[id] = nil }
-        } else if quoteSelection[id] != text { quoteSelection[id] = text }
+        let kept: String? = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        if quoteSelection[id] != kept { quoteSelection[id] = kept }
     }
 
     /// The message to answer or forward: just the selected text when some is selected in it.
@@ -2703,12 +2695,9 @@ final class AppModel {
         var freshTasks: [UUID: [CalendarTask]] = [:]
         var failure: Error?
         for r in loaded {
-            if let e = r.error {
-                calendarErrors[r.account] = e.userText
-                failure = e
-                continue
-            }
-            calendarErrors[r.account] = nil
+            calendarErrors[r.account] = r.error?.userText
+            failure = r.error ?? failure
+            guard r.error == nil else { continue }
             if let c = r.calendars { freshCalendars[r.account] = c }
             freshEvents[r.account] = r.events
             if let t = r.tasks { freshTasks[r.account] = t } // tasks are extra: a server that can't list them keeps the events
@@ -2768,13 +2757,9 @@ final class AppModel {
     func placeInDefaultCalendar(_ e: inout CalendarEvent) {
         let writable = calendars.filter { !$0.isReadOnly }
         let shown = account?.id
-        if let c = writable.first(where: { $0.accountID == nil || $0.accountID == shown }) ?? (hasCalendar ? nil : writable.first) {
-            e.calendarURL = c.url
-            e.accountID = c.accountID // nil for untagged (sample) calendars: the shown account
-        } else {
-            e.calendarURL = nil // the account's default calendar, once saved
-            e.accountID = shown
-        }
+        let c = writable.first(where: { $0.accountID == nil || $0.accountID == shown }) ?? (hasCalendar ? nil : writable.first)
+        e.calendarURL = c?.url // none: the account's default calendar, once saved
+        e.accountID = c.map(\.accountID) ?? shown // nil for untagged (sample) calendars: the shown account
     }
 
     /// The next :00 or :30 (a new event's or meeting's start).
@@ -2961,13 +2946,10 @@ final class AppModel {
         guard generation == calendarGeneration else { return } // the shown account changed meanwhile
         var fresh: [UUID: [Contact]] = [:]
         for (id, result) in loaded {
-            switch result {
-            case .success(let list):
-                fresh[id] = list
+            do {
+                fresh[id] = try result.get()
                 contactsErrors[id] = nil
-            case .failure(let error):
-                contactsErrors[id] = error.userText
-            }
+            } catch { contactsErrors[id] = error.userText }
         }
         let order = calendarAccounts.map(\.id)
         contactsErrors = contactsErrors.filter { order.contains($0.key) }

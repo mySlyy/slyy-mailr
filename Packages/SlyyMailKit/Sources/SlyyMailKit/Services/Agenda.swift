@@ -216,14 +216,13 @@ public enum AgendaBuilder {
             let organizer = e.organizer.flatMap { isMine($0) ? nil : $0 }
             let invitation = me?.status == .needsAction && organizer != nil
             let other = organizer ?? e.attendees.first { !mine.contains($0.email.lowercased()) && $0.role != "CHAIR" }?.mailAddress
-            let placed: (AgendaItem.Group, AgendaItem.Highlight?)
+            let group: AgendaItem.Group, highlight: AgendaItem.Highlight?
             if e.start <= now {
-                placed = (.now, .running)
+                (group, highlight) = (.now, .running)
             } else if case let (g, h)? = ahead(e.start) {
                 // An open invitation is today's work, whenever the meeting is.
-                placed = invitation && g == .week ? (.today, nil) : (g, h)
+                (group, highlight) = invitation && g == .week ? (.today, nil) : (g, h)
             } else { continue }
-            let (group, highlight) = placed
             let name = who(other)
             add(AgendaItem(id: "event:" + e.id, source: .calendar, action: invitation ? .answerInvitation : .meet, group: group, highlight: highlight,
                            time: .at(e.start), person: name.sentence, shortPerson: name.button, address: other,

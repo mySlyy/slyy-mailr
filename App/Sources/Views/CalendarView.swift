@@ -258,13 +258,11 @@ struct TimeGridView: View {
         }
         for e in sorted {
             if e.start >= clusterEnd { flush() }
-            if let col = columnsEnd.firstIndex(where: { $0 <= e.start }) {
-                columnsEnd[col] = e.end
-                result[e.id] = (col, 1)
-            } else {
-                columnsEnd.append(e.end)
-                result[e.id] = (columnsEnd.count - 1, 1)
-            }
+            // The first column free again, else a new one.
+            let col = columnsEnd.firstIndex(where: { $0 <= e.start }) ?? columnsEnd.count
+            if col == columnsEnd.count { columnsEnd.append(e.end) }
+            columnsEnd[col] = e.end
+            result[e.id] = (col, 1)
             cluster.append(e)
             clusterEnd = max(clusterEnd, e.end)
         }

@@ -68,12 +68,11 @@ public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
             let day = t.isOverdue(today: today, calendar: calendar) ? todayStart : calendar.startOfDay(for: t.due)
             result[day]?.append(t)
         }
+        func rank(_ t: CalendarTask) -> (Int, Date) {
+            (t.isOverdue(today: today, calendar: calendar) ? 0 : t.isAllDay ? 1 : 2, t.due)
+        }
         for (day, list) in result where list.count > 1 {
-            result[day] = list.sorted { a, b in
-                let ka = (a.isOverdue(today: today, calendar: calendar) ? 0 : a.isAllDay ? 1 : 2, a.due)
-                let kb = (b.isOverdue(today: today, calendar: calendar) ? 0 : b.isAllDay ? 1 : 2, b.due)
-                return ka < kb
-            }
+            result[day] = list.sorted { rank($0) < rank($1) }
         }
         return result
     }

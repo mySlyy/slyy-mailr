@@ -226,8 +226,7 @@ enum AgendaFormat {
     /// "09:12" today, "Fri 10:00" within a week, else "3 Dec 10:00".
     static func clock(_ d: Date, now: Date) -> String {
         let time = d.formatted(date: .omitted, time: .shortened)
-        let cal = Calendar.current
-        if cal.isDate(d, inSameDayAs: now) { return time }
+        if Calendar.current.isDate(d, inSameDayAs: now) { return time }
         return day(d, now: now) + " " + time
     }
 

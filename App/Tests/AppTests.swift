@@ -195,9 +195,10 @@ final class AppLogicTests: XCTestCase {
         return (work, privat)
     }
 
-    func secondAccount(_ email: String = "anna.weber@posteo.de", label: String? = "Privat") -> AccountSettings {
+    func secondAccount(_ email: String = "anna.weber@posteo.de", label: String? = "Privat",
+                       caldav: String = "") -> AccountSettings {
         var a = AccountSettings(email: email, displayName: "Anna Weber", imap: ServerEndpoint(host: "posteo.de", port: 993, security: .tls),
-                                smtp: ServerEndpoint(host: "posteo.de", port: 465, security: .tls))
+                                smtp: ServerEndpoint(host: "posteo.de", port: 465, security: .tls), caldavURL: caldav)
         a.label = label
         return a
     }
@@ -929,8 +930,7 @@ final class AppLogicTests: XCTestCase {
         let keys = ["hiddenCalendarAccounts", "contactsAccountFilter", "accounts.v1", "activeAccount"]
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         let work = try XCTUnwrap(AppModel.sample().account)
-        var privat = secondAccount()
-        privat.caldavURL = "https://posteo.de/dav/"
+        let privat = secondAccount(caldav: "https://posteo.de/dav/")
         let url = "https://dav.example.org/anna/calendar/" // the same calendar URL in both accounts
         func cal(_ a: AccountSettings) -> CalDAVCalendar {
             var c = CalDAVCalendar(url: url, name: "Kalender", color: a.id == work.id ? "#2B3BFF" : "#E67E22", ctag: nil, isReadOnly: false)
@@ -1006,8 +1006,7 @@ final class AppLogicTests: XCTestCase {
         let keys = ["contactsAccountFilter", "accounts.v1", "activeAccount"]
         defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         let work = try XCTUnwrap(AppModel.sample().account)
-        var privat = secondAccount()
-        privat.caldavURL = "https://posteo.de/dav/"
+        let privat = secondAccount(caldav: "https://posteo.de/dav/")
         func mail(_ uid: UInt32, _ minutesAgo: Double, from: String, to: [String] = ["anna@slyy.ai"], draft: Bool = false) -> MessageSummary {
             MessageSummary(uid: uid, folder: "INBOX", flags: draft ? ["\\Draft"] : [], date: Date().addingTimeInterval(-60 * minutesAgo),
                            size: 1, from: [EmailAddress(name: "", address: from)], to: to.map { EmailAddress(name: "", address: $0) },

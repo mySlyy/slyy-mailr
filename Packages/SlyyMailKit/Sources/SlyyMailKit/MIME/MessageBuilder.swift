@@ -189,14 +189,11 @@ public extension ParsedMessage {
         // "SV: x" / "Antw: x" → "Re: x", "WG: x" → "Fwd: x"
         let newSubject = kind == .forward ? "Fwd: " + MessageThreads.stripPrefixes(subject, MessageThreads.forwardPrefixes)
                                           : "Re: " + MessageThreads.stripPrefixes(subject, MessageThreads.replyPrefixes)
-        let original = plainText
-        let quoted: String
-        if kind == .forward {
-            quoted = "\n\n" + quoteIntro(kind) + "\n\n\(original)"
-        } else {
-            quoted = "\n\n" + quoteIntro(kind) + "\n" + original.split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n")
-        }
-        var msg = OutgoingMessage(from: me, to: to, cc: cc, subject: newSubject, text: quoted)
+        // Below the intro: a forward's text after an empty line, a reply's quoted line by line.
+        let lines = plainText.split(separator: "\n", omittingEmptySubsequences: false)
+        let quote = kind == .forward ? "\n" + plainText : lines.map { "> \($0)" }.joined(separator: "\n")
+        var msg = OutgoingMessage(from: me, to: to, cc: cc, subject: newSubject,
+                                  text: "\n\n" + quoteIntro(kind) + "\n" + quote)
         if kind == .forward {
             msg.attachments = files.map(\.outgoing)
         } else {
