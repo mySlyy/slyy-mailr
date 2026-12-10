@@ -27,27 +27,18 @@ struct CalendarView: View {
                     .font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.horizontal, 16).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-        }.background(Color.white)
-        #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #endif
+        }.ownHeaderScreen()
         .task(id: model.account?.id) { await model.loadEvents(force: false) }.refreshable { await model.loadEvents(force: true) }
         .onChange(of: model.selectedEvent?.id) { _, id in if id != nil { model.selectedTask = nil } }
     }
 
     var effectiveMode: CalendarMode {
-        phone ? (phoneMode == .agenda ? .agenda : .day) : (model.calendarMode == .agenda ? .week : model.calendarMode)
+        phone ? (phoneMode == .agenda ? .agenda : .day) : model.calendarMode
     }
 
     var days: [Date] {
         let r = model.range(for: model.calendarDate, mode: effectiveMode)
-        var out: [Date] = []
-        var d = r.0
-        while d < r.1 {
-            out.append(d)
-            d = Calendar.current.date(byAdding: .day, value: 1, to: d)!
-        }
-        return out
+        return Calendar.current.days(from: r.0, count: Calendar.current.dateComponents([.day], from: r.0, to: r.1).day!)
     }
 
     var weekNumber: Int {
@@ -65,15 +56,16 @@ struct CalendarView: View {
             Button { model.moveCalendar(by: 1) } label: { Image(systemName: "chevron.right").frame(width: 12) }
                 .buttonStyle(.slyyOutline).keyboardShortcut(.rightArrow, modifiers: [.command]).accessibilityLabel("Next")
             (Text(model.calendarMode == .year ? model.calendarDate.formatted(.dateTime.year()) : model.calendarDate.formatted(.dateTime.month(.wide).year())).font(Slyy.font(20, .semibold))
-             + Text(model.calendarMode == .month || model.calendarMode == .year ? "" : "  · " + String(localized: "week \(weekNumber)")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
+             + Text([CalendarMode.month, .year, .agenda].contains(model.calendarMode) ? ""
+                    : "  · " + String(localized: "week \(weekNumber)")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
                 .lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1).padding(.leading, 8)
             Spacer(minLength: 8)
-            modeSegments(CalendarMode.available(compact: false), selection: model.calendarMode, height: 32) { m in
+            modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32) { m in
                 model.calendarMode = m; Task { await model.loadEvents(force: false) }
-            }.help("Keys: D day · W week · M month · Y year").background {
-                // d / w / m / y switch the view (no modifier; not while a text field has the keyboard). Year has no button.
-                ForEach([("d", CalendarMode.day), ("w", .week), ("m", .month), ("y", .year)], id: \.0) { key, mode in
-                    hiddenShortcut(mode.title, model.typingInField ? nil : KeyboardShortcut(KeyEquivalent(Character(key)), modifiers: [])) { model.showCalendar(mode) }
+            }.help("Keys: D day · W week · M month · A agenda · Y year").background {
+                // d / w / m / a / y switch the view (no modifier; not while typing in a field). Year has no button.
+                ForEach(CalendarMode.allCases) { mode in
+                    hiddenShortcut(mode.title, model.typingInField ? nil : mode.shortcut) { model.showCalendar(mode) }
                 }
             }
             Button { model.meetNow() } label: { Label("Meet now", systemImage: SlyyIcon.video) }
@@ -98,7 +90,7 @@ struct CalendarView: View {
     /// iPhone (M3): month title, new-event button, a strip of this week's days.
     var phoneHeader: some View {
         let week = model.range(for: model.calendarDate, mode: .week).0
-        let weekDays = (0..<7).map { Calendar.current.date(byAdding: .day, value: $0, to: week)! }
+        let weekDays = Calendar.current.days(from: week, count: 7)
         return VStack(spacing: 0) {
             HStack {
                 Text(model.calendarDate.formatted(.dateTime.month(.wide))).font(Slyy.font(20, .bold))
@@ -131,7 +123,6 @@ struct CalendarView: View {
 /// Day/week grid: day headers, all-day strip, hours; overlapping events side by side.
 struct TimeGridView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.horizontalSizeClass) private var sizeClass
     let days: [Date]
     var hourHeight: CGFloat = 48
     let gutter: CGFloat = 56
@@ -304,9 +295,7 @@ struct EventBlock: View {
             }
             if !compact {
                 Text(event.start.formatted(date: .omitted, time: .shortened)).font(Slyy.font(12))
-                if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
-                    Text(event.location).font(Slyy.font(12)).lineLimit(1)
-                }
+                if let place = event.shownLocation { Text(place).font(Slyy.font(12)).lineLimit(1) }
             }
         }.foregroundStyle(selected ? Color.white : Slyy.ink).padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(selected ? Slyy.accent : color.opacity(0.14))
@@ -346,7 +335,7 @@ struct MonthGridView: View {
     var body: some View {
         let start = model.range(for: model.calendarDate, mode: .month).0
         let month = Calendar.current.component(.month, from: model.calendarDate)
-        let days = (0..<42).map { Calendar.current.date(byAdding: .day, value: $0, to: start)! }
+        let days = Calendar.current.days(from: start, count: 42)
         let byDay = CalendarEvent.byDay(model.visibleEvents, days: days)
         let tasksByDay = CalendarTask.byDay(model.visibleTasks, days: days)
         VStack(spacing: 0) {
@@ -406,43 +395,24 @@ struct MonthGridView: View {
     }
 }
 
-/// iPhone agenda: the next two weeks as a list, grouped by day. Today always shows, even when empty.
+/// The agenda (key A; the iPhone's list): the next `CalendarMode.agendaDays` from the shown date, only days with events
+/// or tasks, grouped by day (`CalendarEvent.agenda`).
 struct AgendaListView: View {
     @Environment(AppModel.self) private var model
 
-    struct Day: Identifiable {
-        var date: Date
-        var events: [CalendarEvent]
-        var tasks: [CalendarTask] = []
-        var id: Date { date }
-    }
-
-    /// Days with events or tasks (CalendarTask.byDay: overdue ones on today); today always.
-    static func days(from start: Date, count: Int, events: [CalendarEvent], tasks: [CalendarTask] = [], today: Date = Date()) -> [Day] {
-        let cal = Calendar.current
-        let first = cal.startOfDay(for: start)
-        let all = (0..<count).map { cal.date(byAdding: .day, value: $0, to: first)! }
-        let tasksByDay = CalendarTask.byDay(tasks, days: all, today: today, calendar: cal)
-        return all.compactMap { d in
-            let end = cal.date(byAdding: .day, value: 1, to: d)!
-            let list = events.filter { $0.overlaps(d, end) }.sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
-            let dayTasks = tasksByDay[d] ?? []
-            return list.isEmpty && dayTasks.isEmpty && !cal.isDate(d, inSameDayAs: today) ? nil : Day(date: d, events: list, tasks: dayTasks)
-        }
-    }
-
     var body: some View {
-        let days = Self.days(from: model.calendarDate, count: CalendarMode.agendaDays, events: model.visibleEvents, tasks: model.visibleTasks)
+        let days = CalendarEvent.agenda(from: model.calendarDate, count: CalendarMode.agendaDays,
+                                        events: model.visibleEvents, tasks: model.visibleTasks)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                if days.isEmpty {
+                    Text("No events").font(Slyy.font(14)).foregroundStyle(Slyy.muted)
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                }
                 ForEach(days) { day in
                     Section {
-                        if day.events.isEmpty && day.tasks.isEmpty {
-                            Text("No events").font(Slyy.font(14)).foregroundStyle(Slyy.muted)
-                                .padding(.horizontal, 18).padding(.vertical, 12)
-                        }
                         ForEach(day.events) { e in
-                            AgendaRow(event: e, day: day.date).contentShape(Rectangle()).onTapGesture { model.selectedEvent = e }
+                            AgendaRow(event: e).contentShape(Rectangle()).onTapGesture { model.selectedEvent = e }
                         }
                         ForEach(day.tasks) { t in
                             AgendaTaskRow(task: t, day: day.date)
@@ -450,7 +420,8 @@ struct AgendaListView: View {
                         }
                     } header: { dayHeader(day.date) }
                 }
-                Button("Next \(CalendarMode.agendaDays) days") { model.moveCalendar(by: 1) }.buttonStyle(.slyyOutline).padding(18)
+                Button("Next \(CalendarMode.agendaDays) days") { model.moveCalendar(by: 1, in: .agenda) }
+                    .buttonStyle(.slyyOutline).padding(18)
             }
         }
     }
@@ -458,7 +429,7 @@ struct AgendaListView: View {
     func dayHeader(_ d: Date) -> some View {
         let today = Calendar.current.isDateInToday(d)
         return HStack(spacing: 8) {
-            Text(today ? String(localized: "Today") : d.formatted(.dateTime.weekday(.wide)))
+            Text((today ? String(localized: "Today") + " · " : "") + d.formatted(.dateTime.weekday(.wide)))
                 .font(Slyy.font(13, .semibold)).foregroundStyle(today ? Slyy.accent : Slyy.ink)
             Text(d.formatted(.dateTime.day().month(.wide))).font(Slyy.font(13)).foregroundStyle(Slyy.muted)
             Spacer()
@@ -469,7 +440,6 @@ struct AgendaListView: View {
 struct AgendaRow: View {
     @Environment(AppModel.self) private var model
     let event: CalendarEvent
-    let day: Date
 
     var body: some View {
         let declined = model.iDeclined(event)
@@ -486,8 +456,8 @@ struct AgendaRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(event.summary.isEmpty ? String(localized: "New event") : event.summary)
                     .font(Slyy.font(15, .semibold)).strikethrough(declined).lineLimit(2)
-                if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
-                    Text(event.location).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
+                if let place = event.shownLocation {
+                    Text(place).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1)
                 }
                 if let tag = model.accountTag(event.accountID) { AccountTagLabel(tag: tag).font(Slyy.font(12)).foregroundStyle(Slyy.muted) }
             }
@@ -507,13 +477,8 @@ struct YearView: View {
     var body: some View {
         let cal = Calendar.current
         let year = cal.dateInterval(of: .year, for: model.calendarDate)!.start
-        let busy = Set(model.visibleEvents.flatMap { e -> [Date] in
-            var out: [Date] = []
-            var d = cal.startOfDay(for: e.start)
-            let end = max(e.end, e.start)
-            while d < end || out.isEmpty { out.append(d); d = cal.date(byAdding: .day, value: 1, to: d)!; if out.count > 366 { break } }
-            return out
-        })
+        let days = cal.days(from: year, count: cal.range(of: .day, in: .year, for: year)!.count)
+        let busy = Set(CalendarEvent.byDay(model.visibleEvents, days: days).filter { !$0.value.isEmpty }.keys)
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 24)], spacing: 24) {
                 ForEach(0..<12, id: \.self) { i in month(cal.date(byAdding: .month, value: i, to: year)!, busy: busy) }

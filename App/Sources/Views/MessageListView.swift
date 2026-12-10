@@ -502,10 +502,7 @@ struct PhoneInboxView: View {
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.overlay { EmptyListNote() }
             .refreshable { await model.refresh() }
             if selecting { bulkBar }
-        }.background(Color.white)
-        #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #endif
+        }.ownHeaderScreen()
         .navigationDestination(for: MessageSummary.self) { m in
             MessageDetailView().task { model.selectedMessageIDs = [m.id]; await model.open(m) }
         }

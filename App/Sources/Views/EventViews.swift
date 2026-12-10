@@ -31,9 +31,7 @@ struct EventDetailView: View {
                 Text(v.absoluteString.replacingOccurrences(of: "https://", with: ""))
                     .font(Slyy.mono(11)).foregroundStyle(Slyy.ink2).textSelection(.enabled)
             }
-            if !event.location.isEmpty && event.location != event.videoURL?.absoluteString {
-                Label(event.location, systemImage: "mappin.and.ellipse").textSelection(.enabled)
-            }
+            if let place = event.shownLocation { Label(place, systemImage: "mappin.and.ellipse").textSelection(.enabled) }
             if !event.attendees.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     if let org = event.organizer { SectionLabel("People · organizer \(org.display)") } else { SectionLabel("People") }
@@ -77,35 +75,17 @@ struct EventDetailView: View {
         event.isRecurring ? String(localized: "This is a repeating event.") : String(localized: "Delete this event?")
     }
 
-    var repeatText: String {
-        guard let r = event.recurrence else { return "" }
-        return RepeatOption(r.frequency).label
-    }
+    var repeatText: String { event.recurrence.map { RepeatOption($0.frequency).label } ?? "" }
 }
 
 enum RepeatOption: String, CaseIterable, Identifiable {
     case never, daily, weekly, monthly, yearly
     var id: String { rawValue }
 
-    init(_ f: RecurrenceRule.Frequency?) {
-        switch f {
-        case .daily: self = .daily
-        case .weekly: self = .weekly
-        case .monthly: self = .monthly
-        case .yearly: self = .yearly
-        case nil: self = .never
-        }
-    }
+    /// The options are the rule's frequencies by name (daily = DAILY …), plus never (no rule).
+    init(_ f: RecurrenceRule.Frequency?) { self = f.flatMap { Self(rawValue: $0.rawValue.lowercased()) } ?? .never }
 
-    var frequency: RecurrenceRule.Frequency? {
-        switch self {
-        case .never: return nil
-        case .daily: return .daily
-        case .weekly: return .weekly
-        case .monthly: return .monthly
-        case .yearly: return .yearly
-        }
-    }
+    var frequency: RecurrenceRule.Frequency? { RecurrenceRule.Frequency(rawValue: rawValue.uppercased()) }
 
     var label: String {
         switch self {

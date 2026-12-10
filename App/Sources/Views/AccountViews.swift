@@ -426,7 +426,7 @@ struct SettingsView: View {
                     }.id(formID) // each form starts from the saved settings (also after switching accounts)
                 }
             }
-        }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Color.white)
+        }.font(Slyy.body).foregroundStyle(Slyy.ink).ownHeaderScreen()
         .onChange(of: tab) { _, t in if section.tab != t { section = t.sections[0] } }.onAppear {
             takeRequest()
             if section.tab != tab { section = tab.sections[0] }
@@ -435,9 +435,6 @@ struct SettingsView: View {
         .coordinateSpace(name: "settings").background(WindowFinder { w in if window !== w { window = w; fitWindow() } })
         .onPreferenceChange(MaxHeight<SettingsHeader>.self) { h in Task { @MainActor in headerHeight = h; fitWindow() } }
         .onPreferenceChange(MaxHeight<SettingsForm>.self) { h in Task { @MainActor in formHeight = h; fitWindow() } }
-        #endif
-        #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
         #endif
     }
 

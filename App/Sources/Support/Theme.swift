@@ -296,6 +296,15 @@ extension View {
     func trailingHairline() -> some View { overlay(alignment: .trailing) { Rectangle().fill(Slyy.line).frame(width: 1) } }
 
     func hairlineBorder(_ color: Color = Slyy.line) -> some View { overlay(Rectangle().stroke(color, lineWidth: 1)) }
+
+    /// A screen that draws its own header: white, and no navigation bar on iOS.
+    func ownHeaderScreen() -> some View {
+        #if os(iOS)
+        return background(Color.white).toolbar(.hidden, for: .navigationBar)
+        #else
+        return background(Color.white)
+        #endif
+    }
 }
 
 /// Square icon button with a hairline: the writer toolbar (34 pt) and Meet now on the phone (44 pt).

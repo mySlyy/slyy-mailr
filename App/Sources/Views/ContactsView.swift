@@ -68,10 +68,7 @@ struct ContactListView: View {
                 // A contact picked in the overview: the list shows its row too.
                 .onChange(of: model.selectedContactID) { _, key in if !phone, let key { withAnimation { proxy.scrollTo(key) } } }
             }
-        }.background(Color.white)
-        #if os(iOS)
-        .toolbar(.hidden, for: .navigationBar)
-        #endif
+        }.ownHeaderScreen()
         .task(id: model.account?.id) { await model.loadContacts(force: false) }
     }
 

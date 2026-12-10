@@ -12,19 +12,14 @@ enum SidebarItem: Hashable {
 enum CalendarMode: String, CaseIterable, Identifiable {
     case agenda, day, week, month, year
     var id: String { rawValue }
-    var title: LocalizedStringKey {
-        switch self {
-        case .agenda: return "List"
-        case .day: return "Day"
-        case .week: return "Week"
-        case .month: return "Month"
-        case .year: return "Year"
-        }
-    }
-    /// Modes offered in the switcher: the list is for narrow screens.
-    static func available(compact: Bool) -> [CalendarMode] { compact ? [.agenda, .day, .month] : [.day, .week, .month] }
-    /// Days shown by the agenda list.
-    static let agendaDays = 14
+    /// Its name: the raw value capitalised (Agenda, Day, Week, Month, Year; each a key in Localizable.strings).
+    var title: LocalizedStringKey { LocalizedStringKey(rawValue.capitalized) }
+    /// Modes offered in the switcher (Mac and iPad; the iPhone offers the agenda and the day).
+    static let switcher: [CalendarMode] = [.day, .week, .month, .agenda]
+    /// Days shown by the agenda list; ‹ › page by as many.
+    static let agendaDays = 30
+    /// Its key in the calendar, no modifier (not while typing): the first letter (d, w, m, a, y).
+    var shortcut: KeyboardShortcut { KeyboardShortcut(KeyEquivalent(rawValue.first!), modifiers: []) }
 }
 
 enum ComposeKind {
@@ -2650,15 +2645,12 @@ final class AppModel {
         var cal = Calendar.current
         cal.firstWeekday = 2
         switch mode {
-        case .day:
+        case .day, .agenda:
             let s = cal.startOfDay(for: date)
-            return (s, cal.date(byAdding: .day, value: 1, to: s)!)
+            return (s, cal.date(byAdding: .day, value: mode == .agenda ? CalendarMode.agendaDays : 1, to: s)!)
         case .week:
             let s = cal.dateInterval(of: .weekOfYear, for: date)!.start
             return (s, cal.date(byAdding: .day, value: 7, to: s)!)
-        case .agenda:
-            let s = cal.startOfDay(for: date)
-            return (s, cal.date(byAdding: .day, value: CalendarMode.agendaDays, to: s)!)
         case .month:
             let m = cal.dateInterval(of: .month, for: date)!
             let s = cal.dateInterval(of: .weekOfYear, for: m.start)!.start
@@ -2717,21 +2709,23 @@ final class AppModel {
         await ReminderScheduler.schedule(visibleEvents)
     }
 
-    /// d / w / m / y in the calendar (not while typing): day, week, month or year view.
+    /// d / w / m / a / y in the calendar (not while typing): day, week, month, agenda or year view.
     func showCalendar(_ mode: CalendarMode) {
         guard calendarMode != mode else { return }
         calendarMode = mode
         Task { await loadEvents(force: false) }
     }
 
-    func moveCalendar(by step: Int) {
-        let comp: Calendar.Component = switch calendarMode {
+    /// ‹ › by one day, week, month, year or agenda window (`mode`: that mode's step, e.g. the iPhone's own agenda).
+    func moveCalendar(by step: Int, in mode: CalendarMode? = nil) {
+        let mode = mode ?? calendarMode
+        let comp: Calendar.Component = switch mode {
         case .day, .agenda: .day
         case .week: .weekOfYear
         case .month: .month
         case .year: .year
         }
-        let amount = calendarMode == .agenda ? step * CalendarMode.agendaDays : step
+        let amount = mode == .agenda ? step * CalendarMode.agendaDays : step
         calendarDate = Calendar.current.date(byAdding: comp, value: amount, to: calendarDate) ?? calendarDate
         Task { await loadEvents(force: false) }
     }

@@ -807,26 +807,40 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(MailNotifier.lastUID(account: id, store: store), 4)
     }
 
-    func testAgendaGroupsByDayAndAlwaysShowsToday() {
+    /// The calendar's Agenda: only days with events, in order, within [start, start + window); repeating events on each
+    /// occurrence; hidden calendars left out. ‹ › page by the window; d / w / m / a / y switch the view.
+    func testAgendaListsDaysWithEventsAndModeKeys() {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         let t9 = cal.date(byAdding: .hour, value: 9, to: today)!
-        let tomorrow = cal.date(byAdding: .day, value: 1, to: today)!
-        let in3 = cal.date(byAdding: .day, value: 3, to: today)!
-        let meeting = CalendarEvent(summary: "Standup", start: cal.date(byAdding: .hour, value: 10, to: in3)!, end: cal.date(byAdding: .hour, value: 11, to: in3)!)
-        var allDay = CalendarEvent(summary: "Messe", start: tomorrow, end: cal.date(byAdding: .day, value: 2, to: tomorrow)!)
+        func day(_ n: Int, _ hour: Int = 0) -> Date {
+            cal.date(byAdding: .hour, value: hour, to: cal.date(byAdding: .day, value: n, to: today)!)!
+        }
+        let meeting = CalendarEvent(summary: "Standup", start: day(3, 10), end: day(3, 11))
+        var allDay = CalendarEvent(summary: "Messe", start: day(1), end: day(3))
         allDay.isAllDay = true
-        let late = CalendarEvent(summary: "Call", start: cal.date(byAdding: .hour, value: 15, to: in3)!, end: cal.date(byAdding: .hour, value: 16, to: in3)!)
-        let days = AgendaListView.days(from: t9, count: 14, events: [late, meeting, allDay], today: t9)
-        XCTAssertEqual(days.map(\.date), [today, tomorrow, cal.date(byAdding: .day, value: 2, to: today)!, in3], "empty days are skipped, today stays")
-        XCTAssertTrue(days[0].events.isEmpty)
-        XCTAssertEqual(days[1].events.map(\.summary), ["Messe"])
-        XCTAssertEqual(days[2].events.map(\.summary), ["Messe"], "a two-day event shows on both days")
-        XCTAssertEqual(days[3].events.map(\.summary), ["Standup", "Call"])
-        XCTAssertEqual(CalendarMode.available(compact: true), [.agenda, .day, .month])
-        XCTAssertFalse(CalendarMode.available(compact: false).contains(.agenda))
+        let late = CalendarEvent(summary: "Call", start: day(3, 15), end: day(3, 16))
+        let outside = [CalendarEvent(summary: "Past", start: day(-1, 8), end: day(-1, 9)),
+                       CalendarEvent(summary: "After", start: day(14, 8), end: day(14, 9))]
+        let days = CalendarEvent.agenda(from: t9, count: 14, events: [late, meeting, allDay] + outside, today: t9)
+        XCTAssertEqual(days.map(\.date), [day(1), day(2), day(3)], "in order, only days with events (not empty today)")
+        XCTAssertEqual(days[0].events.map(\.summary), ["Messe"])
+        XCTAssertEqual(days[1].events.map(\.summary), ["Messe"], "a two-day event shows on both days")
+        XCTAssertEqual(days[2].events.map(\.summary), ["Standup", "Call"])
+        XCTAssertTrue(CalendarEvent.agenda(from: t9, count: 3, events: [meeting], today: t9).isEmpty, "ends before day 3")
 
-        let m = AppModel.sample()
+        var weekly = CalendarEvent(uid: "w", summary: "Jour fixe", start: day(2, 9), end: day(2, 10))
+        weekly.recurrence = RecurrenceRule(frequency: .weekly)
+        weekly.calendarURL = "https://dav.example.org/team/"
+        var hidden = meeting
+        hidden.calendarURL = "https://dav.example.org/other/"
+        let m = AppModel.offline(account: nil, events: ICalendarReader.expand([weekly, hidden], from: today, to: day(30)))
+        m.hiddenCalendars = ["https://dav.example.org/other/"]
+        let shown = CalendarEvent.agenda(from: t9, count: CalendarMode.agendaDays, events: m.visibleEvents, today: t9)
+        XCTAssertEqual(shown.map(\.date), [day(2), day(9), day(16), day(23)], "each occurrence, no hidden calendar")
+        XCTAssertEqual(Set(shown.flatMap(\.events).map(\.summary)), ["Jour fixe"])
+
+        XCTAssertEqual(CalendarMode.switcher, [.day, .week, .month, .agenda])
         let r = m.range(for: t9, mode: .agenda)
         XCTAssertEqual(r.0, today)
         XCTAssertEqual(cal.dateComponents([.day], from: r.0, to: r.1).day, CalendarMode.agendaDays)
@@ -834,6 +848,16 @@ final class AppLogicTests: XCTestCase {
         m.calendarDate = t9
         m.moveCalendar(by: 1)
         XCTAssertEqual(cal.dateComponents([.day], from: t9, to: m.calendarDate).day, CalendarMode.agendaDays)
+        m.calendarMode = .week
+        m.moveCalendar(by: -1, in: .agenda)
+        XCTAssertEqual(m.calendarDate, t9, "the iPhone's list pages by its window, whatever the desktop mode")
+
+        XCTAssertEqual(CalendarMode.allCases.map(\.shortcut.key.character), ["a", "d", "w", "m", "y"])
+        XCTAssertTrue(CalendarMode.allCases.allSatisfy { $0.shortcut.modifiers.isEmpty })
+        for mode in [CalendarMode.agenda, .day, .month, .week] {
+            m.showCalendar(mode)
+            XCTAssertEqual(m.calendarMode, mode)
+        }
     }
 
     /// Follow-up tasks: on their due day in the agenda, overdue ones on today, done ones only on their day.
@@ -847,7 +871,8 @@ final class AppLogicTests: XCTestCase {
         let doneEarlier = CalendarTask(uid: "d", summary: "Done", due: lastWeek, isAllDay: true, isDone: true)
         let soon = CalendarTask(uid: "s", summary: "Call back", due: cal.date(byAdding: .hour, value: 10, to: in2)!)
         let meeting = CalendarEvent(summary: "Standup", start: cal.date(byAdding: .hour, value: 11, to: in2)!, end: cal.date(byAdding: .hour, value: 12, to: in2)!)
-        let days = AgendaListView.days(from: t9, count: 14, events: [meeting], tasks: [soon, doneEarlier, overdue], today: t9)
+        let days = CalendarEvent.agenda(from: t9, count: 14, events: [meeting], tasks: [soon, doneEarlier, overdue],
+                                        today: t9)
         XCTAssertEqual(days.map(\.date), [today, in2], "a day with only a task shows; the done task's day is before the list")
         XCTAssertEqual(days[0].tasks.map(\.uid), ["o"], "overdue tasks show on today")
         XCTAssertTrue(days[0].events.isEmpty)

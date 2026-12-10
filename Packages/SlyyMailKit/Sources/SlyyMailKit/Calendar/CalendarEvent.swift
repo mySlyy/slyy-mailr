@@ -80,6 +80,9 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
 
     public func overlaps(_ from: Date, _ to: Date) -> Bool { start < to && (end > from || (end == start && start >= from)) }
 
+    /// The location to show: nil when empty or when it is only the video link (shown as such).
+    public var shownLocation: String? { location.isEmpty || location == videoURL?.absoluteString ? nil : location }
+
     /// The events on each of `days` (start-of-day dates, ascending), in one pass: `result[d]` is exactly
     /// `events.filter { $0.overlaps(d, d + 1 day) }`, input order kept. Lets a calendar grid split once per redraw.
     public static func byDay(_ events: [CalendarEvent], days: [Date], calendar: Calendar = .current) -> [Date: [CalendarEvent]] {
@@ -101,6 +104,21 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
         return result
     }
 
+    /// Upcoming days as a list (the calendar's Agenda): the days in [`start`'s day, `count` days on) with events
+    /// or tasks, in order. Events as `byDay` (an expanded occurrence on each day it touches; all-day first, then
+    /// by start), tasks as `CalendarTask.byDay` (overdue ones on today).
+    public static func agenda(from start: Date, count: Int, events: [CalendarEvent], tasks: [CalendarTask] = [],
+                              today: Date = Date(), calendar: Calendar = .current) -> [AgendaDay] {
+        let days = calendar.days(from: calendar.startOfDay(for: start), count: count)
+        let eventsByDay = byDay(events, days: days, calendar: calendar)
+        let tasksByDay = CalendarTask.byDay(tasks, days: days, today: today, calendar: calendar)
+        return days.compactMap { d in
+            let list = (eventsByDay[d] ?? []).sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
+            let dayTasks = tasksByDay[d] ?? []
+            return list.isEmpty && dayTasks.isEmpty ? nil : AgendaDay(date: d, events: list, tasks: dayTasks)
+        }
+    }
+
     /// My participation status if I'm an attendee.
     public func status(of email: String) -> ParticipationStatus? {
         attendees.first { $0.email.caseInsensitiveCompare(email) == .orderedSame }?.status
@@ -109,6 +127,21 @@ public struct CalendarEvent: Codable, Hashable, Sendable, Identifiable {
     /// True without an organizer or when it is one of `addresses` (lower-cased, e.g. `AccountSettings.myAddresses`).
     public func isOrganized(byAnyOf addresses: Set<String>) -> Bool {
         organizer.map { addresses.contains($0.address.lowercased()) } ?? true
+    }
+}
+
+/// One day of the calendar's Agenda list (`CalendarEvent.agenda`).
+public struct AgendaDay: Identifiable, Sendable {
+    public var date: Date
+    public var events: [CalendarEvent]
+    public var tasks: [CalendarTask]
+    public var id: Date { date }
+}
+
+extension Calendar {
+    /// `count` consecutive days: `start`, then a day later each.
+    public func days(from start: Date, count: Int) -> [Date] {
+        (0..<count).map { date(byAdding: .day, value: $0, to: start)! }
     }
 }
 

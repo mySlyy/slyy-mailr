@@ -102,7 +102,7 @@ struct TaskMonthLine: View {
     }
 }
 
-/// A task in the iPhone agenda list.
+/// A task in the agenda list (red when overdue, as in the month grid).
 struct AgendaTaskRow: View {
     @Environment(AppModel.self) private var model
     let task: CalendarTask
@@ -120,7 +120,8 @@ struct AgendaTaskRow: View {
                 Image(systemName: task.isDone ? "checkmark.circle" : "circle").foregroundStyle(Slyy.ink2)
             }.buttonStyle(.plain).accessibilityLabel(Text(task.isDone ? LocalizedStringKey("Mark not done") : "Mark done"))
             VStack(alignment: .leading, spacing: 3) {
-                Text(TaskFormat.title(task)).font(Slyy.font(15)).foregroundStyle(Slyy.ink2).strikethrough(task.isDone).lineLimit(2)
+                Text(TaskFormat.title(task)).font(Slyy.font(15)).strikethrough(task.isDone).lineLimit(2)
+                    .foregroundStyle(overdue ? Slyy.danger.opacity(0.8) : Slyy.ink2)
                 if let line = task.mailLine { Text(line).font(Slyy.font(13)).foregroundStyle(Slyy.muted).lineLimit(1) }
             }
             Spacer(minLength: 8)

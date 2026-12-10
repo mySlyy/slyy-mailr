@@ -36,7 +36,7 @@ enum ReminderScheduler {
             let content = UNMutableNotificationContent()
             content.title = e.summary.isEmpty ? String(localized: "Event") : e.summary
             var body = e.isAllDay ? String(localized: "All day") : timeFormat.string(from: e.start)
-            if !e.location.isEmpty, e.location != e.videoURL?.absoluteString { body += " · " + e.location }
+            if let place = e.shownLocation { body += " · " + place }
             content.body = body
             content.sound = .default
             if let v = e.videoURL {
