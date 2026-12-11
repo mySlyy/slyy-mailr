@@ -33,8 +33,7 @@ final class AliasTests: XCTestCase {
         XCTAssertEqual(b.identity(forReplyTo: toOther).email, "info@slyy.ai", "login on another domain: the first alias of the domain written to")
 
         // Settings saved before 0.3.1 have no defaultSender.
-        let old = try! JSONDecoder().decode(AccountSettings.self, from: JSONEncoder().encode(account))
-        XCTAssertNil(old.defaultSender)
+        XCTAssertNil(try! JSONDecoder().decode(AccountSettings.self, from: JSONEncoder().encode(account)).defaultSender)
     }
 
     func testIdentitiesAndMine() {
@@ -50,8 +49,7 @@ final class AliasTests: XCTestCase {
 
     func testReplyAllLeavesOutAllMyAddresses() {
         let m = ParsedMessage(data: Data("From: Heiko <heiko@slyy.ai>\r\nTo: info@slyy.ai, anna@slyy.ai, bob@x.de\r\nCc: rechnung@slyy.ai, carol@x.de\r\nSubject: Plan\r\nMessage-ID: <p@x>\r\n\r\nx\r\n".utf8))
-        let id = account.identity(forReplyTo: m)
-        let r = m.draft(.replyAll, me: id.address, myAddresses: account.myAddresses)
+        let r = m.draft(.replyAll, me: account.identity(forReplyTo: m).address, myAddresses: account.myAddresses)
         XCTAssertEqual(r.from.address, "info@slyy.ai")
         XCTAssertEqual(r.to.map(\.address), ["heiko@slyy.ai", "bob@x.de"])
         XCTAssertEqual(r.cc.map(\.address), ["carol@x.de"])
@@ -76,8 +74,7 @@ final class AliasTests: XCTestCase {
         let s1 = MessageSummary(uid: 1, folder: "INBOX", date: Date(), size: 1, from: [EmailAddress(name: "Kunde K", address: "k@x.de")], subject: "a", messageID: "<1@x>")
         let s2 = MessageSummary(uid: 2, folder: "Sent", date: Date().addingTimeInterval(5), size: 1, from: [EmailAddress(address: "info@slyy.ai")], subject: "Re: a", messageID: "<2@x>", inReplyTo: "<1@x>", references: ["<1@x>"])
         let s3 = MessageSummary(uid: 3, folder: "Sent", date: Date().addingTimeInterval(9), size: 1, from: [EmailAddress(address: "anna@slyy.ai")], subject: "Re: a", messageID: "<3@x>", inReplyTo: "<2@x>", references: ["<1@x>", "<2@x>"])
-        let t = MessageThreads.group([s1, s2, s3])[0]
-        XCTAssertEqual(t.participants(mine: account.myAddresses), ["Kunde", "Me"])
+        XCTAssertEqual(MessageThreads.group([s1, s2, s3])[0].participants(mine: account.myAddresses), ["Kunde", "Me"])
     }
 }
 

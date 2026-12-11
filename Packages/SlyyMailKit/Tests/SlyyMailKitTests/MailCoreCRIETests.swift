@@ -44,8 +44,7 @@ final class MailCoreCRIETests: TransportTestCase {
         XCTAssertEqual(SearchResults(query: "plan", hits: hits).all.count, 1, "one message, listed once")
         // The reply's clock is behind, but it answers <A@x>: it sorts after the original.
         let original = summary(1, id: "<A@x>", date: 100)
-        let reply = summary(2, id: "<r@x>", inReplyTo: "<a@x>", date: 50)
-        let thread = MessageThreads.group([reply, original])
+        let thread = MessageThreads.group([summary(2, id: "<r@x>", inReplyTo: "<a@x>", date: 50), original])
         XCTAssertEqual(thread.count, 1)
         XCTAssertEqual(thread.first?.messages.map(\.uid), [1, 2])
     }

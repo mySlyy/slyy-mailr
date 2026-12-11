@@ -40,8 +40,7 @@ final class MeetingInviteTests: XCTestCase {
         XCTAssertTrue(msg.text.hasSuffix("See you there."))
         XCTAssertTrue(msg.html?.contains(video.absoluteString) == true)
 
-        let raw = String(decoding: msg.render(), as: UTF8.self)
-        XCTAssertTrue(raw.contains("text/calendar; charset=utf-8; method=REQUEST"))
+        XCTAssertTrue(String(decoding: msg.render(), as: UTF8.self).contains("text/calendar; charset=utf-8; method=REQUEST"))
         let parsed = ParsedMessage(data: msg.render())
         XCTAssertFalse(parsed.calendarParts.isEmpty) // the text/calendar alternative (and invite.ics)
         let ics = try XCTUnwrap(parsed.calendarParts.first).replacingOccurrences(of: "\r\n ", with: "")
@@ -65,8 +64,7 @@ final class MeetingInviteTests: XCTestCase {
 
     /// The meeting round-trips through the draft journal (ComposeDraft is Codable).
     func testCodable() throws {
-        let data = try JSONEncoder().encode(meeting())
-        XCTAssertEqual(try JSONDecoder().decode(MeetingInvite.self, from: data), meeting())
+        XCTAssertEqual(try JSONDecoder().decode(MeetingInvite.self, from: JSONEncoder().encode(meeting())), meeting())
     }
 
     /// The video link edited in the writer: only full http(s) links with a host are taken.

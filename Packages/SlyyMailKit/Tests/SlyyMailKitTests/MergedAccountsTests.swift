@@ -133,7 +133,6 @@ final class MergedAccountsTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(Contact.self, from: withoutAccount(contact("C", account: a))).accountID)
         XCTAssertNil(try JSONDecoder().decode(CalDAVCalendar.self, from: withoutAccount(CalDAVCalendar(url: "u", name: "n", color: nil, ctag: nil, isReadOnly: false))).accountID)
         // And a tagged record round-trips with its account.
-        let back = try JSONDecoder().decode(CalendarEvent.self, from: JSONEncoder().encode(e))
-        XCTAssertEqual(back.accountID, a)
+        XCTAssertEqual(try JSONDecoder().decode(CalendarEvent.self, from: JSONEncoder().encode(e)).accountID, a)
     }
 }

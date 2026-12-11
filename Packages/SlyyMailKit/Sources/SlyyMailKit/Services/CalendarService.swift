@@ -76,8 +76,7 @@ public actor CalendarService {
             e.sequence = max(e.sequence, (previous?.sequence ?? 0) + 1)
             // A recurring occurrence opened from the expanded list edits the whole series (keep the series start date).
             if let prev = previous, prev.isRecurring, e.recurrenceID != nil {
-                let shift = e.start.timeIntervalSince(e.recurrenceID!)
-                e.start = prev.start.addingTimeInterval(shift)
+                e.start = prev.start.addingTimeInterval(e.start.timeIntervalSince(e.recurrenceID!))
                 e.end = e.start.addingTimeInterval(input.duration)
                 e.recurrenceID = nil
             }

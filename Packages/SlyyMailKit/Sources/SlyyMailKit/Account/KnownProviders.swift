@@ -25,8 +25,7 @@ public struct KnownProvider: Sendable, Equatable {
 
     /// By address (gmail.com) or, for own domains on Google Workspace, by MX host.
     public static func detect(email: String, mxHosts: [String] = []) -> KnownProvider? {
-        let domain = EmailAddress(address: email).domain.lowercased()
-        if googleDomains.contains(domain) { return .google }
+        if googleDomains.contains(EmailAddress(address: email).domain.lowercased()) { return .google }
         for mx in mxHosts.map({ $0.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")) }) {
             if mx.hasSuffix("google.com") || mx.hasSuffix("googlemail.com") { return .google }
         }

@@ -38,6 +38,21 @@ enum CalendarMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Where the calendar's right column (an open event or task, else the agenda beside Day, Week and Month) goes.
+enum SidePanelPlacement: Equatable {
+    case docked, overlay, hidden
+    /// Window width that docks it (`wide`): the sidebar (232), the calendar at its narrowest with a header that fits
+    /// (720) and the column (310). Narrower, the column would push the window's content past its edges.
+    static let dockWidth: CGFloat = 232 + 720 + 310
+
+    /// Wide: docked while something is open, or the agenda when the user keeps it there. Narrow: over the calendar
+    /// while something is open, or the agenda the header's toggle opened. Otherwise (or nothing to show): hidden.
+    static func of(wide: Bool, detail: Bool, agenda: Bool, docked: Bool, overlayOpen: Bool) -> Self {
+        guard detail || agenda && (wide ? docked : overlayOpen) else { return .hidden }
+        return wide ? .docked : .overlay
+    }
+}
+
 enum ComposeKind {
     case new
     case to(EmailAddress)
@@ -425,8 +440,7 @@ final class AppModel {
         threadIndex = index
         // A conversation regrouped with more mail can get another id: its unfolded row stays unfolded.
         let kept = Set(expandedThreads.map { id in
-            let now = before.first { $0.id == id }?.messages.compactMap { index[$0.id] }.first
-            return now.map { threads[$0].id } ?? id
+            return before.first { $0.id == id }?.messages.compactMap { index[$0.id] }.first.map { threads[$0].id } ?? id
         })
         if kept != expandedThreads { expandedThreads = kept }
     }
@@ -496,6 +510,17 @@ final class AppModel {
     var selectedEvent: CalendarEvent? { didSet { if selectedEvent != nil { selectedTask = nil } } }
     /// The first day of the agenda panel beside Day, Week and Month: today, paged on its own (`pageAgendaPanel`).
     var agendaPanelStart = Date()
+    /// The calendar's right column (`sidePanel`): whether the window docks it (DesktopShell measures; a change
+    /// closes the overlay), the user's choice to keep the agenda docked, and the agenda opened over the calendar.
+    var calendarWide = true { didSet { if calendarWide != oldValue { agendaOverlay = false } } }
+    var agendaDocked: Bool = UserDefaults.standard.object(forKey: "agendaDocked") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(agendaDocked, forKey: "agendaDocked") }
+    }
+    var agendaOverlay = false
+    var sidePanel: SidePanelPlacement {
+        .of(wide: calendarWide, detail: selectedEvent != nil || selectedTask != nil, agenda: calendarMode.hasAgendaPanel,
+            docked: agendaDocked, overlayOpen: agendaOverlay)
+    }
     private var loadedRange: (Date, Date)?
     /// Meetings already stored by a Send whose mail then failed, by UID (a retry updates them).
     @ObservationIgnored private var savedMeetings: [String: CalendarEvent] = [:]
@@ -1203,8 +1228,7 @@ final class AppModel {
         guard Self.needsCompleteMessage(kind, m) else { return write(.answer(kind, m)) }
         Task {
             do {
-                let full = try await completeMessage(s)
-                write(.forward(full))
+                try await write(.forward(completeMessage(s)))
             } catch { report(error) }
         }
     }
@@ -1542,8 +1566,7 @@ final class AppModel {
         snoozeWake = nil
         guard let next = snoozes.map(\.until).min() else { return }
         snoozeWake = Task { [weak self] in
-            let seconds = max(0, next.timeIntervalSinceNow) + 1
-            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: UInt64((max(0, next.timeIntervalSinceNow) + 1) * 1_000_000_000))
             guard !Task.isCancelled else { return }
             await self?.snoozeDue()
         }
@@ -2662,8 +2685,7 @@ final class AppModel {
             let s = cal.dateInterval(of: .weekOfYear, for: date)!.start
             return (s, cal.date(byAdding: .day, value: 7, to: s)!)
         case .month:
-            let m = cal.dateInterval(of: .month, for: date)!
-            let s = cal.dateInterval(of: .weekOfYear, for: m.start)!.start
+            let s = cal.dateInterval(of: .weekOfYear, for: cal.dateInterval(of: .month, for: date)!.start)!.start
             return (s, cal.date(byAdding: .day, value: 42, to: s)!)
         case .year:
             let y = cal.dateInterval(of: .year, for: date)!
@@ -2733,6 +2755,17 @@ final class AppModel {
         let amount = mode == .agenda ? step * CalendarMode.agendaDays : step
         calendarDate = Calendar.current.date(byAdding: comp, value: amount, to: calendarDate) ?? calendarDate
         Task { await loadEvents(force: false) }
+    }
+
+    /// The header's toggle (and Esc or a click beside the overlay): hides the column, closing what is open, else shows
+    /// the agenda, docked in a wide window (kept so) or over the calendar in a narrow one.
+    func toggleSidePanel() {
+        let show = sidePanel == .hidden
+        if !show {
+            selectedEvent = nil
+            selectedTask = nil
+        }
+        if calendarWide { agendaDocked = show } else { agendaOverlay = show }
     }
 
     /// Pages the agenda panel: an agenda window earlier (-1) or later (1), or back to today (0); loads what it shows.
@@ -3021,8 +3054,7 @@ final class AppModel {
         var seen = Set<String>()
         var out: [RecentContact] = []
         for m in messages.sorted(by: { $0.date > $1.date }) where !m.isDraft {
-            let sentByMe = m.from.contains { mine.contains($0.address.lowercased()) }
-            for a in sentByMe ? m.to : m.from {
+            for a in m.from.contains(where: { mine.contains($0.address.lowercased()) }) ? m.to : m.from {
                 guard let c = byEmail[a.address.lowercased()], seen.insert(c.key).inserted else { continue }
                 let address = c.emailAddresses.first { $0.address.lowercased() == a.address.lowercased() } ?? a
                 out.append(RecentContact(contact: c, address: address, message: m))

@@ -194,8 +194,7 @@ struct MessageListView: View {
         if NSEvent.modifierFlags.contains(.shift), let anchor = model.messages.firstIndex(where: { model.selectedMessageIDs.contains($0.id) }),
            let target = model.messages.firstIndex(where: { $0.id == m.id }) {
             let lastAnchor = model.messages.lastIndex(where: { model.selectedMessageIDs.contains($0.id) }) ?? anchor
-            let range = target < anchor ? target...lastAnchor : anchor...target
-            model.selectedMessageIDs = Set(model.messages[range].map(\.id))
+            model.selectedMessageIDs = Set(model.messages[target < anchor ? target...lastAnchor : anchor...target].map(\.id))
             return
         }
         #endif
@@ -347,8 +346,7 @@ struct MessageRow: View {
     }
 
     var people: String {
-        let list = showRecipients ? message.to : message.from
-        let s = list.map(\.display).joined(separator: ", ")
+        let s = (showRecipients ? message.to : message.from).map(\.display).joined(separator: ", ")
         // Drafts and Sent show recipients: a draft not addressed yet has none (its From is always set).
         return s.isEmpty ? (showRecipients ? String(localized: "(no recipients)") : String(localized: "(unknown)")) : s
     }

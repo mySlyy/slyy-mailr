@@ -99,8 +99,7 @@ final class ThreadTests: XCTestCase {
         let json = #"[{"uid":1,"folder":"INBOX","flags":[],"date":0,"size":1,"from":[],"to":[],"cc":[],"subject":"x","hasAttachments":false,"isInvite":false}]"#
         let dec = JSONDecoder()
         dec.dateDecodingStrategy = .secondsSince1970
-        let list = try dec.decode([MessageSummary].self, from: Data(json.utf8))
-        XCTAssertNil(list[0].references)
+        XCTAssertNil(try dec.decode([MessageSummary].self, from: Data(json.utf8))[0].references)
     }
 }
 
@@ -159,7 +158,6 @@ final class SearchQueryTests: XCTestCase {
         XCTAssertEqual(threads.count, 1)
         XCTAssertEqual(threads[0].count, 2, "my reply is shown in the conversation")
         XCTAssertEqual(threads[0].unreadCount, 0, "but its unread flag in Sent does not count in the Inbox")
-        let unreadInbox = [m(3, "INBOX", seen: false, id: "<c@x>")]
-        XCTAssertEqual(MessageThreads.group(unreadInbox, companions: sent)[0].unreadCount, 1)
+        XCTAssertEqual(MessageThreads.group([m(3, "INBOX", seen: false, id: "<c@x>")], companions: sent)[0].unreadCount, 1)
     }
 }

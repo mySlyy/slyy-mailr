@@ -135,20 +135,17 @@ final class DateMentionsTests: XCTestCase {
     func testWindow() {
         // Too far ahead, or already past (relative to now), is not offered.
         XCTAssertEqual(find("The contract runs until 2028-06-30."), [])
-        let old = day(2025, 3, 1, 9)
-        XCTAssertEqual(DateMentions.find(in: "Back on March 10.", sentAt: old, now: sent, calendar: cal), [])
+        XCTAssertEqual(DateMentions.find(in: "Back on March 10.", sentAt: day(2025, 3, 1, 9), now: sent, calendar: cal), [])
     }
 
     func testRelativeWords() {
-        let t = find("Can you send it tomorrow?")
-        XCTAssertEqual(t.first?.date, day(2026, 11, 28))
+        XCTAssertEqual(find("Can you send it tomorrow?").first?.date, day(2026, 11, 28))
         let m = find("Ich schicke es dir morgen.")
         XCTAssertEqual(m.first?.date, day(2026, 11, 28))
         let w = find("Ich bin nächste Woche wieder im Büro.")
         XCTAssertEqual(w.first?.kind, .returning)
         XCTAssertEqual(w.first?.date, day(2026, 11, 30)) // Monday after Fri 27 Nov
-        let nw = find("Let's talk next week.")
-        XCTAssertEqual(nw.first?.date, day(2026, 11, 30))
+        XCTAssertEqual(find("Let's talk next week.").first?.date, day(2026, 11, 30))
         let wd = find("I'm away, back on Wednesday.")
         XCTAssertEqual(wd.first?.date, day(2026, 12, 2))
         XCTAssertEqual(wd.first?.kind, .returning)

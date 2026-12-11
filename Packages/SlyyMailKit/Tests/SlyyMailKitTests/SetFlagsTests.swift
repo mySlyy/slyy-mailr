@@ -13,13 +13,11 @@ final class SetFlagsTests: TransportTestCase {
                 switch cmd {
                 case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
                 case "SELECT": return ["* 2 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
-                case "LOGOUT": return ["* BYE", "\(tag) OK"]
-                default: return ["\(tag) OK"]
+                default: return imapOK(tag, cmd)
                 }
             }
         }
-        let account = AccountSettings.test("r9@example.com", smtpPort: 587)
-        let mail = MailService(account: account, password: "secret")
+        let mail = MailService(account: .test("r9@example.com", smtpPort: 587), password: "secret")
         func summary(_ uid: UInt32) -> MessageSummary {
             MessageSummary(uid: uid, folder: "Junk", flags: ["$Junk"], date: Date(), size: 1, subject: "x")
         }

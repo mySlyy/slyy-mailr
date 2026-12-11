@@ -83,8 +83,7 @@ public enum VCard {
             }
         }
         if params["ENCODING"]?.first?.uppercased() == "QUOTED-PRINTABLE" {
-            let decoded = QuotedPrintable.decode(Data(value.utf8))
-            value = Charset.decode(decoded, charset: params["CHARSET"]?.first)
+            value = Charset.decode(QuotedPrintable.decode(Data(value.utf8)), charset: params["CHARSET"]?.first)
         }
         return Line(name: name, params: params, value: value)
     }

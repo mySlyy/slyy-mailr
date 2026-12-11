@@ -158,8 +158,7 @@ final class AttachedMailTests: TransportTestCase {
         // Its boundaries differ from the middle mail's, as real clients make them.
         let oldest = Self.oldMail().replacingOccurrences(of: "DB9PR10MB0001_", with: "DB9PR10MB0009_")
         let middle = Self.oldMail(subject: "Mitte", extra: "--_004_DB9PR10MB0001_\r\nContent-Type: message/rfc822\r\n\r\n\(oldest)\r\n")
-        let reply = ParsedMessage(data: Data(Self.reply(attaching: middle).utf8))
-        let chip = RenderedMessage(reply).files.first
+        let chip = RenderedMessage(ParsedMessage(data: Data(Self.reply(attaching: middle).utf8))).files.first
         XCTAssertEqual(chip?.filename, "Mitte.eml")
         let inner = RenderedMessage(ParsedMessage(data: chip?.data ?? Data()))
         XCTAssertEqual(inner.files.map(\.filename), ["Angebot.pdf", "Test - diverses.eml"])
@@ -230,15 +229,13 @@ final class AttachedMailTests: TransportTestCase {
                 case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
                 case "SELECT": return ["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
                 case "UID": return fetchReply(tag)
-                case "LOGOUT": return ["* BYE", "\(tag) OK"]
-                default: return ["\(tag) OK"]
+                default: return imapOK(tag, cmd)
                 }
             }
             c.readTimeout = readTimeout
             return c
         }
-        let account = AccountSettings.test("r9@example.com", smtpPort: 587)
-        return MailService(account: account, password: "secret")
+        return MailService(account: .test("r9@example.com", smtpPort: 587), password: "secret")
     }
 
     private let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, subject: "Re: Test - diverses",

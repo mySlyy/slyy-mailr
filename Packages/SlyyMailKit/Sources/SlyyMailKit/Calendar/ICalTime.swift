@@ -41,8 +41,7 @@ public enum ICalTime {
         guard s.count >= 5, let sign = s.first, sign == "+" || sign == "-" else { return nil }
         let digits = Array(s.dropFirst())
         guard let h = Int(String(digits[0..<2])), let m = Int(String(digits[2..<4])) else { return nil }
-        let sec = digits.count >= 6 ? Int(String(digits[4..<6])) ?? 0 : 0
-        let total = h * 3600 + m * 60 + sec
+        let total = h * 3600 + m * 60 + (digits.count >= 6 ? Int(String(digits[4..<6])) ?? 0 : 0)
         return sign == "-" ? -total : total
     }
 

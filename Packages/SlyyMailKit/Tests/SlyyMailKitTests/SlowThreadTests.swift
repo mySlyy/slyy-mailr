@@ -125,8 +125,7 @@ final class AsyncLockCancellationTests: XCTestCase {
         XCTAssertEqual(ran + cancelled, n)
         let waiting = await lock.waiting
         XCTAssertEqual(waiting, 0)
-        let free = Task { try await lock.acquire() }
-        try await free.value
+        try await Task { try await lock.acquire() }.value
     }
 }
 
@@ -375,8 +374,7 @@ final class TextFirstTests: TransportTestCase {
         let server = ReaderTestServer(structure: Self.inlineHTML, source: "", sections: [
             "1.1": "Hallo", "1.2.1": "<p><img src=\"cid:logo@x\"></p>", "1.2.2": png.base64EncodedString(),
         ])
-        let mail = service(server)
-        let m = try await mail.messageText(summary)
+        let m = try await service(server).messageText(summary)
         XCTAssertEqual(server.lines("UID FETCH").last?.line.contains("(UID BODY.PEEK[1.1] BODY.PEEK[1.2.1] BODY.PEEK[1.2.2])"), true)
         XCTAssertEqual(m.attachments.first?.data, png)
         XCTAssertEqual(m.attachments.first?.contentID, "logo@x")
@@ -391,8 +389,7 @@ final class TextFirstTests: TransportTestCase {
             let server = ReaderTestServer(structure: structure, source: source, sections: [:])
             server.refuseSections = refuse
             let cache = tempCache()
-            let mail = service(server, cache: cache)
-            let m = try await mail.messageText(summary)
+            let m = try await service(server, cache: cache).messageText(summary)
             XCTAssertEqual(m.textBody, "Just text\r\n", structure)
             XCTAssertTrue(m.isComplete)
             XCTAssertEqual(server.lines("BODY.PEEK[]").count, 1, "fell back to the full fetch")
@@ -403,8 +400,7 @@ final class TextFirstTests: TransportTestCase {
     func testMissingSectionFallsBackToTheFullFetch() async throws {
         let server = outlookServer()
         server.sections["1.2"] = nil
-        let mail = service(server)
-        let m = try await mail.messageText(summary)
+        let m = try await service(server).messageText(summary)
         XCTAssertTrue(m.isComplete)
         XCTAssertEqual(m.attachments.first?.data, Self.pdfBytes)
     }

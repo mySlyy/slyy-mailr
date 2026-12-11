@@ -47,8 +47,7 @@ final class OccurrenceITIPTests: XCTestCase {
         XCTAssertTrue(twice.contains("EXDATE;TZID=Europe/Berlin:20270122T100000"), twice)
         XCTAssertTrue(twice.contains("RRULE:FREQ=WEEKLY;COUNT=6"))
         XCTAssertFalse(twice.contains("RECURRENCE-ID"), "the override for the cancelled occurrence is gone")
-        let r = ICalendarReader.read(twice)
-        XCTAssertEqual(r.events.count, 1)
+        XCTAssertEqual(ICalendarReader.read(twice).events.count, 1)
         XCTAssertEqual(starts(twice), [Self.date(2027, 1, 8, 10), Self.date(2027, 1, 29, 10), Self.date(2027, 2, 5, 10), Self.date(2027, 2, 12, 10)])
         // Cancelling the same occurrence again does not add a second EXDATE.
         let again = try XCTUnwrap(ICalendarWriter.cancelOccurrence(Self.date(2027, 1, 15, 10), uid: "u1", in: try XCTUnwrap(ICalComponent.parse(twice))))

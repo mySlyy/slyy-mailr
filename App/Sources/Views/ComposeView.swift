@@ -699,8 +699,7 @@ struct ComposeView: View {
 
     /// Saves to Drafts; once it is there, the crash copy is no longer needed.
     func keepInDrafts(_ d: ComposeDraft) async {
-        let saved = await model.saveDraft(d)
-        if saved.draftUID != nil { DraftJournal.standard.remove(d.id) }
+        if await model.saveDraft(d).draftUID != nil { DraftJournal.standard.remove(d.id) }
     }
 
     /// Normal close (saved to Drafts, discarded): the crash copy is not needed. A sent mail keeps it while it waits for its send delay.

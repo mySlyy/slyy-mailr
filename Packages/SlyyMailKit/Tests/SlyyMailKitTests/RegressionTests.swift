@@ -36,8 +36,7 @@ final class StubURLProtocol: URLStub {
 
     override func startLoading() {
         let url = request.url!
-        let key = "\(url.host ?? "")\(url.path)"
-        guard let (status, body) = StubURLProtocol.routes[key] else {
+        guard let (status, body) = StubURLProtocol.routes["\(url.host ?? "")\(url.path)"] else {
             client?.urlProtocol(self, didFailWithError: URLError(.serverCertificateUntrusted))
             return
         }
@@ -197,8 +196,7 @@ final class IMAPIdleSerializationTests: TransportTestCase {
                     return ["\(idleTag) OK Idle completed"]
                 }
                 state.violations.append(line)
-                let tag = line.split(separator: " ").first.map(String.init) ?? "*"
-                return ["\(tag) BAD Expected DONE"]
+                return ["\(line.split(separator: " ").first.map(String.init) ?? "*") BAD Expected DONE"]
             }
             let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
             guard parts.count >= 2 else {
@@ -252,8 +250,7 @@ final class IMAPIdleSerializationTests: TransportTestCase {
     func waitUntil(_ condition: @escaping () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(5)
         while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 2_000_000) }
-        let met = condition()
-        XCTAssertTrue(met, "timed out")
+        XCTAssertTrue(condition(), "timed out")
     }
 
     /// Wire order of IDLE, DONE and STATUS.

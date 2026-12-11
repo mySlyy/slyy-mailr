@@ -65,8 +65,7 @@ public struct CalendarTask: Codable, Hashable, Sendable, Identifiable {
         var result = Dictionary(days.map { ($0, [CalendarTask]()) }, uniquingKeysWith: { a, _ in a })
         let todayStart = calendar.startOfDay(for: today)
         for t in tasks {
-            let day = t.isOverdue(today: today, calendar: calendar) ? todayStart : calendar.startOfDay(for: t.due)
-            result[day]?.append(t)
+            result[t.isOverdue(today: today, calendar: calendar) ? todayStart : calendar.startOfDay(for: t.due)]?.append(t)
         }
         func rank(_ t: CalendarTask) -> (Int, Date) {
             (t.isOverdue(today: today, calendar: calendar) ? 0 : t.isAllDay ? 1 : 2, t.due)

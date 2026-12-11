@@ -157,8 +157,7 @@ final class AppLogicTests: XCTestCase {
         d.from = m.identities[1]
         XCTAssertEqual(d.message(from: m.account!.address).from.address, "info@slyy.ai")
         XCTAssertEqual(d.message(from: m.account!.address).from.name, "Slyy Info")
-        let toInfo = ParsedMessage(data: Data("From: k@x.de\r\nTo: info@slyy.ai\r\nSubject: Frage\r\n\r\nx\r\n".utf8))
-        m.compose(.reply(toInfo))
+        m.compose(.reply(ParsedMessage(data: Data("From: k@x.de\r\nTo: info@slyy.ai\r\nSubject: Frage\r\n\r\nx\r\n".utf8))))
         XCTAssertEqual(m.composeDraft?.from?.email, "info@slyy.ai")
         XCTAssertTrue(m.composeDraft?.body.contains("Slyy · info@slyy.ai") == true, "alias signature used")
         XCTAssertTrue(m.isMine("INFO@slyy.ai"))
@@ -889,6 +888,22 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(CalendarMode.loadSpan(far, panel: panel) == far, "a grid years away leaves the panel out")
     }
 
+    /// The calendar's right column: docked only where the window fits it, else over the calendar on demand.
+    func testSidePanelPlacement() {
+        XCTAssertTrue((1001..<1280).contains(SidePanelPlacement.dockWidth), "docked in the default window, not the smallest")
+        func of(wide: Bool, detail: Bool = false, agenda: Bool = true, docked: Bool = true, open: Bool = false) -> SidePanelPlacement {
+            .of(wide: wide, detail: detail, agenda: agenda, docked: docked, overlayOpen: open)
+        }
+        XCTAssertEqual(of(wide: true), .docked)
+        XCTAssertEqual(of(wide: true, docked: false), .hidden, "the user hid it")
+        XCTAssertEqual(of(wide: true, detail: true, docked: false), .docked, "an open event shows anyway")
+        XCTAssertEqual(of(wide: true, agenda: false), .hidden, "Agenda and Year have no column")
+        XCTAssertEqual(of(wide: false), .hidden, "narrow: hidden until asked for")
+        XCTAssertEqual(of(wide: false, open: true), .overlay)
+        XCTAssertEqual(of(wide: false, detail: true, agenda: false), .overlay, "an open event in a narrow window")
+        XCTAssertEqual(of(wide: false, agenda: false, open: true), .hidden)
+    }
+
     /// Follow-up tasks: on their due day in the agenda, overdue ones on today, done ones only on their day.
     func testTasksInTheAgendaAndOverdueOnToday() {
         let cal = Calendar.current
@@ -1070,8 +1085,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(QuickAction.reader.count, 6)
         XCTAssertEqual(QuickAction.writer.first?.prompt.contains("reply"), true)
 
-        let m = AppModel.sample()
-        XCTAssertNotEqual(m.havenState, .connected, "no Haven, no assistant bars")
+        XCTAssertNotEqual(AppModel.sample().havenState, .connected, "no Haven, no assistant bars")
     }
 
     func testSampleModelMatchesWireframe() {
@@ -1100,8 +1114,7 @@ final class AppLogicTests: XCTestCase {
         m.sendDelay = 10
         m.queueSend(d)
         XCTAssertEqual(m.pendingSends.count, 1, "waits instead of going out")
-        let id = m.pendingSends[0].id
-        await m.stopSend(id)
+        await m.stopSend(m.pendingSends[0].id)
         XCTAssertTrue(m.pendingSends.isEmpty, "stopped")
     }
 
@@ -2022,8 +2035,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testMail() throws {
-        let m = AppModel.sample()
-        try render(DesktopShell().environment(m), "1-mail")
+        try render(DesktopShell().environment(AppModel.sample()), "1-mail")
     }
 
     func testConversation() throws {
@@ -2102,9 +2114,13 @@ final class ScreenshotTests: XCTestCase {
         try render(AccountSetupView(initialEmail: "anna@gmail.com").environment(m), "3b-setup-gmail", height: 900)
     }
 
+    /// Wide: the agenda docked. The smallest window: hidden, then over the calendar (the header's toggle).
     func testCalendar() throws {
         let m = AppModel.sample(calendar: true)
         try render(DesktopShell().environment(m), "4-calendar")
+        try render(DesktopShell().environment(m), "4b-calendar-narrow", width: 1000)
+        m.toggleSidePanel()
+        try render(DesktopShell().environment(m), "4c-calendar-overlay", width: 1000)
     }
 
     func testEventEditor() throws {

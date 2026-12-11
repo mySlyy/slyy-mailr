@@ -77,8 +77,7 @@ final class FakeHaven: @unchecked Sendable {
     /// Sends a message to the app on its own (a notification or request).
     func push(_ msg: JSONValue) {
         lock.lock(); let c = client; lock.unlock()
-        let bytes = [UInt8]((msg.jsonText + "\n").utf8)
-        _ = bytes.withUnsafeBufferPointer { send(c, $0.baseAddress, $0.count, 0) }
+        _ = [UInt8]((msg.jsonText + "\n").utf8).withUnsafeBufferPointer { send(c, $0.baseAddress, $0.count, 0) }
     }
 
     /// Wakes the blocked accept(), so the serving thread closes the listening socket itself: closed here, that thread
@@ -108,8 +107,9 @@ final class FakeHaven: @unchecked Sendable {
 
 final class HavenTests: XCTestCase {
     /// A fake Haven for this test, stopped when the test ends.
-    func fakeHaven() throws -> FakeHaven {
+    func fakeHaven(_ handler: @escaping (JSONValue) -> [JSONValue]) throws -> FakeHaven {
         let fake = try FakeHaven()
+        fake.handler = handler
         addTeardownBlock { fake.stop() }
         return fake
     }
@@ -124,8 +124,7 @@ final class HavenTests: XCTestCase {
     }
 
     func testHandshakeChecksProtocolMajor() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { req in [FakeHaven.result(req, ["protocol": "haven.v2"])] }
+        let fake = try fakeHaven { req in [FakeHaven.result(req, ["protocol": "haven.v2"])] }
         do {
             _ = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0.3.0")
             XCTFail("expected protocol mismatch")
@@ -140,8 +139,7 @@ final class HavenTests: XCTestCase {
     }
 
     func testErrorsMapToHavenCodes() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             if req["method"]?.string == "haven/initialize" { return [FakeHaven.result(req, ["protocol": "haven.v1"])] }
             return [["jsonrpc": "2.0", "id": req["id"]!, "error": ["code": -32004, "message": "FORBIDDEN"]]]
         }
@@ -171,8 +169,7 @@ final class HavenTests: XCTestCase {
     /// (`app_tools/call`), Mailr answers with its local tools, and the run streams text, proposals and `done`.
     /// Only a confirmed action writes (`assist/confirm`).
     func testAssistRunAnswersAppToolCallsAndStreamsEvents() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { msg in
+        let fake = try fakeHaven { msg in
             switch (msg["method"]?.string, msg["id"]?.string) {
             case ("haven/initialize", _):
                 return [FakeHaven.result(msg, ["protocol": "haven.v1.1"])]
@@ -251,8 +248,7 @@ final class HavenTests: XCTestCase {
     /// Haven (or the DART behind it) without `assist/run`: the run fails with `.notAvailable`, which the app shows
     /// as "not available yet"; Haven's other requests to Mailr get "method not found".
     func testAssistRunNotAvailable() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { msg in
+        let fake = try fakeHaven { msg in
             switch msg["method"]?.string {
             case "haven/initialize":
                 return [FakeHaven.result(msg, ["protocol": "haven.v1"]), FakeHaven.request("x1", "chat/whatever", [:])]
@@ -274,8 +270,7 @@ final class HavenTests: XCTestCase {
     }
 
     func testCancellingStopsTheRun() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             switch req["method"]?.string {
             case "haven/initialize": return [FakeHaven.result(req, ["protocol": "haven.v1"])]
             case "assist/run": return [FakeHaven.result(req, ["run_id": "long"]), FakeHaven.event("long", "text", ["text": "Hallo"])]
@@ -296,8 +291,7 @@ final class HavenTests: XCTestCase {
     /// Messages for runs that are over (late events after `done`) or never claimed are not kept for the
     /// connection's lifetime: a closed run's are dropped (its tool calls get an error), unknown runs are capped.
     func testEarlyMessagesOfClosedAndUnknownRunsAreDropped() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             switch req["method"]?.string {
             case "haven/initialize": return [FakeHaven.result(req, ["protocol": "haven.v1"])]
             case "assist/run": return [FakeHaven.result(req, ["run_id": "r1"]), FakeHaven.event("r1", "done")]
@@ -380,9 +374,8 @@ final class HavenTests: XCTestCase {
     /// G2: a pending grant waits for grants/decided (here before and after the client waits), then the call runs;
     /// G3: a denial with retry_after is not asked again before it.
     func testGrantPendingThenDeniedWithRetryAfter() async throws {
-        let fake = try fakeHaven()
         var asks = 0
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             if let r = Self.initialized(req) { return r }
             switch req["method"]?.string {
             case "grants/request":
@@ -419,9 +412,8 @@ final class HavenTests: XCTestCase {
 
     /// chat/stream unpaired → SLYYD_UNAVAILABLE; a finish=error delta throws its error.
     func testChatErrors() async throws {
-        let fake = try fakeHaven()
         var n = 0
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             if let r = Self.initialized(req) { return r }
             guard req["method"]?.string == "chat/stream" else { return [] }
             n += 1
@@ -440,8 +432,7 @@ final class HavenTests: XCTestCase {
     /// S8: Haven restarts → status reconnecting, open runs end with .closed, then the client reconnects and
     /// initializes again; link/status and link/changed give "Slyy not connected".
     func testReconnectsAndReportsLink() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             if let r = Self.initialized(req, link: "unpaired") { return r }
             if req["method"]?.string == "assist/run" { return [FakeHaven.result(req, ["run_id": "r1"])] }
             return req["method"] == nil ? [] : [FakeHaven.result(req, [:])]
@@ -471,8 +462,7 @@ final class HavenTests: XCTestCase {
 
     /// T2: a tool that does not answer in time is answered with is_error before Haven's 30 s.
     func testSlowToolIsAnsweredInTime() async throws {
-        let fake = try fakeHaven()
-        fake.handler = { req in
+        let fake = try fakeHaven { req in
             if let r = Self.initialized(req) { return r }
             if req["method"]?.string == "assist/run" {
                 return [FakeHaven.result(req, ["run_id": "r1"]), FakeHaven.request("t1", "app_tools/call", ["run_id": "r1", "name": "mailr__x", "arguments": [:]])]

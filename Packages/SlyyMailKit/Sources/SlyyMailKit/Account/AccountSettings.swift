@@ -110,8 +110,7 @@ public enum AccountList {
     /// The account's colour: its own if valid, else the palette colour of its place in the list.
     public static func colorHex(of a: AccountSettings, in list: [AccountSettings]) -> String {
         if isHex(a.colorHex) { return a.colorHex!.uppercased() }
-        let i = list.firstIndex { $0.id == a.id } ?? list.count
-        return palette[i % palette.count]
+        return palette[(list.firstIndex { $0.id == a.id } ?? list.count) % palette.count]
     }
 
     /// A colour for an account added to `list`: the first palette colour no account shows yet.
@@ -144,8 +143,7 @@ public enum AccountList {
         let rest = list.filter { $0.id != removed }
         if let active, active != removed, rest.contains(where: { $0.id == active }) { return active }
         guard !rest.isEmpty else { return nil }
-        let i = list.firstIndex { $0.id == removed } ?? 0
-        return rest[min(i, rest.count - 1)].id
+        return rest[min(list.firstIndex { $0.id == removed } ?? 0, rest.count - 1)].id
     }
 
     /// The order to try accounts in at launch: the stored active one first, then the rest in list order.
@@ -239,8 +237,7 @@ public enum AutoConfig {
 
     /// Parses a Thunderbird autoconfig document.
     public static func parse(_ data: Data, email: String) -> AccountSettings? {
-        let doc = XMLTree.parse(data)
-        guard let provider = doc?.first("emailProvider") else { return nil }
+        guard let provider = XMLTree.parse(data)?.first("emailProvider") else { return nil }
         let local = email.split(separator: "@").first.map(String.init) ?? ""
         let domain = EmailAddress(address: email).domain
         func endpoint(_ node: XMLTree.Node) -> (ServerEndpoint, String)? {

@@ -232,8 +232,7 @@ public enum ICalendarReader {
     /// Expands masters (with RRULE) into occurrences in [from, to), applying exceptions and EXDATEs.
     public static func expand(_ events: [CalendarEvent], from: Date, to: Date, defaultZone: TimeZone = .current) -> [CalendarEvent] {
         var out: [CalendarEvent] = []
-        let byUID = Dictionary(grouping: events, by: \.uid)
-        for (_, group) in byUID {
+        for (_, group) in Dictionary(grouping: events, by: \.uid) {
             let masters = group.filter { $0.recurrenceID == nil }
             let exceptions = group.filter { $0.recurrenceID != nil }
             guard let master = masters.first else {

@@ -39,14 +39,12 @@ final class PhoneScreenshotTests: XCTestCase {
     }
 
     func testInbox() throws {
-        let m = AppModel.sample()
-        try render(PhoneShell().environment(m), "p1-inbox")
+        try render(PhoneShell().environment(AppModel.sample()), "p1-inbox")
     }
 
     func testAgenda() throws {
         UserDefaults.standard.set(CalendarMode.agenda.rawValue, forKey: "phoneCalendarMode")
-        let m = AppModel.sample(calendar: true)
-        try render(NavigationStack { CalendarView() }.environment(m), "p2-agenda")
+        try render(NavigationStack { CalendarView() }.environment(AppModel.sample(calendar: true)), "p2-agenda")
     }
 
     func testCompose() throws {
@@ -62,13 +60,11 @@ final class PhoneScreenshotTests: XCTestCase {
     }
 
     func testMessage() throws {
-        let m = AppModel.sample()
-        try render(NavigationStack { MessageDetailView() }.environment(m), "p4-message")
+        try render(NavigationStack { MessageDetailView() }.environment(AppModel.sample()), "p4-message")
     }
 
     func testSettings() throws {
-        let m = AppModel.sample(calendar: true)
-        try render(NavigationStack { SettingsView() }.environment(m), "p5-settings")
+        try render(NavigationStack { SettingsView() }.environment(AppModel.sample(calendar: true)), "p5-settings")
     }
 
     func testPhotoResize() throws {

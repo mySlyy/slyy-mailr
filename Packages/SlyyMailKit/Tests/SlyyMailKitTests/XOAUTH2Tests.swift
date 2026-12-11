@@ -95,6 +95,9 @@ func imapCommand(_ line: String, tagPrefix: String = "", uid: Bool = false) -> (
     return (parts[0], cmd + (sub ?? ""), rest)
 }
 
+/// A fake IMAP server's answer to any other command: BYE to LOGOUT, else OK.
+func imapOK(_ tag: String, _ cmd: String) -> [String] { cmd == "LOGOUT" ? ["* BYE", "\(tag) OK"] : ["\(tag) OK"] }
+
 /// An in-memory server: every complete line the client writes goes to `handler`, whose replies the client reads.
 final class ScriptedServer: FakeLineStream, @unchecked Sendable {
     private(set) var received: [String] = []
@@ -211,8 +214,7 @@ final class XOAUTH2LoginTests: TransportTestCase {
                 authTag = tag
                 // Failure arrives as a base64 JSON challenge; the client must answer with an empty line.
                 return line.hasSuffix(good) ? ["\(tag) OK authenticated"] : ["+ eyJzdGF0dXMiOiI0MDAifQ=="]
-            case "LOGOUT": return ["* BYE", "\(tag) OK bye"]
-            default: return ["\(tag) OK"]
+            default: return imapOK(tag, cmd)
             }
         }
     }
@@ -220,8 +222,7 @@ final class XOAUTH2LoginTests: TransportTestCase {
     func testIMAPLogsInWithXOAUTH2() async throws {
         let server = imapServer()
         Transport.factory = { _ in server }
-        let c = IMAPClient(endpoint: endpoint)
-        try await c.connect(user: "anna@example.com", password: "GOOD", oauth: true)
+        try await IMAPClient(endpoint: endpoint).connect(user: "anna@example.com", password: "GOOD", oauth: true)
         XCTAssertTrue(server.received.contains { $0.contains("AUTHENTICATE XOAUTH2 \(good)") })
         XCTAssertFalse(server.received.contains { $0.contains(" LOGIN ") }, "no password LOGIN for OAuth accounts")
     }

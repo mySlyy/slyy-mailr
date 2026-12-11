@@ -26,10 +26,8 @@ final class GmailTests: TransportTestCase {
     func testArchiveMovesToAllMailAndCreatesNoLabel() async throws {
         let server = gmailServer()
         Transport.factory = { _ in server }
-        let account = KnownProvider.google.settings(email: "anna@gmail.com")
-        let mail = MailService(account: account, password: "app-password")
-        let m = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, subject: "x")
-        try await mail.archive([m])
+        let mail = MailService(account: KnownProvider.google.settings(email: "anna@gmail.com"), password: "app-password")
+        try await mail.archive([MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, subject: "x")])
         XCTAssertTrue(server.received.contains { $0.hasSuffix(#"UID MOVE 7 "[Gmail]/All Mail""#) }, "\(server.received)")
         XCTAssertFalse(server.received.contains { $0.uppercased().contains(" CREATE ") }, "no stray Archive label")
     }

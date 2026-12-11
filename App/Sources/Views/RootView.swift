@@ -69,11 +69,13 @@ struct DesktopShell: View {
         HStack(spacing: 0) {
             SidebarView().frame(width: 232).trailingHairline()
             if model.sidebarSelection == .calendar {
-                CalendarView().frame(maxWidth: .infinity, maxHeight: .infinity)
-                Group {
-                    if let e = model.selectedEvent { EventDetailView(event: e) } else if let t = model.selectedTask { TaskDetailView(task: t) }
-                    else if model.calendarMode.hasAgendaPanel { AgendaSidePanel() }
-                }.frame(width: 310).overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+                // Narrow window: the column slides over the calendar instead of pushing the content past the edges.
+                CalendarView().frame(maxWidth: .infinity, maxHeight: .infinity).overlay(alignment: .trailing) {
+                    if model.sidePanel == .overlay { sideColumnOverlay }
+                }
+                if model.sidePanel == .docked {
+                    sideColumn.overlay(alignment: .leading) { Rectangle().fill(Slyy.line).frame(width: 1) }
+                }
             } else if model.sidebarSelection == .contacts {
                 ContactListView().frame(minWidth: 300, idealWidth: 370, maxWidth: 400)
                     .clipped() // nothing in the list may draw over the sidebar
@@ -87,12 +89,31 @@ struct DesktopShell: View {
                     MessageDetailView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-        }.background(Color.white)
+        }.background(Color.white).animation(.easeOut(duration: 0.2), value: model.sidePanel)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= SidePanelPlacement.dockWidth } action: { model.calendarWide = $0 }
         // The Agenda (#195) covers the whole window, sidebar included.
         .overlay { if model.agendaShown { AgendaOverlay() } }
         #if os(macOS)
-        .frame(minWidth: 1000, minHeight: 640)
+        .frame(minWidth: 1000, minHeight: 640) // the sidebar and the narrowest calendar (232 + 720) fit
         #endif
+    }
+
+    /// The calendar's right column: an open event or task, else the agenda.
+    var sideColumn: some View {
+        Group {
+            if let e = model.selectedEvent { EventDetailView(event: e) } else if let t = model.selectedTask { TaskDetailView(task: t) }
+            else { AgendaSidePanel() }
+        }.frame(width: 310)
+    }
+
+    /// The column over the calendar, from the right with a shadow; a click beside it or Esc closes it.
+    var sideColumnOverlay: some View {
+        ZStack(alignment: .trailing) {
+            Color.black.opacity(0.001).onTapGesture { model.toggleSidePanel() }
+            sideColumn.frame(maxHeight: .infinity).background(Color.white).shadow(color: .black.opacity(0.18), radius: 16)
+        }.transition(.move(edge: .trailing)).background {
+            hiddenShortcut("Close", model.agendaShown ? nil : KeyboardShortcut.cancelAction) { model.toggleSidePanel() }
+        }
     }
 }
 

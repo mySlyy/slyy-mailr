@@ -40,7 +40,28 @@ struct CalendarView: View {
         return Calendar.current.days(from: r.0, count: Calendar.current.dateComponents([.day], from: r.0, to: r.1).day!)
     }
 
+    /// The full header when it fits, else the compact one; the mode keys stay with the header, not with a variant.
     var header: some View {
+        ViewThatFits(in: .horizontal) {
+            headerRow(compact: false)
+            headerRow(compact: true)
+        }.background {
+            // d / w / m / a / y switch the view (no modifier). Year has no button.
+            ForEach(CalendarMode.allCases) { mode in
+                hiddenShortcut(mode.title, key(mode)) {
+                    #if os(macOS)
+                    let letter = String(mode.rawValue.prefix(1))
+                    if textFieldTakes({ $0.insertText(letter, replacementRange: $0.selectedRange()) }) { return }
+                    #endif
+                    model.showCalendar(mode)
+                }
+            }
+        }.headerBar(iOSTop: 12, bottom: 12)
+    }
+
+    /// Today, ‹ ›, the title, the view switch, the right column's toggle (Day, Week, Month), Meet now. `compact` (a
+    /// narrow calendar): no week number, Meet now as its icon, and the title may shorten rather than push past the edge.
+    func headerRow(compact: Bool) -> some View {
         HStack(spacing: 8) {
             Button("Today") { model.calendarDate = Date(); Task { await model.loadEvents(force: false) } }
                 .buttonStyle(SlyyOutlineButtonStyle(strong: true))
@@ -49,27 +70,21 @@ struct CalendarView: View {
             Button { model.moveCalendar(by: 1) } label: { Image(systemName: "chevron.right").frame(width: 12) }
                 .buttonStyle(.slyyOutline).keyboardShortcut(.rightArrow, modifiers: [.command]).accessibilityLabel("Next")
             (Text(model.calendarMode == .year ? model.calendarDate.formatted(.dateTime.year()) : model.calendarDate.formatted(.dateTime.month(.wide).year())).font(Slyy.font(20, .semibold))
-             + Text([CalendarMode.month, .year, .agenda].contains(model.calendarMode) ? ""
+             + Text(compact || [CalendarMode.month, .year, .agenda].contains(model.calendarMode) ? ""
                     : "  · " + String(localized: "week \(CalendarMode.week(of: model.calendarDate))")).font(Slyy.font(20)).foregroundStyle(Slyy.muted))
-                .lineLimit(1).fixedSize(horizontal: true, vertical: false).layoutPriority(1).padding(.leading, 8)
+                .lineLimit(1).fixedSize(horizontal: !compact, vertical: false).layoutPriority(1).padding(.leading, 8)
             Spacer(minLength: 8)
-            modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32) { m in
-                model.calendarMode = m; Task { await model.loadEvents(force: false) }
-            }.help("Keys: D day · W week · M month · A agenda · Y year").background {
-                // d / w / m / a / y switch the view (no modifier). Year has no button.
-                ForEach(CalendarMode.allCases) { mode in
-                    hiddenShortcut(mode.title, key(mode)) {
-                        #if os(macOS)
-                        let letter = String(mode.rawValue.prefix(1))
-                        if textFieldTakes({ $0.insertText(letter, replacementRange: $0.selectedRange()) }) { return }
-                        #endif
-                        model.showCalendar(mode)
-                    }
-                }
+            modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32, pick: model.showCalendar)
+                .help("Keys: D day · W week · M month · A agenda · Y year")
+            if model.calendarMode.hasAgendaPanel {
+                Button { model.toggleSidePanel() } label: { Image(systemName: "sidebar.right").frame(width: 16) }
+                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, selected: model.sidePanel != .hidden))
+                    .help("Agenda column").accessibilityLabel("Agenda column")
             }
-            Button { model.meetNow() } label: { Label("Meet now", systemImage: SlyyIcon.video) }
-                .buttonStyle(SlyyOutlineButtonStyle(strong: true))
-        }.headerBar(iOSTop: 12, bottom: 12)
+            Button { model.meetNow() } label: {
+                if compact { Image(systemName: SlyyIcon.video) } else { Label("Meet now", systemImage: SlyyIcon.video) }
+            }.buttonStyle(SlyyOutlineButtonStyle(strong: true)).help("Meet now").accessibilityLabel("Meet now")
+        }
     }
 
     /// A mode's key: on the Mac always (a focused text field, e.g. an event's title, still gets its letter), on the iPad

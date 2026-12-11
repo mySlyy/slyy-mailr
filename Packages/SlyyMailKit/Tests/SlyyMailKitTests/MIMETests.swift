@@ -144,8 +144,7 @@ final class MIMETests: XCTestCase {
         )
         msg.calendar = CalendarAttachment(method: "REQUEST", ics: "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n")
         let data = msg.render()
-        let text = String(decoding: data, as: UTF8.self)
-        XCTAssertFalse(text.contains("secret@example.com"), "Bcc must not be in headers")
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("secret@example.com"), "Bcc must not be in headers")
         XCTAssertEqual(msg.envelopeRecipients, ["bob@example.com", "secret@example.com"])
         let parsed = ParsedMessage(data: data)
         XCTAssertEqual(parsed.subject, "Einladung: Planung")
@@ -335,8 +334,7 @@ final class AutoConfigTests: XCTestCase {
         XCTAssertEqual(u.lastPathComponent.count, "slyy-".count + 20)
         XCTAssertNotEqual(JitsiRoom.newURL(), u)
         XCTAssertEqual(JitsiRoom.findLink(in: "Join here: \(u.absoluteString). Thanks"), u)
-        let desc = JitsiRoom.descriptionBlock(u) + "\nAgenda"
-        XCTAssertEqual(JitsiRoom.stripDescriptionBlock(desc), "Agenda")
+        XCTAssertEqual(JitsiRoom.stripDescriptionBlock(JitsiRoom.descriptionBlock(u) + "\nAgenda"), "Agenda")
     }
 }
 

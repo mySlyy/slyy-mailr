@@ -171,8 +171,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
         do {
-            let normalized = try JSONSerialization.data(withJSONObject: json)
-            var t = try d.decode(SettingsTransfer.self, from: normalized)
+            var t = try d.decode(SettingsTransfer.self, from: JSONSerialization.data(withJSONObject: json))
             t.format = formatName
             t.version = currentVersion
             return t

@@ -120,8 +120,7 @@ final class DAVStubProtocol: URLStub {
     }
 
     override func startLoading() {
-        let url = request.url!
-        let k = DAVStubProtocol.key(request.httpMethod ?? "GET", url.path)
+        let k = DAVStubProtocol.key(request.httpMethod ?? "GET", request.url!.path)
         DAVStubProtocol.log.append(k)
         let (status, headers, body) = DAVStubProtocol.routes[k] ?? (404, [:], "")
         respond(status, headers: headers.merging(["Content-Type": "application/xml"]) { a, _ in a }, body: body)
@@ -197,8 +196,7 @@ final class CardDAVDiscoveryTests: XCTestCase {
     func testFallsBackToTheBaseURLWithoutWellKnown() async throws {
         scriptSOGo()
         DAVStubProtocol.routes[DAVStubProtocol.key("PROPFIND", "/.well-known/carddav")] = nil
-        let c = client("https://mail.example.de/SOGo/dav/")
-        let home = try await c.discover()
+        let home = try await client("https://mail.example.de/SOGo/dav/").discover()
         XCTAssertEqual(home.path, "/SOGo/dav/u@example.de/Contacts")
     }
 
@@ -216,13 +214,11 @@ final class CardDAVDiscoveryTests: XCTestCase {
             DAVStubProtocol.key("PROPFIND", "/SOGo/dav/"): (207, [:], Self.multistatus(Self.ok("/SOGo/dav/", "<D:current-user-principal><D:href>\(user)</D:href></D:current-user-principal>"))),
             DAVStubProtocol.key("PROPFIND", "/SOGo/dav/u@example.de/"): (207, [:], Self.multistatus(Self.ok(user, #"<c:calendar-home-set xmlns:c="urn:ietf:params:xml:ns:caldav"><D:href>\#(user)Calendar/</D:href></c:calendar-home-set>"#))),
         ]
-        let cal = DAVStubProtocol.calDAV("https://mail.example.de/")
-        let home = try await cal.discover()
+        let home = try await DAVStubProtocol.calDAV("https://mail.example.de/").discover()
         XCTAssertEqual(home.absoluteString, "https://mail.example.de/SOGo/dav/u%40example.de/Calendar/")
         // A base with a path skips the well-known URL, as before.
         DAVStubProtocol.log = []
-        let cal2 = DAVStubProtocol.calDAV("https://mail.example.de/SOGo/dav/")
-        _ = try await cal2.discover()
+        _ = try await DAVStubProtocol.calDAV("https://mail.example.de/SOGo/dav/").discover()
         XCTAssertFalse(DAVStubProtocol.log.contains(DAVStubProtocol.key("PROPFIND", "/.well-known/caldav")))
     }
 }

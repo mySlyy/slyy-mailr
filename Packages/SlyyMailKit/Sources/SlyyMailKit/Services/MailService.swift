@@ -247,8 +247,7 @@ public actor MailService {
         let rank: [SpecialUse?: Int] = [.inbox: 0, .archive: 1, nil: 2, .sent: 3, .all: 4, .flagged: 4, .junk: 5, .trash: 6]
         let list = try await folders().filter { $0.isSelectable && $0.specialUse != .drafts }
         let ordered = list.sorted { (rank[$0.specialUse] ?? 2) < (rank[$1.specialUse] ?? 2) }.map(\.serverPath)
-        let order = preferring.filter(ordered.contains) + ordered.filter { !preferring.contains($0) }
-        for folder in order {
+        for folder in preferring.filter(ordered.contains) + ordered.filter({ !preferring.contains($0) }) {
             let hits = try? await withIMAP { c in try await c.summaries(folder: folder, uids: try await c.uids(withMessageIDs: [id], in: folder)) }
             if let newest = hits?.max(by: { $0.uid < $1.uid }) { return newest }
         }

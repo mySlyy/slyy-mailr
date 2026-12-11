@@ -189,8 +189,7 @@ public enum MIMEParser {
             let end = lineEnd(from: lineStart)
             let line = bytes[lineStart..<end]
             if line.starts(with: delimiter) {
-                let rest = line.dropFirst(delimiter.count)
-                let isClose = rest.starts(with: [UInt8(ascii: "-"), UInt8(ascii: "-")])
+                let isClose = line.dropFirst(delimiter.count).starts(with: [UInt8(ascii: "-"), UInt8(ascii: "-")])
                 if let ps = partStart {
                     // Part body ends before the CRLF preceding the delimiter line.
                     var pe = lineStart
@@ -341,7 +340,6 @@ public struct ParsedMessage: Sendable {
     }
 
     static func defaultName(_ type: String, index: Int) -> String {
-        let ext = type.split(separator: "/").last.map(String.init) ?? "bin"
-        return "attachment-\(index + 1).\(ext)"
+        return "attachment-\(index + 1).\(type.split(separator: "/").last.map(String.init) ?? "bin")"
     }
 }

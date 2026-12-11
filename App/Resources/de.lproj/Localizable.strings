@@ -548,6 +548,7 @@
 "Which account’s contacts to list" = "Welches Konto die Liste zeigt";
 /* Agenda (#195) */
 "Agenda" = "Agenda";
+"Agenda column" = "Agenda-Spalte";
 "Close Agenda" = "Agenda schließen";
 "Agenda: what needs you now (⇧⌘A)" = "Agenda: was jetzt ansteht (⇧⌘A)";
 "all calendars · mail of %@" = "alle Kalender · E-Mail von %@";

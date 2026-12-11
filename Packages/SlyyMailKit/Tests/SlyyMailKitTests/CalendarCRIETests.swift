@@ -187,8 +187,7 @@ final class AliasOrganizerTests: XCTestCase {
         me.settings.smtp = ServerEndpoint(host: "127.0.0.1", port: smtp.port, security: .plain)
         me.settings.aliases = [SenderIdentity(name: "R1 Alias", email: "r1.alias@example.com")]
         let mine: Set<String> = ["r1@example.com", "r1.alias@example.com"]
-        let mail = me.mail()
-        let service = me.calendar(mail)
+        let service = me.calendar(me.mail())
         try await me.withTestCalendar { _, cal in
             let start = Date().addingTimeInterval(3 * 86400)
             var e = CalendarEvent(summary: me.tagged("alias meeting"), start: start, end: start.addingTimeInterval(3600),

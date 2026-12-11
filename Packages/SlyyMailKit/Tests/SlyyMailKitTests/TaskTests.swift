@@ -9,8 +9,7 @@ final class TaskTests: XCTestCase {
 
     func roundTrip(_ t: CalendarTask, keeping original: String? = nil) throws -> (CalendarTask, String) {
         let ics = ICalendarWriter.object(t, keeping: original.flatMap(ICalComponent.parse))
-        let back = try XCTUnwrap(ICalendarReader.tasks(ics).first, ics)
-        return (back, ics)
+        return try (XCTUnwrap(ICalendarReader.tasks(ics).first, ics), ics)
     }
 
     func testAllDayTaskRoundTrip() throws {
@@ -36,8 +35,7 @@ final class TaskTests: XCTestCase {
 
     func testTimedTaskKeepsItsZone() throws {
         let due = day(2026, 12, 7, 9, 30)
-        let t = CalendarTask(summary: "Call back", due: due, timeZoneID: "Europe/Berlin")
-        let (back, ics) = try roundTrip(t)
+        let (back, ics) = try roundTrip(CalendarTask(summary: "Call back", due: due, timeZoneID: "Europe/Berlin"))
         XCTAssertTrue(ics.contains("DUE;TZID=Europe/Berlin:20261207T093000\r\n"), ics)
         XCTAssertTrue(ics.contains("BEGIN:VTIMEZONE\r\nTZID:Europe/Berlin"), ics)
         XCTAssertEqual(back.due, due)
@@ -82,8 +80,7 @@ final class TaskTests: XCTestCase {
         let (back, ics) = try roundTrip(t)
         XCTAssertTrue(ics.contains("X-SLYY-MESSAGE-ID:<abc.123@example.com>\r\n"), ics)
         XCTAssertTrue(ics.contains(#"SUMMARY:Follow up: Angebot\; Termine"#), ics)
-        let unfolded = ContentLine.unfold(ics)
-        let description = try XCTUnwrap(unfolded.first { $0.hasPrefix("DESCRIPTION:") })
+        let description = try XCTUnwrap(ContentLine.unfold(ics).first { $0.hasPrefix("DESCRIPTION:") })
         XCTAssertEqual(description, #"DESCRIPTION:Ask about\nthe price\, again\n\nFrom Jürgen\, M. <heiko@example.com>: Angebot\; Termine\, \\Lager"#)
         XCTAssertEqual(back.summary, "Follow up: Angebot; Termine")
         XCTAssertEqual(back.notes, "Ask about\nthe price, again", "the mail line is not part of the note")
@@ -206,8 +203,7 @@ final class TaskTests: XCTestCase {
 final class TaskIntegrationTests: XCTestCase {
     func testTaskLifecycleLive() async throws {
         let me = try TestAccount.local("r5@example.com")
-        let mail = me.mail()
-        let service = me.calendar(mail)
+        let service = me.calendar(me.mail())
         try await me.withTestCalendar { client, cal in
             XCTAssertTrue(cal.supportsTasks)
             let listed = try await service.calendars().first { $0.url == cal.url }

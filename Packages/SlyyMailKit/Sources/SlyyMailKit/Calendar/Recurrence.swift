@@ -40,10 +40,8 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         count = dict["COUNT"].flatMap { Int($0) }
         until = dict["UNTIL"].flatMap { ICalTime.parse($0, tzid: nil, defaultZone: defaultZone)?.date }
         byDay = (dict["BYDAY"] ?? "").split(separator: ",").compactMap { s in
-            let code = String(s.suffix(2)).uppercased()
-            guard let idx = RecurrenceRule.dayCodes.firstIndex(of: code) else { return nil }
-            let ord = s.count > 2 ? Int(s.dropLast(2)) : nil
-            return WeekdayNum(weekday: idx + 1, ordinal: ord)
+            guard let idx = RecurrenceRule.dayCodes.firstIndex(of: String(s.suffix(2)).uppercased()) else { return nil }
+            return WeekdayNum(weekday: idx + 1, ordinal: s.count > 2 ? Int(s.dropLast(2)) : nil)
         }
         byMonthDay = (dict["BYMONTHDAY"] ?? "").split(separator: ",").compactMap { Int($0) }
         byMonth = (dict["BYMONTH"] ?? "").split(separator: ",").compactMap { Int($0) }
@@ -104,11 +102,9 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
             case .weekly:
                 guard let weekStart = cal.dateInterval(of: .weekOfYear, for: start)?.start,
                       let thisWeek = cal.date(byAdding: .weekOfYear, value: period * interval, to: weekStart) else { break }
-                let days = byDay.isEmpty ? [base.weekday!] : byDay.map(\.weekday)
-                for wd in days {
+                for wd in byDay.isEmpty ? [base.weekday!] : byDay.map(\.weekday) {
                     // Offset from Monday: MO=0 … SU=6
-                    let offset = (wd + 5) % 7
-                    if let d = cal.date(byAdding: .day, value: offset, to: thisWeek) {
+                    if let d = cal.date(byAdding: .day, value: (wd + 5) % 7, to: thisWeek) {
                         let c = cal.dateComponents([.year, .month, .day], from: d)
                         if let x = at(c.year!, c.month!, c.day!) { candidates.append(x) }
                     }
@@ -120,8 +116,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
                 candidates = daysInMonth(cal: cal, year: c.year!, month: c.month!, defaultDay: base.day!).compactMap { at(c.year!, c.month!, $0) }
             case .yearly:
                 let year = base.year! + period * interval
-                let months = byMonth.isEmpty ? [base.month!] : byMonth
-                for m in months {
+                for m in byMonth.isEmpty ? [base.month!] : byMonth {
                     let days: [Int]
                     if byDay.isEmpty && byMonthDay.isEmpty {
                         days = [base.day!]

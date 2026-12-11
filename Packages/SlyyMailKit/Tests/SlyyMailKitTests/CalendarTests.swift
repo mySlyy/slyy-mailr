@@ -136,20 +136,17 @@ final class CalendarTests: XCTestCase {
         let e = try XCTUnwrap(ICalendarReader.read(ics, defaultZone: berlin).events.first)
         XCTAssertTrue(e.isAllDay)
         XCTAssertEqual(e.duration, 3 * 86400)
-        let out = ICalendarWriter.object(e)
-        XCTAssertTrue(out.contains("DTSTART;VALUE=DATE:2026122"))
+        XCTAssertTrue(ICalendarWriter.object(e).contains("DTSTART;VALUE=DATE:2026122"))
     }
 
     func testGeneratedVTimezone() {
-        let tz = ICalTime.vtimezone(for: berlin, referenceYear: 2026)
-        let s = tz.serialize()
+        let s = ICalTime.vtimezone(for: berlin, referenceYear: 2026).serialize()
         XCTAssertTrue(s.contains("BYMONTH=3;BYDAY=-1SU"))
         XCTAssertTrue(s.contains("BYMONTH=10;BYDAY=-1SU"))
         XCTAssertTrue(s.contains("TZOFFSETTO:+0200"))
         XCTAssertTrue(s.contains("DTSTART:19700329T020000"), s) // last Sunday of March 1970
         XCTAssertTrue(s.contains("DTSTART:19701025T030000"), s)
-        let tokyo = ICalTime.vtimezone(for: TimeZone(identifier: "Asia/Tokyo")!).serialize()
-        XCTAssertTrue(tokyo.contains("TZOFFSETTO:+0900"))
+        XCTAssertTrue(ICalTime.vtimezone(for: TimeZone(identifier: "Asia/Tokyo")!).serialize().contains("TZOFFSETTO:+0900"))
     }
 
     func testDurations() {
@@ -169,8 +166,7 @@ final class MeetingLinkTests: XCTestCase {
 
     func testServerOnlyGetsAPrivateRoomEachTime() {
         let a = JitsiRoom.meetingURL(setting: "https://vid.rocket.re-cloud.io")
-        let b = JitsiRoom.meetingURL(setting: "https://vid.rocket.re-cloud.io/")
-        XCTAssertNotEqual(a, b)
+        XCTAssertNotEqual(a, JitsiRoom.meetingURL(setting: "https://vid.rocket.re-cloud.io/"))
         XCTAssertTrue(a.lastPathComponent.hasPrefix("slyy-"))
         XCTAssertNil(JitsiRoom.personalRoom("https://vid.rocket.re-cloud.io/"))
         XCTAssertTrue(JitsiRoom.meetingURL(setting: "").absoluteString.hasPrefix(JitsiRoom.defaultServer + "/slyy-"))

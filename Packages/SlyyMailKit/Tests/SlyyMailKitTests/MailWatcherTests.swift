@@ -61,8 +61,7 @@ final class MailWatcherTests: TransportTestCase {
     func testWatcherClosesConnectionWhenServerRefusesInbox() async throws {
         let ledger = ConnectionLedger()
         Transport.factory = { _ in RefusingIMAPConnection(ledger: ledger) }
-        let account = AccountSettings.test("r9@example.com")
-        let watcher = MailWatcher(account: account, password: "secret")
+        let watcher = MailWatcher(account: .test("r9@example.com"), password: "secret")
         await watcher.setBackoffUnit(5_000_000)  // 5 ms per step instead of 1 s
         await watcher.start { _ in }
 

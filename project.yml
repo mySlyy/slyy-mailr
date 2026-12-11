@@ -119,6 +119,9 @@ targets:
           DEPLOYMENT_POSTPROCESSING: YES
           STRIP_INSTALLED_PRODUCT: YES
           STRIP_STYLE: all
+          # Nothing loads symbols from the app executable: no export trie. Strings files as binary plists, not UTF-16.
+          OTHER_LDFLAGS: "$(inherited) -Xlinker -no_exported_symbols"
+          STRINGS_FILE_OUTPUT_ENCODING: binary
   SlyyMail-iOS:
     templates: [MailrApp]
     platform: iOS

@@ -33,8 +33,7 @@ enum SnoozeFormat {
     static func nextHalfHour(after now: Date, lead: TimeInterval = 300) -> Date {
         let cal = Calendar.current
         let soon = now.addingTimeInterval(lead)
-        let add = 30 - cal.component(.minute, from: soon) % 30
-        let d = cal.date(byAdding: .minute, value: add, to: soon) ?? soon
+        let d = cal.date(byAdding: .minute, value: 30 - cal.component(.minute, from: soon) % 30, to: soon) ?? soon
         return cal.date(bySetting: .second, value: 0, of: d) ?? d
     }
 

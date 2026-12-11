@@ -149,8 +149,7 @@ final class FakeIMAPStore: @unchecked Sendable {
                 return ["\(tag) OK"]
             default: return ["\(tag) OK"]
             }
-        case "LOGOUT": return ["* BYE", "\(tag) OK"]
-        default: return ["\(tag) OK"]
+        default: return imapOK(tag, cmd)
         }
     }
 }

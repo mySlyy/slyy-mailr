@@ -398,8 +398,7 @@ public enum AgendaBuilder {
 
     /// For a sender stored as text ("Name" or the address).
     public static func names(display: String) -> (sentence: String, button: String) {
-        let list = EmailAddress.parseList(display)
-        if display.contains("@"), let a = list.first { return names(a) }
+        if display.contains("@"), let a = EmailAddress.parseList(display).first { return names(a) }
         let name = display.trimmingCharacters(in: .whitespacesAndNewlines)
         return name.isEmpty ? ("", "") : names(EmailAddress(name: name, address: ""))
     }

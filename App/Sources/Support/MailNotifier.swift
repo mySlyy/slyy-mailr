@@ -36,8 +36,7 @@ enum MailNotifier {
     /// Checks the first Inbox page; posts notifications unless the user is looking at the app.
     @MainActor
     static func process(inbox: [MessageSummary], account: UUID, store: UserDefaults = .standard, force: Bool = false) async {
-        let last = lastUID(account: account, store: store)
-        guard let r = arrivals(in: inbox, after: last) else {
+        guard let r = arrivals(in: inbox, after: lastUID(account: account, store: store)) else {
             if let top = inbox.map(\.uid).max() { store.set(NSNumber(value: top), forKey: key(account)) }
             return
         }

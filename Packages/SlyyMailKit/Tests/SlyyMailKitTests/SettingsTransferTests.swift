@@ -89,8 +89,7 @@ final class SettingsTransferTests: XCTestCase {
         XCTAssertThrowsError(try SettingsTransfer.decode(JSONSerialization.data(withJSONObject: json))) {
             guard case .damaged = $0 as? SettingsTransfer.FileError else { return XCTFail("\($0)") }
         }
-        let big = Data(count: SettingsTransfer.maxSize + 1)
-        XCTAssertThrowsError(try SettingsTransfer.decode(big)) {
+        XCTAssertThrowsError(try SettingsTransfer.decode(Data(count: SettingsTransfer.maxSize + 1))) {
             XCTAssertEqual($0 as? SettingsTransfer.FileError, .tooLarge(SettingsTransfer.maxSize + 1))
         }
     }
@@ -206,8 +205,7 @@ final class SettingsTransferTests: XCTestCase {
         let noCardDAV = await AccountCheck.run(dav, password: "pw", probes: probes(bookError: CardDAVError.discoveryFailed("none")))
         XCTAssertEqual(noCardDAV[3].status, .warning, "a calendar server without address books is not broken")
 
-        let gmail = account("anna@gmail.com")
-        let noDAV = await AccountCheck.run(gmail, password: "pw", probes: probes())
+        let noDAV = await AccountCheck.run(account("anna@gmail.com"), password: "pw", probes: probes())
         XCTAssertEqual(statuses(noDAV), [.ok, .ok, .notSetUp, .notSetUp], "no calendar server: grey")
 
         let noPassword = await AccountCheck.run(dav, password: nil, probes: probes(imapError: TransportError.closed))
@@ -239,8 +237,7 @@ final class SettingsTransferTests: XCTestCase {
             guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
             switch cmd {
             case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+", "\(tag) OK done"]
-            case "LOGOUT": return ["* BYE", "\(tag) OK bye"]
-            default: return ["\(tag) OK"]
+            default: return imapOK(tag, cmd)
             }
         }
         let smtp = ScriptedServer(greeting: "220 smtp.test ready") { line in

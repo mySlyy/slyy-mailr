@@ -176,8 +176,7 @@ public enum DateMentions {
                     let g = order == 0 ? (month: 1, day: 2, year: 3) : (month: 2, day: 1, year: 3)
                     guard let day = int(m, g.day), let month = order == 2 ? int(m, g.month) : monthNumber(m, g.month) else { continue }
                     if order != 2, isCommonWord(m.range(at: g.month)) { continue }
-                    let date = infer(year: int(m, g.year), month: month, day: day, weekday: weekday(at: m.range))
-                    add(date, m.range)
+                    add(infer(year: int(m, g.year), month: month, day: day, weekday: weekday(at: m.range)), m.range)
                 }
             }
             for m in DateMentions.iso.matches(in: text, range: all) {

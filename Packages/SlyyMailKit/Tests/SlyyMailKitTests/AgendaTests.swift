@@ -61,8 +61,7 @@ final class AgendaTests: XCTestCase {
         input.pending = [AgendaInput.PendingSend(id: send, due: at(9, days: 6), to: [EmailAddress(address: "team@slyy.ai")], subject: "Wochenbericht KW 49")]
 
         let items = build(input)
-        let lines = items.map { "\($0.group) \($0.action) \($0.person) | \($0.subject)" }
-        XCTAssertEqual(lines, [
+        XCTAssertEqual(items.map { "\($0.group) \($0.action) \($0.person) | \($0.subject)" }, [
             "now finish Jürgen | Montage-Angebot", "now meet Bob | Planung Q1", "today reply Jürgen | Angebot Wärmepumpe",
             "today getBack Brandt Logistik | Lieferavis KW 49", "today meet Trisha | Website-Relaunch",
             "today answerInvitation Heiko | ERP Wochenfazit", "today call Andy | Lagerbestand Dezember",

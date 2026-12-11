@@ -117,8 +117,7 @@ final class SentCopyIntegrationTests: XCTestCase {
         let mail = acc.mail()
         var m = OutgoingMessage(from: acc.address, to: [EmailAddress(address: "nobody@example.invalid")], subject: acc.tagged("sent from a draft"), text: "hello")
         m.messageID = "<sentcopy-\(UUID().uuidString)@example.com>"
-        let uid = try await mail.saveDraft(m, replacing: nil)
-        let problem = try await mail.send(m, replacingDraft: uid)
+        let problem = try await mail.send(m, replacingDraft: mail.saveDraft(m, replacing: nil))
         XCTAssertNil(problem)
         let found = try await mail.folder(.sent)
         let sent = try XCTUnwrap(found)

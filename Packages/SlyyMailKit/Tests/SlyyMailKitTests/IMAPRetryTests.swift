@@ -75,24 +75,22 @@ final class IMAPRetryTests: TransportTestCase {
                     let body = "Subject: hi\r\n\r\nhello\r\n"
                     if line.contains("BODY.PEEK[]") { return ["* 1 FETCH (UID 7 BODY[] {\(body.utf8.count)}\r\n\(body))", "\(tag) OK"] }
                     return ["* 1 FETCH (UID 7 FLAGS () RFC822.SIZE 20 BODY[HEADER.FIELDS (SUBJECT)] {\(body.utf8.count)}\r\n\(body))", "\(tag) OK"]
-                case "LOGOUT": return ["* BYE", "\(tag) OK"]
-                default: return ["\(tag) OK"]
+                default: return imapOK(tag, cmd)
                 }
             }
         }
     }
 
-    func service(_ server: Server) -> MailService {
+    func service(dropOn: String) -> (Server, MailService) {
+        let server = Server(dropOn: dropOn)
         Transport.factory = { _ in server.connect() }
-        let account = AccountSettings.test("r6@example.com", smtpPort: 587)
-        return MailService(account: account, password: "secret")
+        return (server, MailService(account: .test("r6@example.com", smtpPort: 587), password: "secret"))
     }
 
     let summary = MessageSummary(uid: 7, folder: "INBOX", flags: ["\\Seen"], date: Date(), size: 1, subject: "x")
 
     func testDroppedAppendIsNotReplayed() async throws {
-        let server = Server(dropOn: "APPEND")
-        let mail = service(server)
+        let (server, mail) = service(dropOn: "APPEND")
         let draft = OutgoingMessage(from: EmailAddress(name: "", address: "r6@example.com"), to: [], subject: "draft", text: "hi")
         let e = await assertThrows("the dropped APPEND must surface as an error") { try await mail.saveDraft(draft, replacing: nil) }
         XCTAssertTrue(e is TransportError, "\(String(describing: e))")
@@ -104,16 +102,14 @@ final class IMAPRetryTests: TransportTestCase {
     }
 
     func testDroppedMoveIsNotReplayed() async throws {
-        let server = Server(dropOn: "UID MOVE")
-        let mail = service(server)
+        let (server, mail) = service(dropOn: "UID MOVE")
         let e = await assertThrows("the dropped MOVE must surface as an error") { try await mail.move([summary], to: "Archive") }
         XCTAssertTrue(e is TransportError, "\(String(describing: e))")
         XCTAssertEqual(server.count("UID MOVE"), 1)
     }
 
     func testDroppedSearchIsRetried() async throws {
-        let server = Server(dropOn: "UID SEARCH")
-        let mail = service(server)
+        let (server, mail) = service(dropOn: "UID SEARCH")
         let found = try await mail.search(in: "INBOX", text: "hi")
         XCTAssertEqual(found.map(\.uid), [7])
         XCTAssertEqual(server.count("UID SEARCH"), 2)
@@ -121,8 +117,7 @@ final class IMAPRetryTests: TransportTestCase {
     }
 
     func testDroppedFetchIsRetried() async throws {
-        let server = Server(dropOn: "UID FETCH")
-        let mail = service(server)
+        let (server, mail) = service(dropOn: "UID FETCH")
         let m = try await mail.message(summary, markSeen: false)
         XCTAssertEqual(server.count("UID FETCH"), 2)
         XCTAssertEqual(server.connections, 2)
