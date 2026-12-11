@@ -51,8 +51,7 @@ final class SentCopyTests: TransportTestCase {
     /// A refused APPEND (over quota, message too large) was swallowed: the mail went out but no copy anywhere and no
     /// word to the user. Now send succeeds and returns the reason; the draft still leaves Drafts (the mail is out).
     func testRefusedCopyIsReported() async throws {
-        let store = FakeIMAPStore(uidplus: true)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         let uid = try await mail.saveDraft(draft(text: "one"), replacing: nil)
         store.refuseAppend = "[OVERQUOTA] Quota exceeded"
         let problem: (any Error)? = try await mail.send(draft(text: "final"), replacingDraft: uid)
@@ -90,8 +89,7 @@ final class SentCopyTests: TransportTestCase {
 
     /// Sent renamed or deleted elsewhere after folders loaded: APPEND says [TRYCREATE]; the list is reread, the copy filed in the new Sent.
     func testStaleSentIsLookedUpAgain() async throws {
-        let store = FakeIMAPStore(uidplus: true)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         _ = try await mail.folders()
         store.folders["Sent"] = nil
         store.folders["Sent Messages"] = []

@@ -175,12 +175,8 @@ final class ReaderTestServer: @unchecked Sendable {
 
     /// Replies to one command line; `.held` replies wait for `releaseSearch()`.
     private func respond(_ conn: Int, _ line: String) -> (now: [String], held: [String]) {
-        let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-        guard parts.count >= 2, parts[0].hasPrefix("S") else { return ([], []) }
+        guard case let (tag, cmd, _)? = imapCommand(line, tagPrefix: "S", uid: true) else { return ([], []) }
         lock.withLock { _log.append((conn, line)) }
-        let tag = parts[0]
-        var cmd = parts[1].uppercased()
-        if cmd == "UID", parts.count > 2 { cmd += " " + (parts[2].split(separator: " ").first.map { $0.uppercased() } ?? "") }
         switch cmd {
         case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 UIDPLUS MOVE", "\(tag) OK"], [])
         case "SELECT": return (["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"], [])

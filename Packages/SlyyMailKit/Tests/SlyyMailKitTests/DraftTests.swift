@@ -82,10 +82,8 @@ final class FakeIMAPStore: @unchecked Sendable {
             folders[appendFolder, default: []].append(Mail(uid: uid, messageID: appendMessageID))
             return [uidplus ? "\(tag) OK [APPENDUID 1 \(uid)] Append completed" : "\(tag) OK Append completed"]
         }
-        let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-        guard parts.count >= 2 else { return [] }
-        let tag = parts[0], rest = parts.count > 2 ? parts[2] : ""
-        switch parts[1].uppercased() {
+        guard case let (tag, cmd, rest)? = imapCommand(line) else { return [] }
+        switch cmd {
         case "CAPABILITY":
             return ["* CAPABILITY IMAP4rev1 LITERAL+ IDLE\(uidplus ? " UIDPLUS" : "")", "\(tag) OK"]
         case "LOGIN": return ["\(tag) OK logged in"]
@@ -118,6 +116,9 @@ final class FakeIMAPStore: @unchecked Sendable {
         case "UID":
             guard let f = selected else { return ["\(tag) BAD no mailbox"] }
             let args = rest.split(separator: " ", maxSplits: 1).map(String.init)
+            // "<set> <items>" of STORE, FETCH, COPY, MOVE and EXPUNGE
+            let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
+            let set = FakeIMAPStore.uidSet(a.first ?? "")
             switch args.first?.uppercased() {
             case "SEARCH":
                 let q = args.count > 1 ? args[1] : ""
@@ -128,21 +129,15 @@ final class FakeIMAPStore: @unchecked Sendable {
                 } else if q.uppercased() == "DELETED" { hits = (folders[f] ?? []).filter(\.deleted).map(\.uid) } else { hits = [] }
                 return ["* SEARCH" + hits.map { " \($0)" }.joined(), "\(tag) OK"]
             case "STORE":
-                let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
-                let set = FakeIMAPStore.uidSet(a.first ?? "")
                 let add = a.count > 1 && a[1].hasPrefix("+")
                 if a.count > 1, a[1].contains("\\Deleted") {
                     for i in folders[f]!.indices where set.contains(folders[f]![i].uid) { folders[f]![i].deleted = add }
                 }
                 return ["\(tag) OK"]
             case "FETCH":
-                let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
-                let set = FakeIMAPStore.uidSet(a.first ?? "")
                 let hits = (folders[f] ?? []).enumerated().filter { set.contains($0.element.uid) }.map { ($0.offset + 1, $0.element) }
                 return fetch(hits, items: a.count > 1 ? a[1] : "", tag: tag)
             case "COPY", "MOVE":
-                let a = (args.count > 1 ? args[1] : "").split(separator: " ", maxSplits: 1).map(String.init)
-                let set = FakeIMAPStore.uidSet(a.first ?? "")
                 let target = FakeIMAPStore.quoted(Substring(a.count > 1 ? a[1] : "")) ?? (a.count > 1 ? a[1] : "")
                 let moving = (folders[f] ?? []).filter { set.contains($0.uid) }
                 if args.first?.uppercased() == "MOVE" { folders[f]?.removeAll { set.contains($0.uid) } }
@@ -150,7 +145,6 @@ final class FakeIMAPStore: @unchecked Sendable {
                 return ["\(tag) OK"]
             case "EXPUNGE":
                 guard uidplus else { return ["\(tag) BAD no UIDPLUS"] }
-                let set = FakeIMAPStore.uidSet(args.count > 1 ? args[1] : "")
                 folders[f]?.removeAll { $0.deleted && set.contains($0.uid) }
                 return ["\(tag) OK"]
             default: return ["\(tag) OK"]
@@ -166,8 +160,7 @@ final class DraftTests: TransportTestCase {
     let account = AccountSettings.test("r4@example.com")
 
     func testAutosavesWithoutUIDPLUSLeaveOneDraft() async throws {
-        let store = FakeIMAPStore(uidplus: false)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: false, account)
         let first = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         XCTAssertNotNil(first, "UID found by Message-ID when APPEND reports none")
         let second = try await mail.saveDraft(.draft(text: "two"), replacing: first)
@@ -182,8 +175,7 @@ final class DraftTests: TransportTestCase {
     }
 
     func testOtherDraftsStay() async throws {
-        let store = FakeIMAPStore(uidplus: false)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: false, account)
         let other = try await mail.saveDraft(.draft("<other@example.com>", text: "other"), replacing: nil)
         let a = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         let b = try await mail.saveDraft(.draft(text: "two"), replacing: a)
@@ -193,8 +185,7 @@ final class DraftTests: TransportTestCase {
     }
 
     func testSendRemovesDraftWithoutUIDPLUS() async throws {
-        let store = FakeIMAPStore(uidplus: false)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: false, account)
         let uid = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         _ = try await mail.saveDraft(.draft(text: "two"), replacing: uid)
         // The UID got lost (e.g. older app state): the draft is still found by its Message-ID.
@@ -207,8 +198,7 @@ final class DraftTests: TransportTestCase {
     /// "Drafts don't delete": sending with a known draft UID also removes an older copy with the same Message-ID
     /// (left by a failed expunge); before, it stayed and showed in Drafts in place of the sent draft.
     func testSendRemovesEveryCopyOfTheDraft() async throws {
-        let store = FakeIMAPStore(uidplus: true)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         let uid = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         store.folders["Drafts"]?.insert(.init(uid: 99, messageID: "<draft-1@example.com>", subject: "Draft"), at: 0) // a stray older copy
         try await mail.send(.draft(text: "final"), replacingDraft: uid)
@@ -217,8 +207,7 @@ final class DraftTests: TransportTestCase {
     }
 
     func testUIDPLUSUsesAppendUID() async throws {
-        let store = FakeIMAPStore(uidplus: true)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         let first = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         let searched = store.log.count
         let second = try await mail.saveDraft(.draft(text: "two"), replacing: first)
@@ -249,8 +238,7 @@ final class DraftExpungeTests: TransportTestCase {
     /// With UIDPLUS but without the previous UID (a recovered draft), the older copy is found by its Message-ID and
     /// removed with UID EXPUNGE; before, it stayed and Drafts counted one draft more than it listed.
     func testUIDPLUSSaveWithoutPreviousUIDRemovesOlderCopies() async throws {
-        let store = FakeIMAPStore(uidplus: true)
-        let mail = store.service(account)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         _ = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         let other = try await mail.saveDraft(.draft("<other@example.com>", text: "other"), replacing: nil)
         let again = try await mail.saveDraft(.draft(text: "two"), replacing: nil) // the UID of "one" was lost
@@ -279,6 +267,12 @@ final class DraftExpungeTests: TransportTestCase {
 }
 
 extension FakeIMAPStore {
+    /// A new store and a MailService for `account` on it.
+    static func service(uidplus: Bool, _ account: AccountSettings) -> (FakeIMAPStore, MailService) {
+        let store = FakeIMAPStore(uidplus: uidplus)
+        return (store, store.service(account))
+    }
+
     /// A MailService for `account` on this store, sending through a fake SMTP server.
     func service(_ account: AccountSettings) -> MailService {
         let smtp = ScriptedServer.smtp()

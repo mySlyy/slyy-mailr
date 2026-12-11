@@ -8,11 +8,9 @@ final class SetFlagsTests: TransportTestCase {
         var lines: [String] = []
         Transport.factory = { _ in
             DroppingIMAPConnection { line in
-                let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-                guard parts.count >= 2 else { return [] }
-                let tag = parts[0]
-                lock.withLock { lines.append(parts.dropFirst().joined(separator: " ")) }
-                switch parts[1].uppercased() {
+                guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
+                lock.withLock { lines.append(String(line.dropFirst(tag.count + 1))) }
+                switch cmd {
                 case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
                 case "SELECT": return ["* 2 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
                 case "LOGOUT": return ["* BYE", "\(tag) OK"]

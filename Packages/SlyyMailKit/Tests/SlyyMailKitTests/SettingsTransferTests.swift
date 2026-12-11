@@ -236,12 +236,11 @@ final class SettingsTransferTests: XCTestCase {
         a.imap = ServerEndpoint(host: "imap.test", port: 143, security: .plain)
         a.smtp = ServerEndpoint(host: "smtp.test", port: 25, security: .plain)
         let imap = ScriptedServer(greeting: "* OK ready") { line in
-            let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-            guard parts.count >= 2 else { return [] }
-            switch parts[1].uppercased() {
-            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+", "\(parts[0]) OK done"]
-            case "LOGOUT": return ["* BYE", "\(parts[0]) OK bye"]
-            default: return ["\(parts[0]) OK"]
+            guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
+            switch cmd {
+            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+", "\(tag) OK done"]
+            case "LOGOUT": return ["* BYE", "\(tag) OK bye"]
+            default: return ["\(tag) OK"]
             }
         }
         let smtp = ScriptedServer(greeting: "220 smtp.test ready") { line in

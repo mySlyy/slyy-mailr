@@ -176,6 +176,15 @@ public enum AddressEntry {
         return all.isEmpty ? "" : all.joined(separator: ", ") + ", "
     }
 
+    /// What Backspace/Delete does in the field, as in Apple Mail: with a chip selected it removes that chip; in an
+    /// empty input it selects the last chip; otherwise it edits the text being typed (`.ignore`).
+    public enum ChipKey: Equatable { case ignore, select(Int), remove(Int) }
+
+    public static func deleteKey(selected: Int?, chips: Int, current: String) -> ChipKey {
+        if let selected, (0..<chips).contains(selected) { return .remove(selected) }
+        return current.isEmpty && chips > 0 ? .select(chips - 1) : .ignore
+    }
+
     /// Which `suggestions` to offer for `current` (being typed): none once it equals one (any case), none whose id is in `taken`.
     public static func offered(_ suggestions: [EmailAddress], current: String, taken: Set<String> = []) -> [EmailAddress] {
         if suggestions.contains(where: { $0.address.caseInsensitiveCompare(current) == .orderedSame }) { return [] }

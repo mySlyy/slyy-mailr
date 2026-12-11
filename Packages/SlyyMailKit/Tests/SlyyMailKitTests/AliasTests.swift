@@ -128,6 +128,15 @@ final class AddressEntryTests: XCTestCase {
     }
 
     /// Writer and event editor offer contacts the same way (CRIE CR20).
+    func testBackspaceSelectsTheLastChipThenRemovesIt() {
+        XCTAssertEqual(AddressEntry.deleteKey(selected: nil, chips: 2, current: ""), .select(1), "1st Backspace selects")
+        XCTAssertEqual(AddressEntry.deleteKey(selected: 1, chips: 2, current: ""), .remove(1), "second one removes it")
+        XCTAssertEqual(AddressEntry.deleteKey(selected: 0, chips: 2, current: ""), .remove(0), "a clicked chip goes")
+        XCTAssertEqual(AddressEntry.deleteKey(selected: nil, chips: 2, current: "an"), .ignore, "edits the typed text")
+        XCTAssertEqual(AddressEntry.deleteKey(selected: nil, chips: 0, current: ""), .ignore, "no chip to select")
+        XCTAssertEqual(AddressEntry.deleteKey(selected: 5, chips: 2, current: ""), .select(1), "stale selection")
+    }
+
     func testOfferedHidesExactMatchAndTakenContacts() {
         let anna = EmailAddress(name: "Anna Weber", address: "anna@z.de"), annika = EmailAddress(name: "", address: "annika@z.de")
         XCTAssertEqual(AddressEntry.offered([anna, annika], current: "ann"), [anna, annika])

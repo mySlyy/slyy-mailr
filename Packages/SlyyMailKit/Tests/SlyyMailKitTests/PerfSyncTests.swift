@@ -26,13 +26,12 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
     /// Logs in and selects; `idle` answers each IDLE (by its tag).
     static func idling(_ idle: @escaping (String) -> (lines: [String], close: Bool)) -> WatcherIMAPConnection {
         WatcherIMAPConnection { line in
-            let p = line.split(separator: " ", maxSplits: 2).map(String.init)
-            guard p.count >= 2 else { return ([], false) }
-            switch p[1].uppercased() {
-            case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 IDLE", "\(p[0]) OK"], false)
-            case "SELECT": return (["* 3 EXISTS", "\(p[0]) OK selected"], false)
-            case "IDLE": return idle(p[0])
-            default: return (["\(p[0]) OK"], false)
+            guard case let (tag, cmd, _)? = imapCommand(line) else { return ([], false) }
+            switch cmd {
+            case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 IDLE", "\(tag) OK"], false)
+            case "SELECT": return (["* 3 EXISTS", "\(tag) OK selected"], false)
+            case "IDLE": return idle(tag)
+            default: return (["\(tag) OK"], false)
             }
         }
     }

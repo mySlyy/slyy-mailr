@@ -240,58 +240,42 @@ struct ContactDetailView: View {
                     .help("Start a video call and send the link to this contact")
                 }
             }
-            if !contact.emails.isEmpty {
-                section("Email") {
-                    ForEach(Array(contact.emailAddresses.enumerated()), id: \.offset) { _, a in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            typeLabel(contact.emails.first { $0.value == a.address }?.label)
-                            Text(a.address).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
-                            Spacer(minLength: 8)
-                            Button { model.compose(.to(a)) } label: { Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle()) }
-                            .buttonStyle(.plain).foregroundStyle(Slyy.accent)
-                        }
-                    }
+            rows("Email", contact.emailAddresses) { a in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    typeLabel(contact.emails.first { $0.value == a.address }?.label)
+                    Text(a.address).textSelection(.enabled).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 8)
+                    Button { model.compose(.to(a)) } label: { Text("Write mail").font(Slyy.font(13)).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(Slyy.accent)
                 }
             }
-            if !contact.phones.isEmpty {
-                section("Phone") {
-                    ForEach(Array(contact.phones.enumerated()), id: \.offset) { _, p in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            typeLabel(p.label)
-                            Text(p.value).font(Slyy.mono(13)).textSelection(.enabled)
-                            Spacer(minLength: 8)
-                            Button {
-                                model.copyToClipboard(p.value)
-                                copied = p.value
-                            } label: {
-                                Label(copied == p.value ? String(localized: "Copied") : String(localized: "Copy"),
-                                      systemImage: copied == p.value ? "checkmark" : "doc.on.doc")
-                                    .font(Slyy.font(13)).contentShape(Rectangle())
-                            }.buttonStyle(.plain).foregroundStyle(Slyy.accent).help("Copy the number")
-                        }
-                    }
+            rows("Phone", contact.phones) { p in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    typeLabel(p.label)
+                    Text(p.value).font(Slyy.mono(13)).textSelection(.enabled)
+                    Spacer(minLength: 8)
+                    Button {
+                        model.copyToClipboard(p.value)
+                        copied = p.value
+                    } label: {
+                        Label(copied == p.value ? String(localized: "Copied") : String(localized: "Copy"),
+                              systemImage: copied == p.value ? "checkmark" : "doc.on.doc")
+                            .font(Slyy.font(13)).contentShape(Rectangle())
+                    }.buttonStyle(.plain).foregroundStyle(Slyy.accent).help("Copy the number")
                 }
             }
-            if !contact.addresses.isEmpty {
-                section("Address") {
-                    ForEach(Array(contact.addresses.enumerated()), id: \.offset) { _, a in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            typeLabel(a.label)
-                            Text(a.lines.joined(separator: "\n")).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
-                        }
-                    }
+            rows("Address", contact.addresses) { a in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    typeLabel(a.label)
+                    Text(a.lines.joined(separator: "\n")).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
                 }
             }
             if let birthday = Self.birthdayText(contact) { section("Birthday") { Text(birthday).textSelection(.enabled) } }
-            if !contact.urls.isEmpty {
-                section("Web") {
-                    ForEach(Array(contact.urls.enumerated()), id: \.offset) { _, u in
-                        if let url = URL(string: u.value), url.scheme?.lowercased().hasPrefix("http") == true {
-                            Link(u.value, destination: url).foregroundStyle(Slyy.accent).lineLimit(1).truncationMode(.middle)
-                        } else { Text(u.value).textSelection(.enabled) }
-                    }
-                }
+            rows("Web", contact.urls) { u in
+                if let url = URL(string: u.value), url.scheme?.lowercased().hasPrefix("http") == true {
+                    Link(u.value, destination: url).foregroundStyle(Slyy.accent).lineLimit(1).truncationMode(.middle)
+                } else { Text(u.value).textSelection(.enabled) }
             }
             if !contact.note.isEmpty {
                 section("Note") {
@@ -372,6 +356,14 @@ struct ContactDetailView: View {
     }
 
     /// A section: muted label, its rows, a hairline below.
+    /// A section with a row per item; none without items.
+    @ViewBuilder
+    func rows<T, Row: View>(_ title: LocalizedStringKey, _ items: [T], @ViewBuilder row: @escaping (T) -> Row) -> some View {
+        if !items.isEmpty {
+            section(title) { ForEach(Array(items.enumerated()), id: \.offset) { row($0.element) } }
+        }
+    }
+
     func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel(title)

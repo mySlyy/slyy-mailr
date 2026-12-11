@@ -742,6 +742,8 @@ struct AddressField<Trailing: View>: View {
     @State private var highlighted = 0
     /// The body reads `suggestions` several times per redraw: the contacts are searched once per text typed.
     @State private var memo = SuggestionMemo()
+    /// The chip Backspace or a click selected (highlighted): the next Backspace/Delete removes it, other keys deselect.
+    @State private var selected: Int?
 
     /// Contacts matching what is being typed (none once it is exactly one of them).
     var suggestions: [EmailAddress] {
@@ -770,22 +772,28 @@ struct AddressField<Trailing: View>: View {
                             if !a.name.isEmpty { Text(a.address).font(Slyy.font(12)).foregroundStyle(Slyy.muted).lineLimit(1) }
                             Button { remove(at: i) } label: { Image(systemName: "xmark").imageScale(.small) }
                                 .buttonStyle(.plain).accessibilityLabel("Remove \(a.address)")
-                        }.padding(.horizontal, 8).padding(.vertical, 4).background(a.isValid ? Slyy.panel : Slyy.orangeTint)
+                        }.padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(i == selected ? Slyy.tint : a.isValid ? Slyy.panel : Slyy.orangeTint)
+                        .overlay(Rectangle().stroke(i == selected ? Slyy.accent : .clear, lineWidth: 1))
                         .help(a.isValid ? a.headerValue : String(localized: "Not a complete address"))
+                        .onTapGesture {
+                            // Selected, with the keys going to this field (its entries all stay chips).
+                            if !editing { text = AddressEntry.commit(text) }
+                            focus.wrappedValue = field
+                            selected = i
+                        }
                     }
                     TextField("", text: Binding(get: { current }, set: { setCurrent($0) }))
-                        .textFieldStyle(.plain).focused(focus, equals: field)
+                        .textFieldStyle(.plain).focused(focus, equals: field).onKeyPress(phases: .down, action: chipKey)
                         .onSubmit { if !ContactSuggestions.take(suggestions, at: highlighted, pick) { text = AddressEntry.commit(text) } }
-                        .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick).onKeyPress(.delete) {
-                            // Backspace in an empty field deletes the last chip.
-                            guard current.isEmpty, !chipTexts.isEmpty else { return .ignored }
-                            text = AddressEntry.join(Array(chipTexts.dropLast()), current: "")
-                            return .handled
-                        }.serverField(email: true, onMac: false).frame(minWidth: 140)
+                        .contactSuggestionKeys(suggestions, highlighted: $highlighted, query: current, pick: pick)
+                        .serverField(email: true, onMac: false).frame(minWidth: 140)
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { focus.wrappedValue = field }
                 trailing()
             }.onChange(of: editing) { _, now in
-                if !now { text = AddressEntry.entries(text).joined(separator: ", ") } // tidy when leaving the field
+                guard !now else { return }
+                selected = nil
+                text = AddressEntry.entries(text).joined(separator: ", ") // tidy when leaving the field
             }.padding(.horizontal, 16).padding(.vertical, 8)
             let shown = suggestions
             if !shown.isEmpty {
@@ -796,8 +804,23 @@ struct AddressField<Trailing: View>: View {
 
     func setCurrent(_ value: String) { text = AddressEntry.typing(value, chips: chipTexts) }
 
+    /// Backspace (a Mac sends `.deleteForward`, U+007F; an iPad keyboard `.delete`) or Delete selects the last chip,
+    /// then removes the selected one; any other key (typing, moving the cursor) deselects and keeps its meaning.
+    func chipKey(_ press: KeyPress) -> KeyPress.Result {
+        let delete = [KeyEquivalent.delete, .deleteForward].contains(press.key)
+        switch delete ? AddressEntry.deleteKey(selected: selected, chips: chipTexts.count, current: current) : .ignore {
+        case .ignore:
+            selected = nil
+            return .ignored
+        case .select(let i): selected = i
+        case .remove(let i): remove(at: i)
+        }
+        return .handled
+    }
+
     func remove(at index: Int) {
         var list = chipTexts
+        selected = nil
         guard list.indices.contains(index) else { return }
         list.remove(at: index)
         text = editing ? AddressEntry.join(list, current: current) : list.joined(separator: ", ")

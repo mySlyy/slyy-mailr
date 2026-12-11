@@ -5,9 +5,7 @@ import XCTest
 final class GmailTests: TransportTestCase {
     func gmailServer() -> ScriptedServer {
         ScriptedServer(greeting: "* OK Gimap ready") { line in
-            let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-            guard parts.count >= 2 else { return [] }
-            let tag = parts[0], cmd = parts[1].uppercased()
+            guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
             switch cmd {
             case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 UNSELECT IDLE NAMESPACE ID CHILDREN X-GM-EXT-1 UIDPLUS MOVE SPECIAL-USE", "\(tag) OK"]
             case "LOGIN": return ["\(tag) OK anna@gmail.com authenticated (Success)"]

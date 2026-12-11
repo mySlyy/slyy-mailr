@@ -225,10 +225,8 @@ final class AttachedMailTests: TransportTestCase {
     private func service(fetchReply: @escaping (String) -> [String], readTimeout: TimeInterval = 5) -> MailService {
         Transport.factory = { _ in
             let c = DroppingIMAPConnection { line in
-                let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-                guard parts.count >= 2, parts[0].hasPrefix("S") else { return [] }
-                let tag = parts[0]
-                switch parts[1].uppercased() {
+                guard case let (tag, cmd, _)? = imapCommand(line, tagPrefix: "S") else { return [] }
+                switch cmd {
                 case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
                 case "SELECT": return ["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
                 case "UID": return fetchReply(tag)

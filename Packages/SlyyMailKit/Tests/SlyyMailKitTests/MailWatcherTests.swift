@@ -34,10 +34,8 @@ final class RefusingIMAPConnection: FakeLineStream, @unchecked Sendable {
     override func handle(_ line: String) { send(reply(to: line)) }
 
     private func reply(to line: String) -> [String] {
-        let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-        guard parts.count >= 2 else { return [] }
-        let tag = parts[0]
-        switch parts[1].uppercased() {
+        guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
+        switch cmd {
         case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 IDLE", "\(tag) OK done"]
         case "SELECT", "EXAMINE":
             ledger.didSelect()

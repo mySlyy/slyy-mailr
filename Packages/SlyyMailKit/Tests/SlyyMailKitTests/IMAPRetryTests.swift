@@ -54,11 +54,7 @@ final class IMAPRetryTests: TransportTestCase {
         func connect() -> ByteStream {
             lock.withLock { connections += 1 }
             return DroppingIMAPConnection { [self] line in
-                let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-                guard parts.count >= 2, parts[0].hasPrefix("S") else { return [] }
-                let tag = parts[0]
-                var cmd = parts[1].uppercased()
-                if cmd == "UID", parts.count > 2 { cmd += " " + (parts[2].split(separator: " ").first.map { $0.uppercased() } ?? "") }
+                guard case let (tag, cmd, _)? = imapCommand(line, tagPrefix: "S", uid: true) else { return [] }
                 let drop: Bool = lock.withLock {
                     commands.append(cmd)
                     if !dropped && cmd == dropOn { dropped = true; return true }

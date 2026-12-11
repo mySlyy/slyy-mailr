@@ -85,6 +85,16 @@ class FakeLineStream: ByteStream, @unchecked Sendable {
     func close() { lock.withLock { closed = true } }
 }
 
+/// A command line a fake IMAP server got: its tag, the command in upper case (with `uid`, "UID FETCH" and the
+/// like) and the rest; nil without a command or when the tag lacks `tagPrefix`.
+func imapCommand(_ line: String, tagPrefix: String = "", uid: Bool = false) -> (tag: String, cmd: String, rest: String)? {
+    let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
+    guard parts.count >= 2, parts[0].hasPrefix(tagPrefix) else { return nil }
+    let cmd = parts[1].uppercased(), rest = parts.count > 2 ? parts[2] : ""
+    let sub = uid && cmd == "UID" ? rest.split(separator: " ").first.map { " " + $0.uppercased() } : nil
+    return (parts[0], cmd + (sub ?? ""), rest)
+}
+
 /// An in-memory server: every complete line the client writes goes to `handler`, whose replies the client reads.
 final class ScriptedServer: FakeLineStream, @unchecked Sendable {
     private(set) var received: [String] = []
@@ -193,11 +203,9 @@ final class XOAUTH2LoginTests: TransportTestCase {
     func imapServer() -> ScriptedServer {
         var authTag = ""
         return ScriptedServer(greeting: "* OK ready") { [good] line in
-            let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
             if line.isEmpty { return ["\(authTag) NO [AUTHENTICATIONFAILED] Invalid credentials"] }
-            guard parts.count >= 2 else { return [] }
-            let tag = parts[0]
-            switch parts[1].uppercased() {
+            guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
+            switch cmd {
             case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 SASL-IR AUTH=XOAUTH2", "\(tag) OK done"]
             case "AUTHENTICATE":
                 authTag = tag

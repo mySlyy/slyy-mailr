@@ -90,6 +90,13 @@ jobs:
           if find "$APP" -type f -exec lipo -info {} \; 2>/dev/null | grep -q x86_64; then
             echo "::error::x86_64 code left in the app"; exit 1
           fi
+          # Sparkle parts the app never uses (signing below re-signs the framework): the Downloader XPC service is
+          # only for sandboxed apps without the network.client entitlement (Sparkle docs, Sandboxing); the app is en/de.
+          FWV="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+          BEFORE=$(du -sk "$APP" | cut -f1)
+          rm -rf "$FWV/XPCServices/Downloader.xpc"
+          find "$FWV" -type d -name "*.lproj" ! -name en.lproj ! -name de.lproj ! -name Base.lproj -prune -exec rm -rf {} +
+          echo "Sparkle trimmed: .app $BEFORE KB -> $(du -sk "$APP" | cut -f1) KB"
 
       - name: App tests and screenshots (macOS)
         shell: bash
@@ -179,6 +186,9 @@ jobs:
           ls -la dist
           echo "DMG size: $(du -k "dist/$NAME" | cut -f1) KB"
           BYTES=$(stat -f%z "dist/$NAME"); echo "DMG bytes: $BYTES / 6300000"
+          BIN=$(stat -f%z "$APP/Contents/MacOS/Slyy Mailr")
+          TOTAL=$(find "$APP" -type f -exec stat -f%z {} + | awk '{s += $1} END {print s}')
+          echo "Size (bytes): app binary $BIN, .app $TOTAL, DMG $BYTES" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$BYTES" -le 6300000 ] || { echo "::error::DMG over 6.3 MB"; exit 1; }
 
       - name: Notarize and staple DMG (when ASC_KEY_P8 is set)
