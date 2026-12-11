@@ -2119,7 +2119,8 @@ final class ScreenshotTests: XCTestCase {
         let m = AppModel.sample(calendar: true)
         try render(DesktopShell().environment(m), "4-calendar")
         try render(DesktopShell().environment(m), "4b-calendar-narrow", width: 1000)
-        m.toggleSidePanel()
+        m.toggleSidePanel() // closes the event over the calendar
+        m.toggleSidePanel() // opens the agenda over it
         try render(DesktopShell().environment(m), "4c-calendar-overlay", width: 1000)
     }
 
