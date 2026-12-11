@@ -22,3 +22,4 @@
 - Only real refactors: remove duplication, extract shared helpers, simplify logic.
 - Never jam statements, blocks or modifier chains onto one line to save lines. Code stays readable.
 - Every refactor, for any reason: no loss of functionality, ever.
+- The CI Swift line cap (`.github/workflows/build.yml`, now 33000) stays: new code is paid for with real refactors, never a higher cap.
