@@ -73,9 +73,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          # -Osize (whole-module, the Release default) on the command line, so the SlyyMailKit package gets it too;
+          # asset catalogs compiled for space.
           xcodebuild -project SlyyMail.xcodeproj -scheme SlyyMail-macOS -configuration Release \
             -derivedDataPath build -destination 'generic/platform=macOS' \
-            ARCHS="arm64" ONLY_ACTIVE_ARCH=NO \
+            ARCHS="arm64" ONLY_ACTIVE_ARCH=NO SWIFT_OPTIMIZATION_LEVEL=-Osize ASSETCATALOG_COMPILER_OPTIMIZATION=space \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
             CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="" \
             build 2>&1 | tee build-macos.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
