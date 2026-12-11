@@ -1,5 +1,6 @@
-Slyy Mailr 0.14.14 — calendar keys
+Slyy Mailr 0.14.15 — address chips, smaller download
 
-- D, W, M and A switch the calendar to Day, Week, Month and Agenda (Y: year) again, also after using the mail search.
-- Typing in a field (an event's title) keeps its letters; they no longer switch the view.
+- To, Cc and Bcc: Backspace in an empty field selects the last address; a second Backspace removes it. Clicking an address selects it too.
+- Smaller app: binary −15%, download about −7%.
+- Update dialogs now in English and German.
 - Leaner code, no change in behaviour.
