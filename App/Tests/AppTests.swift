@@ -1605,7 +1605,8 @@ final class AppLogicTests: XCTestCase {
 
     /// Dropping rows onto a folder moves the dragged mail of the list, never mail already in that folder or not dragged.
     func testMailDropMovesTheDraggedMail() {
-        let listed = zip(UInt32(1)..., ["INBOX", "INBOX", "Archive", "INBOX"]).map { MessageSummary(uid: $0, folder: $1, date: .now) }
+        let folders = ["INBOX", "INBOX", "Archive", "INBOX"]
+        let listed = zip(UInt32(1)..., folders).map { MessageSummary(uid: $0, folder: $1, date: .now, subject: "S") }
         let payload = MailDrag.payload(Array(listed.prefix(3)))
         XCTAssertEqual(MailDrag.moving(payload, among: listed, to: "Work").map(\.uid), [1, 2, 3], "a conversation: all of it")
         XCTAssertEqual(MailDrag.moving(payload, among: listed, to: "Archive").map(\.uid), [1, 2], "not what is there already")
