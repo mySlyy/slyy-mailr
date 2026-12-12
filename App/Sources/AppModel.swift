@@ -644,10 +644,8 @@ final class AppModel {
 
     /// The account to show and its password: `preferred` (default the one shown last) if its password is stored, else the first that has one.
     private func launchAccount(preferred: UUID? = UserDefaults.standard.string(forKey: AppModel.activeKey).flatMap(UUID.init(uuidString:))) -> (account: AccountSettings, password: String)? {
-        for a in AccountList.launchOrder(accounts, preferred: preferred) {
-            if let pw = Keychain.password(for: a.id) { return (a, pw) } // one Keychain read per account
-        }
-        return nil
+        AccountList.launchOrder(accounts, preferred: preferred).lazy // one Keychain read per account until one has a password
+            .compactMap { a in Keychain.password(for: a.id).map { (account: a, password: $0) } }.first
     }
 
     /// Verifies the servers, stores the account (a new one at the end of the list, a known one in its place) and shows it.
@@ -709,8 +707,7 @@ final class AppModel {
 
     /// A settings file: all accounts in order, the shown one, preferences, local lists, passwords (v1, clear text). No snoozes or mail.
     func exportTransfer(recentRecipients: Bool) -> SettingsTransfer {
-        var passwords: [String: String] = [:]
-        for a in accounts { if let pw = Keychain.password(for: a.id) { passwords[a.id.uuidString] = pw } }
+        let passwords = accounts.reduce(into: [String: String]()) { p, a in p[a.id.uuidString] = Keychain.password(for: a.id) }
         let local = SettingsTransfer.LocalLists(imageSenders: imageSenders.sorted(), notJunkSenders: notJunkSenders.sorted(),
                                                 recentRecipients: recentRecipients ? contacts.contacts : [])
         let payload = SettingsTransfer.Payload(accounts: accounts, defaultAccount: account?.id, preferences: currentPreferences,
@@ -918,10 +915,7 @@ final class AppModel {
 
     /// Changes the message just opened by `compose(_:)` (e.g. Haven's text for a reply), in the sheet or its window.
     func amendComposed(_ change: (inout ComposeDraft) -> Void) {
-        if composeDraft != nil {
-            change(&composeDraft!)
-            return
-        }
+        if composeDraft != nil { return change(&composeDraft!) }
         #if os(macOS)
         if let id = lastComposeWindow, composeWindows[id] != nil { change(&composeWindows[id]!) }
         #endif
@@ -1158,8 +1152,7 @@ final class AppModel {
     /// `unfolded`: the messages the window shows open (the rest folded): the newest, and `s` when older (`unfolded(_:opened:)`).
     func conversationForWindow(_ s: MessageSummary, single: Bool = false) async -> (messages: [MessageSummary], unfolded: Set<String>) {
         guard let mail else { return ([s], [s.id]) }
-        var list = [s]
-        if !single { list = await lookUpConversation(of: s) }
+        var list = single ? [s] : await lookUpConversation(of: s)
         let unfolded = Self.unfolded(list, opened: s)
         let unread = list.filter { !$0.isSeen }
         if !unread.isEmpty {
@@ -1394,12 +1387,9 @@ final class AppModel {
     /// `keepSnoozed`: search finds snoozed messages too (the reader says until when and offers Unsnooze).
     private func listable(_ list: [MessageSummary], keepSnoozed: Bool = false) -> [MessageSummary] {
         let keys = keepSnoozed ? Set() : Set(snoozes.map(\.key))
-        var newest: [String: UInt32] = [:]
-        for m in list where !m.flags.contains("\\Deleted") {
-            if let id = m.threadKey { newest["\(m.folder)|\(id)"] = max(newest["\(m.folder)|\(id)"] ?? 0, m.uid) }
-        }
-        return list.filter { m in
-            if m.flags.contains("\\Deleted") { return false }
+        let kept = list.filter { !$0.flags.contains("\\Deleted") }
+        let newest = Dictionary(kept.compactMap { m in m.threadKey.map { ("\(m.folder)|\($0)", m.uid) } }) { max($0, $1) }
+        return kept.filter { m in
             if !keys.isEmpty, keys.contains(SnoozeStore.key(for: m)) { return false }
             return m.threadKey.map { newest["\(m.folder)|\($0)"] == m.uid } ?? true
         }
@@ -1666,10 +1656,7 @@ final class AppModel {
             openMessage = nil
             return
         }
-        if isEditableDraft(s) {
-            compose(.draft(s))
-            return
-        }
+        if isEditableDraft(s) { return compose(.draft(s)) }
         let clicked = ContinuousClock.now
         // The same conversation: listed in it, or (while being looked up) linked to the open mail. A related mail outside it (a copy from
         // another folder) loads its own, but the fetches of the mails shown go on (cancelled, they showed "Couldn't load this mail").
@@ -3187,8 +3174,7 @@ final class AppModel {
     /// A mail in the reader: at once when its folder's list shows it, else its folder is opened first.
     private func showMessage(_ s: MessageSummary) async {
         guard currentFolder == s.folder, !isSearchActive, messages.contains(where: { $0.id == s.id }) else {
-            await openFromNotification(folder: s.folder, uid: s.uid)
-            return
+            return await openFromNotification(folder: s.folder, uid: s.uid)
         }
         selectedMessageIDs = [s.id]
         #if os(iOS)

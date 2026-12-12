@@ -319,14 +319,11 @@ public actor MailService {
         let copies = try await withIMAP { c in
             try await c.summaries(folder: trash, uids: try await c.uids(withMessageIDs: wanted.compactMap(\.messageID), in: trash))
         }
-        var newest: [String: UInt32] = [:]
-        for c in copies { if let k = c.threadKey { newest[k] = max(newest[k] ?? 0, c.uid) } }
-        var byFolder: [String: [UInt32]] = [:]
-        for m in wanted {
-            if let uid = m.threadKey.flatMap({ newest.removeValue(forKey: $0) }) { byFolder[m.folder, default: []].append(uid) }
-        }
+        var newest = Dictionary(copies.compactMap { c in c.threadKey.map { ($0, c.uid) } }) { max($0, $1) }
+        let back = wanted.compactMap { m in m.threadKey.flatMap { newest.removeValue(forKey: $0) }.map { (m.folder, $0) } }
+        let byFolder = Dictionary(grouping: back, by: \.0).mapValues { $0.map(\.1) }
         for (folder, uids) in byFolder { try await withIMAP(retry: false) { try await $0.move(folder: trash, uids: uids, to: folder) } }
-        return byFolder.values.reduce(0) { $0 + $1.count }
+        return back.count
     }
 
     /// Archive folder; on Gmail (no \\Archive, but \\All) archiving means moving to All Mail, which removes the Inbox label.

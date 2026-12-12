@@ -291,10 +291,7 @@ struct ComposeView: View {
     func paste(_ text: String) {
         #if os(macOS)
         // At the cursor in my text (never in the quote, out of sight); otherwise above the signature.
-        if let tv = bodyTextView() {
-            tv.insertText(text, replacementRange: tv.selectedRange())
-            return
-        }
+        if let tv = bodyTextView() { return tv.insertText(text, replacementRange: tv.selectedRange()) }
         #endif
         let body = draft.body
         // Before the signature if there is one, else at the end.

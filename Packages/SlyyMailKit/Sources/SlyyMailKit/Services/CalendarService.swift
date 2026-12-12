@@ -330,9 +330,7 @@ extension Sequence where Element: Sendable {
     public func concurrentFlatMap<T: Sendable>(_ transform: @escaping @Sendable (Element) async throws -> [T]) async throws -> [T] {
         try await withThrowingTaskGroup(of: [T].self) { group in
             for element in self { group.addTask { try await transform(element) } }
-            var all: [T] = []
-            for try await chunk in group { all += chunk }
-            return all
+            return try await group.reduce(into: []) { $0 += $1 }
         }
     }
 }

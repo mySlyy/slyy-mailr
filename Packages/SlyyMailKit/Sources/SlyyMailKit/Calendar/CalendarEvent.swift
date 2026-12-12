@@ -404,8 +404,7 @@ public enum ICalendarWriter {
 
     /// Adds a VTIMEZONE for every TZID used, and drops unused ones.
     static func ensureTimeZones(_ cal: ICalComponent) {
-        var used = Set<String>()
-        for v in cal.components where v.name != "VTIMEZONE" { for p in v.properties { if let id = p.param("TZID") { used.insert(id) } } }
+        let used = Set(cal.components.filter { $0.name != "VTIMEZONE" }.flatMap(\.properties).compactMap { $0.param("TZID") })
         let existing = Set(cal.children("VTIMEZONE").compactMap { $0.first("TZID")?.value })
         cal.components.removeAll { $0.name == "VTIMEZONE" && !used.contains($0.first("TZID")?.value ?? "") }
         for id in used.subtracting(existing).sorted() {

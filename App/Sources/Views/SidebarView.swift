@@ -1,5 +1,6 @@
 import SwiftUI
 import SlyyMailKit
+import UniformTypeIdentifiers
 
 struct SidebarView: View {
     @Environment(AppModel.self) private var model
@@ -228,14 +229,15 @@ struct SidebarView: View {
                 Button("Delete Folder", role: .destructive) { Task { await model.deleteFolder(f) } }
             }
             Button("New Folder…") { showNewFolder = true }
-        }.dropDestination(for: String.self) { items, _ in
+        }.onDrop(of: [.plainText], isTargeted: Binding(get: { dropTarget == f.serverPath }) { over in
+            if over { dropTarget = f.serverPath } else if dropTarget == f.serverPath { dropTarget = nil }
+        }) { providers in
             dropTarget = nil
-            let ids = MailDrag.ids(items)
-            let list = model.messages.filter { ids.contains($0.id) && $0.folder != f.serverPath }
-            guard !list.isEmpty else { return false }
-            Task { await model.move(list, to: f) }
-            return true
-        } isTargeted: { over in if over { dropTarget = f.serverPath } else if dropTarget == f.serverPath { dropTarget = nil } }
+            return MailDrag.load(providers) { payload in
+                let list = MailDrag.moving(payload, among: model.messages, to: f.serverPath)
+                if !list.isEmpty { Task { await model.move(list, to: f) } }
+            }
+        }
     }
 
     var accountName: String {

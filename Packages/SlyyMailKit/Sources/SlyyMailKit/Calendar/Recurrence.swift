@@ -29,11 +29,8 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
 
     /// Parses "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20271231T235959Z". Unsupported parts are ignored.
     public init?(_ rrule: String, defaultZone: TimeZone = .current) {
-        var dict: [String: String] = [:]
-        for part in rrule.split(separator: ";") {
-            let kv = part.split(separator: "=", maxSplits: 1)
-            if kv.count == 2 { dict[kv[0].uppercased()] = String(kv[1]) }
-        }
+        let pairs = rrule.split(separator: ";").map { $0.split(separator: "=", maxSplits: 1) }.filter { $0.count == 2 }
+        let dict = Dictionary(pairs.map { ($0[0].uppercased(), String($0[1])) }) { $1 } // a repeated part: the last counts
         guard let f = dict["FREQ"].flatMap({ Frequency(rawValue: $0.uppercased()) }) else { return nil }
         frequency = f
         interval = max(1, Int(dict["INTERVAL"] ?? "1") ?? 1)

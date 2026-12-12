@@ -101,8 +101,7 @@ public final class CalDAVClient: @unchecked Sendable {
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
         let (data, resp) = try await session.data(for: req)
         guard let http = resp as? HTTPURLResponse else { throw CalDAVError.http(0, url.absoluteString) }
-        var h: [String: String] = [:]
-        for (k, v) in http.allHeaderFields { h[String(describing: k).lowercased()] = String(describing: v) }
+        let h = Dictionary(http.allHeaderFields.map { ("\($0.key)".lowercased(), "\($0.value)") }) { $1 }
         if [301, 302, 303, 307, 308].contains(http.statusCode), redirects > 0, let loc = h["location"], let next = URL(string: loc, relativeTo: url)?.absoluteURL {
             return try await send(method, next, body: body, depth: depth, headers: headers, redirects: redirects - 1)
         }

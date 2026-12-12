@@ -363,10 +363,7 @@ struct WhenPicker: View {
     }
 
     func pick(_ date: Date) {
-        when = date
-        if let allDay { allDay.wrappedValue = false }
-        touched = true
-        other = false
+        setTime(date, other: false)
         typed = ""
     }
 

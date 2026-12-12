@@ -141,8 +141,12 @@ struct MessageListView: View {
     /// A row: a click selects `m` (a `conversation` row: the whole conversation, for Y and the reader's buttons), a double-click opens it;
     /// drag and right-click act on `list`.
     func listRow(_ row: some View, open m: MessageSummary, list: [MessageSummary], conversation: Bool = false) -> some View {
-        row.contentShape(Rectangle()).onTapGesture { select(m, conversation: conversation) }.simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
-            .draggable(MailDrag.payload(list)) { MailDragTag(count: list.count) }.contextMenu { MessageActions(list: list) }
+        row.contentShape(Rectangle()).onTapGesture { select(m, conversation: conversation) }
+        #if os(iOS) // the Mac's double-click is in select: a TapGesture(count: 2) beside the drag kept drags from starting
+        .simultaneousGesture(TapGesture(count: 2).onEnded { openThread(m) })
+        #endif
+        .onDrag { MailDrag.provider(list) } preview: { MailDragTag(count: list.count) }
+        .contextMenu { MessageActions(list: list) }
     }
 
     /// The rows ↓ / ↑ step through, top to bottom as shown: a conversation, then its unfolded messages.
@@ -186,6 +190,7 @@ struct MessageListView: View {
         searchFocused = false
         model.typingInField = false
         #if os(macOS)
+        if NSApp.currentEvent?.clickCount == 2 { return openThread(m) } // the second click of a double-click opens
         if NSEvent.modifierFlags.contains(.command) {
             if model.selectedMessageIDs.contains(m.id) { model.selectedMessageIDs.remove(m.id) } else { model.selectedMessageIDs.insert(m.id) }
             return
@@ -221,10 +226,22 @@ struct EmptyListNote: View {
     }
 }
 
-/// Dragging mail onto a folder: the payload names every dragged message (a conversation, or the selection).
+/// Dragging mail onto a folder: the payload names every dragged message (a conversation, or the selection), as plain text.
 enum MailDrag {
     static func payload(_ list: [MessageSummary]) -> String { list.map(\.id).joined(separator: "\n") }
-    static func ids(_ items: [String]) -> Set<String> { Set(items.flatMap { $0.split(separator: "\n").map(String.init) }) }
+    static func provider(_ list: [MessageSummary]) -> NSItemProvider { NSItemProvider(object: payload(list) as NSString) }
+
+    /// What dropping `payload` onto `folder` moves: the dragged mail among `listed` that is not in `folder` already.
+    static func moving(_ payload: String, among listed: [MessageSummary], to folder: String) -> [MessageSummary] {
+        let ids = Set(payload.split(separator: "\n").map(String.init))
+        return listed.filter { ids.contains($0.id) && $0.folder != folder }
+    }
+
+    /// Reads each dropped payload and hands it to `drop` on the main actor; false when nothing was dropped.
+    static func load(_ providers: [NSItemProvider], drop: @escaping @MainActor (String) -> Void) -> Bool {
+        for p in providers { _ = p.loadObject(ofClass: String.self) { s, _ in if let s { Task { @MainActor in drop(s) } } } }
+        return !providers.isEmpty
+    }
 }
 
 /// The drag image: a small tag below right of the pointer, so the folder under it stays visible (the whole row covered the sidebar).
@@ -309,18 +326,21 @@ extension IMAPFolder {
     var pickerLabel: String { depth > 0 ? path : name }
 }
 
-/// Attachment / replied / flagged as small icons, the same in message and conversation rows.
+/// Attachment / replied / flagged (and snoozed, in search results) as small icons, the same in message and conversation rows.
 struct StatusIcons: View {
-    var attachment = false, replied = false, flagged = false
+    var attachment = false, replied = false, flagged = false, snoozed = false
+    var any: Bool { attachment || replied || flagged || snoozed }
 
     var body: some View {
         if attachment { Image(systemName: "paperclip").imageScale(.small).accessibilityLabel("Attachment") }
         if replied { Image(systemName: "arrowshape.turn.up.left").imageScale(.small).accessibilityLabel("Replied") }
         if flagged { Image(systemName: "flag.fill").imageScale(.small).foregroundStyle(Slyy.orange).accessibilityLabel("Flagged") }
+        if snoozed { Image(systemName: "clock").imageScale(.small).accessibilityLabel("Snoozed") }
     }
 }
 
 struct MessageRow: View {
+    @Environment(AppModel.self) private var model
     let message: MessageSummary
     var showRecipients = false
     var selected = false
@@ -338,8 +358,10 @@ struct MessageRow: View {
                 Text(MessageBody.subjectLine(message.subject)).font(Slyy.font(phone ? 15 : 14, message.isSeen ? .regular : .semibold))
                     .foregroundStyle(message.isSeen ? Slyy.ink2 : Slyy.ink).lineLimit(1)
             }
-            if message.hasAttachments || message.isAnswered || message.isFlagged {
-                HStack(spacing: 6) { StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered, flagged: message.isFlagged) }
+            let icons = StatusIcons(attachment: message.hasAttachments, replied: message.isAnswered,
+                                    flagged: message.isFlagged, snoozed: model.isSnoozed(message))
+            if icons.any {
+                HStack(spacing: 6) { icons }
                 .font(Slyy.font(13)).foregroundStyle(selected ? Slyy.ink2 : Slyy.muted)
             }
         }.mailRowChrome(unread: !message.isSeen, selected: selected, phone: phone)

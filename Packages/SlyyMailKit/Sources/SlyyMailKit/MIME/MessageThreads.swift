@@ -170,8 +170,7 @@ public enum MessageThreads {
                 union(k, existing)
             } else if bySubject[base] == nil { bySubject[base] = k }
         }
-        var groups: [String: [MessageSummary]] = [:]
-        for m in messages { groups[find(m.identity), default: []].append(m) }
+        let groups = Dictionary(grouping: messages) { find($0.identity) }
         return groups.map { root, list in MessageThread(id: root, messages: list.sorted(by: inConversationOrder)) }
         .sorted { $0.date > $1.date }
     }

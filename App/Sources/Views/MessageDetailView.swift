@@ -631,9 +631,7 @@ struct MessageMoreMenu: View {
 
     func answer(_ kind: ReplyKind) {
         Task { @MainActor in
-            var loaded = parsed
-            if loaded == nil { loaded = await model.body(of: summary) }
-            guard let p = loaded else { return }
+            guard let p = parsed != nil ? parsed : await model.body(of: summary) else { return }
             if onCompose == nil { model.focus(summary) }
             model.answer(kind, p, of: summary, present: onCompose)
         }

@@ -573,9 +573,7 @@ public actor IMAPClient {
         }
         try await select(serverPath)
         let map = try await fetchItems(uid: uid, "(UID " + sections.map { "BODY.PEEK[\($0)]" }.joined(separator: " ") + ")")
-        var out: [String: Data] = [:]
-        for s in sections { if let d = map["BODY[\(s)]"]?.data { out[s] = d } }
-        return out
+        return sections.reduce(into: [:]) { out, s in out[s] = map["BODY[\(s)]"]?.data }
     }
 
     /// The items of the FETCH responses for this UID (merged if the server splits them over several lines).

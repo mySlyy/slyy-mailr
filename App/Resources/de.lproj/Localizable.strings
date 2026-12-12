@@ -353,6 +353,7 @@
 "Back on %@" = "Zurück am %@";
 "Due %@" = "Fällig am %@";
 "Mentions %@" = "Datum in der E-Mail: %@";
+"Snoozed" = "Zurückgestellt";
 "Snoozed until %@" = "Zurückgestellt bis %@";
 "Suggested" = "Vorschlag";
 "Hidden until then; comes back unread with a reminder." = "Bis dahin ausgeblendet; kommt ungelesen mit einer Erinnerung zurück.";
