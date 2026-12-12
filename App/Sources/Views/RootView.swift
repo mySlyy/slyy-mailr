@@ -90,6 +90,12 @@ struct DesktopShell: View {
                 }
             }
         }.background(Color.white).animation(.easeOut(duration: 0.2), value: model.sidePanel)
+        .background {
+            // C calendar (Month), M mail, N contacts: anywhere in the main window, no modifier (a field keeps its letter).
+            ForEach(AppModel.sectionKeys.keys.sorted(), id: \.self) { k in
+                letterKey("", k, typing: model.typingInField) { model.showSection(AppModel.sectionKeys[k]!) }
+            }
+        }
         .onGeometryChange(for: Bool.self) { $0.size.width >= SidePanelPlacement.dockWidth } action: { model.calendarWide = $0 }
         // The Agenda (#195) covers the whole window, sidebar included.
         .overlay { if model.agendaShown { AgendaOverlay() } }

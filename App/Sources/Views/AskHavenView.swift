@@ -170,15 +170,9 @@ struct AskHavenBar: View {
                     .disabled(run.running)
                     .accessibilityLabel("Ask Haven")
                 if run.running {
-                    Button { run.stop() } label: { Image(systemName: "stop.fill").font(.system(size: 10)) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.muted)
-                        .accessibilityLabel("Stop")
+                    iconButton("stop.fill", "Stop") { run.stop() }
                 } else if !prompt.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Button { send(prompt) } label: { Image(systemName: "arrow.up").font(.system(size: 11, weight: .semibold)) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.accent)
-                        .accessibilityLabel("Send to Haven")
+                    iconButton("arrow.up", size: 11, weight: .semibold, color: Slyy.accent, "Send to Haven") { send(prompt) }
                 } else {
                     #if os(macOS)
                     Text("⌘J").font(Slyy.mono(10)).foregroundStyle(Slyy.lineStrong)
@@ -202,10 +196,7 @@ struct AskHavenBar: View {
                     Text(note).font(Slyy.mono(10)).foregroundStyle(Slyy.muted).lineLimit(1).truncationMode(.middle)
                 } else if run.running { Text("Working…").font(Slyy.mono(10)).foregroundStyle(Slyy.muted) }
                 Spacer()
-                Button { run.stop(); run.clear() } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Slyy.muted)
-                    .accessibilityLabel("Close")
+                iconButton("xmark", weight: .semibold, "Close") { run.stop(); run.clear() }
             }
             ScrollView {
                 HavenResultBody(run: run, draftButtons: draftButtons, confirming: $confirming,
@@ -313,10 +304,7 @@ struct HavenResultBody: View {
                     }
                     Spacer()
                     Button("Review event") { onReview(e); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
-                    Button { run.dismiss(p) } label: { Image(systemName: "xmark").font(.system(size: 10)) }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Slyy.muted)
-                        .accessibilityLabel("Discard")
+                    iconButton("xmark", "Discard") { run.dismiss(p) }
                 }
             case .action(let a):
                 VStack(alignment: .leading, spacing: 6) {
@@ -426,11 +414,8 @@ struct HavenAnswerView: View {
                         Text("HAVEN").font(Slyy.mono(10)).tracking(0.8).foregroundStyle(Slyy.accent)
                         Text(run.running ? (run.toolNote ?? String(localized: "Working…")) : String(localized: "Answer from your mail")).font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                         Spacer()
-                        Button { model.havenQuestion = nil } label: { Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Slyy.muted)
+                        iconButton("xmark", size: 11, weight: .semibold, "Close answer") { model.havenQuestion = nil }
                             .keyboardShortcut(.cancelAction)
-                            .accessibilityLabel("Close answer")
                     }
                     Text(asked.last ?? question).font(Slyy.font(20, .semibold)).textSelection(.enabled)
                     HavenResultBody(run: run, draftButtons: [], confirming: $confirming, onReview: { _ in }, onOpen: open)

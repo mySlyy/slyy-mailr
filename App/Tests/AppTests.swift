@@ -808,7 +808,7 @@ final class AppLogicTests: XCTestCase {
     }
 
     /// The calendar's Agenda: only days with events, in order, within [start, start + window); repeating events on each
-    /// occurrence; hidden calendars left out. ‹ › page by the window; d / w / m / a / y switch the view.
+    /// occurrence; hidden calendars left out. ‹ › page by the window; d / w / c / a / y switch the view.
     func testAgendaListsDaysWithEventsAndModeKeys() {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
@@ -852,12 +852,33 @@ final class AppLogicTests: XCTestCase {
         m.moveCalendar(by: -1, in: .agenda)
         XCTAssertEqual(m.calendarDate, t9, "the iPhone's list pages by its window, whatever the desktop mode")
 
-        XCTAssertEqual(CalendarMode.allCases.map(\.shortcut.key.character), ["a", "d", "w", "m", "y"])
+        XCTAssertEqual(CalendarMode.allCases.map(\.shortcut.key.character), ["a", "d", "w", "c", "y"])
         XCTAssertTrue(CalendarMode.allCases.allSatisfy { $0.shortcut.modifiers.isEmpty })
         for mode in [CalendarMode.agenda, .day, .month, .week] {
             m.showCalendar(mode)
             XCTAssertEqual(m.calendarMode, mode)
         }
+    }
+
+    /// C, M, N in the main window: the calendar in Month view (also from another view in it), mail back in the folder
+    /// shown last, contacts. M in mail stays in its folder.
+    func testSectionKeysShowCalendarMonthMailAndContacts() {
+        let m = AppModel.sample()
+        XCTAssertEqual(AppModel.sectionKeys, ["c": .calendar, "m": .folder("INBOX"), "n": .contacts])
+        m.select(.folder("Kunden"))
+        m.showSection(.calendar)
+        XCTAssertEqual(m.sidebarSelection, .calendar)
+        XCTAssertEqual(m.calendarMode, .month, "the sample starts in Week")
+        m.showCalendar(.day)
+        m.showSection(.calendar)
+        XCTAssertEqual(m.calendarMode, .month, "C in the calendar: Month")
+        m.showSection(.contacts)
+        XCTAssertEqual(m.sidebarSelection, .contacts)
+        m.showSection(.folder("INBOX"))
+        XCTAssertEqual(m.sidebarSelection, .folder("Kunden"), "the folder shown last, not the Inbox")
+        m.select(.folder("Archive"))
+        m.showSection(.folder("INBOX"))
+        XCTAssertEqual(m.sidebarSelection, .folder("Archive"), "already in mail: stays")
     }
 
     /// ISO weeks (Monday first, as the grid) at year ends; the agenda panel pages from today by its window, and the

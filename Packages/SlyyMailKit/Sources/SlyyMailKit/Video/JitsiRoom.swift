@@ -44,8 +44,7 @@ public enum JitsiRoom {
     public static func joinURL(_ room: URL, displayName: String, email: String) -> URL {
         let name = displayName.isEmpty ? email : displayName
         let enc: (String) -> String = { "%22" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "") + "%22" }
-        var s = room.absoluteString
-        if let hash = s.firstIndex(of: "#") { s = String(s[..<hash]) }
+        let s = room.absoluteString.prefix { $0 != "#" } // without a fragment it already has
         return URL(string: "\(s)#userInfo.displayName=\(enc(name))&userInfo.email=\(enc(email))&config.prejoinConfig.enabled=true") ?? room
     }
 

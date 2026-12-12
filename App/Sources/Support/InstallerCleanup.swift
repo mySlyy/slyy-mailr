@@ -80,15 +80,10 @@ struct InstallerCleanup {
         if let downloads, let items = try? fm.contentsOfDirectory(at: downloads, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) {
             for url in items where Self.isOurInstaller(url.lastPathComponent) {
                 let name = url.lastPathComponent
-                let old: Bool
-                if let v = Self.version(inInstallerName: name) {
-                    old = Self.isOlder(v, than: currentVersion) || v == currentVersion
-                } else {
-                    // "SlyyMailr.dmg": no version in the name; old if it predates the installed app.
-                    let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
-                    old = modified <= appDate
-                }
-                guard old else { continue }
+                // "SlyyMailr.dmg": no version in the name; old if it predates the installed app.
+                let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
+                let old = Self.version(inInstallerName: name).map { Self.isOlder($0, than: currentVersion) || $0 == currentVersion }
+                guard old ?? (modified <= appDate) else { continue }
                 do { try trash(url); report.trashed.append(name) } catch { report.failed.append(name) }
             }
         }

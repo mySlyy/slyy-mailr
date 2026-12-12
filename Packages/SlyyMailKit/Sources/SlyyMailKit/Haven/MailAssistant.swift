@@ -258,8 +258,7 @@ public struct MailAssistant: Sendable {
     // MARK: Parsing proposals
 
     static func addresses(_ v: JSONValue?) -> [EmailAddress] {
-        let items: [String]
-        if let a = v?.array { items = a.compactMap(\.string) } else if let s = v?.string { items = [s] } else { items = [] }
+        let items = v?.array?.compactMap(\.string) ?? v?.string.map { [$0] } ?? []
         return items.flatMap { EmailAddress.parseList($0) }.filter(\.isValid)
     }
 

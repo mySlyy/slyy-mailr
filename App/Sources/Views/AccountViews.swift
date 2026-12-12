@@ -1090,11 +1090,10 @@ struct AliasesEditor: View {
                         TextField("Address", text: $a.email).serverField()
                         TextField("Name (optional)", text: $a.name)
                         defaultToggle(a.email)
-                        Button {
+                        iconButton("trash", size: nil, color: Slyy.danger, "Remove \(a.email)") {
                             if isDefault(a.email) { defaultSender = nil }
                             aliases.removeAll { $0.id == a.id }
-                        } label: { Image(systemName: "trash") }
-                            .buttonStyle(.plain).foregroundStyle(Slyy.danger).accessibilityLabel("Remove \(a.email)")
+                        }
                     }
                     TextField("Signature for this address (optional)", text: $a.signature, axis: .vertical)
                     if let problem = problem(a) { Text(problem).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }

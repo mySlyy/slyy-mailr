@@ -46,15 +46,10 @@ struct CalendarView: View {
             headerRow(compact: false)
             headerRow(compact: true)
         }.background {
-            // d / w / m / a / y switch the view (no modifier). Year has no button.
-            ForEach(CalendarMode.allCases) { mode in
-                hiddenShortcut(mode.title, key(mode)) {
-                    #if os(macOS)
-                    let letter = String(mode.rawValue.prefix(1))
-                    if textFieldTakes({ $0.insertText(letter, replacementRange: $0.selectedRange()) }) { return }
-                    #endif
-                    model.showCalendar(mode)
-                }
+            // d / w / a / y switch the view (no modifier). Year has no button. C (Month) is the main window's section
+            // key, which means "calendar, Month view" everywhere (DesktopShell).
+            ForEach(CalendarMode.allCases.filter { $0 != .month }) { mode in
+                letterKey(mode.title, mode.shortcut.key.character, typing: model.typingInField) { model.showCalendar(mode) }
             }
         }.headerBar(iOSTop: 12, bottom: 12)
     }
@@ -75,7 +70,7 @@ struct CalendarView: View {
                 .lineLimit(1).fixedSize(horizontal: !compact, vertical: false).layoutPriority(1).padding(.leading, 8)
             Spacer(minLength: 8)
             modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32, pick: model.showCalendar)
-                .help("Keys: D day · W week · M month · A agenda · Y year")
+                .help("Keys: D day · W week · C month · A agenda · Y year")
             if model.calendarMode.hasAgendaPanel {
                 Button { model.toggleSidePanel() } label: { Image(systemName: "sidebar.right").frame(width: 16) }
                     .buttonStyle(SlyyOutlineButtonStyle(strong: true, selected: model.sidePanel != .hidden))
@@ -85,16 +80,6 @@ struct CalendarView: View {
                 if compact { Image(systemName: SlyyIcon.video) } else { Label("Meet now", systemImage: SlyyIcon.video) }
             }.buttonStyle(SlyyOutlineButtonStyle(strong: true)).help("Meet now").accessibilityLabel("Meet now")
         }
-    }
-
-    /// A mode's key: on the Mac always (a focused text field, e.g. an event's title, still gets its letter), on the iPad
-    /// not while typing.
-    func key(_ mode: CalendarMode) -> KeyboardShortcut? {
-        #if os(macOS)
-        mode.shortcut
-        #else
-        model.typingInField ? nil : mode.shortcut
-        #endif
     }
 
     /// The view switch: one segment per mode, the selected one black (phone: also announced as selected).

@@ -142,8 +142,7 @@ struct TaskDetailView: View {
             HStack(alignment: .firstTextBaseline) {
                 Label { Text("Task") } icon: { Image(systemName: "circle") }.font(Slyy.font(12)).foregroundStyle(Slyy.muted)
                 Spacer()
-                Button { model.selectedTask = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
-                    .buttonStyle(.plain).accessibilityLabel("Close")
+                iconButton("xmark", size: nil, "Close") { model.selectedTask = nil }
             }
             Text(TaskFormat.title(task)).font(Slyy.font(20, .semibold)).strikethrough(task.isDone).textSelection(.enabled)
             HStack(spacing: 6) {

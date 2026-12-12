@@ -114,10 +114,8 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
             case .yearly:
                 let year = base.year! + period * interval
                 for m in byMonth.isEmpty ? [base.month!] : byMonth {
-                    let days: [Int]
-                    if byDay.isEmpty && byMonthDay.isEmpty {
-                        days = [base.day!]
-                    } else { days = daysInMonth(cal: cal, year: year, month: m, defaultDay: base.day!) }
+                    let days = byDay.isEmpty && byMonthDay.isEmpty
+                        ? [base.day!] : daysInMonth(cal: cal, year: year, month: m, defaultDay: base.day!)
                     candidates += days.compactMap { at(year, m, $0) }
                 }
             }
@@ -142,12 +140,9 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
         guard let first = cal.date(from: DateComponents(year: year, month: month, day: 1)),
               let range = cal.range(of: .day, in: .month, for: first) else { return [] }
         let count = range.count
-        var days: [Int] = []
-        if !byMonthDay.isEmpty {
-            days += byMonthDay.compactMap { d in
-                let day = d > 0 ? d : count + d + 1
-                return (1...count).contains(day) ? day : nil
-            }
+        var days: [Int] = byMonthDay.compactMap { d in
+            let day = d > 0 ? d : count + d + 1
+            return (1...count).contains(day) ? day : nil
         }
         if !byDay.isEmpty {
             let firstWeekday = cal.component(.weekday, from: first)

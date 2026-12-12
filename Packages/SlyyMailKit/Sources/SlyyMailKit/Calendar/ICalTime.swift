@@ -69,16 +69,9 @@ public enum ICalTime {
         comps.hour = hh
         comps.minute = mm
         comps.second = ss
-        let zone: TimeZone
-        var keep: TimeZone?
-        if v.hasSuffix("Z") {
-            zone = utc
-        } else if let tz = timeZone(tzid, calendar: calendar) {
-            zone = tz
-            keep = tz
-        } else {
-            zone = defaultZone // floating
-        }
+        // UTC, else the TZID's zone (kept with the date), else floating: the default zone.
+        let keep = v.hasSuffix("Z") ? nil : timeZone(tzid, calendar: calendar)
+        let zone = v.hasSuffix("Z") ? utc : keep ?? defaultZone
         return gregorian(zone).date(from: comps).map { Parsed(date: $0, isAllDay: false, timeZone: keep) }
     }
 

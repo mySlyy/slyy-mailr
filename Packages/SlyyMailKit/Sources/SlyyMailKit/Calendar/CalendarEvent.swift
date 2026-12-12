@@ -171,13 +171,11 @@ public enum ICalendarReader {
 
     public static func event(from v: ICalComponent, calendar: ICalComponent?, defaultZone: TimeZone = .current) -> CalendarEvent? {
         guard let dtstart = v.first("DTSTART"), let start = ICalTime.parse(dtstart, calendar: calendar, defaultZone: defaultZone) else { return nil }
-        var end: Date
-        if let dtend = v.first("DTEND"), let e = ICalTime.parse(dtend, calendar: calendar, defaultZone: defaultZone) {
-            end = e.date
+        let end = if let dtend = v.first("DTEND"), let e = ICalTime.parse(dtend, calendar: calendar, defaultZone: defaultZone) {
+            max(e.date, start.date)
         } else if let dur = v.first("DURATION")?.value, let secs = parseDuration(dur) {
-            end = start.date.addingTimeInterval(secs)
-        } else { end = start.isAllDay ? start.date.addingTimeInterval(86400) : start.date }
-        if end < start.date { end = start.date }
+            max(start.date.addingTimeInterval(secs), start.date)
+        } else { start.isAllDay ? start.date.addingTimeInterval(86400) : start.date }
         let zone = start.timeZone ?? defaultZone
         let exdates = exceptionDates(of: v, calendar: calendar, defaultZone: defaultZone)
         let organizer = v.first("ORGANIZER").map { p in EmailAddress(name: p.param("CN") ?? "", address: p.value.droppingScheme("mailto:")) }
@@ -357,8 +355,7 @@ public enum ICalendarWriter {
         let v = existing ?? ICalComponent(name)
         if existing == nil { cal.components.append(v) }
         write(v)
-        ensureTimeZones(cal)
-        return cal.serialize()
+        return serialized(cal)
     }
 
     /// An ORGANIZER or ATTENDEE property: `params`, plus CN when there is a name.
@@ -382,34 +379,33 @@ public enum ICalendarWriter {
             // A single (non-recurring) event cancelled at its own start is gone entirely.
             if master.first("RRULE") == nil && master.first("RDATE") == nil && start.date == rid { return nil }
             if !ICalendarReader.exceptionDates(of: master, calendar: cal).contains(rid) {
-                let exdate: ICalProperty
-                if start.isAllDay {
-                    exdate = ICalTime.property("EXDATE", date: rid, allDay: true, zone: nil)
+                let exdate = if start.isAllDay {
+                    ICalTime.property("EXDATE", date: rid, allDay: true, zone: nil)
                 } else if let tzid = dtstart.param("TZID"), !dtstart.value.uppercased().hasSuffix("Z") {
                     // Same TZID as DTSTART (unknown zones are read as local time, so write it that way too).
-                    exdate = ICalProperty("EXDATE", ICalTime.format(rid, zone: start.timeZone ?? .current), params: ["TZID": tzid])
+                    ICalProperty("EXDATE", ICalTime.format(rid, zone: start.timeZone ?? .current), params: ["TZID": tzid])
                 } else if dtstart.value.uppercased().hasSuffix("Z") {
-                    exdate = ICalProperty("EXDATE", ICalTime.formatUTC(rid))
+                    ICalProperty("EXDATE", ICalTime.formatUTC(rid))
                 } else {
-                    exdate = ICalProperty("EXDATE", ICalTime.format(rid, zone: .current)) // floating, like DTSTART
+                    ICalProperty("EXDATE", ICalTime.format(rid, zone: .current)) // floating, like DTSTART
                 }
                 master.properties.append(exdate)
                 master.set("LAST-MODIFIED", ICalTime.formatUTC(now))
                 master.set("DTSTAMP", ICalTime.formatUTC(now))
             }
         }
-        ensureTimeZones(cal)
-        return cal.serialize()
+        return serialized(cal)
     }
 
-    /// Adds a VTIMEZONE for every TZID used, and drops unused ones.
-    static func ensureTimeZones(_ cal: ICalComponent) {
+    /// The calendar as text, after adding a VTIMEZONE for every TZID used and dropping unused ones.
+    static func serialized(_ cal: ICalComponent) -> String {
         let used = Set(cal.components.filter { $0.name != "VTIMEZONE" }.flatMap(\.properties).compactMap { $0.param("TZID") })
         let existing = Set(cal.children("VTIMEZONE").compactMap { $0.first("TZID")?.value })
         cal.components.removeAll { $0.name == "VTIMEZONE" && !used.contains($0.first("TZID")?.value ?? "") }
         for id in used.subtracting(existing).sorted() {
             if let tz = TimeZone(identifier: id) { cal.components.insert(ICalTime.vtimezone(for: tz), at: 0) }
         }
+        return cal.serialize()
     }
 
     /// METHOD:REQUEST for attendees (new or updated meeting).
@@ -439,7 +435,6 @@ public enum ICalendarWriter {
         v.properties.append(person("ATTENDEE", attendee.name, attendee.address, ["PARTSTAT": status.rawValue]))
         if let comment, !comment.isEmpty { v.setText("COMMENT", comment) }
         cal.components.append(v)
-        ensureTimeZones(cal)
-        return cal.serialize()
+        return serialized(cal)
     }
 }

@@ -25,17 +25,11 @@ enum Slyy {
 
     // MARK: Fonts
 
-    enum Weight { case regular, medium, semibold, bold }
+    /// The raw value ends the bundled font's name (HankenGrotesk-Regular …).
+    enum Weight: String { case regular = "Regular", medium = "Medium", semibold = "SemiBold", bold = "Bold" }
 
     static func font(_ size: CGFloat, _ weight: Weight = .regular) -> Font {
-        let name: String
-        switch weight {
-        case .regular: name = "HankenGrotesk-Regular"
-        case .medium: name = "HankenGrotesk-Medium"
-        case .semibold: name = "HankenGrotesk-SemiBold"
-        case .bold: name = "HankenGrotesk-Bold"
-        }
-        return .custom(name, size: size)
+        .custom("HankenGrotesk-" + weight.rawValue, size: size)
     }
 
     static func mono(_ size: CGFloat, medium: Bool = false) -> Font {
@@ -325,10 +319,31 @@ struct IconOutlineButton: View {
     }
 }
 
+/// A small plain icon button (send, stop, close), muted unless coloured, with its spoken label; `size` nil: the font around.
+@MainActor
+func iconButton(_ icon: String, size: CGFloat? = 10, weight: Font.Weight = .regular, color: Color = Slyy.muted,
+                _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    Button(action: action) { Image(systemName: icon).font(size.map { Font.system(size: $0, weight: weight) }) }
+        .buttonStyle(.plain).foregroundStyle(color).accessibilityLabel(label)
+}
+
 /// An invisible button only there for its keyboard shortcut (nil: none right now, e.g. while typing in a field).
 @MainActor
 func hiddenShortcut(_ title: LocalizedStringKey, _ shortcut: KeyboardShortcut?, action: @escaping () -> Void) -> some View {
     Button(title, action: action).keyboardShortcut(shortcut).frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+}
+
+/// A bare-letter key (no modifier): on the Mac always (a focused text field, e.g. an event's title or a search, still
+/// gets its letter), on the iPad not while `typing`.
+@MainActor
+func letterKey(_ title: LocalizedStringKey, _ letter: Character, typing: Bool, action: @escaping () -> Void) -> some View {
+    #if os(macOS)
+    hiddenShortcut(title, KeyboardShortcut(KeyEquivalent(letter), modifiers: [])) {
+        if !textFieldTakes({ $0.insertText(String(letter), replacementRange: $0.selectedRange()) }) { action() }
+    }
+    #else
+    hiddenShortcut(title, typing ? nil : KeyboardShortcut(KeyEquivalent(letter), modifiers: []), action: action)
+    #endif
 }
 
 #if os(macOS)

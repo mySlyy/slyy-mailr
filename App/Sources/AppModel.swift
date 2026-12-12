@@ -18,8 +18,8 @@ enum CalendarMode: String, CaseIterable, Identifiable {
     static let switcher: [CalendarMode] = [.day, .week, .month, .agenda]
     /// Days shown by the agenda list; ‹ › page by as many.
     static let agendaDays = 30
-    /// Its key in the calendar, no modifier (not while typing): the first letter (d, w, m, a, y).
-    var shortcut: KeyboardShortcut { KeyboardShortcut(KeyEquivalent(rawValue.first!), modifiers: []) }
+    /// Its key in the calendar, no modifier (not while typing): the first letter (d, w, a, y), but C for Month (M is Mail).
+    var shortcut: KeyboardShortcut { KeyboardShortcut(KeyEquivalent(self == .month ? "c" : rawValue.first!), modifiers: []) }
     /// Day, Week and Month show the agenda panel on their right (Mac and iPad; Agenda already is one, Year has none).
     var hasAgendaPanel: Bool { [.day, .week, .month].contains(self) }
 
@@ -154,8 +154,7 @@ struct ComposeDraft: Identifiable, Codable {
 
     /// The fingerprint without the signature block: equal keys mean nothing was written.
     func contentKey(signature: String) -> String {
-        var text = body
-        if !signature.isEmpty { text = text.replacingOccurrences(of: Self.signatureDelimiter + signature, with: "") }
+        let text = signature.isEmpty ? body : body.replacingOccurrences(of: Self.signatureDelimiter + signature, with: "")
         return key(body: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
@@ -233,7 +232,16 @@ final class AppModel {
 
     // Mail
     /// Another screen leaves any search field behind: its typing flag would keep that screen's letter keys off.
-    var sidebarSelection: SidebarItem? = .folder("INBOX") { didSet { typingInField = false } }
+    /// It also notes the mail folder shown last, where M (`showSection`) comes back to.
+    var sidebarSelection: SidebarItem? = .folder("INBOX") {
+        didSet {
+            typingInField = false
+            if let f = currentFolder { lastMailFolder = f }
+        }
+    }
+    private var lastMailFolder = "INBOX"
+    /// The main window's sections on a bare letter (no modifier, not while typing). Tasks will be T.
+    static let sectionKeys: [Character: SidebarItem] = ["c": .calendar, "m": .folder("INBOX"), "n": .contacts]
     private(set) var folders: [IMAPFolder] = []
     private(set) var messages: [MessageSummary] = [] { didSet { rebuildThreads() } }
     var totalMessages = 0
@@ -2719,11 +2727,26 @@ final class AppModel {
         await ReminderScheduler.schedule(visibleEvents)
     }
 
-    /// d / w / m / a / y in the calendar (not while typing): day, week, month, agenda or year view.
+    /// d / w / c / a / y in the calendar (not while typing): day, week, month, agenda or year view.
     func showCalendar(_ mode: CalendarMode) {
         guard calendarMode != mode else { return }
         calendarMode = mode
         Task { await loadEvents(force: false) }
+    }
+
+    /// A section key: C the calendar in Month view (also in the calendar), M mail (the folder shown last, else the
+    /// Inbox; any folder stands for it), N contacts. Already there: only the calendar changes, to Month.
+    func showSection(_ item: SidebarItem) {
+        switch item {
+        case .calendar where sidebarSelection == .calendar: showCalendar(.month)
+        case .calendar:
+            calendarMode = .month
+            select(.calendar)
+        case .folder:
+            guard currentFolder == nil else { return }
+            select(.folder(folders.contains { $0.serverPath == lastMailFolder } ? lastMailFolder : "INBOX"))
+        case .contacts: if hasContacts && sidebarSelection != .contacts { select(.contacts) }
+        }
     }
 
     /// ‹ › by one day, week, month, year or agenda window (`mode`: that mode's step, e.g. the iPhone's own agenda).
@@ -3143,11 +3166,10 @@ final class AppModel {
         switch item.action {
         case .reply, .getBack:
             agendaShown = false
-            let s: MessageSummary?
-            switch item.target {
-            case .message(let m): s = m
-            case .snoozed(let key, _, _): s = snoozes.first { $0.key == key }?.summary
-            default: s = nil
+            let s: MessageSummary? = switch item.target {
+            case .message(let m): m
+            case .snoozed(let key, _, _): snoozes.first { $0.key == key }?.summary
+            default: nil
             }
             if let s, let m = await body(of: s) { compose(.reply(m)) }
         case .meet:

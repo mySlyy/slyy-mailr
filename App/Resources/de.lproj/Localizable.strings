@@ -482,7 +482,7 @@
 "This account's calendar can't hold tasks, so the follow-up was not saved." = "Der Kalender dieses Kontos kann keine Aufgaben speichern, deshalb wurde die Aufgabe nicht angelegt.";
 "The mail of this task was not found. It may have been deleted." = "Die Mail zu dieser Aufgabe wurde nicht gefunden. Vielleicht wurde sie gelöscht.";
 "Year" = "Jahr";
-"Keys: D day · W week · M month · A agenda · Y year" = "Tasten: D Tag · W Woche · M Monat · A Agenda · Y Jahr";
+"Keys: D day · W week · C month · A agenda · Y year" = "Tasten: D Tag · W Woche · C Monat · A Agenda · Y Jahr";
 "Accounts" = "Konten";
 "Add another account" = "Weiteres Konto hinzufügen";
 "The mail window shows one account at a time; switch at the bottom of the sidebar." = "Das Mailfenster zeigt jeweils ein Konto; wechseln Sie unten in der Seitenleiste.";

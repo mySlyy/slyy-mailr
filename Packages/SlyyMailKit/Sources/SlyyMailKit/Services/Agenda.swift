@@ -201,8 +201,7 @@ public enum AgendaBuilder {
         for s in input.snoozes.sorted(by: { $0.until < $1.until }) where s.until > now {
             guard case let (group, highlight)? = ahead(s.until) else { continue }
             let name = s.address.map { names($0, ownDomains: ownDomains) } ?? names(display: s.sender)
-            var keys = ["snooze:" + s.key]
-            if s.key.hasPrefix("mid:") { keys += mailKeys(id: String(s.key.dropFirst(4))) }
+            let keys = ["snooze:" + s.key] + (s.key.hasPrefix("mid:") ? mailKeys(id: String(s.key.dropFirst(4))) : [])
             add(AgendaItem(id: "snooze:" + s.key, source: .mail, action: .getBack, group: group, highlight: highlight, time: .back(s.until),
                            person: name.sentence, shortPerson: name.button, address: s.address, subject: shortSubject(s.subject), date: s.until,
                            target: .snoozed(key: s.key, folder: s.folder, uid: s.uid)), keys: keys)
@@ -257,8 +256,7 @@ public enum AgendaBuilder {
             let prefix = input.followUpPrefixes.first { t.summary.lowercased().hasPrefix($0.lowercased()) }
             let subject = shortSubject(prefix.map { p in
                 t.mailSubject.isEmpty ? String(t.summary.dropFirst(p.count)).trimmingCharacters(in: .whitespaces) : t.mailSubject } ?? t.summary)
-            var keys = ["task:" + t.id]
-            if let k = MessageID.key(t.messageID) { keys += mailKeys(id: k) }
+            let keys = ["task:" + t.id] + (MessageID.key(t.messageID).map { mailKeys(id: $0) } ?? [])
             add(AgendaItem(id: "task:" + t.id, source: .task, action: prefix != nil ? .followUp : .finish, group: group, highlight: highlight,
                            time: .due(t.due, allDay: t.isAllDay), person: name.sentence, shortPerson: name.button, address: person,
                            subject: subject, date: t.due, target: .task(t)), keys: keys)

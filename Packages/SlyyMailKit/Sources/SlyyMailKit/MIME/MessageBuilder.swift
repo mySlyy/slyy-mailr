@@ -342,12 +342,11 @@ public enum HTMLText {
         for m in entity.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
             out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
             let name = ns.substring(with: m.range(at: 1))
-            var rep: String?
-            if name.hasPrefix("#x") || name.hasPrefix("#X") {
-                rep = UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+            let rep = if name.hasPrefix("#x") || name.hasPrefix("#X") {
+                UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
             } else if name.hasPrefix("#") {
-                rep = named[name] ?? UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
-            } else { rep = named[name] }
+                named[name] ?? UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+            } else { named[name] }
             out += rep ?? ns.substring(with: m.range)
             last = m.range.location + m.range.length
         }

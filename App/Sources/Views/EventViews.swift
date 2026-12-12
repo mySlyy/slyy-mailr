@@ -18,8 +18,7 @@ struct EventDetailView: View {
                     .font(Slyy.font(20, .semibold)).textSelection(.enabled)
                 Spacer()
                 Button("Edit") { model.editingEvent = event }.buttonStyle(.plain).foregroundStyle(Slyy.accent)
-                Button { model.selectedEvent = nil } label: { Image(systemName: "xmark").foregroundStyle(Slyy.muted) }
-                    .buttonStyle(.plain).accessibilityLabel("Close")
+                iconButton("xmark", size: nil, "Close") { model.selectedEvent = nil }
             }
             Text(EventFormat.line(event) + (event.isRecurring ? "\n" + repeatText : "")).foregroundStyle(Slyy.ink2)
             if let tag = model.accountTag(event.accountID) {

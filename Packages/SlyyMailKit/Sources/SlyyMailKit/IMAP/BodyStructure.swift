@@ -47,15 +47,10 @@ public struct BodyStructure: Sendable, Equatable {
         // body-type-1part: type subtype params id description encoding size [type-specific] [md5 disposition …]
         guard items.count >= 7, let t = items[0].text, let st = items[1].text, let size = items[6].int else { return nil }
         let type = "\(t)/\(st)".lowercased()
-        var md5 = 7
-        var subject: String?
-        if type == "message/rfc822", items.count >= 10 {
-            // envelope body lines
-            subject = items[7].list.flatMap { $0.count > 1 ? $0[1].text : nil }
-            md5 = 10
-        } else if t.lowercased() == "text" {
-            md5 = 8 // lines
-        }
+        let rfc822 = type == "message/rfc822" && items.count >= 10
+        // MD5 comes after envelope, body and lines (message/rfc822), after lines (text), else right after the size.
+        let md5 = rfc822 ? 10 : t.lowercased() == "text" ? 8 : 7
+        let subject = rfc822 ? items[7].list.flatMap { $0.count > 1 ? $0[1].text : nil } : nil
         let (d, dp) = md5 + 1 < items.count ? disposition(items[md5 + 1]) : (nil, [:])
         return BodyStructure(section: section.isEmpty ? "1" : section, type: type, params: pairs(items[2]), id: items[3].text,
                              encoding: items[5].text?.lowercased(), size: size, disposition: d, dispositionParams: dp, subject: subject, children: [])
