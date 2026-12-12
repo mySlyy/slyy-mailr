@@ -470,12 +470,6 @@ final class AppModel {
         return own.isEmpty ? list : own
     }
 
-    /// Messages of the thread a list row stands for (only those in the current folder).
-    func thread(containing m: MessageSummary) -> [MessageSummary] {
-        guard showsThreads else { return [m] }
-        return threadIndex[m.id].map { threads[$0].messages } ?? [m]
-    }
-
     // Calendar
     /// The calendars of every account with a calendar server (merged; each tagged with its account), by account order.
     private(set) var calendars: [CalDAVCalendar] = []
@@ -1397,8 +1391,9 @@ final class AppModel {
 
     /// The list as shown: without snoozed messages, messages flagged \Deleted (left by clients that don't expunge) and second copies of one
     /// message (same Message-ID in the folder, e.g. old autosaved drafts); of the copies, the newest (highest UID) stays.
-    private func listable(_ list: [MessageSummary]) -> [MessageSummary] {
-        let keys = Set(snoozes.map(\.key))
+    /// `keepSnoozed`: search finds snoozed messages too (the reader says until when and offers Unsnooze).
+    private func listable(_ list: [MessageSummary], keepSnoozed: Bool = false) -> [MessageSummary] {
+        let keys = keepSnoozed ? Set() : Set(snoozes.map(\.key))
         var newest: [String: UInt32] = [:]
         for m in list where !m.flags.contains("\\Deleted") {
             if let id = m.threadKey { newest["\(m.folder)|\(id)"] = max(newest["\(m.folder)|\(id)"] ?? 0, m.uid) }
@@ -1497,11 +1492,12 @@ final class AppModel {
 
     func isSnoozed(_ s: MessageSummary) -> Bool { snoozeEntry(for: s) != nil }
 
-    /// What snoozing this message hides: its conversation in this folder if the list shows conversations (else the row stays), else itself.
+    /// What snoozing this message hides: its conversation as the reader shows it, the copies in this folder, and `s`; else just `s`.
     func snoozeTargets(for s: MessageSummary) -> [MessageSummary] {
         guard threaded else { return [s] }
-        let list = actionable(thread(containing: s)).filter { $0.folder == s.folder }
-        return list.contains { $0.id == s.id } ? list : [s]
+        let shown = openConversation.contains { $0.id == s.id } ? openConversation : conversation(of: s)
+        let list = actionable(shown).filter { $0.folder == currentFolder || $0.folder == s.folder }
+        return list.contains { $0.id == s.id } ? list : list + [s]
     }
 
     /// Hides the messages until `until`, then a notification reminds and they return unread; marked read meanwhile so counts match.
@@ -1650,7 +1646,7 @@ final class AppModel {
         do {
             let hits = try await mail.search(in: folder, text: q)
             guard q == searchText.trimmingCharacters(in: .whitespaces), folder == currentFolder, activeSearch == q else { return }
-            let r = SearchResults(query: q, hits: listable(unreadOnly ? hits.filter { !$0.isSeen } : hits))
+            let r = SearchResults(query: q, hits: listable(unreadOnly ? hits.filter { !$0.isSeen } : hits, keepSnoozed: true))
             searchMentionIDs = Set(r.mentions.map(\.id))
             messages = r.all
         } catch { report(error) }

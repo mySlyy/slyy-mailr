@@ -769,21 +769,21 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(juergen?.count, 2)
         XCTAssertEqual(juergen?.unreadCount, 1)
         m.threaded = false
-        XCTAssertEqual(m.thread(containing: m.messages[0]).count, 1)
+        XCTAssertEqual(m.conversation(of: m.messages[0]).count, 1)
         m.threaded = true
     }
 
-    /// CR11: threads are stored and regrouped when the messages change; thread(containing:) uses the index.
+    /// CR11: threads are stored and regrouped when the messages change; conversation(of:) uses the index.
     func testThreadsAreCachedAndFollowTheMessages() throws {
         let m = AppModel.sample()
         m.threaded = true
         let juergen = try XCTUnwrap(m.threads.first { $0.subject == "Angebot Wärmepumpe" })
-        for msg in juergen.messages { XCTAssertEqual(m.thread(containing: msg).map(\.id), juergen.messages.map(\.id)) }
+        for msg in juergen.messages { XCTAssertEqual(m.conversation(of: msg).map(\.id), juergen.messages.map(\.id)) }
         XCTAssertEqual(Set(m.threads), Set(MessageThreads.group(m.messages)))
         let fewer = AppModel.offline(account: nil, messages: m.messages.filter { $0.id != juergen.messages[0].id })
         XCTAssertEqual(Set(fewer.threads), Set(MessageThreads.group(fewer.messages)))
         XCTAssertEqual(fewer.threads.count, 5, "the reply is now a conversation of its own")
-        XCTAssertEqual(fewer.thread(containing: juergen.messages[1]).count, 1)
+        XCTAssertEqual(fewer.conversation(of: juergen.messages[1]).count, 1)
     }
 
     func testNewMailIsAnnouncedOnceAndNotOnFirstSync() async {
@@ -1099,6 +1099,13 @@ final class AppLogicTests: XCTestCase {
         IMAPFolder(path: path, serverPath: path, name: path, delimiter: "/", flags: [], specialUse: use, unseen: unseen, total: unseen)
     }
 
+    /// An offline model showing INBOX (with `unseen` unread) and these messages.
+    private func inboxModel(_ messages: [MessageSummary] = [], unseen: Int, account: AccountSettings? = nil) -> AppModel {
+        let m = AppModel.offline(account: account, folders: [countsFolder("INBOX", .inbox, unseen: unseen)], messages: messages)
+        m.sidebarSelection = .folder("INBOX")
+        return m
+    }
+
     /// Send waits its delay (Stop send keeps the mail); bad recipients are caught before.
     func testSendDelayAndStopSend() async {
         let m = AppModel.sample()
@@ -1353,8 +1360,7 @@ final class AppLogicTests: XCTestCase {
             MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date().addingTimeInterval(-Double(uid)), size: 1,
                            subject: "S\(uid)", messageID: "<v\(uid)@x>")
         }
-        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 0)], messages: [msg(3), msg(2), msg(1)])
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel([msg(3), msg(2), msg(1)], unseen: 0)
         m.focus(msg(2))
         XCTAssertEqual(m.openSummary?.id, msg(2).id)
         m.dropVanished(loaded: [msg(3), msg(1)], folder: "INBOX")
@@ -1371,17 +1377,27 @@ final class AppLogicTests: XCTestCase {
                            messageID: "<m\(uid)@x>")
         }
         let list = [msg(1, 1), msg(2, 2), msg(3, 3)] // newest first, as the list shows them
-        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: list)
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel(list, unseen: 3)
         XCTAssertEqual(m.nextAfterRemoving([list[1]])?.id, list[2].id, "the one below")
         XCTAssertEqual(m.nextAfterRemoving([list[2]])?.id, list[1].id, "last row: the one above")
         XCTAssertEqual(m.nextAfterRemoving([list[0], list[1]])?.id, list[2].id, "several: after the first removed")
         XCTAssertNil(m.nextAfterRemoving(list), "nothing left")
     }
 
-    private func nextRowMessage(_ uid: UInt32, _ minutesAgo: Double, subject: String? = nil, refs: [String]? = nil) -> MessageSummary {
-        MessageSummary(uid: uid, folder: "INBOX", date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
+    private func nextRowMessage(_ uid: UInt32, _ minutesAgo: Double, subject: String? = nil, refs: [String]? = nil,
+                                folder: String = "INBOX") -> MessageSummary {
+        MessageSummary(uid: uid, folder: folder, date: Date().addingTimeInterval(-minutesAgo * 60), size: 1,
                        subject: subject ?? "Subject \(uid)", messageID: "<n\(uid)@x>", inReplyTo: refs?.last, references: refs)
+    }
+
+    /// Snooze from the reader on any message of the conversation, even one only the reader shows (found in Archive), hides it all.
+    func testSnoozeTakesTheReadersWholeConversation() {
+        let inbox = nextRowMessage(1, 1, refs: ["<n2@x>"])
+        let archived = nextRowMessage(2, 2, folder: "Archive")
+        let m = inboxModel([inbox], unseen: 1)
+        m.showForTesting(inbox, message: nil, conversation: [archived, inbox])
+        XCTAssertEqual(Set(m.snoozeTargets(for: archived).map(\.id)), [inbox.id, archived.id])
+        XCTAssertEqual(m.snoozeTargets(for: inbox).map(\.id), [inbox.id], "Archive copies stay put when the row is snoozed")
     }
 
     /// CR49: whatever takes the open message out of the list (Archive, Move, Snooze, Not Junk, Delete, gone from the
@@ -1391,8 +1407,7 @@ final class AppLogicTests: XCTestCase {
         let account = AccountSettings(email: "cr49@example.com", imap: ServerEndpoint(host: "mail.example.com", port: 993, security: .tls),
                                       smtp: ServerEndpoint(host: "mail.example.com", port: 465, security: .tls))
         defer { SnoozeStore.save([], account: account.id) }
-        let m = AppModel.offline(account: account, folders: [countsFolder("INBOX", .inbox, unseen: 4)], messages: list)
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel(list, unseen: 4, account: account)
         let later = Date().addingTimeInterval(86400)
 
         // A message that is not the open one goes: the reader stays as it is.
@@ -1419,8 +1434,7 @@ final class AppLogicTests: XCTestCase {
     /// CR49: on the iPhone the reader is pushed per message: it does not switch to another one by itself.
     func testPhoneReaderDoesNotMoveToTheNextRow() {
         let list = [nextRowMessage(1, 1), nextRowMessage(2, 2), nextRowMessage(3, 3)]
-        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: list)
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel(list, unseen: 3)
         m.compactLayout = true
         m.showForTesting(list[1], message: nil, conversation: [])
         m.selectedMessageIDs = [list[1].id]
@@ -1433,17 +1447,16 @@ final class AppLogicTests: XCTestCase {
     func testSearchResultsUseFlatRowsForNextAndThread() {
         // Newest first: a reply to 3, an unrelated mail, then 3. As conversations: [1, 3], [2]; flat: 1, 2, 3.
         let reply = nextRowMessage(1, 1, subject: "Re: Topic", refs: ["<n3@x>"]), other = nextRowMessage(2, 2), original = nextRowMessage(3, 3, subject: "Topic")
-        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 3)], messages: [reply, other, original])
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel([reply, other, original], unseen: 3)
         let wasThreaded = m.threaded
         defer { m.threaded = wasThreaded }
         m.threaded = true
         XCTAssertEqual(m.threads.count, 2, "the reply and its original are one conversation")
-        XCTAssertEqual(m.thread(containing: reply).count, 2)
+        XCTAssertEqual(m.conversation(of: reply).count, 2)
         XCTAssertEqual(m.nextAfterRemoving([other])?.id, reply.id, "conversations: the row above")
         m.setSearchForTesting("Topic")
         XCTAssertFalse(m.showsThreads)
-        XCTAssertEqual(m.thread(containing: reply).map(\.id), [reply.id], "a search row is one message")
+        XCTAssertEqual(m.conversation(of: reply).map(\.id), [reply.id], "a search row is one message")
         XCTAssertEqual(m.nextAfterRemoving([other])?.id, original.id, "search: the row below, as shown")
     }
 
@@ -1501,8 +1514,7 @@ final class AppLogicTests: XCTestCase {
 
     /// "1 unread" must not show when "Unread only" lists nothing: the count comes from the same list.
     func testUnreadCountMatchesTheUnreadList() {
-        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 1)])
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel(unseen: 1)
         var gone = countsMessage(7, "INBOX")
         gone.flags.insert("\\Deleted") // marked deleted by another client, not yet removed: the server still counts it
         XCTAssertEqual(m.currentUnread, 1, "before learning: the server's number")
@@ -1513,8 +1525,7 @@ final class AppLogicTests: XCTestCase {
 
     /// CR50: the unread query stops at 300, the server's count does not: 450 unread, 2 of the newest 300 hidden → 448.
     func testUnreadCountAbove300() {
-        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 450)])
-        m.sidebarSelection = .folder("INBOX")
+        let m = inboxModel(unseen: 450)
         var raw = (1...300).map { countsMessage(UInt32($0), "INBOX") }
         raw[0].flags.insert("\\Deleted")
         raw[1].flags.insert("\\Deleted")

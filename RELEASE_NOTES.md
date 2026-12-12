@@ -1,7 +1,5 @@
-Slyy Mailr 0.14.16 — calendar fits any window
+Slyy Mailr 1.14.16 — snooze the whole conversation
 
-- Narrow windows: nothing is cut off any more. The Agenda column hides itself and slides in over the calendar when needed.
-- New Agenda column button next to Meet now: show or hide the column; your choice is remembered. Esc or a click outside closes the overlay.
-- Compact calendar header when space is tight.
-- Smaller app: binary −1.2%, download about −2.4%.
+- Snooze hides the whole conversation, from any message in the reader, including older mail found in Archive.
+- Search finds snoozed mail too; the reader shows until when it is snoozed, with Unsnooze.
 - Leaner code, no change in behaviour.
