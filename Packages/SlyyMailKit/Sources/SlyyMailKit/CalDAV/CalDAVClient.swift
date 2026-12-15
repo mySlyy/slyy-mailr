@@ -141,8 +141,7 @@ public final class CalDAVClient: @unchecked Sendable {
     }
 
     func parseMultistatus(_ data: Data, base: URL) -> [PropResponse] {
-        guard let doc = XMLTree.parse(data) else { return [] }
-        return doc.all("response").compactMap { resp in
+        XMLTree.parse(data)?.all("response").compactMap { resp in
             guard let hrefText = resp.first("href")?.text, let href = URL(string: hrefText, relativeTo: base)?.absoluteURL else { return nil }
             var props: [String: XMLTree.Node] = [:]
             var types = Set<String>()
@@ -154,7 +153,7 @@ public final class CalDAVClient: @unchecked Sendable {
                 }
             }
             return PropResponse(href: href, props: props, resourceTypes: types)
-        }
+        } ?? []
     }
 
     // MARK: Discovery

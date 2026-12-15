@@ -777,10 +777,13 @@ struct AccountForm: View {
                     SecureField("", text: $password).textFieldStyle(SlyyFieldStyle(padding: 8))
                 }
                 if let p = state.appPasswordGuide { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(a.email)) }
-                settingsField("Default signature") { defaultSignaturePicker($signatureID, model.signatures, forAddress: false).labelsHidden() }
+                settingsField("Default signature") {
+                    defaultSignaturePicker($signatureID, model.signatures, forAddress: false).labelsHidden()
+                }
                 SectionSaveBar(title: password.isEmpty ? "Save" : "Save and reconnect", changed: changed, state: state) {
                     let n = name, sig = signatureID, pw = password
-                    if await saveSection(model, state: $state, reconnect: false, password: pw, apply: { $0.displayName = n; $0.signatureID = sig }) {
+                    if await saveSection(model, state: $state, reconnect: false, password: pw,
+                                         apply: { $0.displayName = n; $0.signatureID = sig }) {
                         password = ""
                     }
                 }

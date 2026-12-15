@@ -511,7 +511,7 @@ extension AssistantContext {
 extension ComposeDraft {
     /// Puts proposed text in place of what I wrote, keeping the signature block and the quote.
     mutating func apply(_ p: DraftProposal) {
-        if let r = body.range(of: "\n-- \n") { body = p.body + "\n" + String(body[r.lowerBound...]) } else { body = p.body }
+        body = p.body + (HTMLText.splitSignature(body).signature.map { "\n\n" + $0 } ?? "")
         if let s = p.subject, !s.isEmpty, subject.isEmpty { subject = s }
         if !p.to.isEmpty { to = p.to.map(\.headerValue).joined(separator: ", ") + ", " }
         if !p.cc.isEmpty { cc = p.cc.map(\.headerValue).joined(separator: ", ") + ", "; showCcBcc = true }
@@ -519,12 +519,7 @@ extension ComposeDraft {
 
     /// Adds proposed text below what I wrote (above the signature).
     mutating func insert(_ p: DraftProposal) {
-        if let r = body.range(of: "\n-- \n") {
-            let mine = body[..<r.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
-            body = (mine.isEmpty ? "" : mine + "\n\n") + p.body + "\n" + String(body[r.lowerBound...])
-        } else {
-            let mine = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            body = (mine.isEmpty ? "" : mine + "\n\n") + p.body
-        }
+        let parts = HTMLText.splitSignature(body), mine = parts.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        body = (mine.isEmpty ? "" : mine + "\n\n") + p.body + (parts.signature.map { "\n\n" + $0 } ?? "")
     }
 }

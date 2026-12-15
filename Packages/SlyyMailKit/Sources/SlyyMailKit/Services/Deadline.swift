@@ -46,14 +46,11 @@ public enum Deadline {
         }
 
         func wait(_ c: CheckedContinuation<T, Error>) {
-            lock.lock()
-            if let r = result {
-                lock.unlock()
-                c.resume(with: r)
-                return
+            let r: Result<T, Error>? = lock.withLock {
+                if result == nil { waiter = c }
+                return result
             }
-            waiter = c
-            lock.unlock()
+            if let r { c.resume(with: r) }
         }
     }
 }

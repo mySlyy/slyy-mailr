@@ -5,7 +5,8 @@ import NaturalLanguage
 extension AppModel {
     /// Auto's chooser: the rules for now; Slyy Haven joins this chain later, before or after them (`havenSignatureFirst`).
     var signatureChooser: SignatureChain {
-        SignatureChain([RulesSignatureChooser(rules: signatureRules) { n, r in String(localized: "rule \(n): \(r.summary)") }])
+        let rules = RulesSignatureChooser(rules: signatureRules) { n, r in String(localized: "rule \(n): \(r.summary)") }
+        return SignatureChain([rules])
     }
 
     /// The language of my own text (never the quote), from about 8 words on; nil before.
@@ -48,14 +49,17 @@ struct SignaturesForm: View {
 
     var shown: [Signature] {
         let q = search.trimmingCharacters(in: .whitespaces)
-        let all = model.signatures.sorted { ($0.brand.lowercased(), $0.name.lowercased()) < ($1.brand.lowercased(), $1.name.lowercased()) }
-        return q.isEmpty ? all : all.filter { s in [s.name, s.brand, s.language, s.text].contains { $0.localizedCaseInsensitiveContains(q) } }
+        let key = { (s: Signature) in (s.brand.lowercased(), s.name.lowercased()) }
+        let all = model.signatures.sorted { key($0) < key($1) }
+        guard !q.isEmpty else { return all }
+        return all.filter { s in [s.name, s.brand, s.language, s.text].contains { $0.localizedCaseInsensitiveContains(q) } }
     }
 
     var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
-            Text("One list for all accounts and brands. ★ pins a signature to the top of the writer's menu and to ⌃⌥⌘1…9.").hint()
+            Text("One list for all accounts and brands. ★ pins a signature to the top of the writer's menu and to ⌃⌥⌘1…9.")
+                .hint()
             HStack(spacing: 10) {
                 TextField("Search signatures", text: $search).textFieldStyle(SlyyFieldStyle(padding: 8))
                 Button {
@@ -64,9 +68,10 @@ struct SignaturesForm: View {
                 } label: { Label("New signature", systemImage: "plus") }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
             }
             HStack(spacing: 10) {
-                ColorPicker("Signature colour", selection: Binding(get: { Color(sixDigitHex: model.signatureColorHex) ?? Slyy.accent },
-                                                                    set: { model.signatureColorHex = $0.hexString }), supportsOpacity: false)
-                Text(verbatim: "-- Sample signature").font(Slyy.font(14)).foregroundStyle(Color(sixDigitHex: model.signatureColorHex) ?? Slyy.accent)
+                let color = Color(sixDigitHex: model.signatureColorHex) ?? Slyy.accent
+                let pick = Binding(get: { color }, set: { model.signatureColorHex = $0.hexString })
+                ColorPicker("Signature colour", selection: pick, supportsOpacity: false)
+                Text(verbatim: "-- Sample signature").font(Slyy.font(14)).foregroundStyle(color)
                 if model.signatureColorHex != Signature.defaultColorHex {
                     Button("Petrol") { model.signatureColorHex = Signature.defaultColorHex }.buttonStyle(.slyyOutline)
                 }
@@ -86,7 +91,10 @@ struct SignaturesForm: View {
                 Text("Rules first").tag(false)
                 Text("Haven first").tag(true)
             }.pickerStyle(.segmented).fixedSize().disabled(true)
-            Text("Prepared, not active yet. Haven will get only the recipients' domains, the language and your own text (never the quote), and the names of your signatures, not their text.").hint()
+            Text("""
+            Prepared, not active yet. Haven will get only the recipients' domains, the language and your own text \
+            (never the quote), and the names of your signatures, not their text.
+            """).hint()
         }.toggleStyle(SlyyCheckboxStyle())
     }
 
@@ -99,7 +107,8 @@ struct SignaturesForm: View {
                 Text(verbatim: s.name).font(Slyy.font(14, .semibold)).lineLimit(1)
                 Text(verbatim: [s.brand, s.language.uppercased()].filter { !$0.isEmpty }.joined(separator: " · ")).hint()
             }.frame(width: 170, alignment: .leading)
-            Text(verbatim: s.text.replacingOccurrences(of: "\n", with: " · ")).font(Slyy.font(12)).foregroundStyle(Slyy.ink2).lineLimit(1)
+            Text(verbatim: s.text.replacingOccurrences(of: "\n", with: " · "))
+                .font(Slyy.font(12)).foregroundStyle(Slyy.ink2).lineLimit(1)
             Spacer(minLength: 0)
             if let c = s.colorHex.flatMap(Color.init(sixDigitHex:)) { Rectangle().fill(c).frame(width: 10, height: 10) }
         }.padding(10).contentShape(Rectangle()).onTapGesture { selected = selected == s.id ? nil : s.id }
@@ -126,12 +135,13 @@ struct SignaturesForm: View {
                     .padding(6).background(Color.white).hairlineBorder(Slyy.lineStrong)
             }
             HStack(spacing: 12) {
-                Toggle("Own colour", isOn: Binding(get: { model.signature(id)?.colorHex != nil },
-                                                   set: { on in update(id) { $0.colorHex = on ? model.signatureColorHex : nil } }))
+                Toggle("Own colour", isOn: Binding(get: { model.signature(id)?.colorHex != nil }, set: { on in
+                    update(id) { $0.colorHex = on ? model.signatureColorHex : nil }
+                }))
                 if let hex = model.signature(id)?.colorHex {
-                    ColorPicker("Colour", selection: Binding(get: { Color(sixDigitHex: hex) ?? Slyy.accent },
-                                                             set: { c in update(id) { $0.colorHex = c.hexString } }), supportsOpacity: false)
-                        .labelsHidden()
+                    let own = Binding(get: { Color(sixDigitHex: hex) ?? Slyy.accent },
+                                      set: { c in update(id) { $0.colorHex = c.hexString } })
+                    ColorPicker("Colour", selection: own, supportsOpacity: false).labelsHidden()
                 }
                 Spacer()
                 Button("Delete") {
@@ -146,20 +156,25 @@ struct SignaturesForm: View {
     var rules: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Auto").font(Slyy.font(15, .semibold))
-            Text("Checked from the top for every new mail, reply and forward; the first rule that matches picks the signature. If none matches: the From address's default (Account, Sender Addresses). Several conditions in one rule all have to match.").hint()
-            ForEach(Array(model.signatureRules.enumerated()), id: \.1.id) { n, r in ruleRow(n, r) }
+            Text("""
+            Checked from the top for every new mail, reply and forward; the first rule that matches picks the signature. \
+            If none matches: the From address's default (Account, Sender Addresses). \
+            Several conditions in one rule all have to match.
+            """).hint()
+            ForEach(Array(model.signatureRules.enumerated()), id: \.element.id) { n, r in ruleRow(n, r) }
             Button {
                 model.signatureRules.append(SignatureRule(signatureID: model.signatures.first?.id ?? ""))
             } label: { Label("Add rule", systemImage: "plus") }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                 .disabled(model.signatures.isEmpty)
             HStack(spacing: 10) {
                 Text("Test")
-                TextField("recipient@example.com", text: $testTo).textFieldStyle(SlyyFieldStyle(padding: 8)).serverField(email: true)
+                TextField("recipient@example.com", text: $testTo)
+                    .textFieldStyle(SlyyFieldStyle(padding: 8)).serverField(email: true)
                 let c = SignatureContext(from: model.account?.defaultIdentity.email ?? "", recipients: [testTo], kind: .new,
                                          language: nil, signatures: model.signatures)
                 let hit = RulesSignatureChooser(rules: model.signatureRules).pick(c)
-                Text(hit.map { "\(model.signature($0.id)?.name ?? "") (\($0.reason))" } ?? String(localized: "the From address's default"))
-                    .hint()
+                let name = hit.map { "\(model.signature($0.id)?.name ?? "") (\($0.reason))" }
+                Text(name ?? String(localized: "the From address's default")).hint()
             }
         }
     }
@@ -167,7 +182,8 @@ struct SignaturesForm: View {
     func ruleRow(_ n: Int, _ r: SignatureRule) -> some View {
         func rule<T>(_ key: WritableKeyPath<SignatureRule, T>) -> Binding<T> {
             Binding(get: { r[keyPath: key] }, set: { v in
-                if let i = model.signatureRules.firstIndex(where: { $0.id == r.id }) { model.signatureRules[i][keyPath: key] = v }
+                guard let i = model.signatureRules.firstIndex(where: { $0.id == r.id }) else { return }
+                model.signatureRules[i][keyPath: key] = v
             })
         }
         let last = model.signatureRules.count - 1

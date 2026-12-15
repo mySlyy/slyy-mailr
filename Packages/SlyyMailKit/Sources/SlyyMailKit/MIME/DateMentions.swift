@@ -205,8 +205,7 @@ public enum DateMentions {
         /// "may" and "mar" are words too ("you may 5 times"): as months they are written with a capital.
         func isCommonWord(_ r: NSRange) -> Bool {
             let word = ns.substring(with: r)
-            guard ["may", "mar"].contains(word.lowercased()) else { return false }
-            return word.first?.isLowercase ?? true
+            return ["may", "mar"].contains(word.lowercased()) && (word.first?.isLowercase ?? true)
         }
 
         func monthNumber(_ m: NSTextCheckingResult, _ i: Int) -> Int? { group(m, i).flatMap { DateMentions.months[$0.lowercased()] } }

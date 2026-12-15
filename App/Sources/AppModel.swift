@@ -109,7 +109,7 @@ struct ComposeDraft: Identifiable, Codable {
     var repliedTo: RepliedMessage?
     /// The writer's signature chip: Auto (nil, also in older journals), none, or one of the library.
     var signatureChoice: SignatureChoice?
-    /// The signature text last put in below "-- " (nil = the sender's default), to swap it and to tell whether it was edited.
+    /// The signature text last put in below "-- " (nil = the sender's default), to swap it and to see if it was edited.
     var signatureText: String?
     /// Colour of the signature block (#RRGGBB) in the HTML part; nil = petrol.
     var signatureColor: String?
@@ -154,7 +154,7 @@ struct ComposeDraft: Identifiable, Codable {
         }
     }
 
-    /// Puts signature `new` in place of the block of `old` if that is still in the text (without one, a new block goes at the end).
+    /// Puts signature `new` in place of the block of `old` if that is still in the text (else a new block goes at the end).
     /// `force`: an edited block (all from its "-- " line on) is replaced too, and a deleted one comes back.
     mutating func swapSignature(_ old: String, _ new: String, force: Bool = false) {
         let delimiter = Self.signatureDelimiter
@@ -163,8 +163,7 @@ struct ComposeDraft: Identifiable, Codable {
             let gone = new.isEmpty && body.contains(Self.signatureBlock(old)) ? Self.signatureBlock(old) : delimiter + old
             body = body.replacingOccurrences(of: gone, with: new.isEmpty ? "" : delimiter + new)
         } else if force {
-            let head = body.range(of: "\n" + delimiter).map { String(body[..<$0.lowerBound]) } ?? body
-            body = head.trimmingCharacters(in: .newlines) + Self.signatureBlock(new)
+            body = HTMLText.splitSignature(body).text.trimmingCharacters(in: .newlines) + Self.signatureBlock(new)
         } else if old.isEmpty, !new.isEmpty, !body.contains(delimiter) { body += Self.signatureBlock(new) }
         signatureText = new
     }
@@ -431,7 +430,7 @@ final class AppModel {
     var signatureRules: [SignatureRule] = AppModel.stored("signatureRules") ?? [] {
         didSet { AppModel.store(signatureRules, "signatureRules") }
     }
-    /// Prepared, not active yet: Slyy Haven chooses Auto's signature (after the rules, or first). Settings shows them disabled.
+    /// Prepared, not active yet: Slyy Haven picks Auto's signature (after the rules or first). Settings shows them disabled.
     var havenChoosesSignature = UserDefaults.standard.bool(forKey: "havenChoosesSignature") {
         didSet { UserDefaults.standard.set(havenChoosesSignature, forKey: "havenChoosesSignature") }
     }
@@ -766,7 +765,8 @@ final class AppModel {
         SettingsTransfer.Preferences(
             threaded: threaded, bodyZoom: bodyZoom, blueReplies: blueReplies, replyColor: replyColorHex, autoSave: autoSave,
             sendDelay: sendDelay, notifyNewMail: UserDefaults.standard.object(forKey: "notifyNewMail") as? Bool ?? true,
-            hiddenCalendarAccounts: hiddenCalendarAccounts.sorted { $0.uuidString < $1.uuidString }, signatureColor: signatureColorHex)
+            hiddenCalendarAccounts: hiddenCalendarAccounts.sorted { $0.uuidString < $1.uuidString },
+            signatureColor: signatureColorHex)
     }
 
     /// A settings file: all accounts in order, the shown one, preferences, local lists, passwords (v1, clear text). No snoozes or mail.
@@ -1660,8 +1660,7 @@ final class AppModel {
     /// The best date suggestion for a message, loading its text (without marking it read) when not shown yet.
     func dateSuggestion(for s: MessageSummary) async -> DateMention? {
         if let known = mentionCache[s.id] { return known.first }
-        guard let p = try? await loadBody(s) else { return nil }
-        return dateMentions(for: s, parsed: p).first
+        return (try? await loadBody(s)).flatMap { dateMentions(for: s, parsed: $0).first }
     }
 
     /// "Snooze…" from a menu: RootView asks for the time.
@@ -2394,7 +2393,7 @@ final class AppModel {
         return d
     }
 
-    /// The signature for an identity: its default in the library (its own, else that of its account `a`; default the shown one),
+    /// The signature for an identity: its library default (its own, else that of its account `a`; default the shown one),
     /// or a text not moved into the library yet (its own, else the account's).
     func signature(for id: SenderIdentity, in a: AccountSettings? = nil) -> String {
         if let sid = SignatureLibrary.defaultID(for: id, in: a ?? account) { return signature(sid)?.text ?? "" }
@@ -2403,7 +2402,7 @@ final class AppModel {
 
     func signature(_ id: String?) -> Signature? { signatures.first { $0.id == id } }
 
-    /// The old per-account and per-address texts become library entries and those defaults (once; see `SignatureLibrary.migrate`).
+    /// The old per-account and per-address texts become library entries and defaults (once; see `SignatureLibrary.migrate`).
     func migrateSignatures() {
         guard let m = SignatureLibrary.migrate(accounts, library: signatures, label: { label(of: $0) }) else { return }
         signatures = m.library
@@ -3130,8 +3129,7 @@ final class AppModel {
 
     /// The selected contact (`selectedContactID` holds its `key`, unique across accounts).
     var selectedContact: Contact? {
-        guard let key = selectedContactID else { return nil }
-        return addressBookContacts.first { $0.key == key }
+        selectedContactID.flatMap { key in addressBookContacts.first { $0.key == key } }
     }
 
     /// Contacts overview (#199): ≤ 5 contacts of the account filter in loaded mail (senders, recipients of mine), newest first, once.

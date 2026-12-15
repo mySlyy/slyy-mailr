@@ -465,7 +465,8 @@ final class AppLogicTests: XCTestCase {
         d.swapSignature("Anna · Slyy", info.text, force: true)
         XCTAssertEqual(d.body, "Hallo\n\n-- \nSlyy · info@slyy.ai", "Replace")
         d.signatureColor = "#1F5F6B"
-        XCTAssertTrue(d.html.contains("<div style=\"color:#1F5F6B\"><div style=\"white-space:pre-wrap\">-- <br>Slyy"), d.html)
+        let block = "<div style=\"color:#1F5F6B\"><div style=\"white-space:pre-wrap\">-- <br>Slyy"
+        XCTAssertTrue(d.html.contains(block), d.html)
         XCTAssertTrue(d.plainText.hasSuffix("-- \nSlyy · info@slyy.ai"), "no colour in the text part")
     }
 

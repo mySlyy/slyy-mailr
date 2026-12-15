@@ -11,6 +11,13 @@ final class SignatureTests: XCTestCase {
         SignatureContext(from: from, recipients: to, kind: kind, language: language, signatures: [short, fullEN, support])
     }
 
+    func account(_ email: String, _ sig: String = "", aliases: [SenderIdentity]) -> AccountSettings {
+        var a = AccountSettings(email: email, imap: ServerEndpoint(host: "h", port: 993, security: .tls),
+                                smtp: ServerEndpoint(host: "h", port: 587, security: .startTLS), signature: sig)
+        a.aliases = aliases
+        return a
+    }
+
     func testRulesFirstMatchWins() {
         let rules = RulesSignatureChooser(rules: [
             SignatureRule(recipient: "@brunner-it.ch", signatureID: "short"),
@@ -45,13 +52,14 @@ final class SignatureTests: XCTestCase {
     }
 
     func testDefaultsAddressThenAccount() {
-        var a = AccountSettings(email: "ashant@simplify-erp.com", imap: ServerEndpoint(host: "h", port: 993, security: .tls),
-                                smtp: ServerEndpoint(host: "h", port: 587, security: .startTLS))
+        var a = account("ashant@simplify-erp.com", aliases: [
+            SenderIdentity(email: "info@simplify-erp.com", signatureID: "en"), SenderIdentity(email: "sales@simplify-erp.com"),
+            SenderIdentity(email: "privat@simplify-erp.com", signatureID: Signature.noneID),
+        ])
         a.signatureID = "short"
-        a.aliases = [SenderIdentity(email: "info@simplify-erp.com", signatureID: "en"), SenderIdentity(email: "sales@simplify-erp.com"),
-                     SenderIdentity(email: "privat@simplify-erp.com", signatureID: Signature.noneID)]
         XCTAssertEqual(SignatureLibrary.defaultID(for: a.identities[1], in: a), "en", "the address's own default")
-        XCTAssertEqual(SignatureLibrary.defaultID(for: SenderIdentity(email: "INFO@simplify-erp.com"), in: a), "en", "as stored")
+        let upper = SenderIdentity(email: "INFO@simplify-erp.com")
+        XCTAssertEqual(SignatureLibrary.defaultID(for: upper, in: a), "en", "as stored")
         XCTAssertEqual(SignatureLibrary.defaultID(for: a.identities[2], in: a), "short", "none of its own: the account's")
         XCTAssertNil(SignatureLibrary.defaultID(for: a.identities[3], in: a), "None for this address")
         XCTAssertEqual(SignatureLibrary.defaultID(for: a.identities[0], in: a), "short")
@@ -60,19 +68,16 @@ final class SignatureTests: XCTestCase {
     }
 
     func testMigrationMovesOldTextsOnce() throws {
-        func account(_ email: String, _ sig: String, aliases: [SenderIdentity]) -> AccountSettings {
-            var a = AccountSettings(email: email, imap: ServerEndpoint(host: "h", port: 993, security: .tls),
-                                    smtp: ServerEndpoint(host: "h", port: 587, security: .startTLS), signature: sig)
-            a.aliases = aliases
-            return a
-        }
         let work = account("ashant@simplify-erp.com", "Ashant · Simplify-ERP™", aliases: [
-            SenderIdentity(email: "info@simplify-erp.com", signature: "Simplify-ERP™ · info"), SenderIdentity(email: "x@simplify-erp.com"),
+            SenderIdentity(email: "info@simplify-erp.com", signature: "Simplify-ERP™ · info"),
+            SenderIdentity(email: "x@simplify-erp.com"),
         ])
-        let slyy = account("ashant@slyy.ai", "", aliases: [SenderIdentity(email: "bugs@slyy.ai", signature: "Ashant · Simplify-ERP™")])
+        let bugs = SenderIdentity(email: "bugs@slyy.ai", signature: "Ashant · Simplify-ERP™")
+        let slyy = account("ashant@slyy.ai", "", aliases: [bugs])
         let kept = Signature(name: "Privat", text: "Ashant")
         let m = try XCTUnwrap(SignatureLibrary.migrate([work, slyy], library: [kept], label: { $0.domain }))
-        XCTAssertEqual(m.library.map(\.name), ["Privat", "simplify-erp.com", "info@simplify-erp.com"], "an identical text once")
+        XCTAssertEqual(m.library.map(\.name), ["Privat", "simplify-erp.com", "info@simplify-erp.com"],
+                       "an identical text once")
         XCTAssertEqual(m.library[1].brand, "simplify-erp.com")
         XCTAssertEqual(m.library[2].text, "Simplify-ERP™ · info")
         XCTAssertEqual(m.accounts[0].signatureID, m.library[1].id)
@@ -80,8 +85,9 @@ final class SignatureTests: XCTestCase {
         XCTAssertNil(m.accounts[0].aliases?[1].signatureID, "no text of its own: still the account's")
         XCTAssertNil(m.accounts[1].signatureID, "no text: none")
         XCTAssertEqual(m.accounts[1].aliases?[0].signatureID, m.library[1].id, "the same text: the same entry")
-        XCTAssertEqual(m.accounts.flatMap(\.identities).map(\.signature).filter { !$0.isEmpty }, [], "moved texts are emptied")
-        XCTAssertNil(SignatureLibrary.migrate(m.accounts, library: m.library, label: { $0.domain }), "run again: nothing to do")
+        XCTAssertTrue(m.accounts.flatMap(\.identities).allSatisfy { $0.signature.isEmpty }, "moved texts are emptied")
+        XCTAssertNil(SignatureLibrary.migrate(m.accounts, library: m.library, label: { $0.domain }),
+                     "run again: nothing to do")
     }
 
     func testSignatureBlockColourInHTML() {
@@ -92,7 +98,7 @@ final class SignatureTests: XCTestCase {
         let html = HTMLText.colored(HTMLText.fromPlain(parts.signature!), "#1F5F6B", fallback: Signature.defaultColorHex)
         XCTAssertTrue(html.hasPrefix("<div style=\"color:#1F5F6B\">"), html)
         XCTAssertTrue(html.contains("Ashant<br>wapsol GmbH"))
-        XCTAssertEqual(HTMLText.colored("x", "red;background:url(y)", fallback: "#1F5F6B"), "<div style=\"color:#1F5F6B\">x</div>",
-                       "never raw text in the CSS")
+        XCTAssertEqual(HTMLText.colored("x", "red;background:url(y)", fallback: "#1F5F6B"),
+                       "<div style=\"color:#1F5F6B\">x</div>", "never raw text in the CSS")
     }
 }

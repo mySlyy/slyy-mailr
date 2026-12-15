@@ -79,7 +79,8 @@ public struct SignatureContext: Sendable {
     public var signatures: [Signature]
 
     public init(from: String, recipients: [String], kind: SignatureRule.Kind, language: String?, signatures: [Signature]) {
-        (self.from, self.recipients, self.kind, self.language, self.signatures) = (from, recipients, kind, language, signatures)
+        (self.from, self.recipients, self.kind) = (from, recipients, kind)
+        (self.language, self.signatures) = (language, signatures)
     }
 }
 
@@ -94,7 +95,8 @@ public struct RulesSignatureChooser: SignatureChooser {
     /// The menu's reason for rule n (1-based); the app passes its localized wording.
     public var reason: @Sendable (Int, SignatureRule) -> String
 
-    public init(rules: [SignatureRule], reason: @escaping @Sendable (Int, SignatureRule) -> String = { n, _ in "rule \(n)" }) {
+    public init(rules: [SignatureRule],
+                reason: @escaping @Sendable (Int, SignatureRule) -> String = { n, _ in "rule \(n)" }) {
         (self.rules, self.reason) = (rules, reason)
     }
 
@@ -112,7 +114,9 @@ public struct SignatureChain: SignatureChooser {
     public var choosers: [any SignatureChooser]
     public var timeout: Double
 
-    public init(_ choosers: [any SignatureChooser], timeout: Double = 1.5) { (self.choosers, self.timeout) = (choosers, timeout) }
+    public init(_ choosers: [any SignatureChooser], timeout: Double = 1.5) {
+        (self.choosers, self.timeout) = (choosers, timeout)
+    }
 
     public func choose(_ context: SignatureContext) async -> (id: String, reason: String)? {
         for chooser in choosers {
@@ -138,9 +142,9 @@ public enum SignatureLibrary {
         return a?.signatureID
     }
 
-    /// Moves the texts of `AccountSettings.signature` and `SenderIdentity.signature` into the library (an identical text once;
-    /// named after the account's label or the address, branded with the label) and makes them those defaults. Idempotent:
-    /// a moved text is emptied. nil when there was nothing to move.
+    /// Moves the texts of `AccountSettings.signature` and `SenderIdentity.signature` into the library (an identical text
+    /// once; named after the account's label or the address, branded with the label) and makes them those defaults.
+    /// Idempotent: a moved text is emptied. nil when there was nothing to move.
     public static func migrate(_ accounts: [AccountSettings], library: [Signature],
                                label: (AccountSettings) -> String) -> (accounts: [AccountSettings], library: [Signature])? {
         var lib = library, out = accounts, moved = false

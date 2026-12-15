@@ -38,13 +38,11 @@ enum SnoozeStore {
 
     /// Message-ID when present (survives moves between folders), else folder + UID.
     static func key(for s: MessageSummary) -> String {
-        if let id = s.threadKey { return "mid:" + id }
-        return "uid:\(s.folder)#\(s.uid)"
+        s.threadKey.map { "mid:" + $0 } ?? "uid:\(s.folder)#\(s.uid)"
     }
 
     static func entries(account: UUID, store: UserDefaults = .standard) -> [SnoozeEntry] {
-        guard let data = store.data(forKey: defaultsKey(account)) else { return [] }
-        return (try? JSONDecoder().decode([SnoozeEntry].self, from: data)) ?? []
+        store.data(forKey: defaultsKey(account)).flatMap { try? JSONDecoder().decode([SnoozeEntry].self, from: $0) } ?? []
     }
 
     static func save(_ list: [SnoozeEntry], account: UUID, store: UserDefaults = .standard) {

@@ -18,8 +18,7 @@ public enum JitsiRoom {
     /// The link for a new meeting from the Video setting: a full room link (e.g. https://vid.rocket.re-cloud.io/MeetAshant)
     /// is the user's own meeting room and is used as it is; a bare server address gets a new private room each time.
     public static func meetingURL(setting: String) -> URL {
-        if let room = personalRoom(setting) { return room }
-        return newURL(server: setting.isEmpty ? defaultServer : setting)
+        personalRoom(setting) ?? newURL(server: setting.isEmpty ? defaultServer : setting)
     }
 
     /// The user's own room if the setting names one (a path after the server), else nil.

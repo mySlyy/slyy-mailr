@@ -62,7 +62,8 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
 
     /// The primary address first, then the aliases.
     public var identities: [SenderIdentity] {
-        [SenderIdentity(id: id, name: displayName, email: email, signature: signature, signatureID: signatureID)] + (aliases ?? []).filter { EmailAddress(address: $0.email).isValid }
+        [SenderIdentity(id: id, name: displayName, email: email, signature: signature, signatureID: signatureID)]
+            + (aliases ?? []).filter { EmailAddress(address: $0.email).isValid }
     }
 
     /// Every address that is "me" (lower-cased), for reply-all, conversations and invites.

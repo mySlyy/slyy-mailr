@@ -198,13 +198,15 @@ struct ComposeView: View {
         #if os(macOS)
         .task(id: draft.body + (draft.signatureColor ?? "")) { colorSignature() }
         #else
-        .sheet(isPresented: $editingSignatures) { NavigationStack { SettingsView(section: .signatures) }.environment(model) }
+        .sheet(isPresented: $editingSignatures) { ScrollView { SignaturesForm().padding(18) }.environment(model) }
         #endif
         .confirmationDialog("Replace your edited signature?", isPresented: Binding(get: { pendingPick != nil },
                                                                                    set: { if !$0 { pendingPick = nil } })) {
             Button("Replace") { if let p = pendingPick { pick(p, replace: true) } }
             Button("Keep mine", role: .cancel) { pendingPick = nil }
-        } message: { Text("You changed this block since it was put in. The other signature would replace it, your edits included.") }
+        } message: {
+            Text("You changed this block since it was put in. The other signature would replace it, your edits included.")
+        }
         // Crash safety: written to disk a second after the last change.
         .task(id: journalKey) {
             // Untouched (as opened) there is nothing to lose: no crash copy, so none is left to "recover".
@@ -769,17 +771,17 @@ extension ComposeView {
         case .none: return ("", nil)
         case .id(let id): return (model.signature(id)?.text ?? "", model.signature(id)?.colorHex)
         case .auto:
-            guard let rule = autoRule.flatMap({ model.signature($0.id) }) else {
-                return (defaultSignature, model.signature(defaultID)?.colorHex)
-            }
-            return (rule.text, rule.colorHex)
+            if let rule = autoRule.flatMap({ model.signature($0.id) }) { return (rule.text, rule.colorHex) }
+            return (defaultSignature, model.signature(defaultID)?.colorHex)
         }
     }
 
-    var defaultID: String? { currentIdentity.flatMap { SignatureLibrary.defaultID(for: $0, in: model.sendingAccount(draft)) } }
+    var defaultID: String? {
+        currentIdentity.flatMap { SignatureLibrary.defaultID(for: $0, in: model.sendingAccount(draft)) }
+    }
 
-    /// Puts the wanted signature in place of the block, one ⌘Z step back to `previous`. An edited block stays unless `force`
-    /// (Replace): false then.
+    /// Puts the wanted signature in place of the block, one ⌘Z step back to `previous`. An edited block stays
+    /// unless `force` (Replace): false then.
     @discardableResult func putSignature(force: Bool = false, previous: ComposeDraft) -> Bool {
         let old = currentSignature, want = wantedSignature
         draft.signatureColor = want.color ?? model.signatureColorHex
@@ -808,8 +810,8 @@ extension ComposeView {
 
     var recipients: [EmailAddress] { EmailAddress.parseList([draft.to, draft.cc, draft.bcc].joined(separator: ", ")) }
 
-    /// A pick in the chip's menu or by ⌃⌥⌘0…9 (Auto off for this mail, except Auto itself). An edited block asks first;
-    /// a signature picked by hand may become a rule for the first recipient's domain.
+    /// A pick in the chip's menu or by ⌃⌥⌘0…9 (Auto off for this mail, except Auto itself). An edited block asks
+    /// first; a signature picked by hand may become a rule for the first recipient's domain.
     func pick(_ choice: SignatureChoice, replace: Bool = false) {
         let previous = draft
         draft.signatureChoice = choice == .auto ? nil : choice
@@ -826,7 +828,7 @@ extension ComposeView {
         }
     }
 
-    /// "Signature: Auto · Simplify-ERP™ · short ▾" in the signature's colour, under my text; its menu, and ⌃⌥⌘0…9.
+    /// "Signature: Auto · Simplify-ERP™ · short ▾" in the signature's colour, under my text; its menu and ⌃⌥⌘0…9.
     var signatureChip: some View {
         let pinned = Array(model.signatures.filter(\.pinned).prefix(9)), choice = draft.signatureChoice
         let rest = model.signatures.filter { s in !pinned.contains { $0.id == s.id } }
@@ -866,11 +868,11 @@ extension ComposeView {
         }.menuStyle(.button).buttonStyle(.plain).fixedSize().disabled(previewing)
         .help("The signature of this mail. Auto picks by your rules, else the From address's default.")
         .background {
-            hiddenShortcut("Auto signature", KeyboardShortcut("0", modifiers: [.command, .option, .control])) { pick(.auto) }
+            let keys: EventModifiers = [.command, .option, .control]
+            hiddenShortcut("Auto signature", KeyboardShortcut("0", modifiers: keys)) { pick(.auto) }
             ForEach(Array(pinned.enumerated()), id: \.element.id) { n, s in
-                hiddenShortcut("", KeyboardShortcut(KeyEquivalent(Character("\(n + 1)")), modifiers: [.command, .option, .control])) {
-                    pick(.id(s.id))
-                }
+                let key = KeyEquivalent(Character("\(n + 1)"))
+                hiddenShortcut("", KeyboardShortcut(key, modifiers: keys)) { pick(.id(s.id)) }
             }
         }
     }
@@ -889,7 +891,8 @@ extension ComposeView {
                 model.signatureRules.insert(SignatureRule(recipient: "@" + learn.domain, signatureID: learn.id), at: 0)
                 learnRule = nil
             }.buttonStyle(.plain).underline().foregroundStyle(Slyy.accent)
-            Button { learnRule = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Dismiss")
+            Button { learnRule = nil } label: { Image(systemName: "xmark") }
+                .buttonStyle(.plain).accessibilityLabel("Dismiss")
         }
     }
 
@@ -898,13 +901,14 @@ extension ComposeView {
     func colorSignature() {
         func textViews(_ v: NSView) -> [NSTextView] { (v as? NSTextView).map { [$0] } ?? v.subviews.flatMap(textViews) }
         let body = draft.body
-        guard let root = NSApp.keyWindow?.contentView, let tv = textViews(root).first(where: { $0.string == body && $0.isEditable }),
+        guard let root = NSApp.keyWindow?.contentView,
+              let tv = textViews(root).first(where: { $0.string == body && $0.isEditable }),
               let lm = tv.layoutManager else { return }
         let text = body as NSString, block = text.range(of: "\n" + ComposeDraft.signatureDelimiter)
         lm.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: text.length))
         guard block.location != NSNotFound, let color = Color(sixDigitHex: draft.signatureColor ?? "") else { return }
-        lm.addTemporaryAttribute(.foregroundColor, value: NSColor(color),
-                                 forCharacterRange: NSRange(location: block.location + 1, length: text.length - block.location - 1))
+        let range = NSRange(location: block.location + 1, length: text.length - block.location - 1)
+        lm.addTemporaryAttribute(.foregroundColor, value: NSColor(color), forCharacterRange: range)
     }
     #endif
 }

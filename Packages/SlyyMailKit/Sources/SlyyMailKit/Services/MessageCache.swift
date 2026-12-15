@@ -25,6 +25,8 @@ public final class MessageCache: @unchecked Sendable {
         return d
     }
 
+    func eml(_ uid: UInt32, _ folder: String, _ account: UUID) -> URL { dir(account, folder).appendingPathComponent("\(uid).eml") }
+
     public func storeSummaries(_ list: [MessageSummary], folder: String, account: UUID) {
         lock.lock(); defer { lock.unlock() }
         let enc = JSONEncoder()
@@ -43,18 +45,15 @@ public final class MessageCache: @unchecked Sendable {
     }
 
     public func storeBody(_ data: Data, uid: UInt32, folder: String, account: UUID) {
-        lock.lock(); defer { lock.unlock() }
-        try? data.write(to: dir(account, folder).appendingPathComponent("\(uid).eml"), options: .atomic)
+        lock.withLock { _ = try? data.write(to: eml(uid, folder, account), options: .atomic) }
     }
 
     public func body(uid: UInt32, folder: String, account: UUID) -> Data? {
-        lock.lock(); defer { lock.unlock() }
-        return try? Data(contentsOf: dir(account, folder).appendingPathComponent("\(uid).eml"))
+        lock.withLock { try? Data(contentsOf: eml(uid, folder, account)) }
     }
 
     public func removeBody(uid: UInt32, folder: String, account: UUID) {
-        lock.lock(); defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: dir(account, folder).appendingPathComponent("\(uid).eml"))
+        lock.withLock { _ = try? FileManager.default.removeItem(at: eml(uid, folder, account)) }
     }
 
     /// Remembers the folder's UIDVALIDITY; on a change its cached bodies and list go first (UIDs name other mail). 0 is ignored.
@@ -82,7 +81,6 @@ public final class MessageCache: @unchecked Sendable {
     }
 
     public func clear(account: UUID) {
-        lock.lock(); defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: root.appendingPathComponent(account.uuidString))
+        lock.withLock { _ = try? FileManager.default.removeItem(at: root.appendingPathComponent(account.uuidString)) }
     }
 }

@@ -29,7 +29,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         public var preferences: Preferences
         public var local: LocalLists
         public var secrets: Secrets?
-        /// The signature library and Auto's rules (they travel with the accounts, whose defaults name them). nil in older files.
+        /// The signature library and Auto's rules (they go with the accounts, whose defaults name them); nil in old files.
         public var signatures: [Signature]?
         public var signatureRules: [SignatureRule]?
 
@@ -56,15 +56,16 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         public var skippedKeys = 0
 
         public init(threaded: Bool? = nil, bodyZoom: Double? = nil, blueReplies: Bool? = nil, replyColor: String? = nil,
-                    autoSave: Bool? = nil, sendDelay: Int? = nil, notifyNewMail: Bool? = nil, hiddenCalendarAccounts: [UUID]? = nil,
-                    signatureColor: String? = nil) {
-            (self.threaded, self.bodyZoom, self.blueReplies, self.signatureColor) = (threaded, bodyZoom, blueReplies, signatureColor)
-            (self.replyColor, self.autoSave, self.sendDelay) = (replyColor, autoSave, sendDelay)
+                    autoSave: Bool? = nil, sendDelay: Int? = nil, notifyNewMail: Bool? = nil,
+                    hiddenCalendarAccounts: [UUID]? = nil, signatureColor: String? = nil) {
+            (self.threaded, self.bodyZoom, self.blueReplies, self.replyColor) = (threaded, bodyZoom, blueReplies, replyColor)
+            (self.signatureColor, self.autoSave, self.sendDelay) = (signatureColor, autoSave, sendDelay)
             (self.notifyNewMail, self.hiddenCalendarAccounts) = (notifyNewMail, hiddenCalendarAccounts)
         }
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case threaded, bodyZoom, blueReplies, replyColor, autoSave, sendDelay, notifyNewMail, hiddenCalendarAccounts, signatureColor
+            case threaded, bodyZoom, blueReplies, replyColor, autoSave, sendDelay, notifyNewMail, hiddenCalendarAccounts,
+                 signatureColor
         }
 
         struct AnyKey: CodingKey {
