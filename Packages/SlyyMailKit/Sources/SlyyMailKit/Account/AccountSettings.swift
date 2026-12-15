@@ -18,7 +18,10 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
     /// CalDAV server root or principal URL. Empty = calendar disabled.
     public var caldavURL: String
     public var jitsiURL: String
+    /// The signature text of versions before the library; moved into it once (`SignatureLibrary.migrate`), then empty.
     public var signature: String
+    /// Default signature of the account (`Signature.id` in the library); nil = none.
+    public var signatureID: String?
     /// Extra From addresses (aliases) on this mailbox. Optional so settings saved by older versions still load.
     public var aliases: [SenderIdentity]?
     /// Address new mails start from (the account address or an alias). nil = the account address.
@@ -59,7 +62,7 @@ public struct AccountSettings: Codable, Hashable, Sendable, Identifiable {
 
     /// The primary address first, then the aliases.
     public var identities: [SenderIdentity] {
-        [SenderIdentity(id: id, name: displayName, email: email, signature: signature)] + (aliases ?? []).filter { EmailAddress(address: $0.email).isValid }
+        [SenderIdentity(id: id, name: displayName, email: email, signature: signature, signatureID: signatureID)] + (aliases ?? []).filter { EmailAddress(address: $0.email).isValid }
     }
 
     /// Every address that is "me" (lower-cased), for reply-all, conversations and invites.
@@ -102,10 +105,8 @@ public enum AccountList {
     /// Account colours, in the order new accounts get them.
     public static let palette = ["#2B3BFF", "#1F9D55", "#E67E22", "#8E44AD", "#E0245E", "#16A085", "#B8860B", "#34495E"]
 
-    static func isHex(_ s: String?) -> Bool {
-        guard let s, s.count == 7, s.hasPrefix("#") else { return false }
-        return s.dropFirst().allSatisfy(\.isHexDigit)
-    }
+    /// "#RRGGBB" and nothing else (a colour that may go into CSS).
+    public static func isHex(_ s: String?) -> Bool { s?.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil }
 
     /// The account's colour: its own if valid, else the palette colour of its place in the list.
     public static func colorHex(of a: AccountSettings, in list: [AccountSettings]) -> String {

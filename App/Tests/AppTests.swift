@@ -436,6 +436,39 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(d.body, "Hallo\n\n-- \nAnna · Slyy")
     }
 
+    /// The old per-address text moves into the library and stays that address's default; the chip's swaps (Auto → a pick
+    /// → No signature → back), an edited block (kept unless Replace), and the block's colour in the HTML part.
+    func testSignatureSwapsAndDefaultsPerAlias() throws {
+        let m = AppModel.sample()
+        m.migrateSignatures()
+        let a = try XCTUnwrap(m.account)
+        let info = try XCTUnwrap(m.signature(a.identities[1].signatureID))
+        XCTAssertEqual(info.text, "Slyy · info@slyy.ai")
+        XCTAssertEqual(m.signature(for: a.identities[1], in: a), "Slyy · info@slyy.ai", "the alias's default")
+        XCTAssertEqual(m.signature(for: a.identities[0], in: a), "", "the account has none")
+        XCTAssertEqual(a.aliases?[0].signature, "", "moved, not copied")
+
+        var d = ComposeDraft()
+        d.body = "Hallo" + ComposeDraft.signatureBlock(info.text)
+        d.swapSignature(info.text, "Anna · Slyy")
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nAnna · Slyy")
+        XCTAssertEqual(d.signatureText, "Anna · Slyy")
+        XCTAssertFalse(d.signatureEdited("Anna · Slyy"))
+        d.swapSignature("Anna · Slyy", "")
+        XCTAssertEqual(d.body, "Hallo", "No signature: the block and its blank line go")
+        d.swapSignature("", "Anna · Slyy")
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nAnna · Slyy", "back at the end")
+        d.body = d.body.replacingOccurrences(of: "Anna", with: "A.")
+        XCTAssertTrue(d.signatureEdited("Anna · Slyy"), "edited by hand")
+        d.swapSignature("Anna · Slyy", info.text)
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nA. · Slyy", "an edited block stays")
+        d.swapSignature("Anna · Slyy", info.text, force: true)
+        XCTAssertEqual(d.body, "Hallo\n\n-- \nSlyy · info@slyy.ai", "Replace")
+        d.signatureColor = "#1F5F6B"
+        XCTAssertTrue(d.html.contains("<div style=\"color:#1F5F6B\"><div style=\"white-space:pre-wrap\">-- <br>Slyy"), d.html)
+        XCTAssertTrue(d.plainText.hasSuffix("-- \nSlyy · info@slyy.ai"), "no colour in the text part")
+    }
+
     func testSettingsSectionsAreGroupedByAccount() {
         let groups = SettingsSection.groups(SettingsTab.mail.sections, accountLabel: "Privat")
         XCTAssertNil(groups[0].title)
@@ -443,7 +476,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(groups[1].title, "For Privat")
         XCTAssertEqual(groups[1].sections, [.account, .senders, .servers])
         XCTAssertEqual(groups[2].title, "All accounts")
-        XCTAssertTrue(groups[2].sections.starts(with: [.reading, .assistant]))
+        XCTAssertTrue(groups[2].sections.starts(with: [.reading, .signatures, .assistant]))
         XCTAssertEqual(SettingsSection.groups(SettingsTab.calendar.sections, accountLabel: "Slyy").map(\.title), ["For Slyy"])
     }
 

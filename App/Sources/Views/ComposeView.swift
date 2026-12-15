@@ -41,6 +41,18 @@ struct ComposeView: View {
     @State private var dirty = false
     /// "Attached: Pasted image 1.png" for a few seconds in the attachment strip, after ⌘V, a drop or the attach button.
     @State private var attachNotice: String?
+    /// Auto's pick by a rule (nil: the From address's default), worked out when To, From or my text's language change.
+    @State private var autoRule: (id: String, reason: String)?
+    /// A pick that would replace an edited signature block: asked first ("Replace your edited signature?").
+    @State private var pendingPick: SignatureChoice?
+    /// After a pick by hand: "Always use … for @domain?" (the signature's id and the domain).
+    @State private var learnRule: (id: String, domain: String)?
+    @Environment(\.undoManager) private var undoManager
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #else
+    @State private var editingSignatures = false
+    #endif
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
@@ -96,6 +108,7 @@ struct ComposeView: View {
                     // (many recipients, long quote): the header must never go under the title bar; the texts scroll inside instead.
                     .frame(minHeight: draft.quoted.isEmpty ? 80 : 44, maxHeight: draft.quoted.isEmpty ? .infinity : textHeight)
                     .layoutPriority(2)
+                signatureChip.padding(.horizontal, editorInset(zoom) + 5)
                 if !draft.quoted.isEmpty {
                     TextEditor(text: $draft.quoted)
                         .font(Slyy.font(Slyy.mailFontSize(zoom: zoom))).lineSpacing(4 * zoom).foregroundStyle(Slyy.ink2)
@@ -176,6 +189,22 @@ struct ComposeView: View {
         }
         #endif
         .task { await autosave() }.onChange(of: journalKey) { dirty = !untouched }
+        // Auto follows To and From at once, the language of my text after a second's pause (only when a rule asks for one).
+        .task(id: [currentIdentity?.email ?? "", draft.to, draft.cc, draft.bcc]) { await followAuto() }
+        .task(id: model.signatureRules.contains { !$0.language.isEmpty } ? HTMLText.splitSignature(draft.body).text : "") {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if !Task.isCancelled { await followAuto() }
+        }
+        #if os(macOS)
+        .task(id: draft.body + (draft.signatureColor ?? "")) { colorSignature() }
+        #else
+        .sheet(isPresented: $editingSignatures) { NavigationStack { SettingsView(section: .signatures) }.environment(model) }
+        #endif
+        .confirmationDialog("Replace your edited signature?", isPresented: Binding(get: { pendingPick != nil },
+                                                                                   set: { if !$0 { pendingPick = nil } })) {
+            Button("Replace") { if let p = pendingPick { pick(p, replace: true) } }
+            Button("Keep mine", role: .cancel) { pendingPick = nil }
+        } message: { Text("You changed this block since it was put in. The other signature would replace it, your edits included.") }
         // Crash safety: written to disk a second after the last change.
         .task(id: journalKey) {
             // Untouched (as opened) there is nothing to lose: no crash copy, so none is left to "recover".
@@ -395,8 +424,11 @@ struct ComposeView: View {
 
     var currentIdentity: SenderIdentity? { draft.from ?? model.sendingAccount(draft)?.defaultIdentity ?? model.identities.first }
 
-    /// The signature of the current sender (in the account the mail goes out through).
-    var currentSignature: String { currentIdentity.map { model.signature(for: $0, in: model.sendingAccount(draft)) } ?? "" }
+    /// The default signature of the current sender (in the account the mail goes out through).
+    var defaultSignature: String { currentIdentity.map { model.signature(for: $0, in: model.sendingAccount(draft)) } ?? "" }
+
+    /// The signature put in last (until a swap, the sender's default).
+    var currentSignature: String { draft.signatureText ?? defaultSignature }
 
     /// "From" with every sender address: with several accounts grouped by account (its name and colour), and a note
     /// which account the mail goes out through; with one account its address and aliases, as before.
@@ -444,7 +476,9 @@ struct ComposeView: View {
             if draft.accountID == nil { draft.accountID = model.account?.id } // nil = the shown account: say which
             let old = draft
             let oldSignature = currentSignature
-            draft.switchSender(to: id, account: a.id, oldSignature: oldSignature, newSignature: model.signature(for: id, in: a))
+            // Auto: the new address's default (a rule may swap it next); a pick by hand stays.
+            let new = draft.signatureChoice == nil ? model.signature(for: id, in: a) : oldSignature
+            draft.switchSender(to: id, account: a.id, oldSignature: oldSignature, newSignature: new)
             guard old.accountID != draft.accountID, old.draftUID != nil || old.lastSaved != nil else { return }
             savingNow = true
             let saved = await model.saveDraft(draft)
@@ -571,7 +605,7 @@ struct ComposeView: View {
     var footer: some View {
         let unencrypted = model.sendingAccount(draft)?.smtp.security == .plain // the server it goes out through
         return HStack(spacing: 12) {
-                if draft.recovered {
+                if let learnRule { learnPrompt(learnRule) } else if draft.recovered {
                     Text("Recovered after Mailr quit unexpectedly").foregroundStyle(Slyy.accent)
                 } else if let saved = draft.lastSaved { Text("Draft saved \(saved.formatted(date: .omitted, time: .shortened))") }
                 Spacer()
@@ -724,6 +758,155 @@ struct ComposeView: View {
             lastSaved = fingerprint
         }
     }
+}
+
+// MARK: Signature chip (wireframe SignaturesAC: A's chip at the block, C's Auto as one of its options)
+
+extension ComposeView {
+    /// The signature the chip asks for (Auto: the rule's, else the From address's default) and its own colour, if any.
+    var wantedSignature: (text: String, color: String?) {
+        switch draft.signatureChoice ?? .auto {
+        case .none: return ("", nil)
+        case .id(let id): return (model.signature(id)?.text ?? "", model.signature(id)?.colorHex)
+        case .auto:
+            guard let rule = autoRule.flatMap({ model.signature($0.id) }) else {
+                return (defaultSignature, model.signature(defaultID)?.colorHex)
+            }
+            return (rule.text, rule.colorHex)
+        }
+    }
+
+    var defaultID: String? { currentIdentity.flatMap { SignatureLibrary.defaultID(for: $0, in: model.sendingAccount(draft)) } }
+
+    /// Puts the wanted signature in place of the block, one ⌘Z step back to `previous`. An edited block stays unless `force`
+    /// (Replace): false then.
+    @discardableResult func putSignature(force: Bool = false, previous: ComposeDraft) -> Bool {
+        let old = currentSignature, want = wantedSignature
+        draft.signatureColor = want.color ?? model.signatureColorHex
+        guard want.text != old || force else { return true }
+        guard force || !draft.signatureEdited(old) else { return false }
+        draft.swapSignature(old, want.text, force: force)
+        let (body, text, choice) = (previous.body, previous.signatureText, previous.signatureChoice)
+        undoManager?.registerUndo(withTarget: model) { _ in
+            MainActor.assumeIsolated { (draft.body, draft.signatureText, draft.signatureChoice) = (body, text, choice) }
+        }
+        return true
+    }
+
+    /// Auto: the rules' pick (else the default) goes in at once while the block is as it was put in; an edited block
+    /// stays and Auto stops following, without asking.
+    func followAuto() async {
+        let mine = HTMLText.splitSignature(draft.body).text
+        let context = SignatureContext(
+            from: currentIdentity?.email ?? "", recipients: recipients.map(\.address),
+            kind: draft.inReplyTo == nil && draft.quoted.isEmpty ? .new : .reply,
+            language: model.signatureRules.contains { !$0.language.isEmpty } ? AppModel.language(of: mine) : nil,
+            signatures: model.signatures)
+        autoRule = await model.signatureChooser.choose(context)
+        if draft.signatureChoice == nil { putSignature(previous: draft) }
+    }
+
+    var recipients: [EmailAddress] { EmailAddress.parseList([draft.to, draft.cc, draft.bcc].joined(separator: ", ")) }
+
+    /// A pick in the chip's menu or by ⌃⌥⌘0…9 (Auto off for this mail, except Auto itself). An edited block asks first;
+    /// a signature picked by hand may become a rule for the first recipient's domain.
+    func pick(_ choice: SignatureChoice, replace: Bool = false) {
+        let previous = draft
+        draft.signatureChoice = choice == .auto ? nil : choice
+        pendingPick = nil
+        guard putSignature(force: replace, previous: previous) else {
+            draft.signatureChoice = previous.signatureChoice
+            pendingPick = choice
+            return
+        }
+        learnRule = nil
+        if case .id(let id) = choice, let domain = recipients.first?.domain, !domain.isEmpty,
+           !model.signatureRules.contains(where: { $0.recipient.lowercased() == "@" + domain && $0.signatureID == id }) {
+            learnRule = (id, domain)
+        }
+    }
+
+    /// "Signature: Auto · Simplify-ERP™ · short ▾" in the signature's colour, under my text; its menu, and ⌃⌥⌘0…9.
+    var signatureChip: some View {
+        let pinned = Array(model.signatures.filter(\.pinned).prefix(9)), choice = draft.signatureChoice
+        let rest = model.signatures.filter { s in !pinned.contains { $0.id == s.id } }
+        let autoName = autoRule.flatMap { model.signature($0.id)?.name } ?? model.signature(defaultID)?.name
+            ?? (defaultSignature.isEmpty ? String(localized: "No signature") : String(localized: "Default"))
+        return Menu {
+            Toggle(isOn: Binding(get: { choice == nil }, set: { _ in pick(.auto) })) {
+                Text("Auto · \(autoName)") + Text(verbatim: "  ⌃⌥⌘0")
+                Text(autoRule?.reason ?? String(localized: "the From address's default"))
+            }
+            Divider()
+            ForEach(Array(pinned.enumerated()), id: \.element.id) { n, s in signatureToggle(s, key: "  ⌃⌥⌘\(n + 1)") }
+            if rest.count > 8 {
+                ForEach(Array(Set(rest.map(\.brand))).sorted(), id: \.self) { brand in
+                    Menu(brand.isEmpty ? String(localized: "No brand") : brand) {
+                        ForEach(rest.filter { $0.brand == brand }) { signatureToggle($0) }
+                    }
+                }
+            } else { ForEach(rest) { signatureToggle($0) } }
+            Divider()
+            Toggle("No signature", isOn: Binding(get: { choice == SignatureChoice.none }, set: { _ in pick(.none) }))
+            Button("Edit signatures…") {
+                #if os(macOS)
+                model.settingsRequest = .signatures
+                openSettings()
+                #else
+                editingSignatures = true
+                #endif
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if choice == nil { Text("Signature: Auto · \(autoName)") } else if case .id(let id)? = choice {
+                    Text("Signature: \(model.signature(id)?.name ?? "")")
+                } else { Text("Signature: none") }
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+            }.font(Slyy.font(12)).foregroundStyle(Color(sixDigitHex: draft.signatureColor ?? "") ?? Slyy.muted)
+        }.menuStyle(.button).buttonStyle(.plain).fixedSize().disabled(previewing)
+        .help("The signature of this mail. Auto picks by your rules, else the From address's default.")
+        .background {
+            hiddenShortcut("Auto signature", KeyboardShortcut("0", modifiers: [.command, .option, .control])) { pick(.auto) }
+            ForEach(Array(pinned.enumerated()), id: \.element.id) { n, s in
+                hiddenShortcut("", KeyboardShortcut(KeyEquivalent(Character("\(n + 1)")), modifiers: [.command, .option, .control])) {
+                    pick(.id(s.id))
+                }
+            }
+        }
+    }
+
+    func signatureToggle(_ s: Signature, key: String = "") -> some View {
+        Toggle(isOn: Binding(get: { draft.signatureChoice == .id(s.id) }, set: { _ in pick(.id(s.id)) })) {
+            Text(verbatim: s.name) + Text(verbatim: s.language.isEmpty ? key : " · \(s.language.uppercased())\(key)")
+        }
+    }
+
+    /// "Always use “…” for @domain? Add rule ×" in the footer after a pick by hand; it puts the rule on top.
+    func learnPrompt(_ learn: (id: String, domain: String)) -> some View {
+        HStack(spacing: 8) {
+            Text("Always use “\(model.signature(learn.id)?.name ?? "")” for @\(learn.domain)?").lineLimit(1)
+            Button("Add rule") {
+                model.signatureRules.insert(SignatureRule(recipient: "@" + learn.domain, signatureID: learn.id), at: 0)
+                learnRule = nil
+            }.buttonStyle(.plain).underline().foregroundStyle(Slyy.accent)
+            Button { learnRule = nil } label: { Image(systemName: "xmark") }.buttonStyle(.plain).accessibilityLabel("Dismiss")
+        }
+    }
+
+    #if os(macOS)
+    /// Draws the signature block of my text in its colour, as display-only attributes: the text itself stays plain.
+    func colorSignature() {
+        func textViews(_ v: NSView) -> [NSTextView] { (v as? NSTextView).map { [$0] } ?? v.subviews.flatMap(textViews) }
+        let body = draft.body
+        guard let root = NSApp.keyWindow?.contentView, let tv = textViews(root).first(where: { $0.string == body && $0.isEditable }),
+              let lm = tv.layoutManager else { return }
+        let text = body as NSString, block = text.range(of: "\n" + ComposeDraft.signatureDelimiter)
+        lm.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: text.length))
+        guard block.location != NSNotFound, let color = Color(sixDigitHex: draft.signatureColor ?? "") else { return }
+        lm.addTemporaryAttribute(.foregroundColor, value: NSColor(color),
+                                 forCharacterRange: NSRange(location: block.location + 1, length: text.length - block.location - 1))
+    }
+    #endif
 }
 
 /// Recipient row: label, chips for complete addresses, a text field for the one being typed, suggestions below.

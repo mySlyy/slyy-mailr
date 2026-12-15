@@ -306,9 +306,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .mail:
             // All accounts, then the shown account's forms ("For <label>"), then what applies to every account.
             #if os(macOS)
-            return [.accounts, .account, .senders, .servers, .reading, .assistant, .updates]
+            return [.accounts, .account, .senders, .servers, .reading, .signatures, .assistant, .updates]
             #else
-            return [.accounts, .account, .senders, .servers, .reading, .assistant]
+            return [.accounts, .account, .senders, .servers, .reading, .signatures, .assistant]
             #endif
         case .calendar: return [.calendarServer, .calendars, .booking]
         case .video: return [.videoServer]
@@ -319,7 +319,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 /// One form in Settings. Each saves on its own.
 enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     case accounts
-    case account, senders, reading, assistant, servers, updates
+    case account, senders, reading, signatures, assistant, servers, updates
     case calendarServer, calendars, booking
     case videoServer
     var id: String { rawValue }
@@ -329,6 +329,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
         case .account: "Account"
         case .senders: "Sender Addresses"
         case .reading: "Reading and Writing"
+        case .signatures: "Signatures"
         case .assistant: "Assistant"
         case .servers: "Servers"
         case .updates: "Updates"
@@ -340,7 +341,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
     }
     var tab: SettingsTab { SettingsTab.allCases.first { $0.sections.contains(self) } ?? .mail }
     /// The form edits the shown account (listed under "For <label>"); the others apply to all accounts.
-    var perAccount: Bool { ![.accounts, .reading, .assistant, .updates].contains(self) }
+    var perAccount: Bool { ![.accounts, .reading, .signatures, .assistant, .updates].contains(self) }
 
     /// A tab's sections grouped: "For <label>" over the shown account's forms, "All accounts" over app-wide ones; Accounts has none.
     static func groups(_ sections: [SettingsSection], accountLabel: String) -> [SettingsGroup] {
@@ -526,6 +527,7 @@ struct SettingsSectionView: View {
             case .account: AccountForm()
             case .senders: SendersForm()
             case .reading: ReadingForm()
+            case .signatures: SignaturesForm()
             case .assistant: HavenSection()
             case .servers: ServerPartForm(part: .mail) { $0.imap = $1.imap; $0.smtp = $1.smtp; $0.username = $1.username }
             case .updates: UpdatesSection()
@@ -749,14 +751,14 @@ struct AccountForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var signature = ""
+    @State private var signatureID: String?
     @State private var password = ""
     @State private var state = SaveState()
     @State private var confirmRemove = false
 
     var changed: Bool {
         guard let a = model.account else { return false }
-        return name != a.displayName || signature != a.signature || !password.isEmpty
+        return name != a.displayName || signatureID != a.signatureID || !password.isEmpty
     }
 
     var body: some View {
@@ -775,20 +777,17 @@ struct AccountForm: View {
                     SecureField("", text: $password).textFieldStyle(SlyyFieldStyle(padding: 8))
                 }
                 if let p = state.appPasswordGuide { AppPasswordGuide(provider: p, workspace: KnownProvider.isWorkspace(a.email)) }
-                settingsField("Signature") {
-                    TextEditor(text: $signature).font(Slyy.body).scrollContentBackground(.hidden).frame(minHeight: 70).padding(6)
-                        .hairlineBorder(Slyy.lineStrong)
-                }
+                settingsField("Default signature") { defaultSignaturePicker($signatureID, model.signatures, forAddress: false).labelsHidden() }
                 SectionSaveBar(title: password.isEmpty ? "Save" : "Save and reconnect", changed: changed, state: state) {
-                    let n = name, sig = signature, pw = password
-                    if await saveSection(model, state: $state, reconnect: false, password: pw, apply: { $0.displayName = n; $0.signature = sig }) {
+                    let n = name, sig = signatureID, pw = password
+                    if await saveSection(model, state: $state, reconnect: false, password: pw, apply: { $0.displayName = n; $0.signatureID = sig }) {
                         password = ""
                     }
                 }
                 Divider().padding(.vertical, 6)
                 Button("Remove account…") { confirmRemove = true }.buttonStyle(.plain).foregroundStyle(Slyy.danger)
                 Text("Removing the account deletes its password and cached mail from this device. Mail on the server is not touched.").hint()
-            }.onAppear { name = a.displayName; signature = a.signature }
+            }.onAppear { name = a.displayName; signatureID = a.signatureID }
             .confirmationDialog("Remove this account?", isPresented: $confirmRemove) {
                 Button("Remove", role: .destructive) {
                     Task {
@@ -1051,8 +1050,9 @@ struct CleanupRow: View {
 }
 #endif
 
-/// Extra From addresses on the same mailbox, each with an optional name and signature.
+/// Extra From addresses on the same mailbox, each with an optional name and default signature.
 struct AliasesEditor: View {
+    @Environment(AppModel.self) private var model
     @Binding var aliases: [SenderIdentity]
     let primary: String
     /// Address new mails start from; nil = the account address.
@@ -1095,7 +1095,7 @@ struct AliasesEditor: View {
                             aliases.removeAll { $0.id == a.id }
                         }
                     }
-                    TextField("Signature for this address (optional)", text: $a.signature, axis: .vertical)
+                    defaultSignaturePicker($a.signatureID, model.signatures, forAddress: true)
                     if let problem = problem(a) { Text(problem).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }
                 }.padding(10).hairlineBorder()
             }

@@ -29,11 +29,15 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         public var preferences: Preferences
         public var local: LocalLists
         public var secrets: Secrets?
+        /// The signature library and Auto's rules (they travel with the accounts, whose defaults name them). nil in older files.
+        public var signatures: [Signature]?
+        public var signatureRules: [SignatureRule]?
 
         public init(accounts: [AccountSettings], defaultAccount: UUID? = nil, preferences: Preferences = Preferences(),
-                    local: LocalLists = LocalLists(), secrets: Secrets? = nil) {
+                    local: LocalLists = LocalLists(), secrets: Secrets? = nil, signatures: [Signature]? = nil,
+                    signatureRules: [SignatureRule]? = nil) {
             (self.accounts, self.defaultAccount, self.preferences) = (accounts, defaultAccount, preferences)
-            (self.local, self.secrets) = (local, secrets)
+            (self.local, self.secrets, self.signatures, self.signatureRules) = (local, secrets, signatures, signatureRules)
         }
     }
 
@@ -43,6 +47,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         public var bodyZoom: Double?
         public var blueReplies: Bool?
         public var replyColor: String?
+        public var signatureColor: String?
         public var autoSave: Bool?
         public var sendDelay: Int?
         public var notifyNewMail: Bool?
@@ -51,14 +56,15 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         public var skippedKeys = 0
 
         public init(threaded: Bool? = nil, bodyZoom: Double? = nil, blueReplies: Bool? = nil, replyColor: String? = nil,
-                    autoSave: Bool? = nil, sendDelay: Int? = nil, notifyNewMail: Bool? = nil, hiddenCalendarAccounts: [UUID]? = nil) {
-            (self.threaded, self.bodyZoom, self.blueReplies) = (threaded, bodyZoom, blueReplies)
+                    autoSave: Bool? = nil, sendDelay: Int? = nil, notifyNewMail: Bool? = nil, hiddenCalendarAccounts: [UUID]? = nil,
+                    signatureColor: String? = nil) {
+            (self.threaded, self.bodyZoom, self.blueReplies, self.signatureColor) = (threaded, bodyZoom, blueReplies, signatureColor)
             (self.replyColor, self.autoSave, self.sendDelay) = (replyColor, autoSave, sendDelay)
             (self.notifyNewMail, self.hiddenCalendarAccounts) = (notifyNewMail, hiddenCalendarAccounts)
         }
 
         enum CodingKeys: String, CodingKey, CaseIterable {
-            case threaded, bodyZoom, blueReplies, replyColor, autoSave, sendDelay, notifyNewMail, hiddenCalendarAccounts
+            case threaded, bodyZoom, blueReplies, replyColor, autoSave, sendDelay, notifyNewMail, hiddenCalendarAccounts, signatureColor
         }
 
         struct AnyKey: CodingKey {
@@ -75,6 +81,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
             bodyZoom = try? c.decodeIfPresent(Double.self, forKey: .bodyZoom)
             blueReplies = try? c.decodeIfPresent(Bool.self, forKey: .blueReplies)
             replyColor = try? c.decodeIfPresent(String.self, forKey: .replyColor)
+            signatureColor = try? c.decodeIfPresent(String.self, forKey: .signatureColor)
             autoSave = try? c.decodeIfPresent(Bool.self, forKey: .autoSave)
             sendDelay = try? c.decodeIfPresent(Int.self, forKey: .sendDelay)
             notifyNewMail = try? c.decodeIfPresent(Bool.self, forKey: .notifyNewMail)
@@ -86,7 +93,7 @@ public struct SettingsTransfer: Codable, Equatable, Sendable {
         /// Nothing set.
         public var isEmpty: Bool {
             threaded == nil && bodyZoom == nil && blueReplies == nil && replyColor == nil && autoSave == nil
-                && sendDelay == nil && notifyNewMail == nil && hiddenCalendarAccounts == nil
+                && sendDelay == nil && notifyNewMail == nil && hiddenCalendarAccounts == nil && signatureColor == nil
         }
     }
 

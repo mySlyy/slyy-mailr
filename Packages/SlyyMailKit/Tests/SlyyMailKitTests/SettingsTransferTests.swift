@@ -19,10 +19,11 @@ final class SettingsTransferTests: XCTestCase {
         let payload = SettingsTransfer.Payload(
             accounts: [work, home], defaultAccount: home.id,
             preferences: .init(threaded: false, bodyZoom: 1.15, blueReplies: true, replyColor: "#112233", autoSave: true,
-                               sendDelay: 20, notifyNewMail: false, hiddenCalendarAccounts: [home.id]),
+                               sendDelay: 20, notifyNewMail: false, hiddenCalendarAccounts: [home.id], signatureColor: "#1F5F6B"),
             local: .init(imageSenders: ["news@shop.de"], notJunkSenders: ["boss@firma.de"],
                          recentRecipients: [EmailAddress(name: "Bob", address: "bob@example.com")]),
-            secrets: .init(passwords: [work.id.uuidString: "pw1", home.id.uuidString: "pw2"]))
+            secrets: .init(passwords: [work.id.uuidString: "pw1", home.id.uuidString: "pw2"]),
+            signatures: [Signature(id: "s1", name: "Work", text: "Anna")], signatureRules: [SignatureRule(recipient: "@x.de", signatureID: "s1")])
         return SettingsTransfer(payload: payload, appVersion: "0.12.18 (900)", platform: "macOS",
                                 exportedAt: Date(timeIntervalSince1970: 1_796_000_000))
     }
@@ -40,6 +41,7 @@ final class SettingsTransferTests: XCTestCase {
         XCTAssertEqual(back, t)
         XCTAssertEqual(back.payload.accounts.map(\.email), ["anna@slyy.ai", "anna@posteo.de"], "list order kept")
         XCTAssertEqual(back.payload.accounts[0].aliases?.first?.signature, "Info sig", "aliases with their signature travel")
+        XCTAssertEqual(back.payload.signatureRules?.first?.signatureID, back.payload.signatures?.first?.id, "the library and its rules")
         XCTAssertEqual(back.password(for: t.payload.accounts[1].id), "pw2")
         XCTAssertTrue(back.containsPasswords)
         XCTAssertEqual(back.payload.preferences.skippedKeys, 0)

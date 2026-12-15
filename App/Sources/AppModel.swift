@@ -107,6 +107,12 @@ struct ComposeDraft: Identifiable, Codable {
     /// The mail this one answers (Reply, Reply all), remembered when the reply is started: it is marked answered once
     /// the reply has gone out, whatever the reader shows by then. nil for new mails, forwards and older journals.
     var repliedTo: RepliedMessage?
+    /// The writer's signature chip: Auto (nil, also in older journals), none, or one of the library.
+    var signatureChoice: SignatureChoice?
+    /// The signature text last put in below "-- " (nil = the sender's default), to swap it and to tell whether it was edited.
+    var signatureText: String?
+    /// Colour of the signature block (#RRGGBB) in the HTML part; nil = petrol.
+    var signatureColor: String?
 
     var fullBody: String {
         guard let videoURL else { return body }
@@ -116,12 +122,15 @@ struct ComposeDraft: Identifiable, Codable {
     /// Text part: "[text](url)" links (⌘K) as "text (url)".
     var plainText: String { LinkMarkup.toPlain(fullBody) + quoted }
 
-    /// HTML part: my text (blue for replies), then the quote in the default colour.
+    /// HTML part: my text (blue for replies), the signature block in its colour, then the quote in the default colour.
     var html: String {
         // Markdown (bold, italic, code, lists, headings) only in my text; pasted snippets in the normal colour.
-        let mine = HTMLText.fromPlain(fullBody, quoteColor: blueReply ? "#1a1a1a" : "inherit", markdown: true)
-        let colour = Color.isHex(replyColor) ? replyColor : Slyy.replyDefaultHex // never raw text in the CSS
-        let top = blueReply ? "<div style=\"color:\(colour)\">\(mine)</div>" : mine
+        let parts = HTMLText.splitSignature(fullBody)
+        let mine = HTMLText.fromPlain(parts.text, quoteColor: blueReply ? "#1a1a1a" : "inherit", markdown: true)
+        var top = blueReply ? HTMLText.colored(mine, replyColor, fallback: Slyy.replyDefaultHex) : mine
+        if let sig = parts.signature {
+            top += HTMLText.colored(HTMLText.fromPlain(sig), signatureColor ?? "", fallback: Signature.defaultColorHex)
+        }
         if let quotedHTML, quoted == quotedSource { return top + quotedHTML }
         guard !quoted.isEmpty else { return top }
         return top + HTMLText.fromPlain(quoted)
@@ -136,10 +145,7 @@ struct ComposeDraft: Identifiable, Codable {
     /// Changes the sender to `id` of account `accountID` (another account's address: the mail is sent and saved through it) and swaps the
     /// signature block if the old one is still in the text. Moving accounts forgets the old Drafts copy (its UID means nothing there).
     mutating func switchSender(to id: SenderIdentity, account accountID: UUID?, oldSignature: String, newSignature: String) {
-        let delimiter = Self.signatureDelimiter
-        if !oldSignature.isEmpty, body.contains(delimiter + oldSignature) {
-            body = body.replacingOccurrences(of: delimiter + oldSignature, with: newSignature.isEmpty ? "" : delimiter + newSignature)
-        } else if oldSignature.isEmpty, !newSignature.isEmpty, !body.contains(delimiter) { body += Self.signatureBlock(newSignature) }
+        swapSignature(oldSignature, newSignature)
         from = id
         if let accountID, accountID != self.accountID {
             self.accountID = accountID
@@ -147,6 +153,24 @@ struct ComposeDraft: Identifiable, Codable {
             lastSaved = nil
         }
     }
+
+    /// Puts signature `new` in place of the block of `old` if that is still in the text (without one, a new block goes at the end).
+    /// `force`: an edited block (all from its "-- " line on) is replaced too, and a deleted one comes back.
+    mutating func swapSignature(_ old: String, _ new: String, force: Bool = false) {
+        let delimiter = Self.signatureDelimiter
+        if !old.isEmpty, body.contains(delimiter + old) {
+            // No signature: the whole block goes, with the blank line above it.
+            let gone = new.isEmpty && body.contains(Self.signatureBlock(old)) ? Self.signatureBlock(old) : delimiter + old
+            body = body.replacingOccurrences(of: gone, with: new.isEmpty ? "" : delimiter + new)
+        } else if force {
+            let head = body.range(of: "\n" + delimiter).map { String(body[..<$0.lowerBound]) } ?? body
+            body = head.trimmingCharacters(in: .newlines) + Self.signatureBlock(new)
+        } else if old.isEmpty, !new.isEmpty, !body.contains(delimiter) { body += Self.signatureBlock(new) }
+        signatureText = new
+    }
+
+    /// The block holds something else than the signature `old` that was put in (edited or deleted by hand).
+    func signatureEdited(_ old: String) -> Bool { !old.isEmpty && !body.contains(Self.signatureDelimiter + old) }
 
     /// Everything the user can change (quote and sender included): equal fingerprints mean nothing changed.
     /// The one "changed?" test for autosave, the crash journal and (via `contentKey`) closing without asking.
@@ -388,10 +412,32 @@ final class AppModel {
     func alwaysLoadImages(from m: ParsedMessage) { if let a = m.from.first?.address.lowercased(), !a.isEmpty { imageSenders.insert(a) } }
 
     /// My reply colour (#RRGGBB); default the Slyy dot blue.
-    var replyColorHex: String = UserDefaults.standard.string(forKey: "replyColor").flatMap { Color.isHex($0) ? $0 : nil } ?? Slyy.replyDefaultHex {
+    var replyColorHex: String = AppModel.storedHex("replyColor") ?? Slyy.replyDefaultHex {
         didSet { UserDefaults.standard.set(replyColorHex, forKey: "replyColor") }
     }
     var replyColor: Color { Color(sixDigitHex: replyColorHex) ?? Slyy.accent }
+    /// Colour of signature blocks (#RRGGBB), in the writer and the HTML part; a signature may have its own. Default petrol.
+    var signatureColorHex: String = AppModel.storedHex("signatureColor") ?? Signature.defaultColorHex {
+        didSet { UserDefaults.standard.set(signatureColorHex, forKey: "signatureColor") }
+    }
+    private nonisolated static func storedHex(_ key: String) -> String? {
+        UserDefaults.standard.string(forKey: key).flatMap { AccountList.isHex($0) ? $0 : nil }
+    }
+    /// The signature library (Settings → Signatures), for all accounts on this device.
+    var signatures: [Signature] = AppModel.stored("signatures") ?? [] {
+        didSet { AppModel.store(signatures, "signatures") }
+    }
+    /// Auto's rules, first match wins.
+    var signatureRules: [SignatureRule] = AppModel.stored("signatureRules") ?? [] {
+        didSet { AppModel.store(signatureRules, "signatureRules") }
+    }
+    /// Prepared, not active yet: Slyy Haven chooses Auto's signature (after the rules, or first). Settings shows them disabled.
+    var havenChoosesSignature = UserDefaults.standard.bool(forKey: "havenChoosesSignature") {
+        didSet { UserDefaults.standard.set(havenChoosesSignature, forKey: "havenChoosesSignature") }
+    }
+    var havenSignatureFirst = UserDefaults.standard.bool(forKey: "havenSignatureFirst") {
+        didSet { UserDefaults.standard.set(havenSignatureFirst, forKey: "havenSignatureFirst") }
+    }
 
     /// Auto-save: open drafts are kept on disk (crash-safe) and in the server's Drafts folder. Default on.
     var autoSave: Bool = UserDefaults.standard.object(forKey: "autoSave") as? Bool ?? true {
@@ -567,6 +613,7 @@ final class AppModel {
     private init() {
         // The stored account and cached Inbox from the first frame (no setup flash); `activate` then connects and syncs.
         accounts = storedAccounts()
+        migrateSignatures()
         guard let launch = launchAccount() else { return }
         account = launch.account
         showCached(launch.account)
@@ -638,8 +685,15 @@ final class AppModel {
 
     private static let accountsKey = "accounts.v1"
 
-    private func storedAccounts() -> [AccountSettings] {
-        UserDefaults.standard.data(forKey: Self.accountsKey).flatMap { try? JSONDecoder().decode([AccountSettings].self, from: $0) } ?? []
+    private func storedAccounts() -> [AccountSettings] { Self.stored(Self.accountsKey) ?? [] }
+
+    /// A value stored as JSON under `key`; nil when there is none (or it no longer decodes).
+    nonisolated static func stored<T: Decodable>(_ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+
+    nonisolated static func store<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: key) }
     }
 
     /// Id of the account shown last (restored at launch).
@@ -647,7 +701,7 @@ final class AppModel {
 
     /// Stores the account list and which one is shown (`active`; default the shown one).
     private func persistAccounts(active: UUID?? = nil) {
-        if let data = try? JSONEncoder().encode(accounts) { UserDefaults.standard.set(data, forKey: Self.accountsKey) }
+        Self.store(accounts, Self.accountsKey)
         let id = active ?? account?.id
         if let id { UserDefaults.standard.set(id.uuidString, forKey: Self.activeKey) } else { UserDefaults.standard.removeObject(forKey: Self.activeKey) }
     }
@@ -712,7 +766,7 @@ final class AppModel {
         SettingsTransfer.Preferences(
             threaded: threaded, bodyZoom: bodyZoom, blueReplies: blueReplies, replyColor: replyColorHex, autoSave: autoSave,
             sendDelay: sendDelay, notifyNewMail: UserDefaults.standard.object(forKey: "notifyNewMail") as? Bool ?? true,
-            hiddenCalendarAccounts: hiddenCalendarAccounts.sorted { $0.uuidString < $1.uuidString })
+            hiddenCalendarAccounts: hiddenCalendarAccounts.sorted { $0.uuidString < $1.uuidString }, signatureColor: signatureColorHex)
     }
 
     /// A settings file: all accounts in order, the shown one, preferences, local lists, passwords (v1, clear text). No snoozes or mail.
@@ -721,7 +775,8 @@ final class AppModel {
         let local = SettingsTransfer.LocalLists(imageSenders: imageSenders.sorted(), notJunkSenders: notJunkSenders.sorted(),
                                                 recentRecipients: recentRecipients ? contacts.contacts : [])
         let payload = SettingsTransfer.Payload(accounts: accounts, defaultAccount: account?.id, preferences: currentPreferences,
-                                               local: local, secrets: SettingsTransfer.Secrets(passwords: passwords))
+                                               local: local, secrets: SettingsTransfer.Secrets(passwords: passwords),
+                                               signatures: signatures, signatureRules: signatureRules)
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
         #if os(macOS)
@@ -756,6 +811,10 @@ final class AppModel {
             }
         }
         accounts = r.accounts
+        // The file's signatures and rules join these (by id; the accounts' defaults name them); old texts move in.
+        signatures += (t.payload.signatures ?? []).filter { n in !signatures.contains { $0.id == n.id } }
+        signatureRules += (t.payload.signatureRules ?? []).filter { n in !signatureRules.contains { $0.id == n.id } }
+        migrateSignatures()
         if let shown = account, r.replaced.contains(shown.id) { importReactivate = true }
         importActivation = r.active
         persistAccounts(active: .some(account?.id ?? r.active))
@@ -769,7 +828,8 @@ final class AppModel {
         if let v = p.threaded { threaded = v }
         if let v = p.bodyZoom, v.isFinite { bodyZoom = min(max(v, Self.zoomSteps[0]), Self.zoomSteps[Self.zoomSteps.count - 1]) }
         if let v = p.blueReplies { blueReplies = v }
-        if let v = p.replyColor, Color.isHex(v) { replyColorHex = v }
+        if let v = p.replyColor, AccountList.isHex(v) { replyColorHex = v }
+        if let v = p.signatureColor, AccountList.isHex(v) { signatureColorHex = v }
         if let v = p.autoSave { autoSave = v }
         if let v = p.sendDelay { sendDelay = min(max(v, 0), 600) }
         if let v = p.notifyNewMail { UserDefaults.standard.set(v, forKey: "notifyNewMail") }
@@ -907,6 +967,7 @@ final class AppModel {
         if !d.recovered {
             d.blueReply = blueReplies
             d.replyColor = replyColorHex
+            d.signatureColor = signatureColorHex
         }
         if d.accountID == nil { d.accountID = account?.id }
         #if os(macOS)
@@ -2333,9 +2394,22 @@ final class AppModel {
         return d
     }
 
-    /// The signature for an identity (its own, else that of its account `a`; default the shown one).
+    /// The signature for an identity: its default in the library (its own, else that of its account `a`; default the shown one),
+    /// or a text not moved into the library yet (its own, else the account's).
     func signature(for id: SenderIdentity, in a: AccountSettings? = nil) -> String {
-        id.signature.isEmpty ? ((a ?? account)?.signature ?? "") : id.signature
+        if let sid = SignatureLibrary.defaultID(for: id, in: a ?? account) { return signature(sid)?.text ?? "" }
+        return id.signature.isEmpty ? ((a ?? account)?.signature ?? "") : id.signature
+    }
+
+    func signature(_ id: String?) -> Signature? { signatures.first { $0.id == id } }
+
+    /// The old per-account and per-address texts become library entries and those defaults (once; see `SignatureLibrary.migrate`).
+    func migrateSignatures() {
+        guard let m = SignatureLibrary.migrate(accounts, library: signatures, label: { label(of: $0) }) else { return }
+        signatures = m.library
+        accounts = m.accounts
+        if let a = account { account = accounts.first { $0.id == a.id } ?? a }
+        Self.store(accounts, Self.accountsKey) // the shown account stays as stored
     }
 
     var identities: [SenderIdentity] { account?.identities ?? [] }

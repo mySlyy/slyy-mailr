@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreText
+import SlyyMailKit
 
 /// Slyy look from the wireframes: Hanken Grotesk + Martian Mono, white ground, near-black ink, one blue accent, square corners, 1 px lines.
 enum Slyy {
@@ -78,11 +79,9 @@ extension Color {
 
     /// "#2B3BFF" → colour; nil for anything that is not #RRGGBB.
     init?(sixDigitHex hex: String) {
-        guard Color.isHex(hex), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
+        guard AccountList.isHex(hex), let v = UInt32(hex.dropFirst(), radix: 16) else { return nil }
         self.init(rgb: v)
     }
-
-    static func isHex(_ s: String) -> Bool { s.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil }
 
     /// The colour as "#RRGGBB" (sRGB).
     var hexString: String {
