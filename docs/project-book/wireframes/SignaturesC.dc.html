@@ -19,7 +19,7 @@ button,input,textarea{font-family:inherit}
 
  <div aria-label="Wireframe controls" style="box-sizing: border-box; border-bottom: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
    <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">PROPOSAL C · SMART RULES · TRY</span>
-   <button type="button" onClick="{{ toTecoma }}" style="{{ segTecoma }}">Reply to Dean (tecoma.io, German)</button>
+   <button type="button" onClick="{{ toBrunner }}" style="{{ segBrunner }}">Reply to Lena (brunner-it.ch, German)</button>
    <button type="button" onClick="{{ toEnglish }}" style="{{ segEnglish }}">New mail in English</button>
    <button type="button" onClick="{{ toggleMenu }}" style="{{ segMenu }}">Open “auto ▾”</button>
    <button type="button" onClick="{{ pickShort }}" style="{{ segManual }}">Override by hand</button>
@@ -50,8 +50,8 @@ button,input,textarea{font-family:inherit}
     </div>
 
     <div style="padding: 16px; display: flex; flex-direction: column; gap: 6px; min-height: 440px; line-height: 1.55;">
-      <sc-if value="{{ isTecoma }}" hint-placeholder-val="{{ true }}">
-        <div aria-label="Message text (Markdown)" style="white-space: pre-wrap; color: #2b3bff;">Lieber Dean,
+      <sc-if value="{{ isBrunner }}" hint-placeholder-val="{{ true }}">
+        <div aria-label="Message text (Markdown)" style="white-space: pre-wrap; color: #2b3bff;">Liebe Lena,
 
 vielen Dank für die Einladung – habe mich soeben angemeldet.
 Ich freue mich am 18.01.27 dabei zu sein!
@@ -70,8 +70,8 @@ Ashant</div>
       </sc-if>
       <div aria-label="Signature block" style="margin-top: 12px; white-space: pre-wrap; color: #1f5f6b; {{ blockStyle }}">--
 {{ sigText }}</div>
-      <sc-if value="{{ isTecoma }}" hint-placeholder-val="{{ true }}">
-        <blockquote style="margin: 18px 0 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 15 Dec 2026 at 06:51, Dean Marti &lt;dean.marti@tecoma.io&gt; wrote:<br>Kurze Erinnerung: Am Montag, 18. Januar 2027, ab 17.00 findet in der Villa Boveri in Baden der nächste focus on future statt …</blockquote>
+      <sc-if value="{{ isBrunner }}" hint-placeholder-val="{{ true }}">
+        <blockquote style="margin: 18px 0 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 15 Dec 2026 at 06:51, Lena Brunner &lt;lena.brunner@brunner-it.ch&gt; wrote:<br>Kurze Erinnerung: Am Montag, 18. Januar 2027, ab 17.00 findet in der Villa Boveri in Baden der nächste focus on future statt …</blockquote>
       </sc-if>
     </div>
     <div style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative;">
@@ -149,7 +149,7 @@ Ashant</div>
         <span style="font-size: 12px; color: #5c5c5c; line-height: 1.45;">Checked from the top for every new mail, reply and forward; the first rule that matches picks the signature. If none matches, the From address’s default. Drag ⋮⋮ to reorder.</span>
         <div role="table" aria-label="Signature rules" style="border: 1px solid #e2e2e2; display: flex; flex-direction: column; font-size: 13px;">
           <div role="row" style="display: grid; grid-template-columns: 22px 26px 2.2fr 1.4fr 60px; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #e2e2e2; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;"><span></span><span>#</span><span>If</span><span>Then use</span><span>Used</span></div>
-          <div role="row" style="{{ ruleRow1 }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">1</span><span><span style="{{ cond }}">recipient is @tecoma.io</span></span><span style="{{ sel }}">Simplify-ERP™ · focus on future ⌄</span><span style="color: #5c5c5c;">4×</span></div>
+          <div role="row" style="{{ ruleRow1 }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">1</span><span><span style="{{ cond }}">recipient is @brunner-it.ch</span></span><span style="{{ sel }}">Simplify-ERP™ · focus on future ⌄</span><span style="color: #5c5c5c;">4×</span></div>
           <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">2</span><span><span style="{{ cond }}">From is bugs@slyy.ai</span></span><span style="{{ sel }}">Slyy · Mailr support ⌄</span><span style="color: #5c5c5c;">31×</span></div>
           <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">3</span><span style="display: flex; gap: 4px; flex-wrap: wrap;"><span style="{{ cond }}">From is @simplify-erp.com</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">mail is new</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">language is English</span></span><span style="{{ sel }}">Simplify-ERP™ · full EN ⌄</span><span style="color: #5c5c5c;">12×</span></div>
           <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">4</span><span style="display: flex; gap: 4px; flex-wrap: wrap;"><span style="{{ cond }}">From is @simplify-erp.com</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">mail is new</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">language is German</span></span><span style="{{ sel }}">Simplify-ERP™ · full DE ⌄</span><span style="color: #5c5c5c;">20×</span></div>
@@ -160,7 +160,7 @@ Ashant</div>
         <span style="display: flex; gap: 8px;"><button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #a3a3a3; background: #ffffff;">+ Add rule</button></span>
         <div aria-label="Test the rules" style="border: 1px solid #e2e2e2; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
           <span style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Test</span>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px;"><span>From</span><span style="{{ sel }}">ashant@simplify-erp.com ⌄</span><span>to</span><span style="border: 1px solid #a3a3a3; padding: 3px 8px;">dean.marti@tecoma.io</span><span style="{{ sel }}">Reply ⌄</span><span style="{{ sel }}">German ⌄</span></div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px;"><span>From</span><span style="{{ sel }}">ashant@simplify-erp.com ⌄</span><span>to</span><span style="border: 1px solid #a3a3a3; padding: 3px 8px;">lena.brunner@brunner-it.ch</span><span style="{{ sel }}">Reply ⌄</span><span style="{{ sel }}">German ⌄</span></div>
           <div style="background: #f7f8ff; border-left: 3px solid #2b3bff; padding: 6px 10px; font-size: 13px;">Rule 1 matches → <strong style="color: #1f5f6b;">Simplify-ERP™ · focus on future</strong> <span style="color: #5c5c5c;">(rule 6 would match too, but 1 comes first)</span></div>
         </div>
       </sc-if>
@@ -183,7 +183,7 @@ Ashant</div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1700}}'>
 class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { to: 'tecoma', manual: null, menu: true, tab: 'rules' }; }
+  constructor(props) { super(props); this.state = { to: 'brunner', manual: null, menu: true, tab: 'rules' }; }
   renderVals() {
     const s = this.state;
     // [name, text, language] (examples)
@@ -193,7 +193,7 @@ class Component extends DCLogic {
       fullEn: ['Simplify-ERP™ · full EN', 'Ashant Chalasani · Managing Director\nSimplify-ERP™ · Semantic Business Process Automation\nwapsol GmbH · Musterstraße 1 · 12345 Musterstadt, Germany\nRegistered at Amtsgericht Musterstadt, HRB 123456 · VAT DE123456789', 'EN'],
       sales: ['Simplify-ERP™ · demo invite', 'Ashant Chalasani · Simplify-ERP™\n20-minute demo, your processes, no slides: https://meetly.rocket.re-cloud.io/ashant', 'EN']
     };
-    const tec = s.to === 'tecoma';
+    const tec = s.to === 'brunner';
     const auto = tec ? 'event' : 'fullEn';
     const alt = tec ? 'fullEn' : 'sales';
     const cur = s.manual || auto;
@@ -202,25 +202,25 @@ class Component extends DCLogic {
     const tab = (on) => 'border: none; background: none; padding: 8px 0; font: inherit; cursor: pointer; ' + (on ? 'font-weight: 600; border-bottom: 2px solid #2b3bff; color: #0a0a0a;' : 'color: #5c5c5c; border-bottom: 2px solid transparent;');
     const ruleGrid = 'display: grid; grid-template-columns: 22px 26px 2.2fr 1.4fr 60px; gap: 10px; align-items: center; padding: 7px 12px; border-bottom: 1px solid #e2e2e2; ';
     return {
-      toTecoma: () => this.setState({ to: 'tecoma', manual: null }),
+      toBrunner: () => this.setState({ to: 'brunner', manual: null }),
       toEnglish: () => this.setState({ to: 'en', manual: null }),
       toggleMenu: () => this.setState({ menu: !s.menu }),
       pickShort: () => this.setState({ manual: 'short', menu: true }),
       pickAlt: () => this.setState({ manual: alt, menu: true }),
       backToAuto: () => this.setState({ manual: null, menu: false }),
-      segTecoma: seg(tec), segEnglish: seg(!tec), segMenu: seg(s.menu), segManual: seg(!!s.manual),
+      segBrunner: seg(tec), segEnglish: seg(!tec), segMenu: seg(s.menu), segManual: seg(!!s.manual),
       menuOpen: s.menu, isManual: !!s.manual,
-      isTecoma: tec, isEnglish: !tec,
+      isBrunner: tec, isEnglish: !tec,
       windowTitle: tec ? 'Reply' : 'New mail',
       subject: tec ? 'Re: focus on future | EINLADUNG «Wenn KI-Agenten die Arbeit machen…»' : 'Simplify-ERP™ for your order-to-cash: summary and next steps',
-      toName: tec ? 'Dean Marti' : 'Sarah Kim', toAddr: tec ? 'dean.marti@tecoma.io' : 'sarah.kim@northwind.example',
-      domain: tec ? '@tecoma.io' : '@northwind.example',
+      toName: tec ? 'Lena Brunner' : 'Sarah Kim', toAddr: tec ? 'lena.brunner@brunner-it.ch' : 'sarah.kim@northwind.example',
+      domain: tec ? '@brunner-it.ch' : '@northwind.example',
       sigName: SIG[cur][0], sigText: SIG[cur][1],
       modeLabel: s.manual ? 'chosen by hand' : 'auto',
       modeStyle: s.manual ? 'color: #0a0a0a; font-weight: 600;' : 'color: #5c5c5c;',
-      why: s.manual ? '' : (tec ? 'rule 1: recipient @tecoma.io' : 'rule 3: new mail, English'),
+      why: s.manual ? '' : (tec ? 'rule 1: recipient @brunner-it.ch' : 'rule 3: new mail, English'),
       whyLong: s.manual ? 'Chosen by hand: stays when To, From or the language change. Auto would pick “' + SIG[auto][0] + '”.'
-        : (tec ? 'Rule 1: a recipient is @tecoma.io. (Rule 6, reply → short, would match too.)' : 'Rule 3: from @simplify-erp.com, a new mail, written in English (detected after 8 words).'),
+        : (tec ? 'Rule 1: a recipient is @brunner-it.ch. (Rule 6, reply → short, would match too.)' : 'Rule 3: from @simplify-erp.com, a new mail, written in English (detected after 8 words).'),
       blockStyle: s.manual ? 'background: #f7f8ff; box-shadow: -10px 0 0 #f7f8ff, -13px 0 0 #2b3bff;' : '',
       rowAuto: item(!s.manual), tickAuto: s.manual ? '' : '✓', autoName: SIG[auto][0],
       rowShort: item(s.manual === 'short'), tickShort: s.manual === 'short' ? '✓' : '',

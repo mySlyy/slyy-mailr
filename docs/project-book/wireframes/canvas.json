@@ -213,32 +213,42 @@
    "is_interactive": true,
    "page": "desktop"
   },
-  "SignaturesA.dc.html": {
+  "SignaturesAC.dc.html": {
    "x": 0,
    "y": 3260,
    "w": 1280,
+   "h": 3950,
+   "title": "Signatures · chosen: A + C: inline chip with Auto, rules now, Haven later",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "SignaturesA.dc.html": {
+   "x": 0,
+   "y": 7470,
+   "w": 1280,
    "h": 1700,
-   "title": "Signatures A · Inline chip: a chip on the “--” line swaps the signature in place; Settings: one flat signature library with defaults per account and address (proposal)",
+   "title": "Signatures A · Inline chip: a chip on the “--” line swaps the signature in place; Settings: one flat signature library with defaults per account and address (alternatives, not chosen)",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
   },
   "SignaturesB.dc.html": {
    "x": 1360,
-   "y": 3260,
+   "y": 7470,
    "w": 1280,
    "h": 1700,
-   "title": "Signatures B · From-row picker: a Signature menu next to From, grouped by brand, with search and None; Settings: two-pane signature manager and defaults for new mail and replies per account and address (proposal)",
+   "title": "Signatures B · From-row picker: a Signature menu next to From, grouped by brand, with search and None; Settings: two-pane signature manager and defaults for new mail and replies per account and address (alternatives, not chosen)",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
   },
   "SignaturesC.dc.html": {
    "x": 2720,
-   "y": 3260,
+   "y": 7470,
    "w": 1280,
    "h": 1700,
-   "title": "Signatures C · Smart rules: the writer picks the signature by recipient, language, reply or new and From, shows “auto” and why, overridable; Settings: rules table with a test, plus the library (proposal)",
+   "title": "Signatures C · Smart rules: the writer picks the signature by recipient, language, reply or new and From, shows “auto” and why, overridable; Settings: rules table with a test, plus the library (alternatives, not chosen)",
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
@@ -252,6 +262,7 @@
   "DateTimePicker.dc.html",
   "Setup.dc.html",
   "Settings.dc.html",
+  "SignaturesAC.dc.html",
   "SignaturesA.dc.html",
   "SignaturesB.dc.html",
   "SignaturesC.dc.html",
@@ -296,7 +307,15 @@
   "signatures-title": {
    "x": 0,
    "y": 3000,
-   "text": "Signature selector: three proposals (December 2026) · switch the signature in the writer, keep many in Settings; signatures in petrol #1F5F6B",
+   "text": "Signature selector (December 2026) · chosen: A + C, an inline chip on the “--” line with Auto (rules now, Slyy Haven later) next to the static signatures; signatures in petrol #1F5F6B",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "desktop"
+  },
+  "signatures-alt-title": {
+   "x": 0,
+   "y": 7210,
+   "text": "Signature selector: the three proposals it was chosen from (alternatives, not chosen)",
    "kind": "title1",
    "maxW": 4000,
    "page": "desktop"
