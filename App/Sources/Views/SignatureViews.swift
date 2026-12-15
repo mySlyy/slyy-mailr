@@ -3,10 +3,9 @@ import SlyyMailKit
 import NaturalLanguage
 
 extension AppModel {
-    /// Auto's chooser: the rules for now; Slyy Haven joins this chain later, before or after them (`havenSignatureFirst`).
+    /// Auto's chooser: the rules for now; Slyy Haven joins later, before or after them (UserDefaults "havenSignatureFirst").
     var signatureChooser: SignatureChain {
-        let rules = RulesSignatureChooser(rules: signatureRules) { n, r in String(localized: "rule \(n): \(r.summary)") }
-        return SignatureChain([rules])
+        SignatureChain([RulesSignatureChooser(rules: signatureRules) { String(localized: "rule \($0): \($1.summary)") }])
     }
 
     /// The language of my own text (never the quote), from about 8 words on; nil before.
@@ -46,6 +45,9 @@ struct SignaturesForm: View {
     @State private var selected: String?
     @State private var search = ""
     @State private var testTo = ""
+    /// Prepared, not active yet: Slyy Haven picks Auto's signature (after the rules or first). Shown disabled.
+    @AppStorage("havenChoosesSignature") private var havenChooses = false
+    @AppStorage("havenSignatureFirst") private var havenFirst = false
 
     var shown: [Signature] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -56,7 +58,6 @@ struct SignaturesForm: View {
     }
 
     var body: some View {
-        @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
             Text("One list for all accounts and brands. ★ pins a signature to the top of the writer's menu and to ⌃⌥⌘1…9.")
                 .hint()
@@ -86,8 +87,8 @@ struct SignaturesForm: View {
             Divider().padding(.vertical, 6)
             rules
             Divider().padding(.vertical, 6)
-            Toggle("Let Slyy Haven choose the signature (coming)", isOn: $model.havenChoosesSignature).disabled(true)
-            Picker("Order", selection: $model.havenSignatureFirst) {
+            Toggle("Let Slyy Haven choose the signature (coming)", isOn: $havenChooses).disabled(true)
+            Picker("Order", selection: $havenFirst) {
                 Text("Rules first").tag(false)
                 Text("Haven first").tag(true)
             }.pickerStyle(.segmented).fixedSize().disabled(true)

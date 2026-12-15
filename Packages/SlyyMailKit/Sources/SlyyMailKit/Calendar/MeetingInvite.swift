@@ -44,19 +44,30 @@ extension OutgoingMessage {
     }
 }
 
-/// What a draft in the Drafts folder needs to reopen with its meeting and video link (Slyy's own headers, drafts only).
+/// What a draft in the Drafts folder needs to reopen with its meeting, video link and signature choice (Slyy's own
+/// headers, drafts only: never on sent mail).
 public enum DraftExtras {
     public static let meetingHeader = "X-Slyy-Meeting"
     public static let videoHeader = "X-Slyy-Video"
+    public static let signatureHeader = "X-Slyy-Signature"
 
-    /// Header fields for a saved draft.
-    public static func headers(meeting: MeetingInvite?, video: URL?) -> [String: String] {
+    /// Header fields for a saved draft; the writer's signature choice as "none" or the signature's id (none for Auto).
+    public static func headers(meeting: MeetingInvite?, video: URL?, signature: SignatureChoice? = nil) -> [String: String] {
         var h: [String: String] = [:]
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
         if let meeting, let data = try? enc.encode(meeting) { h[meetingHeader] = data.base64EncodedString() }
         if let video { h[videoHeader] = video.absoluteString }
+        if case .id(let id)? = signature { h[signatureHeader] = id }
+        if signature == SignatureChoice.none { h[signatureHeader] = "none" }
         return h
+    }
+
+    /// The signature choice of a reopened draft: None, or a signature still in `library`; else nil (Auto).
+    public static func signature(in headers: MessageHeaders, library: [Signature]) -> SignatureChoice? {
+        let raw = headers[signatureHeader]?.trimmingCharacters(in: .whitespaces) ?? ""
+        if raw == "none" { return SignatureChoice.none }
+        return library.contains { $0.id == raw } ? .id(raw) : nil
     }
 
     /// The meeting stored in a reopened draft, if any.

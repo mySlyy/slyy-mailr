@@ -38,8 +38,7 @@ public enum Deadline {
             lock.lock()
             guard result == nil else { lock.unlock(); return false }
             result = r
-            let w = waiter
-            waiter = nil
+            let w = waiter.take()
             lock.unlock()
             w?.resume(with: r)
             return true

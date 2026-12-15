@@ -43,8 +43,7 @@ final class SettingsTransferTests: XCTestCase {
         XCTAssertEqual(back, t)
         XCTAssertEqual(back.payload.accounts.map(\.email), ["anna@slyy.ai", "anna@posteo.de"], "list order kept")
         XCTAssertEqual(back.payload.accounts[0].aliases?.first?.signature, "Info sig", "aliases with their signature travel")
-        XCTAssertEqual(back.payload.signatureRules?.first?.signatureID, back.payload.signatures?.first?.id,
-                       "the library and its rules")
+        XCTAssertEqual(back.payload.signatureRules?.first?.signatureID, back.payload.signatures?.first?.id, "with its rules")
         XCTAssertEqual(back.password(for: t.payload.accounts[1].id), "pw2")
         XCTAssertTrue(back.containsPasswords)
         XCTAssertEqual(back.payload.preferences.skippedKeys, 0)

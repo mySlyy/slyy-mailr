@@ -279,8 +279,7 @@ public struct MailAssistant: Sendable {
             if let d = local.date(from: s) { return (d, false) }
         }
         local.dateFormat = "yyyy-MM-dd"
-        if let d = local.date(from: s) { return (d, true) }
-        return nil
+        return local.date(from: s).map { ($0, true) }
     }
 
     static func event(from a: JSONValue, timeZone: TimeZone) -> EventProposal? {

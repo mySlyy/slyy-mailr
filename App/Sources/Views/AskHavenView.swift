@@ -85,8 +85,7 @@ final class HavenRun {
     }
 
     func stop() {
-        task?.cancel()
-        task = nil
+        task.take()?.cancel()
         running = false
         toolNote = nil
     }

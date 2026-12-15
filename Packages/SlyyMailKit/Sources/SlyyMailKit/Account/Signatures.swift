@@ -120,14 +120,8 @@ public struct SignatureChain: SignatureChooser {
 
     public func choose(_ context: SignatureContext) async -> (id: String, reason: String)? {
         for chooser in choosers {
-            let answer = await withTaskGroup(of: (id: String, reason: String)??.self) { g in
-                g.addTask { await chooser.choose(context) }
-                g.addTask { try? await Task.sleep(nanoseconds: UInt64(timeout * 1e9)); return .some(nil) }
-                let first = await g.next() ?? nil
-                g.cancelAll()
-                return first ?? nil
-            }
-            if let answer { return answer }
+            let answer = try? await Deadline.run(seconds: timeout, cancelsLateWork: true) { await chooser.choose(context) }
+            if let answer = answer ?? nil { return answer }
         }
         return nil
     }

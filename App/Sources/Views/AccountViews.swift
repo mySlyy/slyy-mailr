@@ -386,8 +386,7 @@ struct SettingsView: View {
 
     /// "Manage accounts…" in the switcher: open on the section asked for.
     func takeRequest() {
-        guard let r = model.settingsRequest else { return }
-        model.settingsRequest = nil
+        guard let r = model.settingsRequest.take() else { return }
         tab = r.tab
         section = r
     }
@@ -757,8 +756,7 @@ struct AccountForm: View {
     @State private var confirmRemove = false
 
     var changed: Bool {
-        guard let a = model.account else { return false }
-        return name != a.displayName || signatureID != a.signatureID || !password.isEmpty
+        model.account.map { name != $0.displayName || signatureID != $0.signatureID || !password.isEmpty } ?? false
     }
 
     var body: some View {
@@ -810,8 +808,7 @@ struct SendersForm: View {
     @State private var state = SaveState()
 
     var changed: Bool {
-        guard let a = model.account else { return false }
-        return aliases != (a.aliases ?? []) || defaultSender != a.defaultSender
+        model.account.map { aliases != ($0.aliases ?? []) || defaultSender != $0.defaultSender } ?? false
     }
 
     var body: some View {

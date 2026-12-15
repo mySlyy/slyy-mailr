@@ -868,11 +868,10 @@ extension ComposeView {
         }.menuStyle(.button).buttonStyle(.plain).fixedSize().disabled(previewing)
         .help("The signature of this mail. Auto picks by your rules, else the From address's default.")
         .background {
-            let keys: EventModifiers = [.command, .option, .control]
-            hiddenShortcut("Auto signature", KeyboardShortcut("0", modifiers: keys)) { pick(.auto) }
+            hiddenShortcut("Auto signature", KeyboardShortcut("0", modifiers: [.command, .option, .control])) { pick(.auto) }
             ForEach(Array(pinned.enumerated()), id: \.element.id) { n, s in
                 let key = KeyEquivalent(Character("\(n + 1)"))
-                hiddenShortcut("", KeyboardShortcut(key, modifiers: keys)) { pick(.id(s.id)) }
+                hiddenShortcut("", KeyboardShortcut(key, modifiers: [.command, .option, .control])) { pick(.id(s.id)) }
             }
         }
     }
@@ -900,11 +899,10 @@ extension ComposeView {
     /// Draws the signature block of my text in its colour, as display-only attributes: the text itself stays plain.
     func colorSignature() {
         func textViews(_ v: NSView) -> [NSTextView] { (v as? NSTextView).map { [$0] } ?? v.subviews.flatMap(textViews) }
-        let body = draft.body
         guard let root = NSApp.keyWindow?.contentView,
-              let tv = textViews(root).first(where: { $0.string == body && $0.isEditable }),
+              let tv = textViews(root).first(where: { $0.string == draft.body && $0.isEditable }),
               let lm = tv.layoutManager else { return }
-        let text = body as NSString, block = text.range(of: "\n" + ComposeDraft.signatureDelimiter)
+        let text = draft.body as NSString, block = text.range(of: "\n" + ComposeDraft.signatureDelimiter)
         lm.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: text.length))
         guard block.location != NSNotFound, let color = Color(sixDigitHex: draft.signatureColor ?? "") else { return }
         let range = NSRange(location: block.location + 1, length: text.length - block.location - 1)
@@ -1328,4 +1326,3 @@ struct CameraPicker: UIViewControllerRepresentable {
     }
 }
 #endif
-

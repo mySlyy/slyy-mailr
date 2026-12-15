@@ -140,8 +140,7 @@ final class ContactsStore {
 
     /// Writes what changed now (the delayed write, app quit or background).
     func flush() {
-        writeTask?.cancel()
-        writeTask = nil
+        writeTask.take()?.cancel()
         guard dirty else { return }
         dirty = false
         if let data = try? JSONEncoder().encode(contacts) { try? data.write(to: url, options: .atomic) }

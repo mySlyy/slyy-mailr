@@ -430,13 +430,6 @@ final class AppModel {
     var signatureRules: [SignatureRule] = AppModel.stored("signatureRules") ?? [] {
         didSet { AppModel.store(signatureRules, "signatureRules") }
     }
-    /// Prepared, not active yet: Slyy Haven picks Auto's signature (after the rules or first). Settings shows them disabled.
-    var havenChoosesSignature = UserDefaults.standard.bool(forKey: "havenChoosesSignature") {
-        didSet { UserDefaults.standard.set(havenChoosesSignature, forKey: "havenChoosesSignature") }
-    }
-    var havenSignatureFirst = UserDefaults.standard.bool(forKey: "havenSignatureFirst") {
-        didSet { UserDefaults.standard.set(havenSignatureFirst, forKey: "havenSignatureFirst") }
-    }
 
     /// Auto-save: open drafts are kept on disk (crash-safe) and in the server's Drafts folder. Default on.
     var autoSave: Bool = UserDefaults.standard.object(forKey: "autoSave") as? Bool ?? true {
@@ -850,8 +843,7 @@ final class AppModel {
     /// The import sheet closed ("Done"): the account chosen by the import is shown and syncs (on a device without
     /// accounts the file's default; a replaced shown account restarts with its new settings). Once per import.
     func finishImport() async {
-        guard let target = importActivation else { return }
-        importActivation = nil
+        guard let target = importActivation.take() else { return }
         let reactivate = importReactivate
         importReactivate = false
         guard account == nil || reactivate || target != account?.id else { return }
@@ -1620,8 +1612,7 @@ final class AppModel {
 
     /// Releases what is due when the next snooze ends, while the app runs.
     private func scheduleSnoozeWake() {
-        snoozeWake?.cancel()
-        snoozeWake = nil
+        snoozeWake.take()?.cancel()
         guard let next = snoozes.map(\.until).min() else { return }
         snoozeWake = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64((max(0, next.timeIntervalSinceNow) + 1) * 1_000_000_000))
@@ -1809,8 +1800,7 @@ final class AppModel {
     /// `keepLoads`: the next mail belongs to the same conversation, so its body fetches go on (and fill its cards).
     private func dropReaderWork(keeping: String? = nil, keepLoads: Bool = false) {
         conversationToken += 1
-        conversationWork?.cancel()
-        conversationWork = nil
+        conversationWork.take()?.cancel()
         for t in inlineImageLoads { t.cancel() }
         inlineImageLoads = []
         guard !keepLoads else { return }
@@ -2334,15 +2324,17 @@ final class AppModel {
             Task {
                 do {
                     let m = try await completeMessage(s) // its attachments go into the writer too
-                    present(Self.reopened(m, uid: s.uid, asDraft: asDraft, account: a))
+                    present(Self.reopened(m, uid: s.uid, asDraft: asDraft, account: a, library: signatures))
                 } catch { report(error) }
             }
         }
     }
 
     /// A saved draft (`asDraft`: it replaces that draft when saved or sent) or a sent mail to edit as a new one,
-    /// back in the writer: recipients, my text apart from the quote, meeting, attachments, and its sender.
-    static func reopened(_ m: ParsedMessage, uid: UInt32, asDraft: Bool, account a: AccountSettings) -> ComposeDraft {
+    /// back in the writer: recipients, my text apart from the quote, meeting, attachments, its sender and signature choice
+    /// (a pick by hand with its text as put in, so a later swap finds the block).
+    static func reopened(_ m: ParsedMessage, uid: UInt32, asDraft: Bool, account a: AccountSettings,
+                         library: [Signature] = []) -> ComposeDraft {
         var d = ComposeDraft()
         d.to = ComposeDraft.headerList(m.to)
         d.cc = ComposeDraft.headerList(m.cc)
@@ -2353,6 +2345,8 @@ final class AppModel {
         d.body = parts.mine
         d.quoted = parts.quote
         d.meeting = DraftExtras.meeting(in: m.headers)
+        d.signatureChoice = DraftExtras.signature(in: m.headers, library: library)
+        if let c = d.signatureChoice { d.signatureText = library.first { c == .id($0.id) }?.text ?? "" }
         if let video = DraftExtras.video(in: m.headers) {
             d.videoURL = video
             d.body = JitsiRoom.stripDescriptionBlock(d.body) // the card shows the link again
@@ -2493,8 +2487,7 @@ final class AppModel {
 
     /// Stop send: the mail does not go out and is kept in Drafts to edit later.
     func stopSend(_ id: UUID) async {
-        sendTasks[id]?.cancel()
-        sendTasks[id] = nil
+        sendTasks.removeValue(forKey: id)?.cancel()
         guard let i = pendingSends.firstIndex(where: { $0.id == id }) else { return }
         await keepUnsent(pendingSends.remove(at: i).draft)
         if currentFolderInfo?.specialUse == .drafts { await loadMessages(reset: true) }
@@ -2635,8 +2628,8 @@ final class AppModel {
         var saved = true
         do {
             var m = d.message(from: c.account.address)
-            // So the draft reopens from the Drafts folder with its meeting and video link (not on sent mail).
-            m.extraHeaders = DraftExtras.headers(meeting: d.meeting, video: d.videoURL)
+            // So the draft reopens from Drafts with its meeting, video link and signature choice (not on sent mail).
+            m.extraHeaders = DraftExtras.headers(meeting: d.meeting, video: d.videoURL, signature: d.signatureChoice)
             d.draftUID = try await c.mail.saveDraft(m, replacing: d.draftUID)
         } catch {
             saved = false // autosave failures are not worth an alert; the user can still send
@@ -2910,8 +2903,7 @@ final class AppModel {
 
     /// "Send again" on the unsent mails: only those go out.
     func sendUnsentNotices() async {
-        guard let u = unsentNotices else { return }
-        unsentNotices = nil
+        guard let u = unsentNotices.take() else { return }
         _ = await withCalendar(u.account) { cal in
             try await keepingUnsent(u.account) { try await cal.send(u.failure.unsent, about: u.failure.summary) }
         }
@@ -3307,8 +3299,7 @@ final class AppModel {
     /// A Send Later mail back in the writer: out of the queue, kept in Drafts first, so closing can't lose it (Send later requeues).
     private func reviewPendingSend(_ id: UUID) async {
         guard let p = pendingSends.first(where: { $0.id == id }) else { return }
-        sendTasks[id]?.cancel()
-        sendTasks[id] = nil
+        sendTasks.removeValue(forKey: id)?.cancel()
         pendingSends.removeAll { $0.id == id }
         var d = p.draft
         d.sendAt = nil

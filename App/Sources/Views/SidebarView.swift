@@ -241,8 +241,7 @@ struct SidebarView: View {
     }
 
     var accountName: String {
-        guard let a = model.account else { return "" }
-        return a.displayName.isEmpty ? a.email : a.displayName
+        model.account.map { $0.displayName.isEmpty ? $0.email : $0.displayName } ?? ""
     }
 
     /// The shown account (avatar with colour dot, name, address, sync state): a click opens the account switcher; the gear opens Settings.

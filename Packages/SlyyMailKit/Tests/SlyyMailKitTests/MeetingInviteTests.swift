@@ -116,15 +116,22 @@ final class DraftExtrasTests: XCTestCase {
         let meeting = MeetingInvite(title: "Abstimmung", start: start, minutes: 45, videoURL: video, timeZoneID: "Europe/Berlin")
         var m = OutgoingMessage(from: EmailAddress(name: "A", address: "a@example.com"), to: [EmailAddress(name: "", address: "b@example.com")],
                                 subject: "Termin", text: JitsiRoom.descriptionBlock(video) + "\nHallo")
-        m.extraHeaders = DraftExtras.headers(meeting: meeting, video: video)
+        let sent = String(decoding: m.render(), as: UTF8.self)
+        m.extraHeaders = DraftExtras.headers(meeting: meeting, video: video, signature: .id("s1"))
         let parsed = ParsedMessage(data: m.render())
+        let kept = DraftExtras.signature(in: parsed.headers, library: [Signature(id: "s1", name: "Kurz", text: "A")])
+        XCTAssertEqual(kept, .id("s1"))
+        XCTAssertNil(DraftExtras.signature(in: parsed.headers, library: []), "deleted from the library since: Auto")
+        XCTAssertFalse(sent.contains("X-Slyy"), "the sent mail carries none of these headers")
         XCTAssertEqual(DraftExtras.meeting(in: parsed.headers), meeting)
         XCTAssertEqual(DraftExtras.video(in: parsed.headers), video)
         XCTAssertEqual(JitsiRoom.stripDescriptionBlock(parsed.textBody ?? "").trimmingCharacters(in: .whitespacesAndNewlines), "Hallo")
     }
 
     func testNoExtrasWithoutMeetingOrVideo() {
-        XCTAssertTrue(DraftExtras.headers(meeting: nil, video: nil).isEmpty)
+        XCTAssertTrue(DraftExtras.headers(meeting: nil, video: nil, signature: nil).isEmpty, "Auto: no header")
+        let none = DraftExtras.headers(meeting: nil, video: nil, signature: SignatureChoice.none)
+        XCTAssertEqual(none, ["X-Slyy-Signature": "none"])
         let m = OutgoingMessage(from: EmailAddress(name: "", address: "a@example.com"), to: [], subject: "x", text: "y")
         let parsed = ParsedMessage(data: m.render())
         XCTAssertNil(DraftExtras.meeting(in: parsed.headers))

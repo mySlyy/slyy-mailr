@@ -396,7 +396,6 @@ struct ContactDetailView: View {
         if comps.year != nil, let d = cal.date(from: comps) { return d.formatted(date: .long, time: .omitted) }
         var noYear = comps
         noYear.year = 2000
-        if let d = cal.date(from: noYear) { return d.formatted(.dateTime.day().month(.wide)) }
-        return c.birthday
+        return cal.date(from: noYear).map { $0.formatted(.dateTime.day().month(.wide)) } ?? c.birthday
     }
 }

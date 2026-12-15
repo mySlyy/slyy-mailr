@@ -635,7 +635,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertNil(m.attachedMail(AttachedMailRef(id: UUID(), filename: "x.eml")), "after a restart: gone, the window says so")
     }
 
-    func testReopenedDraftKeepsItsAliasAndBcc() throws {
+    func testReopenedDraftKeepsItsAliasBccAndSignatureChoice() throws {
         let a = try XCTUnwrap(AppModel.sample().account)
         let p = ParsedMessage(data: Data("From: Slyy Info <info@slyy.ai>\r\nTo: k@x.de\r\nBcc: Geheim <s@x.de>\r\nSubject: Entwurf\r\nMessage-ID: <d1@slyy.ai>\r\n\r\nHallo\r\n".utf8))
         let draft = AppModel.reopened(p, uid: 7, asDraft: true, account: a)
@@ -647,6 +647,18 @@ final class AppLogicTests: XCTestCase {
         let again = AppModel.reopened(p, uid: 7, asDraft: false, account: a)
         XCTAssertEqual(again.from?.email, "info@slyy.ai")
         XCTAssertNil(again.draftUID, "Edit as New Message replaces no draft")
+        // The chip's choice goes with a draft saved to Drafts (X-Slyy-Signature) and back; the sent mail has no such header.
+        let info = Signature(name: "Info", text: "Slyy · info")
+        var d = ComposeDraft()
+        (d.to, d.body, d.signatureChoice) = ("k@x.de", "Hallo" + ComposeDraft.signatureBlock(info.text), .id(info.id))
+        var m = d.message(from: a.address)
+        XCTAssertFalse(String(decoding: m.render(), as: UTF8.self).contains("X-Slyy-Signature"), "not on the sent mail")
+        m.extraHeaders = DraftExtras.headers(meeting: nil, video: nil, signature: d.signatureChoice)
+        let back = AppModel.reopened(ParsedMessage(data: m.render()), uid: 7, asDraft: true, account: a, library: [info])
+        XCTAssertEqual(back.signatureChoice, .id(info.id))
+        XCTAssertEqual(back.signatureText, info.text, "its block is the one put in: a swap is not asked about")
+        let gone = AppModel.reopened(ParsedMessage(data: m.render()), uid: 7, asDraft: true, account: a, library: [])
+        XCTAssertNil(gone.signatureChoice, "deleted from the library since: Auto")
     }
 
     func testAddressBookEmailsFollowTheContacts() {

@@ -44,7 +44,6 @@ public enum TransportError: Error, LocalizedError, Equatable {
         return error
     }
 
-
     case connectionFailed(String)
     case closed
     case timeout

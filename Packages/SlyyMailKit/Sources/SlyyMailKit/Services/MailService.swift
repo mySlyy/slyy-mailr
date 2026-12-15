@@ -525,8 +525,7 @@ public actor MailWatcher {
     }
 
     public func stop() async {
-        task?.cancel()
-        task = nil
+        task.take()?.cancel()
         if let client {
             await client.stopIdle()
             await client.disconnect()
