@@ -549,11 +549,13 @@ public actor IMAPClient {
             .flatMap { $0.dropFirst().compactMap { $0.text.flatMap { UInt32($0) } } }
     }
 
-    /// Full RFC 5322 source of one message (does not set \Seen).
-    public func fetchMessage(folder serverPath: String, uid: UInt32) async throws -> Data {
+    /// Full RFC 5322 source of one message (does not set \Seen), with its flags and INTERNALDATE as the server wrote them (to
+    /// file it elsewhere with APPEND).
+    public func fetchMessage(folder serverPath: String, uid: UInt32) async throws -> (source: Data, flags: [String], date: String?) {
         try await select(serverPath)
-        guard let body = try await fetchItems(uid: uid, "(UID BODY.PEEK[])")["BODY[]"]?.data else { throw IMAPError.protocolError("message \(uid) not found") }
-        return body
+        let map = try await fetchItems(uid: uid, "(UID FLAGS INTERNALDATE BODY.PEEK[])")
+        guard let body = map["BODY[]"]?.data else { throw IMAPError.protocolError("message \(uid) not found") }
+        return (body, map["FLAGS"]?.list?.compactMap(\.text) ?? [], map["INTERNALDATE"]?.text)
     }
 
     /// A message's BODYSTRUCTURE and header (BODY.PEEK[HEADER]); nil when the server sent no usable structure.
@@ -624,10 +626,10 @@ public actor IMAPClient {
         if has("UIDPLUS") { try await command("UID EXPUNGE \(set)") }
     }
 
-    /// Appends a message; returns its UID when the server supports UIDPLUS.
+    /// Appends a message (`date`: INTERNALDATE, "15-Dec-2026 09:30:00 +0100"); returns its UID when the server has UIDPLUS.
     @discardableResult
-    public func append(folder serverPath: String, message: Data, flags: [String] = []) async throws -> UInt32? {
-        let f = flags.isEmpty ? "" : "(\(flags.joined(separator: " "))) "
+    public func append(folder serverPath: String, message: Data, flags: [String] = [], date: String? = nil) async throws -> UInt32? {
+        let f = (flags.isEmpty ? "" : "(\(flags.joined(separator: " "))) ") + (date.map { IMAPClient.quote($0) + " " } ?? "")
         let r = try await command([.text("APPEND "), .astring(serverPath), .text(" \(f)"), .literal(message)], name: "APPEND")
         if let code = r.code, code.count >= 3, code[0].text?.uppercased() == "APPENDUID" { return code[2].text.flatMap { UInt32($0) } }
         if selected?.path == serverPath { selected = nil } // force re-select to see the new message

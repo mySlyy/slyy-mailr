@@ -28,10 +28,8 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
         WatcherIMAPConnection { line in
             guard case let (tag, cmd, _)? = imapCommand(line) else { return ([], false) }
             switch cmd {
-            case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 IDLE", "\(tag) OK"], false)
-            case "SELECT": return (["* 3 EXISTS", "\(tag) OK selected"], false)
             case "IDLE": return idle(tag)
-            default: return (["\(tag) OK"], false)
+            default: return (imapOK(tag, cmd, caps: "IMAP4rev1 IDLE", exists: 3), false)
             }
         }
     }

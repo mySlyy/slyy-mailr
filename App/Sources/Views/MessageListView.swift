@@ -306,7 +306,7 @@ struct MessageActions: View {
         if list.count == 1, let only = list.first, model.hasCalendar {
             Button("Follow up…") { model.requestFollowUp(only, parsed: parsed) }
         }
-        Menu("Move to") { ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f) } } } }
+        Menu("Move to") { MoveTargets(list: list) }
         if list.count == 1, let only = list.first {
             Button("Edit as New Message") { model.compose(.again(only)) }
             if let first = only.from.first { Button("Video call with \(first.display)") { model.call([first]) } }
@@ -319,6 +319,32 @@ struct MessageActions: View {
 extension AppModel {
     /// Where messages can be moved: every selectable folder but the open one ("Move to" menus).
     var moveTargets: [IMAPFolder] { folders.filter { $0.isSelectable && $0.serverPath != currentFolder } }
+
+    /// The other accounts with their selectable folders, as far as known (`otherFolders`), in the switcher's order.
+    var otherMoveTargets: [(account: AccountSettings, folders: [IMAPFolder])] {
+        senderAccounts.filter { $0.id != account?.id }.compactMap { a in otherFolders[a.id].map { (a, $0.filter(\.isSelectable)) } }
+    }
+}
+
+/// "Move to"'s items: this account's folders, then below a divider a submenu per other account (colour, name) with its folders.
+struct MoveTargets: View {
+    @Environment(AppModel.self) private var model
+    let list: [MessageSummary]
+    /// After the move (select mode ends).
+    var done: () -> Void = {}
+
+    var body: some View {
+        ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f); done() } } }
+        let others = model.otherMoveTargets
+        if !others.isEmpty { Divider() }
+        ForEach(others, id: \.account.id) { a, folders in
+            Menu {
+                ForEach(folders) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f, in: a); done() } } }
+            } label: {
+                Label { Text(model.label(of: a)) } icon: { Image(systemName: "circle.fill").foregroundStyle(model.color(of: a)) }
+            }
+        }
+    }
 }
 
 extension IMAPFolder {
@@ -402,7 +428,7 @@ struct PhoneInboxView: View {
             bulkButton(list.allSatisfy(\.isSeen) && !list.isEmpty ? "Unread" : "Read", icon: "envelope.badge") { await model.toggleFlag("\\Seen", for: list) }
             bulkButton(list.allSatisfy(\.isFlagged) && !list.isEmpty ? "Unflag" : "Flag", icon: "flag") { await model.toggleFlag("\\Flagged", for: list) }
             Menu {
-                ForEach(model.moveTargets) { f in Button(f.pickerLabel) { Task { await model.move(list, to: f); endSelecting() } } }
+                MoveTargets(list: list) { endSelecting() }
             } label: {
                 VStack(spacing: 3) { Image(systemName: "folder"); Text("Move").font(Slyy.font(11)) }.frame(maxWidth: .infinity, minHeight: 50)
             }.disabled(list.isEmpty)

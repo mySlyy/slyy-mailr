@@ -235,10 +235,7 @@ final class SettingsTransferTests: XCTestCase {
         a.smtp = ServerEndpoint(host: "smtp.test", port: 25, security: .plain)
         let imap = ScriptedServer(greeting: "* OK ready") { line in
             guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
-            switch cmd {
-            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+", "\(tag) OK done"]
-            default: return imapOK(tag, cmd)
-            }
+            return imapOK(tag, cmd, caps: "IMAP4rev1 LITERAL+")
         }
         let smtp = ScriptedServer(greeting: "220 smtp.test ready") { line in
             if line.hasPrefix("EHLO") { return ["250-smtp.test", "250 AUTH PLAIN LOGIN"] }

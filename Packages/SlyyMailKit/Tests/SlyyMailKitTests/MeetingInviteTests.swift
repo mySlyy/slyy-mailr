@@ -71,12 +71,9 @@ final class MeetingInviteTests: XCTestCase {
     func testParseEditedLink() {
         XCTAssertEqual(JitsiRoom.parseLink("  https://vid.example.com/MeetAnn \n")?.absoluteString, "https://vid.example.com/MeetAnn")
         XCTAssertEqual(JitsiRoom.parseLink("http://meet.example.org/room?x=1")?.host, "meet.example.org")
-        XCTAssertNil(JitsiRoom.parseLink(""))
-        XCTAssertNil(JitsiRoom.parseLink("vid.example.com/room"))
-        XCTAssertNil(JitsiRoom.parseLink("https://"))
-        XCTAssertNil(JitsiRoom.parseLink("ftp://example.com/room"))
-        XCTAssertNil(JitsiRoom.parseLink("https://vid.example.com/my room"))
-        XCTAssertNil(JitsiRoom.parseLink("javascript:alert(1)"))
+        let refused = ["", "vid.example.com/room", "https://", "ftp://example.com/room", "https://vid.example.com/my room",
+                       "javascript:alert(1)"]
+        for link in refused { XCTAssertNil(JitsiRoom.parseLink(link), link) }
     }
 
     /// On Radicale as r8 (SMTP not needed): the meeting is stored without CalendarService sending its own invitation

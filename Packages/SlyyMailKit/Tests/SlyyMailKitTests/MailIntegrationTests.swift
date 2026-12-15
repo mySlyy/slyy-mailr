@@ -63,7 +63,7 @@ final class MailIntegrationTests: XCTestCase {
         XCTAssertTrue(s.hasAttachments)
         XCTAssertEqual(s.from.first?.address, "bob@example.com")
 
-        let raw = try await c.fetchMessage(folder: "INBOX", uid: s.uid)
+        let raw = try await c.fetchMessage(folder: "INBOX", uid: s.uid).source
         let parsed = ParsedMessage(data: raw)
         XCTAssertEqual(parsed.textBody, "Hallo Alice\r\n.\r\nZeile mit Punkt")
         XCTAssertEqual(parsed.attachments.first?.filename, "notiz.txt")

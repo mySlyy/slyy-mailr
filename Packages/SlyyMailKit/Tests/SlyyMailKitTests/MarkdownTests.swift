@@ -37,10 +37,7 @@ final class MarkdownHTMLTests: XCTestCase {
 
     func testNoHTMLInjection() {
         let html = md("**<script>alert(1)</script>** <img src=x onerror=y> [a\"b](https://x.de/\"><b>) # <i>")
-        XCTAssertFalse(html.contains("<script"))
-        XCTAssertFalse(html.contains("<img"))
-        XCTAssertFalse(html.contains("<b>"))
-        XCTAssertFalse(html.contains("<i>"))
+        for tag in ["<script", "<img", "<b>", "<i>"] { XCTAssertFalse(html.contains(tag), tag) }
         XCTAssertEqual(md("# <h1>x</h1>"), "<h1 style=\"font-size:20px;margin:0.6em 0 0.3em\">&lt;h1&gt;x&lt;/h1&gt;</h1>")
     }
 

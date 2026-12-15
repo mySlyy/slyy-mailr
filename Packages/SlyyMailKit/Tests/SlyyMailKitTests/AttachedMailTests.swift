@@ -225,12 +225,7 @@ final class AttachedMailTests: TransportTestCase {
         Transport.factory = { _ in
             let c = DroppingIMAPConnection { line in
                 guard case let (tag, cmd, _)? = imapCommand(line, tagPrefix: "S") else { return [] }
-                switch cmd {
-                case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
-                case "SELECT": return ["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
-                case "UID": return fetchReply(tag)
-                default: return imapOK(tag, cmd)
-                }
+                return cmd == "UID" ? fetchReply(tag) : imapOK(tag, cmd)
             }
             c.readTimeout = readTimeout
             return c

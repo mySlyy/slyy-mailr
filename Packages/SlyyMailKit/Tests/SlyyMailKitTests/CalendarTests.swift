@@ -83,9 +83,7 @@ final class CalendarTests: XCTestCase {
         e.videoURL = url
         e.recurrence = RecurrenceRule(frequency: .weekly, count: 4)
         let ics = ICalendarWriter.request(e)
-        XCTAssertTrue(ics.contains("METHOD:REQUEST"))
-        XCTAssertTrue(ics.contains("BEGIN:VTIMEZONE"))
-        XCTAssertTrue(ics.contains("TZID:Europe/Berlin"))
+        for line in ["METHOD:REQUEST", "BEGIN:VTIMEZONE", "TZID:Europe/Berlin"] { XCTAssertTrue(ics.contains(line), line) }
         XCTAssertTrue(ics.split(separator: "\r\n").allSatisfy { $0.utf8.count <= 75 })
         let back = try XCTUnwrap(ICalendarReader.read(ics).events.first)
         XCTAssertEqual(back.summary, e.summary)
@@ -122,9 +120,7 @@ final class CalendarTests: XCTestCase {
         var e = ICalendarReader.read(original).events.first { $0.recurrenceID == nil }!
         e.summary = "New"
         let updated = ICalendarWriter.object(e, keeping: root)
-        XCTAssertTrue(updated.contains("X-CUSTOM:keep me"))
-        XCTAssertTrue(updated.contains("SUMMARY:New"))
-        XCTAssertTrue(updated.contains("SUMMARY:Moved"))
+        for line in ["X-CUSTOM:keep me", "SUMMARY:New", "SUMMARY:Moved"] { XCTAssertTrue(updated.contains(line), line) }
         let all = ICalendarReader.read(updated).events
         let occ = ICalendarReader.expand(all, from: ICalTime.parse("20261201", tzid: nil)!.date, to: ICalTime.parse("20261210", tzid: nil)!.date)
         XCTAssertEqual(occ.count, 5)
@@ -141,9 +137,7 @@ final class CalendarTests: XCTestCase {
 
     func testGeneratedVTimezone() {
         let s = ICalTime.vtimezone(for: berlin, referenceYear: 2026).serialize()
-        XCTAssertTrue(s.contains("BYMONTH=3;BYDAY=-1SU"))
-        XCTAssertTrue(s.contains("BYMONTH=10;BYDAY=-1SU"))
-        XCTAssertTrue(s.contains("TZOFFSETTO:+0200"))
+        for x in ["BYMONTH=3;BYDAY=-1SU", "BYMONTH=10;BYDAY=-1SU", "TZOFFSETTO:+0200"] { XCTAssertTrue(s.contains(x), x) }
         XCTAssertTrue(s.contains("DTSTART:19700329T020000"), s) // last Sunday of March 1970
         XCTAssertTrue(s.contains("DTSTART:19701025T030000"), s)
         XCTAssertTrue(ICalTime.vtimezone(for: TimeZone(identifier: "Asia/Tokyo")!).serialize().contains("TZOFFSETTO:+0900"))

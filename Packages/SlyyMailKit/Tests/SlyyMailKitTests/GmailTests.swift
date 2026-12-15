@@ -7,8 +7,6 @@ final class GmailTests: TransportTestCase {
         ScriptedServer(greeting: "* OK Gimap ready") { line in
             guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
             switch cmd {
-            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 UNSELECT IDLE NAMESPACE ID CHILDREN X-GM-EXT-1 UIDPLUS MOVE SPECIAL-USE", "\(tag) OK"]
-            case "LOGIN": return ["\(tag) OK anna@gmail.com authenticated (Success)"]
             case "LIST": return [
                 #"* LIST (\HasNoChildren) "/" "INBOX""#,
                 #"* LIST (\HasChildren \Noselect) "/" "[Gmail]""#,
@@ -17,8 +15,7 @@ final class GmailTests: TransportTestCase {
                 #"* LIST (\HasNoChildren \Trash) "/" "[Gmail]/Trash""#,
                 #"* LIST (\Drafts \HasNoChildren) "/" "[Gmail]/Drafts""#,
                 "\(tag) OK Success"]
-            case "SELECT": return ["* 3 EXISTS", "* OK [UIDVALIDITY 1] UIDs valid", "* OK [UIDNEXT 9] Predicted next UID", "\(tag) OK [READ-WRITE] INBOX selected"]
-            default: return ["\(tag) OK Success"]
+            default: return imapOK(tag, cmd, caps: "IMAP4rev1 UNSELECT IDLE NAMESPACE ID CHILDREN X-GM-EXT-1 UIDPLUS MOVE SPECIAL-USE", exists: 3)
             }
         }
     }

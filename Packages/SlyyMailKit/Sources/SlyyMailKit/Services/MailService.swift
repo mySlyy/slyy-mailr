@@ -196,7 +196,7 @@ public actor MailService {
         } else {
             let (text, source): (ParsedMessage?, Data?) = try await withIMAP(priority: priority) { c in
                 if wantsText, let partial = try await textFirst(c, s) { return (partial, nil) }
-                let data = try await c.fetchMessage(folder: s.folder, uid: s.uid)
+                let data = try await c.fetchMessage(folder: s.folder, uid: s.uid).source
                 await checkValidity(c, folder: s.folder)
                 return (nil, data)
             }
@@ -296,6 +296,33 @@ public actor MailService {
             let uids = group.map(\.uid)
             try await withIMAP(retry: false) { try await $0.move(folder: folder, uids: uids, to: target) }
             for u in uids { cache?.removeBody(uid: u, folder: folder, account: account.id) }
+        }
+    }
+
+    /// Moves messages to `target` of another account (`other`): each one's source, flags (\Seen, \Flagged, \Answered, \Draft) and
+    /// INTERNALDATE are appended there; per folder, those appended then go here for good (UID STORE \Deleted + UID EXPUNGE).
+    /// Needs UIDPLUS here (a plain EXPUNGE would also remove what other clients marked), checked before anything is copied.
+    /// The first failure is thrown once the mail appended before it is gone here; the rest stays.
+    public func move(_ messages: [MessageSummary], to target: String, in other: MailService) async throws {
+        for (folder, group) in Dictionary(grouping: messages, by: \.folder) {
+            var appended: [UInt32] = []
+            var failure: (any Error)?
+            for s in group where failure == nil {
+                do {
+                    let m = try await withIMAP { c in
+                        guard await c.has("UIDPLUS") else { throw IMAPError.unsupported("UID EXPUNGE") }
+                        return try await c.fetchMessage(folder: folder, uid: s.uid)
+                    }
+                    let flags = m.flags.filter { ["\\seen", "\\flagged", "\\answered", "\\draft"].contains($0.lowercased()) }
+                    _ = try await other.withIMAP(retry: false) {
+                        try await $0.append(folder: target, message: m.source, flags: flags, date: m.date)
+                    }
+                    appended.append(s.uid)
+                } catch { failure = error }
+            }
+            try await withIMAP(retry: false) { try await $0.expunge(folder: folder, uids: appended) }
+            for u in appended { cache?.removeBody(uid: u, folder: folder, account: account.id) }
+            if let failure { throw failure }
         }
     }
 

@@ -95,8 +95,15 @@ func imapCommand(_ line: String, tagPrefix: String = "", uid: Bool = false) -> (
     return (parts[0], cmd + (sub ?? ""), rest)
 }
 
-/// A fake IMAP server's answer to any other command: BYE to LOGOUT, else OK.
-func imapOK(_ tag: String, _ cmd: String) -> [String] { cmd == "LOGOUT" ? ["* BYE", "\(tag) OK"] : ["\(tag) OK"] }
+/// A fake IMAP server's answer to the usual commands: CAPABILITY (`caps`), SELECT (`exists` mails), BYE to LOGOUT, else OK.
+func imapOK(_ tag: String, _ cmd: String, caps: String = "IMAP4rev1 LITERAL+ UIDPLUS MOVE", exists: Int = 1) -> [String] {
+    switch cmd {
+    case "CAPABILITY": return ["* CAPABILITY \(caps)", "\(tag) OK"]
+    case "SELECT": return ["* \(exists) EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
+    case "LOGOUT": return ["* BYE", "\(tag) OK"]
+    default: return ["\(tag) OK"]
+    }
+}
 
 /// An in-memory server: every complete line the client writes goes to `handler`, whose replies the client reads.
 final class ScriptedServer: FakeLineStream, @unchecked Sendable {
@@ -208,14 +215,10 @@ final class XOAUTH2LoginTests: TransportTestCase {
         return ScriptedServer(greeting: "* OK ready") { [good] line in
             if line.isEmpty { return ["\(authTag) NO [AUTHENTICATIONFAILED] Invalid credentials"] }
             guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
-            switch cmd {
-            case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 SASL-IR AUTH=XOAUTH2", "\(tag) OK done"]
-            case "AUTHENTICATE":
-                authTag = tag
-                // Failure arrives as a base64 JSON challenge; the client must answer with an empty line.
-                return line.hasSuffix(good) ? ["\(tag) OK authenticated"] : ["+ eyJzdGF0dXMiOiI0MDAifQ=="]
-            default: return imapOK(tag, cmd)
-            }
+            guard cmd == "AUTHENTICATE" else { return imapOK(tag, cmd, caps: "IMAP4rev1 SASL-IR AUTH=XOAUTH2") }
+            authTag = tag
+            // Failure arrives as a base64 JSON challenge; the client must answer with an empty line.
+            return line.hasSuffix(good) ? ["\(tag) OK authenticated"] : ["+ eyJzdGF0dXMiOiI0MDAifQ=="]
         }
     }
 

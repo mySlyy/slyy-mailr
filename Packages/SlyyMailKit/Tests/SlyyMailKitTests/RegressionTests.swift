@@ -198,16 +198,12 @@ final class IMAPIdleSerializationTests: TransportTestCase {
                 state.violations.append(line)
                 return ["\(line.split(separator: " ").first.map(String.init) ?? "*") BAD Expected DONE"]
             }
-            let parts = line.split(separator: " ", maxSplits: 2).map(String.init)
-            guard parts.count >= 2 else {
+            guard case let (tag, cmd, _)? = imapCommand(line) else {
                 state.violations.append(line)
                 return ["* BAD stray line"]
             }
-            let tag = parts[0]
-            switch parts[1].uppercased() {
-            case "CAPABILITY": return ["* CAPABILITY \(capabilities)", "\(tag) OK done"]
+            switch cmd {
             case "NOOP": return noop + ["\(tag) OK"]
-            case "LOGIN": return ["\(tag) OK logged in"]
             case "SELECT": return ["* 3 EXISTS", "* OK [UIDVALIDITY 7] ok", "* OK [UIDNEXT 4] ok", "\(tag) OK [READ-WRITE] selected"]
             case "STATUS":
                 if state.holdStatus { state.holdStatusReply(tag); return [] }
@@ -215,8 +211,7 @@ final class IMAPIdleSerializationTests: TransportTestCase {
             case "IDLE":
                 state.idleTag = tag
                 return state.holdContinuation ? [] : ["+ idling"]
-            case "LOGOUT": return ["* BYE", "\(tag) OK bye"]
-            default: return ["\(tag) OK"]
+            default: return imapOK(tag, cmd, caps: capabilities)
             }
         }
     }

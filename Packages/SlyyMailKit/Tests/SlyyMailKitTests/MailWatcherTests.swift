@@ -36,14 +36,13 @@ final class RefusingIMAPConnection: FakeLineStream, @unchecked Sendable {
     private func reply(to line: String) -> [String] {
         guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
         switch cmd {
-        case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 IDLE", "\(tag) OK done"]
         case "SELECT", "EXAMINE":
             ledger.didSelect()
             return ["\(tag) NO [UNAVAILABLE] Mailbox is temporarily unavailable"]
         case "LOGOUT":
             ledger.didLogout()
             return ["* BYE", "\(tag) OK bye"]
-        default: return ["\(tag) OK"]
+        default: return imapOK(tag, cmd, caps: "IMAP4rev1 IDLE")
         }
     }
 

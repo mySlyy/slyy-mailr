@@ -152,12 +152,10 @@ final class DateMentionsTests: XCTestCase {
     }
 
     func testMoreFormats() {
-        XCTAssertEqual(find("Termin: 7 December 2026").first?.date, day(2026, 12, 7))
-        XCTAssertEqual(find("Termin: Dec 7").first?.date, day(2026, 12, 7))
-        XCTAssertEqual(find("on the 7th of December").first?.date, day(2026, 12, 7))
-        XCTAssertEqual(find("Mo., 7.12. passt").first?.date, day(2026, 12, 7))
-        XCTAssertEqual(find("Back on Mon 7 Dec, I'm away").first?.date, day(2026, 12, 7))
-        XCTAssertEqual(find("Lunch on 7 December 12:00?").first?.date, day(2026, 12, 7))
+        for text in ["Termin: 7 December 2026", "Termin: Dec 7", "on the 7th of December", "Mo., 7.12. passt",
+                     "Back on Mon 7 Dec, I'm away", "Lunch on 7 December 12:00?"] {
+            XCTAssertEqual(find(text).first?.date, day(2026, 12, 7), text)
+        }
         XCTAssertEqual(find("Am 31.11. geht nicht"), []) // no such day
     }
 

@@ -3,7 +3,7 @@ import XCTest
 
 /// A tiny stateful IMAP server: folders with UIDs, Message-IDs, subjects and \Deleted flags; UIDPLUS optional.
 final class FakeIMAPStore: @unchecked Sendable {
-    struct Mail { var uid: UInt32; var messageID: String; var deleted = false; var subject = "" }
+    struct Mail { var uid: UInt32; var messageID: String; var deleted = false; var subject = ""; var flags = "" }
     var uidValidity: UInt32 = 1
     let uidplus: Bool
     var folders: [String: [Mail]] = ["INBOX": [], "Drafts": [], "Sent": [], "Trash": []]
@@ -29,12 +29,7 @@ final class FakeIMAPStore: @unchecked Sendable {
 
     func uids(_ folder: String) -> [UInt32] { (folders[folder] ?? []).map(\.uid) }
 
-    private static func quoted(_ s: Substring) -> String? {
-        guard let a = s.firstIndex(of: "\"") else { return nil }
-        let rest = s[s.index(after: a)...]
-        guard let b = rest.firstIndex(of: "\"") else { return nil }
-        return String(rest[..<b])
-    }
+    private static func quoted(_ s: Substring) -> String? { allQuoted(String(s)).first }
 
     private static func allQuoted(_ s: String) -> [String] {
         s.components(separatedBy: "\"").enumerated().filter { $0.offset % 2 == 1 }.map(\.element)
@@ -48,7 +43,9 @@ final class FakeIMAPStore: @unchecked Sendable {
             let full = items.uppercased().contains("BODY.PEEK[]")
             let text = full ? header + "body of \(m.subject)\r\n" : header
             let key = full ? "BODY[]" : "BODY[HEADER.FIELDS (MESSAGE-ID SUBJECT)]"
-            out.append("* \(seq) FETCH (UID \(m.uid) FLAGS (\(m.deleted ? "\\Deleted" : "")) \(key) {\(text.utf8.count)}")
+            let flags = [m.deleted ? "\\Deleted" : "", m.flags].filter { !$0.isEmpty }.joined(separator: " ")
+            let stored = full ? " INTERNALDATE \"01-Feb-2026 09:30:00 +0100\"" : ""
+            out.append("* \(seq) FETCH (UID \(m.uid) FLAGS (\(flags))\(stored) \(key) {\(text.utf8.count)}")
             out += text.components(separatedBy: "\r\n").dropLast()
             out.append(")")
         }
@@ -84,9 +81,6 @@ final class FakeIMAPStore: @unchecked Sendable {
         }
         guard case let (tag, cmd, rest)? = imapCommand(line) else { return [] }
         switch cmd {
-        case "CAPABILITY":
-            return ["* CAPABILITY IMAP4rev1 LITERAL+ IDLE\(uidplus ? " UIDPLUS" : "")", "\(tag) OK"]
-        case "LOGIN": return ["\(tag) OK logged in"]
         case "LIST": return list + ["\(tag) OK"]
         case "CREATE":
             let name = FakeIMAPStore.quoted(Substring(rest)) ?? rest
@@ -149,7 +143,7 @@ final class FakeIMAPStore: @unchecked Sendable {
                 return ["\(tag) OK"]
             default: return ["\(tag) OK"]
             }
-        default: return imapOK(tag, cmd)
+        default: return imapOK(tag, cmd, caps: "IMAP4rev1 LITERAL+ IDLE" + (uidplus ? " UIDPLUS" : ""))
         }
     }
 }

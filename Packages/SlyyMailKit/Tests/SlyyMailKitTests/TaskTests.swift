@@ -50,9 +50,8 @@ final class TaskTests: XCTestCase {
         done.isDone = true
         done.completedAt = ISO8601DateFormatter().date(from: "2026-12-08T10:00:00Z")
         let (back, ics) = try roundTrip(done, keeping: original)
-        XCTAssertTrue(ics.contains("STATUS:COMPLETED\r\n"), ics)
-        XCTAssertTrue(ics.contains("PERCENT-COMPLETE:100\r\n"), ics)
-        XCTAssertTrue(ics.contains("COMPLETED:20261208T100000Z\r\n"), ics)
+        let lines = ["STATUS:COMPLETED", "PERCENT-COMPLETE:100", "COMPLETED:20261208T100000Z"]
+        for line in lines { XCTAssertTrue(ics.contains(line + "\r\n"), ics) }
         XCTAssertTrue(ics.contains("PRIORITY:1\r\n") && ics.contains("CATEGORIES:Work\r\n"), ics)
         XCTAssertEqual(ics.components(separatedBy: "BEGIN:VTODO").count, 2, "updated in place, not added")
         XCTAssertTrue(back.isDone)

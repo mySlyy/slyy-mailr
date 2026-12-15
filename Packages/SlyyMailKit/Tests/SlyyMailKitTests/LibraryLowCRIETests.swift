@@ -51,10 +51,9 @@ final class LibraryLowCRIETests: TransportTestCase {
         let logins = LockedLines()
         Transport.factory = { _ in
             DroppingIMAPConnection { line in
-                let p = line.split(separator: " ").map(String.init)
-                guard p.count >= 2 else { return [] }
-                if p[1] == "LOGIN" { logins.append(line) }
-                return p[1] == "CAPABILITY" ? ["* CAPABILITY IMAP4rev1", "\(p[0]) OK"] : ["\(p[0]) OK"]
+                guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
+                if cmd == "LOGIN" { logins.append(line) }
+                return imapOK(tag, cmd, caps: "IMAP4rev1")
             }
         }
         _ = try await MailService.connectIMAP(account, password: "pw", tokenSource: nil)
@@ -68,9 +67,8 @@ final class LibraryLowCRIETests: TransportTestCase {
         Transport.factory = { _ in
             connections.append("open")
             return DroppingIMAPConnection { line in
-                let p = line.split(separator: " ").map(String.init)
-                guard p.count >= 2 else { return [] }
-                return p[1] == "LOGIN" ? ["\(p[0]) NO [AUTHENTICATIONFAILED] wrong"] : ["\(p[0]) OK"]
+                guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
+                return cmd == "LOGIN" ? ["\(tag) NO [AUTHENTICATIONFAILED] wrong"] : ["\(tag) OK"]
             }
         }
         let rejected = LockedLines()

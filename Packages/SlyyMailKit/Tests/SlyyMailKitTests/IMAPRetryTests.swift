@@ -62,12 +62,7 @@ final class IMAPRetryTests: TransportTestCase {
                 }
                 if drop { return nil }
                 switch cmd {
-                case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
-                case "LIST": return [
-                    #"* LIST (\HasNoChildren) "/" "INBOX""#,
-                    #"* LIST (\HasNoChildren \Drafts) "/" "Drafts""#,
-                    #"* LIST (\HasNoChildren \Sent) "/" "Sent""#,
-                    "\(tag) OK"]
+                case "LIST": return FakeIMAPStore(uidplus: true).list + ["\(tag) OK"] // Inbox, Drafts, Sent, Trash
                 case "SELECT": return ["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "* OK [UIDNEXT 8] ok", "\(tag) OK [READ-WRITE] selected"]
                 case "APPEND": return ["\(tag) OK [APPENDUID 1 8] appended"]
                 case "UID SEARCH": return ["* SEARCH 7", "\(tag) OK"]

@@ -212,6 +212,8 @@ final class AppModel {
     private(set) var accounts: [AccountSettings] = []
     /// Unread mail in the Inbox of each account that is not shown (STATUS INBOX, checked on refresh and every 5 minutes).
     private(set) var otherUnread: [UUID: Int] = [:]
+    /// Folders of the accounts not shown ("Move to"'s submenus), listed once per account by `checkOtherAccounts`.
+    private(set) var otherFolders: [UUID: [IMAPFolder]] = [:]
     @ObservationIgnored private var otherUnreadLoop: Task<Void, Never>?
     @ObservationIgnored private var checkingOthers = false
     /// Settings should open on this section (the switcher's "Manage accounts…"); SettingsView takes it and clears it.
@@ -849,6 +851,7 @@ final class AppModel {
             guard let pw = Keychain.password(for: a.id) else { continue }
             let service = MailService(account: a, password: pw)
             let n = try? await service.inboxUnread()
+            if otherFolders[a.id] == nil { otherFolders[a.id] = try? await service.folders() }
             await service.disconnect()
             // Still another account (not removed or switched to meanwhile).
             if let n, a.id != account?.id, accounts.contains(where: { $0.id == a.id }) { otherUnread[a.id] = n }
@@ -2156,18 +2159,26 @@ final class AppModel {
     static var textHasKeyboard: Bool { (NSApp.keyWindow?.firstResponder as? NSTextView).map { $0.isEditable } ?? false }
     #endif
 
-    func archive(_ list: [MessageSummary]) async {
-        guard let mail, !list.isEmpty else { return }
-        removeLocally(list)
-        do { try await mail.archive(list) } catch { report(error); await loadMessages(reset: true); return }
-        try? await reloadFolders() // the target folder's numbers
-    }
+    func archive(_ list: [MessageSummary]) async { await removing(list) { try await $0.archive(list) } }
 
     func move(_ list: [MessageSummary], to folder: IMAPFolder) async {
+        await removing(list) { try await $0.move(list, to: folder.serverPath) }
+    }
+
+    /// Moves mail to a folder of another account (`MailService.move(_:to:in:)`) on a short-lived connection to it, as `move` does.
+    func move(_ list: [MessageSummary], to folder: IMAPFolder, in other: AccountSettings) async {
+        guard let target = connection(account: other.id) else { return }
+        await removing(list) { try await $0.move(list, to: folder.serverPath, in: target.mail) }
+        if target.temporary { await target.mail.disconnect() }
+    }
+
+    /// Archive and Move: the mail leaves the list at once, then `op` runs on the server; afterwards the target folder's numbers
+    /// follow (an unread mail moved into the Inbox counts there). A failure is reported and the list reloaded.
+    private func removing(_ list: [MessageSummary], _ op: (MailService) async throws -> Void) async {
         guard let mail, !list.isEmpty else { return }
         removeLocally(list)
-        do { try await mail.move(list, to: folder.serverPath) } catch { report(error); await loadMessages(reset: true); return }
-        try? await reloadFolders() // the target folder's numbers (an unread mail moved into the Inbox counts there)
+        do { try await op(mail) } catch { report(error); await loadMessages(reset: true); return }
+        try? await reloadFolders()
     }
 
     func createFolder(_ name: String) async {
@@ -3330,11 +3341,13 @@ extension AppModel {
     /// Tests: change the sample account (the live account changes only through updateAccount).
     func setSampleAccount(_ a: AccountSettings) { account = a }
 
-    /// Tests: several stored accounts (the first shown unless it is not in the list) and the others' unread numbers.
-    func setSampleAccounts(_ list: [AccountSettings], shown: UUID? = nil, otherUnread: [UUID: Int] = [:]) {
+    /// Tests: several stored accounts (the first shown unless it is not in the list), the others' unread numbers and folders.
+    func setSampleAccounts(_ list: [AccountSettings], shown: UUID? = nil, otherUnread: [UUID: Int] = [:],
+                           otherFolders: [UUID: [IMAPFolder]] = [:]) {
         accounts = list
         account = list.first { $0.id == shown } ?? list.first
         self.otherUnread = otherUnread
+        self.otherFolders = otherFolders
     }
 
     /// Tests: address-book contacts as if loaded.

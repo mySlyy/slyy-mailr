@@ -428,9 +428,8 @@ final class QuoteBlockTests: XCTestCase {
         let html = HTMLText.fromPlain(text)
         XCTAssertFalse(html.contains("&gt; "), "no > markers left in the HTML")
         XCTAssertEqual(html.components(separatedBy: "<blockquote").count - 1, 2, "one block, one nested")
-        XCTAssertTrue(html.contains("border-left:2px solid"))
-        XCTAssertTrue(html.contains("Sehr geehrter Herr Chalasani,"))
-        XCTAssertTrue(html.contains("earlier &amp; older"))
+        let kept = ["border-left:2px solid", "Sehr geehrter Herr Chalasani,", "earlier &amp; older"]
+        for part in kept { XCTAssertTrue(html.contains(part), part) }
         XCTAssertTrue(html.contains("</blockquote>After"), "text after the quote is outside it")
         XCTAssertEqual(HTMLText.fromPlain("a > b"), "<div style=\"white-space:pre-wrap\">a &gt; b</div>", "a > inside a line is no quote")
     }

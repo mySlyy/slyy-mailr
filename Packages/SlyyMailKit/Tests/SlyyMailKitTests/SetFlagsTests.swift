@@ -10,11 +10,7 @@ final class SetFlagsTests: TransportTestCase {
             DroppingIMAPConnection { line in
                 guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
                 lock.withLock { lines.append(String(line.dropFirst(tag.count + 1))) }
-                switch cmd {
-                case "CAPABILITY": return ["* CAPABILITY IMAP4rev1 LITERAL+ UIDPLUS MOVE", "\(tag) OK"]
-                case "SELECT": return ["* 2 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"]
-                default: return imapOK(tag, cmd)
-                }
+                return imapOK(tag, cmd, exists: 2)
             }
         }
         let mail = MailService(account: .test("r9@example.com", smtpPort: 587), password: "secret")

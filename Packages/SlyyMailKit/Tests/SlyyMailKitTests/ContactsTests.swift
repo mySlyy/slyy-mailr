@@ -96,10 +96,7 @@ final class VCardTests: XCTestCase {
         var c = Contact(id: "c")
         c.fullName = "Émile Ångström"
         let nameless = Contact(id: "d")
-        XCTAssertTrue(a.matches("muller"))
-        XCTAssertTrue(a.matches("JÜRGEN backerei"))
-        XCTAssertTrue(a.matches("30123"))
-        XCTAssertTrue(a.matches("123-456"))
+        for q in ["muller", "JÜRGEN backerei", "30123", "123-456"] { XCTAssertTrue(a.matches(q), q) }
         XCTAssertFalse(a.matches("zeller"))
         XCTAssertTrue(b.matches("zeller.example"))
         XCTAssertTrue(c.matches("emile angstrom"))

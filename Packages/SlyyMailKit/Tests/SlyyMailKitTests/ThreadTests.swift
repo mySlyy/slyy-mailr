@@ -2,17 +2,16 @@ import XCTest
 @testable import SlyyMailKit
 
 final class ThreadTests: XCTestCase {
-    func summary(_ uid: UInt32, _ subject: String, id: String?, inReplyTo: String? = nil, refs: [String]? = nil, minutes: Double, from: String = "a@x.de", seen: Bool = true) -> MessageSummary {
-        MessageSummary(uid: uid, folder: "INBOX", flags: seen ? ["\\Seen"] : [], date: Date(timeIntervalSince1970: minutes * 60), size: 1,
+    func summary(_ uid: UInt32, _ subject: String, id: String?, inReplyTo: String? = nil, refs: [String]? = nil, minutes: Double,
+                 from: String = "a@x.de", seen: Bool = true, folder: String = "INBOX") -> MessageSummary {
+        MessageSummary(uid: uid, folder: folder, flags: seen ? ["\\Seen"] : [], date: Date(timeIntervalSince1970: minutes * 60), size: 1,
                        from: [EmailAddress(address: from)], subject: subject, messageID: id, inReplyTo: inReplyTo, references: refs)
     }
 
     /// Inbox has only Ashant's latest; my two replies are in Sent: still a conversation of 3, but no Sent-only conversations.
     func testInboxConversationIncludesMyRepliesFromSent() {
         func sent(_ uid: UInt32, _ subject: String, id: String, inReplyTo: String?, refs: [String], minutes: Double) -> MessageSummary {
-            var m = summary(uid, subject, id: id, inReplyTo: inReplyTo, refs: refs, minutes: minutes, from: "ach@slyy.ai")
-            m.folder = "Sent"
-            return m
+            summary(uid, subject, id: id, inReplyTo: inReplyTo, refs: refs, minutes: minutes, from: "ach@slyy.ai", folder: "Sent")
         }
         let inbox = [
             summary(10, "Re: Deployed: PR #471", id: "<3@x>", inReplyTo: "<2@x>", refs: ["<1@x>", "<2@x>"], minutes: 30, from: "ach@slyy.ai", seen: false),
@@ -38,9 +37,8 @@ final class ThreadTests: XCTestCase {
     /// answered), my last reply in Sent and as a Bcc copy in the Inbox: six mails in both; the lookup alone (header search) reaches four.
     func testListAndReaderShowTheSameConversation() {
         func mail(_ uid: UInt32, _ folder: String, id: String, refs: [String] = [], minutes: Double) -> MessageSummary {
-            var m = summary(uid, uid == 1 ? "Odoo" : "Re: Odoo", id: id, inReplyTo: refs.last, refs: refs.isEmpty ? nil : refs, minutes: minutes)
-            m.folder = folder
-            return m
+            summary(uid, uid == 1 ? "Odoo" : "Re: Odoo", id: id, inReplyTo: refs.last, refs: refs.isEmpty ? nil : refs, minutes: minutes,
+                    folder: folder)
         }
         let inbox = [mail(1, "INBOX", id: "<n1@x>", minutes: 660), mail(2, "INBOX", id: "<n2@x>", refs: ["<n1@x>", "<m1@x>"], minutes: 986),
                      mail(9, "INBOX", id: "<m3@x>", refs: ["<n1@x>", "<n2@x>"], minutes: 1296)]
@@ -56,11 +54,10 @@ final class ThreadTests: XCTestCase {
 
     func testIDsAndBaseSubject() {
         XCTAssertEqual(MessageThreads.ids(in: "<a@x>  <b@y>\r\n <c@z>"), ["<a@x>", "<b@y>", "<c@z>"])
-        XCTAssertEqual(MessageThreads.baseSubject("Re: AW: Fwd: Angebot"), "Angebot")
-        XCTAssertEqual(MessageThreads.baseSubject("RE[2]: Planung"), "Planung")
-        XCTAssertEqual(MessageThreads.baseSubject("WG: Lieferavis"), "Lieferavis")
-        XCTAssertEqual(MessageThreads.baseSubject("aw (3) :  Re[2]: Tür"), "Tür")
-        XCTAssertEqual(MessageThreads.baseSubject("Angebot Re[2]: x"), "Angebot Re[2]: x")
+        for (subject, base) in [("Re: AW: Fwd: Angebot", "Angebot"), ("RE[2]: Planung", "Planung"), ("WG: Lieferavis", "Lieferavis"),
+                                ("aw (3) :  Re[2]: Tür", "Tür"), ("Angebot Re[2]: x", "Angebot Re[2]: x")] {
+            XCTAssertEqual(MessageThreads.baseSubject(subject), base, subject)
+        }
     }
 
     func testGroupsByHeaders() {

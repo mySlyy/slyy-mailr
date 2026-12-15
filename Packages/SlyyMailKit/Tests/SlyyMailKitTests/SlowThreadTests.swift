@@ -177,9 +177,7 @@ final class ReaderTestServer: @unchecked Sendable {
         guard case let (tag, cmd, _)? = imapCommand(line, tagPrefix: "S", uid: true) else { return ([], []) }
         lock.withLock { _log.append((conn, line)) }
         switch cmd {
-        case "CAPABILITY": return (["* CAPABILITY IMAP4rev1 UIDPLUS MOVE", "\(tag) OK"], [])
-        case "SELECT": return (["* 1 EXISTS", "* OK [UIDVALIDITY 1] ok", "\(tag) OK [READ-WRITE] selected"], [])
-        case "LOGOUT": return (["* BYE", "\(tag) OK"], [])
+        case "CAPABILITY", "SELECT", "LOGOUT": return (imapOK(tag, cmd, caps: "IMAP4rev1 UIDPLUS MOVE"), [])
         case "UID SEARCH":
             let r = ["* SEARCH", "\(tag) OK"]
             return holdSearch ? ([], r) : (r, [])

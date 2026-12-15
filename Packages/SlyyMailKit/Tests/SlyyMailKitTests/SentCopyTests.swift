@@ -25,9 +25,7 @@ final class SentCopyTests: TransportTestCase {
         store.list = [#"* LIST (\HasNoChildren) "/" "INBOX""#, #"* LIST (\HasNoChildren \Drafts) "/" "Drafts""#,
                       #"* LIST (\HasNoChildren \Sent) "/" "Gesendete Objekte""#, #"* LIST (\HasNoChildren \Sent) "/" "Sent""#,
                       #"* LIST (\HasNoChildren \Sent) "/" "Sent Items""#, #"* LIST (\HasNoChildren \Drafts) "/" "Entw&APw-rfe""#]
-        store.folders["Gesendete Objekte"] = []
-        store.folders["Sent Items"] = []
-        store.folders["Entw&APw-rfe"] = []
+        for f in ["Gesendete Objekte", "Sent Items", "Entw&APw-rfe"] { store.folders[f] = [] }
         let problem = try await send(store)
         XCTAssertNil(problem)
         XCTAssertEqual(store.uids("Sent").count, 1, "the copy is in Sent")
@@ -68,8 +66,7 @@ final class SentCopyTests: TransportTestCase {
         let store = FakeIMAPStore(uidplus: true)
         store.list = [#"* LIST (\HasChildren) "." "INBOX""#, #"* LIST (\HasNoChildren) "." "INBOX.Drafts""#,
                       #"* LIST (\HasNoChildren) "." "INBOX.Trash""#]
-        store.folders["INBOX.Drafts"] = []
-        store.folders["INBOX.Trash"] = []
+        for f in ["INBOX.Drafts", "INBOX.Trash"] { store.folders[f] = [] }
         store.createPrefix = "INBOX."
         let problem = try await send(store, draftFirst: false)
         XCTAssertNil(problem)

@@ -506,13 +506,9 @@ final class AppLogicTests: XCTestCase {
     /// Opening another mail of the conversation (linked by References) keeps it, its fetches go on; another conversation's mail is not.
     func testMailOfTheSameConversationIsRecognised() throws {
         let m = AppModel.sample()
-        func mail(_ uid: UInt32, id: String, refs: [String]) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date(), subject: "Angebot", messageID: id,
-                           inReplyTo: refs.last, references: refs)
-        }
-        let first = mail(901, id: "<a@x>", refs: [])
-        let reply = mail(902, id: "<b@x>", refs: ["<a@x>"])
-        let other = mail(903, id: "<c@x>", refs: ["<z@x>"])
+        let first = nextRowMessage(901, 0, subject: "Angebot", refs: [])
+        let reply = nextRowMessage(902, 0, subject: "Angebot", refs: ["<n901@x>"])
+        let other = nextRowMessage(903, 0, subject: "Angebot", refs: ["<z@x>"])
         m.showForTesting(first, message: nil, conversation: [])
         XCTAssertTrue(m.isInOpenConversation(reply), "linked by References while the conversation is still looked up")
         XCTAssertFalse(m.isInOpenConversation(other))
@@ -1377,11 +1373,8 @@ final class AppLogicTests: XCTestCase {
 
     /// A message deleted on the server (not in Mailr) leaves the reader at the next reload, like the list.
     func testMessageDeletedOnTheServerLeavesTheReader() {
-        func msg(_ uid: UInt32) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", flags: ["\\Seen"], date: Date().addingTimeInterval(-Double(uid)), size: 1,
-                           subject: "S\(uid)", messageID: "<v\(uid)@x>")
-        }
-        let m = inboxModel([msg(3), msg(2), msg(1)], unseen: 0)
+        func msg(_ uid: UInt32) -> MessageSummary { nextRowMessage(uid, Double(uid) / 60) } // higher UID: older
+        let m = inboxModel([msg(3), msg(2), msg(1)], unseen: 3)
         m.focus(msg(2))
         XCTAssertEqual(m.openSummary?.id, msg(2).id)
         m.dropVanished(loaded: [msg(3), msg(1)], folder: "INBOX")
@@ -1393,11 +1386,7 @@ final class AppLogicTests: XCTestCase {
 
     /// After a delete the reader shows the next row of the list (the one below), else the one above.
     func testDeleteMovesToTheNextRow() {
-        func msg(_ uid: UInt32, _ minutesAgo: Double) -> MessageSummary {
-            MessageSummary(uid: uid, folder: "INBOX", date: Date().addingTimeInterval(-minutesAgo * 60), size: 1, subject: "Subject \(uid)",
-                           messageID: "<m\(uid)@x>")
-        }
-        let list = [msg(1, 1), msg(2, 2), msg(3, 3)] // newest first, as the list shows them
+        let list = [nextRowMessage(1, 1), nextRowMessage(2, 2), nextRowMessage(3, 3)] // newest first, as the list shows them
         let m = inboxModel(list, unseen: 3)
         XCTAssertEqual(m.nextAfterRemoving([list[1]])?.id, list[2].id, "the one below")
         XCTAssertEqual(m.nextAfterRemoving([list[2]])?.id, list[1].id, "last row: the one above")
@@ -1679,6 +1668,11 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.moveTargets.map(\.serverPath), ["Sent", "Projects/Haven"])
         XCTAssertEqual(m.moveTargets.map(\.pickerLabel), ["Sent", "Projects/Haven"])
         XCTAssertEqual(countsFolder("Archive", .archive, unseen: 0).pickerLabel, "Archive")
+        // Below them a submenu per other account whose folders are known, the same folders (no open one there: its Inbox too).
+        let privat = secondAccount(), third = secondAccount("r3@example.com", label: nil), shown = secondAccount("s@example.com")
+        m.setSampleAccounts([privat, third, shown], shown: shown.id, otherFolders: [privat.id: [parent, nested, m.folders[0]]])
+        XCTAssertEqual(m.otherMoveTargets.map(\.account.id), [privat.id], "not the shown one, nor one whose folders are unknown")
+        XCTAssertEqual(m.otherMoveTargets.first?.folders.map(\.pickerLabel), ["Projects/Haven", "INBOX"])
 
         let p = try XCTUnwrap(AppModel.sample().openMessage)
         guard case .reply = ComposeKind.answer(.reply, p), case .replyAll = ComposeKind.answer(.replyAll, p),
