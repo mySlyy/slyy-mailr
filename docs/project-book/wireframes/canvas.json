@@ -212,6 +212,36 @@
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
+  },
+  "SignaturesA.dc.html": {
+   "x": 0,
+   "y": 3260,
+   "w": 1280,
+   "h": 1700,
+   "title": "Signatures A · Inline chip: a chip on the “--” line swaps the signature in place; Settings: one flat signature library with defaults per account and address (proposal)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "SignaturesB.dc.html": {
+   "x": 1360,
+   "y": 3260,
+   "w": 1280,
+   "h": 1700,
+   "title": "Signatures B · From-row picker: a Signature menu next to From, grouped by brand, with search and None; Settings: two-pane signature manager and defaults for new mail and replies per account and address (proposal)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
+  },
+  "SignaturesC.dc.html": {
+   "x": 2720,
+   "y": 3260,
+   "w": 1280,
+   "h": 1700,
+   "title": "Signatures C · Smart rules: the writer picks the signature by recipient, language, reply or new and From, shows “auto” and why, overridable; Settings: rules table with a test, plus the library (proposal)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
   }
  },
  "order": [
@@ -222,6 +252,9 @@
   "DateTimePicker.dc.html",
   "Setup.dc.html",
   "Settings.dc.html",
+  "SignaturesA.dc.html",
+  "SignaturesB.dc.html",
+  "SignaturesC.dc.html",
   "Calendar.dc.html",
   "EventEditor.dc.html",
   "VideoCall.dc.html",
@@ -256,6 +289,14 @@
    "x": 0,
    "y": 1860,
    "text": "Ask Haven: the on-device assistant in writer, reader and search · the agent loop now runs on Pi-Host; until Haven offers it, Ask Haven says “Ask Haven is not available yet”",
+   "kind": "title1",
+   "maxW": 4000,
+   "page": "desktop"
+  },
+  "signatures-title": {
+   "x": 0,
+   "y": 3000,
+   "text": "Signature selector: three proposals (December 2026) · switch the signature in the writer, keep many in Settings; signatures in petrol #1F5F6B",
    "kind": "title1",
    "maxW": 4000,
    "page": "desktop"

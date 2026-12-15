@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: signatures A, inline chip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button,input,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; box-sizing: border-box; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+
+ <div aria-label="Wireframe controls" style="box-sizing: border-box; border-bottom: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">PROPOSAL A · INLINE CHIP · TRY</span>
+   <button type="button" onClick="{{ toggleMenu }}" style="{{ segMenu }}">Click the chip on the “--” line</button>
+   <button type="button" onClick="{{ pickFullDe }}" style="{{ segFullDe }}">Pick “Simplify-ERP™ · full DE”</button>
+   <button type="button" onClick="{{ pickShort }}" style="{{ segShort }}">Back to “short”</button>
+   <span>Every pick swaps the block in the text at once; ⌘Z undoes it.</span>
+ </div>
+
+ <div style="display: flex; flex-wrap: wrap; min-height: 0;">
+  <div style="flex: 999 1 720px; min-width: 0; box-sizing: border-box; background: #e2e2e2; padding: 28px 24px; display: flex; flex-direction: column; align-items: center;">
+   <div role="dialog" aria-label="Reply" style="width: 100%; max-width: 820px; background: #ffffff; box-shadow: 0 16px 48px rgba(0,0,0,0.18); display: flex; flex-direction: column;">
+    <div aria-hidden="true" style="height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #f9f9f7; border-bottom: 1px solid #e2e2e2;"><span style="width: 11px; height: 11px; border-radius: 50%; background: #d92d20;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #d9730d;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #1f9d55;"></span><span style="flex: 1; text-align: center; font-size: 12px; color: #5c5c5c; margin-right: 50px;">Writer</span></div>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2;">
+      <a href="Main.dc.html" title="Esc" style="padding: 7px 12px; color: #0a0a0a; text-decoration: none; border: 1px solid #e2e2e2;">Cancel</a>
+      <strong style="flex: 1; min-width: 0; text-align: center; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Re: focus on future | EINLADUNG «Wenn KI-Agenten die Arbeit machen…»</strong>
+      <a href="Main.dc.html" title="Send (⌘↩)" style="height: 34px; padding: 0 14px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Send</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">From</span>
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff;"></span><strong>Ashant Chalasani | Simplify-ERP™</strong><span style="color: #3d3d3d;">ashant@simplify-erp.com</span>
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+      <span style="font-size: 12px; color: #5c5c5c;">sent via Simplify-ERP</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">To</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; background: #f4f4f2; padding: 4px 8px;">Dean Marti <span style="color: #5c5c5c; font-size: 12px;">dean.marti@tecoma.io</span></span>
+      <span style="flex: 1;"></span><a href="#" style="font-size: 13px; color: #3d3d3d;">Cc / Bcc</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">Subject</span>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Re: focus on future | EINLADUNG «Wenn KI-Agenten die Arbeit machen – was ist meine IT-Firma dann noch wert?» am 18.01.</span>
+    </div>
+
+    <div style="padding: 16px; display: flex; flex-direction: column; gap: 6px; min-height: {{ bodyMin }}; line-height: 1.55; position: relative;">
+      <div aria-label="Message text (Markdown)" title="My text in colour (Reading and Writing)" style="white-space: pre-wrap; color: #2b3bff;">Lieber Dean,
+
+vielen Dank für die Einladung – habe mich soeben angemeldet.
+Ich freue mich am 18.01.27 dabei zu sein!
+
+Schöne Weihnachtszeit und erfolgreicher Jahresübergang!
+
+Ashant Chalasani</div>
+      <div aria-label="Signature block" style="margin-top: 12px; position: relative; {{ blockStyle }}">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="color: #1f5f6b;">--</span>
+          <button type="button" onClick="{{ toggleMenu }}" aria-haspopup="menu" aria-expanded="{{ menuOpen }}" title="Change signature (⌥⌘S)" style="display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 1px solid {{ chipBorder }}; background: #f9f9f7; font-size: 12px; color: #3d3d3d; cursor: pointer;"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3-1 4-6 7-6s1 6 4 6 3-3 4-3 2 1 3 1"/><path d="M3 21h18"/></svg>Signature: <strong style="color: #0a0a0a; font-weight: 600;">{{ sigName }}</strong><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg></button>
+          <span style="font-size: 11px; color: #5c5c5c;">only while the caret or pointer is in the block</span>
+        </div>
+        <div style="white-space: pre-wrap; color: #1f5f6b;">{{ sigText }}</div>
+
+        <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+          <div role="menu" aria-label="Signatures" style="position: absolute; left: 26px; top: calc(100% + 6px); z-index: 4; width: 420px; background: #ffffff; border: 1px solid #a3a3a3; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; flex-direction: column; font-size: 13px; line-height: 1.35;">
+            <div style="padding: 8px 10px; border-bottom: 1px solid #e2e2e2; display: flex; align-items: center; gap: 8px;"><svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span style="flex: 1; color: #5c5c5c;">Filter 14 signatures: name, brand, language, text</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #5c5c5c;">⌥⌘S</span></div>
+            <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 8px 10px 2px;">Pinned · ⌥⌘1–4</div>
+            <button type="button" role="menuitemradio" onClick="{{ pickShort }}" style="{{ rowShort }}"><span style="width: 14px; color: #2b3bff;">{{ tickShort }}</span><span style="flex: 1; min-width: 0;"><strong>Simplify-ERP™ · short</strong> <span style="font-size: 11px; color: #5c5c5c;">default for this address</span><br><span style="font-size: 12px; color: #5c5c5c;">Semantic Business Process Automation | https://…</span></span><span style="{{ tag }}">DE·EN</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #5c5c5c;">⌥⌘1</span></button>
+            <button type="button" role="menuitemradio" onClick="{{ pickFullDe }}" style="{{ rowFullDe }}"><span style="width: 14px; color: #2b3bff;">{{ tickFullDe }}</span><span style="flex: 1; min-width: 0;"><strong>Simplify-ERP™ · full DE</strong><br><span style="font-size: 12px; color: #5c5c5c;">Ashant Chalasani · Geschäftsführer · wapsol GmbH …</span></span><span style="{{ tag }}">DE</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #5c5c5c;">⌥⌘2</span></button>
+            <button type="button" role="menuitemradio" onClick="{{ pickFullEn }}" style="{{ rowFullEn }}"><span style="width: 14px; color: #2b3bff;">{{ tickFullEn }}</span><span style="flex: 1; min-width: 0;"><strong>Simplify-ERP™ · full EN</strong><br><span style="font-size: 12px; color: #5c5c5c;">Ashant Chalasani · Managing Director · wapsol GmbH …</span></span><span style="{{ tag }}">EN</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #5c5c5c;">⌥⌘3</span></button>
+            <button type="button" role="menuitemradio" onClick="{{ pickSales }}" style="{{ rowSales }}"><span style="width: 14px; color: #2b3bff;">{{ tickSales }}</span><span style="flex: 1; min-width: 0;"><strong>Simplify-ERP™ · demo invite</strong><br><span style="font-size: 12px; color: #5c5c5c;">20-minute demo, your processes, no slides: …</span></span><span style="{{ tag }}">EN</span><span style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #5c5c5c;">⌥⌘4</span></button>
+            <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 8px 10px 2px; border-top: 1px solid #e2e2e2;">Recently used</div>
+            <button type="button" role="menuitemradio" onClick="{{ pickEuro }}" style="{{ rowEuro }}"><span style="width: 14px; color: #2b3bff;">{{ tickEuro }}</span><span style="flex: 1; min-width: 0;"><strong>euroblaze · DE</strong><br><span style="font-size: 12px; color: #5c5c5c;">Ashant Chalasani · euroblaze · https://euroblaze.de</span></span><span style="{{ tag }}">DE</span></button>
+            <button type="button" role="menuitemradio" onClick="{{ pickPrivate }}" style="{{ rowPrivate }}"><span style="width: 14px; color: #2b3bff;">{{ tickPrivate }}</span><span style="flex: 1; min-width: 0;"><strong>Privat</strong><br><span style="font-size: 12px; color: #5c5c5c;">Ashant</span></span><span style="{{ tag }}">DE·EN</span></button>
+            <div style="padding: 6px 10px; font-size: 12px; color: #5c5c5c; border-top: 1px solid #e2e2e2;">8 more: type to filter (Slyy 3 · wapsol 2 · euroblaze 2 · Simplify-ERP™ 1)</div>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid #e2e2e2;">
+              <button type="button" onClick="{{ pickNone }}" style="border: none; background: none; padding: 0; font: inherit; font-size: 13px; color: #3d3d3d; cursor: pointer; text-decoration: underline;">No signature</button>
+              <span style="flex: 1;"></span>
+              <a href="#" style="font-size: 13px;">Edit library…</a>
+            </div>
+          </div>
+        </sc-if>
+      </div>
+      <blockquote style="margin: 18px 0 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 15 Dec 2026 at 06:51, Dean Marti &lt;dean.marti@tecoma.io&gt; wrote:<br>Kurze Erinnerung: Am Montag, 18. Januar 2027, ab 17.00 findet in der Villa Boveri in Baden der nächste focus on future statt …</blockquote>
+    </div>
+    <div style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <span>{{ status }}</span>
+      <span style="display: flex; gap: 12px;"><span>Markdown&nbsp;&nbsp;⌘B ⌘I ⌘K</span><span style="text-decoration: underline; color: #3d3d3d;">Preview</span></span>
+    </div>
+   </div>
+  </div>
+
+  <aside aria-label="Proposal notes" style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #f9f9f7; border-left: 1px solid #e2e2e2; font-size: 12px; line-height: 1.45;">
+    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">A · Inline chip · notes</div>
+    <div><strong>Idea.</strong> The selector sits where the signature is: a small chip on the “--” line, shown while the caret or pointer is in the block. A pick replaces the block in place (today’s <code>switchSender</code> replace of “-- ” + old text), the caret stays where it was. Changing From still swaps to that address’s default.</div>
+    <div><strong>20+ signatures.</strong> The menu shows the address’s default and up to 9 pinned ones, then the recently used; anything else by typing (name, brand, language or text). The library has brand filters and search.</div>
+    <div><strong>Keyboard.</strong> ⌥⌘S opens the chip menu from anywhere in the writer (type, ↑↓, ↩); ⌥⌘1…9 puts a pinned signature in at once. Also Format ▸ Signature ▸ …, which works when the block was deleted (puts it back above the quote).</div>
+    <div><strong>iPhone.</strong> Tapping the chip opens a sheet with search and the same list; Settings ▸ Signatures is a plain list with brand filters.</div>
+    <div><strong>Data model.</strong> <code>Signature { id, name, brand, language, text, pinned }</code> in one app-wide library (brands cross accounts); <code>AccountSettings.signatureID</code> and <code>SenderIdentity.signatureID</code> (nil = the account’s) replace the two text fields; <code>ComposeDraft.signatureID</code> remembers which block is in the text.</div>
+    <div><strong>Colour.</strong> Signatures print in petrol <span style="color: #1f5f6b; font-weight: 600;">#1F5F6B</span>, apart from the accent and my own blue text. One global default in the library, overridable per signature (<code>Signature.colorHex</code>, nil = default). The sent HTML part carries it as inline CSS on the signature block; the plain-text part has no colour.</div>
+    <div><strong>Migration.</strong> Each non-empty account and alias signature becomes a library entry (name and brand from the account label or the address; identical texts once) and its default. The old fields stay readable, so older settings files still import.</div>
+    <div style="border-top: 1px solid #e2e2e2; padding-top: 8px;"><strong>Pros</strong>
+      <ul style="margin: 4px 0 0; padding-left: 16px;"><li>Right where the eye is; no extra chrome when the block is not in focus.</li><li>Smallest step from today: one library, one default per account and address.</li><li>Reuses today’s swap logic almost as is.</li></ul></div>
+    <div><strong>Cons</strong>
+      <ul style="margin: 4px 0 0; padding-left: 16px;"><li>A control inside the text needs an overlay on the NSTextView / UITextView that follows the “--” line while scrolling: the most fiddly code of the three.</li><li>Hidden once the block is deleted; the menu command is the fallback.</li><li>A flat list relies on search and tags once it passes ~20.</li></ul></div>
+  </aside>
+ </div>
+
+ <div aria-label="Settings" style="border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 6px 16px; font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">SETTINGS ▸ MAIL ▸ SIGNATURES · ONE FLAT LIBRARY, DEFAULTS PER ACCOUNT AND ADDRESS</div>
+ <div style="display: flex; flex-direction: column; border-top: 1px solid #e2e2e2;">
+  <div style="display: flex; align-items: center; padding: 20px 32px 12px;">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 600; flex: 1;">Settings</h1>
+    <a href="Main.dc.html" style="padding: 8px 14px; border: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;">Done</a>
+  </div>
+  <div role="tablist" style="display: flex; gap: 22px; padding: 0 32px; border-bottom: 1px solid #e2e2e2;">
+    <span role="tab" aria-selected="true" style="padding: 8px 0; font-weight: 600; border-bottom: 2px solid #2b3bff;">Mail</span>
+    <span role="tab" style="padding: 8px 0; color: #5c5c5c;">Calendar</span>
+    <span role="tab" style="padding: 8px 0; color: #5c5c5c;">Video Calls</span>
+  </div>
+  <div style="display: flex; min-height: 0;">
+    <nav aria-label="Sections" style="width: 200px; flex: none; box-sizing: border-box; border-right: 1px solid #e2e2e2; padding: 20px 0 20px 18px; display: flex; flex-direction: column; gap: 2px;">
+      <span style="padding: 8px 12px; color: #3d3d3d;">Accounts</span>
+      <div style="font-size: 11px; font-weight: 600; color: #5c5c5c; padding: 12px 14px 2px;">For Simplify-ERP</div>
+      <span style="padding: 8px 14px; color: #3d3d3d;">Account</span>
+      <span style="padding: 8px 14px; color: #3d3d3d;">Sender Addresses</span>
+      <span style="padding: 8px 14px; color: #3d3d3d;">Servers</span>
+      <div style="font-size: 11px; font-weight: 600; color: #5c5c5c; padding: 12px 14px 2px;">All accounts</div>
+      <span style="padding: 8px 12px; color: #3d3d3d;">Reading and Writing</span>
+      <span style="padding: 8px 12px; background: #f4f4f2; box-shadow: inset 2px 0 #2b3bff; font-weight: 600;">Signatures</span>
+      <span style="padding: 8px 12px; color: #3d3d3d;">Assistant</span>
+      <span style="padding: 8px 12px; color: #3d3d3d;">Updates</span>
+    </nav>
+    <main style="flex: 1; min-width: 0; padding: 24px 40px 32px; display: flex; flex-direction: column; gap: 14px; max-width: 960px; box-sizing: border-box;">
+      <h2 style="margin: 0; font-size: 18px; font-weight: 600;">Signature library</h2>
+      <span style="font-size: 12px; color: #5c5c5c; line-height: 1.45;">One list for all accounts. Each address starts with its default; the chip on the “--” line in the writer switches to any other. ★ pins a signature to the top of the chip menu and to ⌥⌘1…9.</span>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <span style="flex: 1 1 220px; border: 1px solid #a3a3a3; padding: 6px 8px; font-size: 13px; color: #5c5c5c;">Search 14 signatures</span>
+        <span style="{{ chipOn }}">All 14</span><span style="{{ chipOff }}">Simplify-ERP™ 5</span><span style="{{ chipOff }}">Slyy 3</span><span style="{{ chipOff }}">wapsol 2</span><span style="{{ chipOff }}">euroblaze 3</span><span style="{{ chipOff }}">Privat 1</span>
+        <button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #a3a3a3; background: #ffffff; cursor: pointer;">+ New signature</button>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;"><span>Signature colour</span><span title="Petrol #1F5F6B" style="width: 22px; height: 22px; background: #1f5f6b; outline: 2px solid #0a0a0a; outline-offset: 3px;"></span><span style="width: 22px; height: 22px; background: #0a0a0a;"></span><span style="width: 22px; height: 22px; background: #5c5c5c;"></span><span style="width: 22px; height: 22px; background: #8e44ad;"></span><span style="width: 22px; height: 22px; border: 1px solid #a3a3a3; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 12px;">…</span><strong style="color: #1f5f6b;">-- Sample signature</strong><span style="font-size: 12px; color: #5c5c5c;">Global default (petrol #1F5F6B); a signature can override it in its editor.</span></div>
+      <div role="table" aria-label="Signatures" style="border: 1px solid #e2e2e2; display: flex; flex-direction: column; font-size: 13px;">
+        <div role="row" style="display: grid; grid-template-columns: 22px 1.3fr 0.9fr 48px 2fr 1.3fr; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #e2e2e2; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;"><span></span><span>Name</span><span>Brand</span><span>Lang</span><span>Preview</span><span>Default for</span></div>
+        <div role="row" onClick="{{ selShort }}" style="{{ libShort }}"><span style="color: #2b3bff;">★</span><strong>Simplify-ERP™ · short</strong><span><span style="{{ tag }}">Simplify-ERP™</span></span><span>DE·EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Semantic Business Process Automation | https://simplify-erp.de</span><span style="color: #3d3d3d;">ashant@simplify-erp.com</span></div>
+        <div role="row" onClick="{{ selFullDe }}" style="{{ libFullDe }}"><span style="color: #2b3bff;">★</span><strong>Simplify-ERP™ · full DE</strong><span><span style="{{ tag }}">Simplify-ERP™</span></span><span>DE</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant Chalasani · Geschäftsführer · Simplify-ERP™ · wapsol GmbH · Musterstraße 1</span><span style="color: #3d3d3d;">info@simplify-erp.com</span></div>
+        <div role="row" style="{{ libRow }}"><span style="color: #2b3bff;">★</span><strong>Simplify-ERP™ · full EN</strong><span><span style="{{ tag }}">Simplify-ERP™</span></span><span>EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant Chalasani · Managing Director · Simplify-ERP™ · wapsol GmbH</span><span style="color: #5c5c5c;">–</span></div>
+        <div role="row" onClick="{{ selSales }}" style="{{ libSales }}"><span style="color: #2b3bff;">★</span><strong>Simplify-ERP™ · demo invite</strong><span><span style="{{ tag }}">Simplify-ERP™</span></span><span>EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">20-minute demo, your processes, no slides: https://meetly.rocket.re-cloud.io/ashant</span><span style="color: #5c5c5c;">–</span></div>
+        <div role="row" style="{{ libRow }}"><span style="color: #a3a3a3;">☆</span><strong>Slyy · short</strong><span><span style="{{ tag }}">Slyy</span></span><span>EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant · Slyy · https://slyy.ai</span><span style="color: #3d3d3d;">Slyy account</span></div>
+        <div role="row" style="{{ libRow }}"><span style="color: #a3a3a3;">☆</span><strong>Slyy · Mailr support</strong><span><span style="{{ tag }}">Slyy</span></span><span>EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant · Slyy Mailr · bugs@slyy.ai</span><span style="color: #3d3d3d;">bugs@slyy.ai</span></div>
+        <div role="row" style="{{ libRow }}"><span style="color: #a3a3a3;">☆</span><strong>wapsol · legal DE</strong><span><span style="{{ tag }}">wapsol GmbH</span></span><span>DE</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">wapsol GmbH · Geschäftsführer Ashant Chalasani · HRB 123456 · USt-IdNr. DE123456789</span><span style="color: #3d3d3d;">wapsol account</span></div>
+        <div role="row" style="{{ libRow }}"><span style="color: #a3a3a3;">☆</span><strong>euroblaze · DE</strong><span><span style="{{ tag }}">euroblaze</span></span><span>DE</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant Chalasani · euroblaze · https://euroblaze.de</span><span style="color: #3d3d3d;">euroblaze account</span></div>
+        <div role="row" style="{{ libRow }}"><span style="color: #a3a3a3;">☆</span><strong>Privat</strong><span><span style="{{ tag }}">Privat</span></span><span>DE·EN</span><span style="color: #5c5c5c;">Ashant</span><span style="color: #3d3d3d;">Privat account</span></div>
+        <div style="padding: 6px 12px; font-size: 12px; color: #5c5c5c;">5 more · sorted by brand, then name</div>
+      </div>
+      <div aria-label="Edit signature" style="border: 1px solid #a3a3a3; padding: 14px; display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <label style="flex: 2 1 200px; display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 13px; color: #3d3d3d;">Name</span><input value="{{ selName }}" style="padding: 7px 8px; border: 1px solid #a3a3a3; font-size: 14px;"></label>
+          <label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 13px; color: #3d3d3d;">Brand</span><span style="padding: 7px 8px; border: 1px solid #a3a3a3;">Simplify-ERP™ ⌄</span></label>
+          <label style="flex: 1 1 100px; display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 13px; color: #3d3d3d;">Language</span><span style="padding: 7px 8px; border: 1px solid #a3a3a3;">{{ selLang }} ⌄</span></label>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 4px;"><span style="font-size: 13px; color: #3d3d3d;">Text <span style="color: #5c5c5c;">(the “-- ” line is added in the mail)</span></span><span style="white-space: pre-wrap; border: 1px solid #a3a3a3; padding: 8px; min-height: 54px; line-height: 1.5;">{{ selText }}</span></label>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><span style="font-size: 13px; color: #3d3d3d;">Colour</span><span style="{{ chipOff }}; gap: 6px;"><span style="width: 12px; height: 12px; background: #1f5f6b;"></span>Library default (petrol) ⌄</span><span style="font-size: 12px; color: #5c5c5c;">or a colour of its own for this signature</span></div>
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;"><span style="font-size: 13px; color: #3d3d3d;">Default for</span><span style="{{ chipOff }}">{{ selDefault }} ×</span><span style="{{ chipOff }}">+ address</span><span style="flex: 1;"></span><button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #e2e2e2; background: #ffffff;">Duplicate</button><span style="color: #b42318; font-size: 13px;">Delete…</span></div>
+      </div>
+      <span style="font-size: 12px; color: #5c5c5c; line-height: 1.45;">Defaults also show where they always were: Account and Sender Addresses get a “Signature” menu (library entries, “None”, or for an alias “Same as the account”) instead of a text field. Changes apply right away; mails already open keep their block.</span>
+    </main>
+  </div>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sig: 'short', menu: true, swapped: false, sel: 'short' }; }
+  renderVals() {
+    const s = this.state;
+    // The library (examples). A pick replaces "-- " + old text with "-- " + new text, as ComposeDraft.switchSender does today.
+    const SIG = {
+      short: ['Simplify-ERP™ · short', 'Semantic Business Process Automation | https://simplify-erp.de', 'DE · EN', 'ashant@simplify-erp.com'],
+      fullDe: ['Simplify-ERP™ · full DE', 'Ashant Chalasani · Geschäftsführer\nSimplify-ERP™ · Semantic Business Process Automation\nwapsol GmbH · Musterstraße 1 · 12345 Musterstadt\nAmtsgericht Musterstadt HRB 123456 · USt-IdNr. DE123456789\nhttps://simplify-erp.de', 'DE', 'info@simplify-erp.com'],
+      fullEn: ['Simplify-ERP™ · full EN', 'Ashant Chalasani · Managing Director\nSimplify-ERP™ · Semantic Business Process Automation\nwapsol GmbH · Musterstraße 1 · 12345 Musterstadt, Germany\nRegistered at Amtsgericht Musterstadt, HRB 123456 · VAT DE123456789', 'EN', ''],
+      sales: ['Simplify-ERP™ · demo invite', 'Ashant Chalasani · Simplify-ERP™\n20-minute demo, your processes, no slides: https://meetly.rocket.re-cloud.io/ashant', 'EN', ''],
+      euro: ['euroblaze · DE', 'Ashant Chalasani\neuroblaze · https://euroblaze.de', 'DE', 'euroblaze account'],
+      private: ['Privat', 'Ashant', 'DE · EN', 'Privat account'],
+      none: ['No signature', '', '', '']
+    };
+    const pick = (k) => () => this.setState({ sig: k, menu: false, swapped: k !== 'short' });
+    const item = (k) => 'display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: none; background: ' + (s.sig === k ? '#e6e8ff' : '#ffffff') + '; cursor: pointer; font: inherit; text-align: left;';
+    const seg = (on) => 'height: 26px; padding: 0 9px; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;') + ' font-size: 12px; cursor: pointer;';
+    const lib = (k) => 'display: grid; grid-template-columns: 22px 1.3fr 0.9fr 48px 2fr 1.3fr; gap: 10px; align-items: center; padding: 7px 12px; border-bottom: 1px solid #e2e2e2; cursor: pointer; background: ' + (s.sel === k ? '#f4f4f2; box-shadow: inset 2px 0 #2b3bff;' : '#ffffff;');
+    const sel = SIG[s.sel];
+    return {
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      menuOpen: s.menu,
+      bodyMin: s.menu ? '700px' : '420px',
+      segMenu: seg(s.menu), segFullDe: seg(s.sig === 'fullDe' && !s.menu), segShort: seg(false),
+      pickShort: pick('short'), pickFullDe: pick('fullDe'), pickFullEn: pick('fullEn'), pickSales: pick('sales'),
+      pickEuro: pick('euro'), pickPrivate: pick('private'), pickNone: pick('none'),
+      rowShort: item('short'), rowFullDe: item('fullDe'), rowFullEn: item('fullEn'), rowSales: item('sales'), rowEuro: item('euro'), rowPrivate: item('private'),
+      tickShort: s.sig === 'short' ? '✓' : '', tickFullDe: s.sig === 'fullDe' ? '✓' : '', tickFullEn: s.sig === 'fullEn' ? '✓' : '',
+      tickSales: s.sig === 'sales' ? '✓' : '', tickEuro: s.sig === 'euro' ? '✓' : '', tickPrivate: s.sig === 'private' ? '✓' : '',
+      tag: 'font-family: \'Martian Mono\', monospace; font-size: 10px; color: #3d3d3d; border: 1px solid #e2e2e2; padding: 1px 5px; white-space: nowrap;',
+      sigName: SIG[s.sig][0],
+      sigText: s.sig === 'none' ? '(the block is gone; the chip stays until the caret leaves)' : SIG[s.sig][1],
+      chipBorder: s.menu ? '#2b3bff' : '#e2e2e2',
+      blockStyle: s.swapped ? 'background: #f7f8ff; box-shadow: -10px 0 0 #f7f8ff, -13px 0 0 #2b3bff;' : '',
+      status: s.swapped ? 'Signature changed to “' + SIG[s.sig][0] + '” · ⌘Z puts “Simplify-ERP™ · short” back' : 'Draft saved 09:52',
+      // Settings: the library list and the editor of the selected entry.
+      selShort: () => this.setState({ sel: 'short' }), selFullDe: () => this.setState({ sel: 'fullDe' }), selSales: () => this.setState({ sel: 'sales' }),
+      libShort: lib('short'), libFullDe: lib('fullDe'), libSales: lib('sales'), libRow: lib(''),
+      selName: sel[0], selText: sel[1], selLang: sel[2], selDefault: sel[3] || 'no address',
+      chipOn: 'height: 26px; padding: 0 9px; display: inline-flex; align-items: center; font-size: 12px; background: #0a0a0a; color: #ffffff; border: 1px solid #0a0a0a;',
+      chipOff: 'height: 26px; padding: 0 9px; display: inline-flex; align-items: center; font-size: 12px; border: 1px solid #e2e2e2; color: #3d3d3d;'
+    };
+  }
+}
+</script>
+</body>
+</html>

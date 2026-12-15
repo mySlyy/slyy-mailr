@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: signatures C, smart rules</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button,input,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; box-sizing: border-box; display: flex; flex-direction: column; background: #ffffff; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+
+ <div aria-label="Wireframe controls" style="box-sizing: border-box; border-bottom: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+   <span style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">PROPOSAL C · SMART RULES · TRY</span>
+   <button type="button" onClick="{{ toTecoma }}" style="{{ segTecoma }}">Reply to Dean (tecoma.io, German)</button>
+   <button type="button" onClick="{{ toEnglish }}" style="{{ segEnglish }}">New mail in English</button>
+   <button type="button" onClick="{{ toggleMenu }}" style="{{ segMenu }}">Open “auto ▾”</button>
+   <button type="button" onClick="{{ pickShort }}" style="{{ segManual }}">Override by hand</button>
+ </div>
+
+ <div style="display: flex; flex-wrap: wrap; min-height: 0;">
+  <div style="flex: 999 1 720px; min-width: 0; box-sizing: border-box; background: #e2e2e2; padding: 28px 24px; display: flex; flex-direction: column; align-items: center;">
+   <div role="dialog" aria-label="{{ windowTitle }}" style="width: 100%; max-width: 820px; background: #ffffff; box-shadow: 0 16px 48px rgba(0,0,0,0.18); display: flex; flex-direction: column;">
+    <div aria-hidden="true" style="height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #f9f9f7; border-bottom: 1px solid #e2e2e2;"><span style="width: 11px; height: 11px; border-radius: 50%; background: #d92d20;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #d9730d;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #1f9d55;"></span><span style="flex: 1; text-align: center; font-size: 12px; color: #5c5c5c; margin-right: 50px;">Writer</span></div>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2;">
+      <a href="Main.dc.html" title="Esc" style="padding: 7px 12px; color: #0a0a0a; text-decoration: none; border: 1px solid #e2e2e2;">Cancel</a>
+      <strong style="flex: 1; min-width: 0; text-align: center; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ subject }}</strong>
+      <a href="Main.dc.html" title="Send (⌘↩)" style="height: 34px; padding: 0 14px; background: #2b3bff; color: #ffffff; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600;"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M3 11l18-8-8 18-2-8z"/></svg>Send</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">From</span>
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff;"></span><strong>Ashant Chalasani | Simplify-ERP™</strong><span style="color: #3d3d3d;">ashant@simplify-erp.com</span>
+      <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#5c5c5c" stroke-width="2.5"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">To</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; background: #f4f4f2; padding: 4px 8px;">{{ toName }} <span style="color: #5c5c5c; font-size: 12px;">{{ toAddr }}</span></span>
+      <span style="flex: 1;"></span><a href="#" style="font-size: 13px; color: #3d3d3d;">Cc / Bcc</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">Subject</span>
+      <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ subject }}</span>
+    </div>
+
+    <div style="padding: 16px; display: flex; flex-direction: column; gap: 6px; min-height: 440px; line-height: 1.55;">
+      <sc-if value="{{ isTecoma }}" hint-placeholder-val="{{ true }}">
+        <div aria-label="Message text (Markdown)" style="white-space: pre-wrap; color: #2b3bff;">Lieber Dean,
+
+vielen Dank für die Einladung – habe mich soeben angemeldet.
+Ich freue mich am 18.01.27 dabei zu sein!
+
+Schöne Weihnachtszeit und erfolgreicher Jahresübergang!
+
+Ashant Chalasani</div>
+      </sc-if>
+      <sc-if value="{{ isEnglish }}" hint-placeholder-val="{{ false }}">
+        <div aria-label="Message text (Markdown)" style="white-space: pre-wrap; color: #2b3bff;">Hi Sarah,
+
+thanks for the call today. As promised, a short summary of how Simplify-ERP™ automates your order-to-cash process, and the next steps.
+
+Best regards,
+Ashant</div>
+      </sc-if>
+      <div aria-label="Signature block" style="margin-top: 12px; white-space: pre-wrap; color: #1f5f6b; {{ blockStyle }}">--
+{{ sigText }}</div>
+      <sc-if value="{{ isTecoma }}" hint-placeholder-val="{{ true }}">
+        <blockquote style="margin: 18px 0 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 15 Dec 2026 at 06:51, Dean Marti &lt;dean.marti@tecoma.io&gt; wrote:<br>Kurze Erinnerung: Am Montag, 18. Januar 2027, ab 17.00 findet in der Villa Boveri in Baden der nächste focus on future statt …</blockquote>
+      </sc-if>
+    </div>
+    <div style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; position: relative;">
+      <span>Draft saved 09:52</span>
+      <span style="color: #e2e2e2;">|</span>
+      <button type="button" onClick="{{ toggleMenu }}" aria-haspopup="menu" aria-expanded="{{ menuOpen }}" title="Signature (⌥⌘S)" style="border: none; background: none; padding: 0; font: inherit; font-size: 12px; color: #3d3d3d; cursor: pointer; display: inline-flex; gap: 4px; align-items: center;">Signature: <strong style="color: #1f5f6b;">{{ sigName }}</strong> · <span style="{{ modeStyle }}">{{ modeLabel }}</span> ▾</button>
+      <span style="color: #5c5c5c;">{{ why }}</span>
+      <span style="flex: 1;"></span>
+      <span>Markdown&nbsp;&nbsp;⌘B ⌘I ⌘K</span><span style="text-decoration: underline; color: #3d3d3d;">Preview</span>
+
+      <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+        <div role="menu" aria-label="Signature" style="position: absolute; right: 16px; bottom: calc(100% + 4px); z-index: 4; width: 400px; background: #ffffff; border: 1px solid #a3a3a3; box-shadow: 0 8px 24px rgba(0,0,0,0.12); display: flex; flex-direction: column; font-size: 13px; line-height: 1.35; color: #0a0a0a;">
+          <div style="padding: 9px 10px; background: #f7f8ff; border-bottom: 1px solid #e2e2e2; border-left: 3px solid #2b3bff; display: flex; flex-direction: column; gap: 2px;"><span style="font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Why this one</span><span>{{ whyLong }}</span></div>
+          <button type="button" role="menuitemradio" onClick="{{ backToAuto }}" style="{{ rowAuto }}"><span style="width: 14px; color: #2b3bff;">{{ tickAuto }}</span><span style="flex: 1;"><strong>Auto</strong> · {{ autoName }}</span><span style="font-size: 11px; color: #5c5c5c;">follows To, language, reply</span></button>
+          <div style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c; padding: 8px 10px 2px; border-top: 1px solid #e2e2e2;">Also likely</div>
+          <button type="button" role="menuitemradio" onClick="{{ pickShort }}" style="{{ rowShort }}"><span style="width: 14px; color: #2b3bff;">{{ tickShort }}</span><span style="flex: 1;">Simplify-ERP™ · short <span style="font-size: 11px; color: #5c5c5c;">default for this address</span></span><span style="{{ tag }}">DE·EN</span></button>
+          <button type="button" role="menuitemradio" onClick="{{ pickAlt }}" style="{{ rowAlt }}"><span style="width: 14px; color: #2b3bff;">{{ tickAlt }}</span><span style="flex: 1;">{{ altName }} <span style="font-size: 11px; color: #5c5c5c;">{{ altWhy }}</span></span><span style="{{ tag }}">{{ altLang }}</span></button>
+          <div style="padding: 6px 10px; border-top: 1px solid #e2e2e2; color: #5c5c5c;">Search all 23 signatures…</div>
+          <sc-if value="{{ isManual }}" hint-placeholder-val="{{ false }}">
+            <div style="padding: 7px 10px; border-top: 1px solid #e2e2e2; display: flex; gap: 8px; align-items: center;"><span style="flex: 1;">Always use “{{ sigName }}” for <strong>{{ domain }}</strong>?</span><button type="button" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; font-size: 12px;">Add rule</button></div>
+          </sc-if>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c;"><span>⌥⌘S · ⌃⌥⌘0 back to auto</span><span style="flex: 1;"></span><a href="#">Edit rules…</a></div>
+        </div>
+      </sc-if>
+    </div>
+   </div>
+  </div>
+
+  <aside aria-label="Proposal notes" style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: #f9f9f7; border-left: 1px solid #e2e2e2; font-size: 12px; line-height: 1.45;">
+    <div style="font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">C · Smart rules · notes</div>
+    <div><strong>Idea.</strong> The writer picks the signature by rules: recipient domain, language of my text, reply or new, From address. A quiet line in the status bar says which and why (“auto”). While auto, the block follows when To, From or the language changes; once I pick one by hand or edit the block, it stays (“chosen by hand”) and offers to turn that into a rule.</div>
+    <div><strong>20+ signatures.</strong> The menu never lists them all: the auto choice, the address default and the next best rule match, then search. The library stays a plain searchable list; the rules do the scaling.</div>
+    <div><strong>Keyboard.</strong> ⌥⌘S opens the menu (search focused); ⌃⌥⌘] / [ cycles through the likely ones; ⌃⌥⌘0 goes back to auto.</div>
+    <div><strong>iPhone.</strong> The same line under the text; tapping it opens a sheet with “why”, the likely ones and search. Rules are edited on the Mac (synced with the settings).</div>
+    <div><strong>Data model.</strong> <code>Signature { id, name, brand, language, text, colorHex }</code>; ordered <code>SignatureRule { id, conditions: [recipientDomain | language | kind (new, reply, forward) | from], signatureID }</code>, first match wins; <code>SenderIdentity.signatureID</code> stays the fallback. The draft keeps <code>auto</code> or <code>manual(id)</code>. Language from <code>NLLanguageRecognizer</code> on my text only (not the quote), after about 8 words.</div>
+    <div><strong>Colour.</strong> Petrol <span style="color: #1f5f6b; font-weight: 600;">#1F5F6B</span> as one global default, overridable per signature. The sent HTML part carries it as inline CSS on the signature block; the plain-text part has no colour.</div>
+    <div><strong>Migration.</strong> Account and alias texts become signatures and each address’s fallback default; no rules at first, so nothing changes until a rule is added (or accepted from “Always use … for …”).</div>
+    <div style="border-top: 1px solid #e2e2e2; padding-top: 8px;"><strong>Pros</strong>
+      <ul style="margin: 4px 0 0; padding-left: 16px;"><li>The right signature without thinking for repeat cases (a customer, German vs English).</li><li>Overridable in one click, and an override can become a rule.</li><li>Writer UI stays quiet: one line, no new control in the header.</li></ul></div>
+    <div><strong>Cons</strong>
+      <ul style="margin: 4px 0 0; padding-left: 16px;"><li>Most code of the three: rule engine, language detection, re-evaluation, rule editor.</li><li>A wrong rule surprises; “why” must always be shown, and auto must stop as soon as I touch the block.</li><li>Rules need upkeep as customers and brands change.</li></ul></div>
+  </aside>
+ </div>
+
+ <div aria-label="Settings" style="border-top: 1px dashed #a3a3a3; background: #f9f9f7; padding: 6px 16px; font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">SETTINGS ▸ MAIL ▸ SIGNATURES · LIBRARY PLUS RULES</div>
+ <div style="display: flex; flex-direction: column; border-top: 1px solid #e2e2e2;">
+  <div style="display: flex; align-items: center; padding: 20px 32px 12px;">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 600; flex: 1;">Settings</h1>
+    <a href="Main.dc.html" style="padding: 8px 14px; border: 1px solid #e2e2e2; color: #0a0a0a; text-decoration: none;">Done</a>
+  </div>
+  <div role="tablist" style="display: flex; gap: 22px; padding: 0 32px; border-bottom: 1px solid #e2e2e2;">
+    <span role="tab" aria-selected="true" style="padding: 8px 0; font-weight: 600; border-bottom: 2px solid #2b3bff;">Mail</span>
+    <span role="tab" style="padding: 8px 0; color: #5c5c5c;">Calendar</span>
+    <span role="tab" style="padding: 8px 0; color: #5c5c5c;">Video Calls</span>
+  </div>
+  <div style="display: flex; min-height: 0;">
+    <nav aria-label="Sections" style="width: 200px; flex: none; box-sizing: border-box; border-right: 1px solid #e2e2e2; padding: 20px 0 20px 18px; display: flex; flex-direction: column; gap: 2px;">
+      <span style="padding: 8px 12px; color: #3d3d3d;">Accounts</span>
+      <div style="font-size: 11px; font-weight: 600; color: #5c5c5c; padding: 12px 14px 2px;">For Simplify-ERP</div>
+      <span style="padding: 8px 14px; color: #3d3d3d;">Account</span>
+      <span style="padding: 8px 14px; color: #3d3d3d;">Sender Addresses</span>
+      <span style="padding: 8px 14px; color: #3d3d3d;">Servers</span>
+      <div style="font-size: 11px; font-weight: 600; color: #5c5c5c; padding: 12px 14px 2px;">All accounts</div>
+      <span style="padding: 8px 12px; color: #3d3d3d;">Reading and Writing</span>
+      <span style="padding: 8px 12px; background: #f4f4f2; box-shadow: inset 2px 0 #2b3bff; font-weight: 600;">Signatures</span>
+      <span style="padding: 8px 12px; color: #3d3d3d;">Assistant</span>
+      <span style="padding: 8px 12px; color: #3d3d3d;">Updates</span>
+    </nav>
+    <main style="flex: 1; min-width: 0; padding: 24px 32px 32px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;">
+      <div style="display: flex; gap: 22px; border-bottom: 1px solid #e2e2e2;">
+        <button type="button" onClick="{{ goRules }}" style="{{ tabRules }}">Rules</button>
+        <button type="button" onClick="{{ goLibrary }}" style="{{ tabLibrary }}">Library · 23</button>
+      </div>
+      <sc-if value="{{ onRules }}" hint-placeholder-val="{{ true }}">
+        <span style="font-size: 12px; color: #5c5c5c; line-height: 1.45;">Checked from the top for every new mail, reply and forward; the first rule that matches picks the signature. If none matches, the From address’s default. Drag ⋮⋮ to reorder.</span>
+        <div role="table" aria-label="Signature rules" style="border: 1px solid #e2e2e2; display: flex; flex-direction: column; font-size: 13px;">
+          <div role="row" style="display: grid; grid-template-columns: 22px 26px 2.2fr 1.4fr 60px; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #e2e2e2; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;"><span></span><span>#</span><span>If</span><span>Then use</span><span>Used</span></div>
+          <div role="row" style="{{ ruleRow1 }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">1</span><span><span style="{{ cond }}">recipient is @tecoma.io</span></span><span style="{{ sel }}">Simplify-ERP™ · focus on future ⌄</span><span style="color: #5c5c5c;">4×</span></div>
+          <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">2</span><span><span style="{{ cond }}">From is bugs@slyy.ai</span></span><span style="{{ sel }}">Slyy · Mailr support ⌄</span><span style="color: #5c5c5c;">31×</span></div>
+          <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">3</span><span style="display: flex; gap: 4px; flex-wrap: wrap;"><span style="{{ cond }}">From is @simplify-erp.com</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">mail is new</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">language is English</span></span><span style="{{ sel }}">Simplify-ERP™ · full EN ⌄</span><span style="color: #5c5c5c;">12×</span></div>
+          <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">4</span><span style="display: flex; gap: 4px; flex-wrap: wrap;"><span style="{{ cond }}">From is @simplify-erp.com</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">mail is new</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">language is German</span></span><span style="{{ sel }}">Simplify-ERP™ · full DE ⌄</span><span style="color: #5c5c5c;">20×</span></div>
+          <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">5</span><span style="display: flex; gap: 4px; flex-wrap: wrap;"><span style="{{ cond }}">From is @euroblaze.de</span><span style="color: #5c5c5c;">and</span><span style="{{ cond }}">language is English</span></span><span style="{{ sel }}">euroblaze · EN full ⌄</span><span style="color: #5c5c5c;">7×</span></div>
+          <div role="row" style="{{ ruleRow }}"><span style="color: #a3a3a3;">⋮⋮</span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">6</span><span><span style="{{ cond }}">mail is a reply or forward</span></span><span style="{{ sel }}">short one of the From’s brand ⌄</span><span style="color: #5c5c5c;">88×</span></div>
+          <div role="row" style="display: grid; grid-template-columns: 22px 26px 2.2fr 1.4fr 60px; gap: 10px; align-items: center; padding: 7px 12px; background: #f9f9f7; color: #3d3d3d;"><span></span><span style="font-family: 'Martian Mono', monospace; font-size: 11px;">–</span><span>Otherwise</span><span>the From address’s default</span><span style="color: #5c5c5c;">–</span></div>
+        </div>
+        <span style="display: flex; gap: 8px;"><button type="button" style="height: 30px; padding: 0 12px; border: 1px solid #a3a3a3; background: #ffffff;">+ Add rule</button></span>
+        <div aria-label="Test the rules" style="border: 1px solid #e2e2e2; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+          <span style="font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #5c5c5c;">Test</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px;"><span>From</span><span style="{{ sel }}">ashant@simplify-erp.com ⌄</span><span>to</span><span style="border: 1px solid #a3a3a3; padding: 3px 8px;">dean.marti@tecoma.io</span><span style="{{ sel }}">Reply ⌄</span><span style="{{ sel }}">German ⌄</span></div>
+          <div style="background: #f7f8ff; border-left: 3px solid #2b3bff; padding: 6px 10px; font-size: 13px;">Rule 1 matches → <strong style="color: #1f5f6b;">Simplify-ERP™ · focus on future</strong> <span style="color: #5c5c5c;">(rule 6 would match too, but 1 comes first)</span></div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ onLibrary }}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;"><span>Signature colour</span><span title="Petrol #1F5F6B" style="width: 22px; height: 22px; background: #1f5f6b; outline: 2px solid #0a0a0a; outline-offset: 3px;"></span><span style="width: 22px; height: 22px; background: #0a0a0a;"></span><span style="width: 22px; height: 22px; background: #5c5c5c;"></span><span style="width: 22px; height: 22px; border: 1px solid #a3a3a3; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; font-size: 12px;">…</span><span style="font-size: 12px; color: #5c5c5c;">Default for all; a signature can override it.</span></div>
+        <span style="border: 1px solid #a3a3a3; padding: 6px 8px; font-size: 13px; color: #5c5c5c;">Search 23 signatures</span>
+        <div role="table" aria-label="Signatures" style="border: 1px solid #e2e2e2; display: flex; flex-direction: column; font-size: 13px;">
+          <div role="row" style="{{ libRow }}"><strong>Simplify-ERP™ · focus on future</strong><span style="{{ tag }}">DE</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Wir sehen uns am 18.01.27 in der Villa Boveri, Baden</span><span style="color: #3d3d3d;">rule 1</span></div>
+          <div role="row" style="{{ libRow }}"><strong>Simplify-ERP™ · short</strong><span style="{{ tag }}">DE·EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Semantic Business Process Automation | https://simplify-erp.de</span><span style="color: #3d3d3d;">default · rule 6</span></div>
+          <div role="row" style="{{ libRow }}"><strong>Simplify-ERP™ · full DE</strong><span style="{{ tag }}">DE</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant Chalasani · Geschäftsführer · wapsol GmbH · HRB 123456</span><span style="color: #3d3d3d;">rule 4</span></div>
+          <div role="row" style="{{ libRow }}"><strong>Simplify-ERP™ · full EN</strong><span style="{{ tag }}">EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant Chalasani · Managing Director · wapsol GmbH</span><span style="color: #3d3d3d;">rule 3</span></div>
+          <div role="row" style="{{ libRow }}"><strong>euroblaze · EN full</strong><span style="{{ tag }}">EN</span><span style="color: #5c5c5c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Ashant Chalasani · Partner · euroblaze</span><span style="color: #3d3d3d;">rule 5</span></div>
+          <div style="padding: 6px 12px; font-size: 12px; color: #5c5c5c;">18 more</div>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+ </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { to: 'tecoma', manual: null, menu: true, tab: 'rules' }; }
+  renderVals() {
+    const s = this.state;
+    // [name, text, language] (examples)
+    const SIG = {
+      event: ['Simplify-ERP™ · focus on future', 'Ashant Chalasani · Simplify-ERP™\nWir sehen uns am 18.01.27 in der Villa Boveri, Baden\nhttps://simplify-erp.de', 'DE'],
+      short: ['Simplify-ERP™ · short', 'Semantic Business Process Automation | https://simplify-erp.de', 'DE·EN'],
+      fullEn: ['Simplify-ERP™ · full EN', 'Ashant Chalasani · Managing Director\nSimplify-ERP™ · Semantic Business Process Automation\nwapsol GmbH · Musterstraße 1 · 12345 Musterstadt, Germany\nRegistered at Amtsgericht Musterstadt, HRB 123456 · VAT DE123456789', 'EN'],
+      sales: ['Simplify-ERP™ · demo invite', 'Ashant Chalasani · Simplify-ERP™\n20-minute demo, your processes, no slides: https://meetly.rocket.re-cloud.io/ashant', 'EN']
+    };
+    const tec = s.to === 'tecoma';
+    const auto = tec ? 'event' : 'fullEn';
+    const alt = tec ? 'fullEn' : 'sales';
+    const cur = s.manual || auto;
+    const seg = (on) => 'height: 26px; padding: 0 9px; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;') + ' font-size: 12px; cursor: pointer;';
+    const item = (on) => 'display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: none; background: ' + (on ? '#e6e8ff' : '#ffffff') + '; cursor: pointer; font: inherit; text-align: left;';
+    const tab = (on) => 'border: none; background: none; padding: 8px 0; font: inherit; cursor: pointer; ' + (on ? 'font-weight: 600; border-bottom: 2px solid #2b3bff; color: #0a0a0a;' : 'color: #5c5c5c; border-bottom: 2px solid transparent;');
+    const ruleGrid = 'display: grid; grid-template-columns: 22px 26px 2.2fr 1.4fr 60px; gap: 10px; align-items: center; padding: 7px 12px; border-bottom: 1px solid #e2e2e2; ';
+    return {
+      toTecoma: () => this.setState({ to: 'tecoma', manual: null }),
+      toEnglish: () => this.setState({ to: 'en', manual: null }),
+      toggleMenu: () => this.setState({ menu: !s.menu }),
+      pickShort: () => this.setState({ manual: 'short', menu: true }),
+      pickAlt: () => this.setState({ manual: alt, menu: true }),
+      backToAuto: () => this.setState({ manual: null, menu: false }),
+      segTecoma: seg(tec), segEnglish: seg(!tec), segMenu: seg(s.menu), segManual: seg(!!s.manual),
+      menuOpen: s.menu, isManual: !!s.manual,
+      isTecoma: tec, isEnglish: !tec,
+      windowTitle: tec ? 'Reply' : 'New mail',
+      subject: tec ? 'Re: focus on future | EINLADUNG «Wenn KI-Agenten die Arbeit machen…»' : 'Simplify-ERP™ for your order-to-cash: summary and next steps',
+      toName: tec ? 'Dean Marti' : 'Sarah Kim', toAddr: tec ? 'dean.marti@tecoma.io' : 'sarah.kim@northwind.example',
+      domain: tec ? '@tecoma.io' : '@northwind.example',
+      sigName: SIG[cur][0], sigText: SIG[cur][1],
+      modeLabel: s.manual ? 'chosen by hand' : 'auto',
+      modeStyle: s.manual ? 'color: #0a0a0a; font-weight: 600;' : 'color: #5c5c5c;',
+      why: s.manual ? '' : (tec ? 'rule 1: recipient @tecoma.io' : 'rule 3: new mail, English'),
+      whyLong: s.manual ? 'Chosen by hand: stays when To, From or the language change. Auto would pick “' + SIG[auto][0] + '”.'
+        : (tec ? 'Rule 1: a recipient is @tecoma.io. (Rule 6, reply → short, would match too.)' : 'Rule 3: from @simplify-erp.com, a new mail, written in English (detected after 8 words).'),
+      blockStyle: s.manual ? 'background: #f7f8ff; box-shadow: -10px 0 0 #f7f8ff, -13px 0 0 #2b3bff;' : '',
+      rowAuto: item(!s.manual), tickAuto: s.manual ? '' : '✓', autoName: SIG[auto][0],
+      rowShort: item(s.manual === 'short'), tickShort: s.manual === 'short' ? '✓' : '',
+      rowAlt: item(s.manual === alt), tickAlt: s.manual === alt ? '✓' : '',
+      altName: SIG[alt][0], altLang: SIG[alt][2], altWhy: tec ? 'rule 3 if the text were English' : 'used with 2 people at this domain',
+      tag: 'font-family: \'Martian Mono\', monospace; font-size: 10px; color: #3d3d3d; border: 1px solid #e2e2e2; padding: 1px 5px; white-space: nowrap; justify-self: start;',
+      // Settings
+      goRules: () => this.setState({ tab: 'rules' }), goLibrary: () => this.setState({ tab: 'library' }),
+      onRules: s.tab === 'rules', onLibrary: s.tab === 'library', tabRules: tab(s.tab === 'rules'), tabLibrary: tab(s.tab === 'library'),
+      ruleRow: ruleGrid,
+      ruleRow1: ruleGrid + (tec && !s.manual ? 'background: #f7f8ff; box-shadow: inset 2px 0 #2b3bff;' : ''),
+      cond: 'display: inline-block; border: 1px solid #e2e2e2; background: #f9f9f7; padding: 1px 7px; font-size: 12px;',
+      sel: 'border: 1px solid #a3a3a3; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+      libRow: 'display: grid; grid-template-columns: 1.4fr 60px 2.4fr 1fr; gap: 10px; align-items: center; padding: 7px 12px; border-bottom: 1px solid #e2e2e2;'
+    };
+  }
+}
+</script>
+</body>
+</html>
