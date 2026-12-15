@@ -1,5 +1,6 @@
-Slyy Mailr 1.14.17 — drag mail to folders
+Slyy Mailr 1.14.18 — section keys
 
-- Drag a conversation, a message or a selection onto a folder in the sidebar to move it there. The folder lights up while you hover it.
-- Snoozed mail found by search shows a small clock.
+- C opens the calendar in Month view, M goes back to your mail, N opens Contacts.
+- Calendar views: D day, W week, C month, A agenda, Y year.
+- Letters typed into a field stay in the field.
 - Leaner code, no change in behaviour.
