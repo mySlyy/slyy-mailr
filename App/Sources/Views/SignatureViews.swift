@@ -80,7 +80,9 @@ struct SignaturesForm: View {
             VStack(spacing: 0) {
                 ForEach(shown) { s in
                     row(s)
-                    if s.id == selected { editor(s.id).padding(12).background(Slyy.panel) }
+                    if s.id == selected {
+                        editor(s.id).padding(12).background(Slyy.panel).environment(\.colorScheme, .light)
+                    }
                     if s.id != shown.last?.id { Divider() }
                 }
             }.hairlineBorder()
