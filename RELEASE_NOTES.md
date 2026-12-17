@@ -1,5 +1,4 @@
-Slyy Mailr 1.14.21 — Markdown in the reader
+Slyy Mailr 1.15.0 — J for Junk
 
-- ⇧⌘P in the reader renders a mail's Markdown (headings, bold, italic, code, lists, links), as the writer's Preview does. Again: back to the mail as sent.
-- The same in each message's ⋯ menu: Render Markdown / Show as Sent.
+- J moves the open mail (or the selection) to Junk and shows the next one, as Y archives. ⇧⌘J still works.
 - Leaner code, no change in behaviour.
