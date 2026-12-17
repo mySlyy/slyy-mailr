@@ -1637,6 +1637,16 @@ final class AppModel {
 
     /// What the reader shows of a message (inlined images, invite, …), computed once per message, not on every redraw.
     /// A text-first body and the whole message are rendered apart (chips, inline images), keyed by completeness.
+    /// Mails the reader shows with their Markdown rendered (⇧⌘P, or "Render Markdown" in a message's ⋯ menu).
+    var markdownShown: Set<String> = []
+
+    /// What a mail's web view shows: its text with the Markdown rendered as the writer does, when asked;
+    /// else the clean copy (quoted text folded or not) or the mail as is.
+    func bodyHTML(_ id: String, _ p: ParsedMessage, quoted: Bool) -> String {
+        guard markdownShown.contains(id) else { return rendered(id, p).shown(quoted: quoted) }
+        return HTMLText.fromPlain(p.plainText, markdown: true)
+    }
+
     func rendered(_ id: String, _ p: ParsedMessage) -> RenderedMessage {
         let key = p.isComplete ? id : id + "#text"
         if let known = renderedCache.value(for: key) { return known }

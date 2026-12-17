@@ -41,7 +41,8 @@ struct MessageDetailView: View {
                         }.padding(.horizontal, phone ? 18 : Slyy.mailColumnPadding).padding(.top, 20).padding(.bottom, 8)
                         .mailColumn(zoom: model.bodyZoom)
                         // As wide as the pane (it scrolls wherever the pointer is); its text keeps the column, centred.
-                        MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
+                        MailHTMLView(html: model.bodyHTML(s.id, m, quoted: showQuoted),
+                                     allowRemoteContent: allowImages || model.loadsImages(from: m), zoom: model.bodyZoom,
                                      measure: Slyy.mailMeasure, onMailto: { url in
                             model.compose(.mailto(url))
                         }, onSelection: { text in model.setQuoteSelection(text, for: s.id) }, onToggleQuote: { showQuoted.toggle() })
@@ -94,6 +95,10 @@ struct MessageDetailView: View {
             Spacer()
             MessageListActions(list: list, trashShortcut: trashShortcut) { await model.deleteSelection(fallback: s, undo: undoManager) }
         }.buttonStyle(.slyyOutline)
+        // ⇧⌘P, as the writer's Preview: the open mail's Markdown rendered, or back to the mail as sent.
+        .background(hiddenShortcut("Render Markdown", KeyboardShortcut("p", modifiers: [.command, .shift])) {
+            model.markdownShown.formSymmetricDifference([s.id])
+        })
         // Its buttons line up with the mail column's edges; the hairline spans the pane.
         .padding(.horizontal, Slyy.mailColumnPadding).mailColumn(zoom: model.bodyZoom).headerBar(iOSTop: 10, bottom: 10, horizontal: 0)
     }
@@ -575,7 +580,8 @@ struct MessageBodyBlock: View {
                     Button("Always from this sender") { model.alwaysLoadImages(from: parsed) }
                 }.buttonStyle(SlyyOutlineButtonStyle(height: 28))
             }
-            MailHTMLView(html: r.shown(quoted: showQuoted), allowRemoteContent: remote, zoom: model.bodyZoom, onHeight: { h in
+            MailHTMLView(html: model.bodyHTML(summary.id, parsed, quoted: showQuoted), allowRemoteContent: remote,
+                         zoom: model.bodyZoom, onHeight: { h in
                 height = min(max(h, minHeight), 20000)
             }, onMailto: { url in onCompose(.mailto(url)) },
             onSelection: { text in model.setQuoteSelection(text, for: summary.id) }, onToggleQuote: { showQuoted.toggle() })
@@ -621,6 +627,10 @@ struct MessageMoreMenu: View {
                 Divider()
                 MessageActions(list: [summary], parsed: parsed)
             } else { Button("Edit as New Message") { model.compose(.again(summary)) } }
+            Divider()
+            Button(model.markdownShown.contains(summary.id) ? "Show as Sent" : "Render Markdown") {
+                model.markdownShown.formSymmetricDifference([summary.id])
+            }
         } label: {
             Image(systemName: "ellipsis").rotationEffect(.degrees(90)) // vertical dots
                 .font(.system(size: 13, weight: .semibold)).foregroundStyle(Slyy.muted).frame(width: 28, height: 22)
