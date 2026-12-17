@@ -102,3 +102,11 @@ extension AppModel {
         return m
     }
 }
+
+extension ComposeDraft {
+    /// A draft with these fields filled in (tests, screenshots).
+    init(to: String = "", subject: String = "", body: String = "", quoted: String = "", accountID: UUID? = nil) {
+        self.init()
+        (self.to, self.subject, self.body, self.quoted, self.accountID) = (to, subject, body, quoted, accountID)
+    }
+}

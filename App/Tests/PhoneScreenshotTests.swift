@@ -49,10 +49,8 @@ final class PhoneScreenshotTests: XCTestCase {
 
     func testCompose() throws {
         let m = AppModel.sample()
-        var d = ComposeDraft()
-        d.to = "\"Jürgen Schott\" <j.schott@schott-haustechnik.de>, "
-        d.subject = "Re: Angebot Wärmepumpe"
-        d.body = "Hallo Herr Schott,\n\nanbei die Fotos von der Baustelle.\n\n-- \nAnna Weber · Slyy"
+        var d = ComposeDraft(to: "\"Jürgen Schott\" <j.schott@schott-haustechnik.de>, ", subject: "Re: Angebot Wärmepumpe",
+                             body: "Hallo Herr Schott,\n\nanbei die Fotos von der Baustelle.\n\n-- \nAnna Weber · Slyy")
         d.blueReply = true
         d.quoted = "\n\nOn 26 Nov 2026 at 09:12, Jürgen Schott wrote:\n> Können Sie Fotos schicken?"
         d.attachments = [OutgoingAttachment(filename: "Photo 1.jpg", mimeType: "image/jpeg", data: Data(count: 840_000))]

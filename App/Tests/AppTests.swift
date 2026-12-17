@@ -59,8 +59,7 @@ final class AppLogicTests: XCTestCase {
 
     func testUntouchedNewMessageIgnoresSignature() {
         let sig = "https://slyy.ai | Business Agents"
-        var d = ComposeDraft()
-        d.body = "\n\n-- \n" + sig
+        let d = ComposeDraft(body: "\n\n-- \n" + sig)
         let opened = d.contentKey(signature: sig)
         XCTAssertFalse(d.isEmpty, "the signature alone makes the body non-empty")
         XCTAssertEqual(d.contentKey(signature: sig), opened, "only the signature: nothing written")
@@ -78,9 +77,7 @@ final class AppLogicTests: XCTestCase {
     /// One "changed?" test (CR51): the quote, the sender and attachment contents count; the signature alone doesn't.
     func testDraftFingerprintCoversQuoteSenderAndAttachments() {
         let sig = "Anna"
-        var d = ComposeDraft()
-        d.body = ComposeDraft.signatureBlock(sig)
-        d.quoted = "\n\n> Original"
+        var d = ComposeDraft(body: ComposeDraft.signatureBlock(sig), quoted: "\n\n> Original")
         d.from = SenderIdentity(email: "anna@slyy.ai")
         let opened = d.contentKey(signature: sig)
         XCTAssertEqual(d.contentKey(signature: sig), opened, "signature-only body: untouched")
@@ -98,11 +95,8 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testComposeAddsVideoLinkAndKeepsBccOutOfHeaders() {
-        var d = ComposeDraft()
-        d.to = "\"Schott, Jürgen\" <j@schott.de>, bob@slyy.ai"
+        var d = ComposeDraft(to: "\"Schott, Jürgen\" <j@schott.de>, bob@slyy.ai", subject: "Angebot", body: "Hallo")
         d.bcc = "secret@slyy.ai"
-        d.subject = "Angebot"
-        d.body = "Hallo"
         d.videoURL = URL(string: "https://vid.rocket.re-cloud.io/slyy-abc")
         let m = d.message(from: EmailAddress(name: "Anna", address: "anna@slyy.ai"))
         XCTAssertEqual(m.to.map(\.address), ["j@schott.de", "bob@slyy.ai"])
@@ -152,8 +146,7 @@ final class AppLogicTests: XCTestCase {
     func testDraftFromAliasAndReplyPicksAlias() {
         let m = AppModel.sample()
         XCTAssertEqual(m.identities.map(\.email), ["anna@slyy.ai", "info@slyy.ai"])
-        var d = ComposeDraft()
-        d.to = "k@x.de"
+        var d = ComposeDraft(to: "k@x.de")
         d.from = m.identities[1]
         XCTAssertEqual(d.message(from: m.account!.address).from.address, "info@slyy.ai")
         XCTAssertEqual(d.message(from: m.account!.address).from.name, "Slyy Info")
@@ -448,8 +441,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.signature(for: a.identities[0], in: a), "", "the account has none")
         XCTAssertEqual(a.aliases?[0].signature, "", "moved, not copied")
 
-        var d = ComposeDraft()
-        d.body = "Hallo" + ComposeDraft.signatureBlock(info.text)
+        var d = ComposeDraft(body: "Hallo" + ComposeDraft.signatureBlock(info.text))
         d.swapSignature(info.text, "Anna · Slyy")
         XCTAssertEqual(d.body, "Hallo\n\n-- \nAnna · Slyy")
         XCTAssertEqual(d.signatureText, "Anna · Slyy")
@@ -777,16 +769,12 @@ final class AppLogicTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let journal = DraftJournal(directory: dir)
-        var d = ComposeDraft()
-        d.to = "j.schott@schott-haustechnik.de"
-        d.subject = "Angebot"
-        d.body = "Guten Tag"
-        d.quoted = "> Original"
+        var d = ComposeDraft(to: "j.schott@schott-haustechnik.de", subject: "Angebot", body: "Guten Tag",
+                             quoted: "> Original")
         d.attachments = [OutgoingAttachment(filename: "a.pdf", mimeType: "application/pdf", data: Data([1, 2, 3]))]
         d.draftUID = 42
         journal.save(d)
-        var later = ComposeDraft()
-        later.body = "Zweite Mail"
+        var later = ComposeDraft(body: "Zweite Mail")
         journal.save(later)
         // "Crash": nothing removed. The next launch finds both, newest first, with everything restored.
         let back = journal.leftovers()
@@ -1127,10 +1115,7 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testHavenDraftReplacesMyTextButKeepsSignatureAndQuote() {
-        var d = ComposeDraft()
-        d.body = "Hallo,\n\n-- \nAnna Weber · Slyy"
-        d.quoted = "\n\n> Original"
-        d.subject = "Re: Angebot"
+        var d = ComposeDraft(subject: "Re: Angebot", body: "Hallo,\n\n-- \nAnna Weber · Slyy", quoted: "\n\n> Original")
         d.apply(DraftProposal(subject: "Neues Thema", to: [EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")], body: "Guten Tag Herr Schott,\n\ndas Angebot kommt Freitag."))
         XCTAssertEqual(d.body, "Guten Tag Herr Schott,\n\ndas Angebot kommt Freitag.\n\n-- \nAnna Weber · Slyy")
         XCTAssertEqual(d.quoted, "\n\n> Original", "the quote is untouched")
@@ -1141,8 +1126,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(empty.body, "Text")
         XCTAssertEqual(empty.subject, "Termin")
         XCTAssertEqual(HavenRun.toolLabel("odoo__create_task"), "odoo · create task…")
-        var withText = ComposeDraft()
-        withText.body = "Meine Zeilen\n\n-- \nAnna"
+        var withText = ComposeDraft(body: "Meine Zeilen\n\n-- \nAnna")
         withText.insert(DraftProposal(body: "Vorschlag"))
         XCTAssertEqual(withText.body, "Meine Zeilen\n\nVorschlag\n\n-- \nAnna", "Insert below keeps my text and the signature")
         XCTAssertEqual(QuickAction.reader.count, 6)
@@ -1221,8 +1205,7 @@ final class AppLogicTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: dir) }
         let journal = DraftJournal(directory: dir)
         let avis = try XCTUnwrap(AppModel.sample().messages.first { $0.uid == 4 })
-        var d = ComposeDraft()
-        d.to = "dispo@brandt-logistik.de"
+        var d = ComposeDraft(to: "dispo@brandt-logistik.de")
         d.repliedTo = RepliedMessage(summary: avis, accountID: UUID())
         journal.save(d)
         let back = journal.leftovers().first?.repliedTo
@@ -1244,10 +1227,7 @@ final class AppLogicTests: XCTestCase {
         m.autoSave = true
         m.sendDelay = 10
         m.errorMessage = nil
-        var d = ComposeDraft()
-        d.to = "jan@example.com"
-        d.subject = "Hallo"
-        d.accountID = m.account?.id
+        let d = ComposeDraft(to: "jan@example.com", subject: "Hallo", accountID: m.account?.id)
         m.queueSend(d)
         XCTAssertEqual(m.journal.leftovers().map(\.id), [d.id], "the crash copy stays while it waits")
         await m.flushPendingSends { $0.accountID == UUID() }
@@ -1266,10 +1246,7 @@ final class AppLogicTests: XCTestCase {
         defer { m.sendDelay = oldDelay }
         m.sendDelay = 0
         m.errorMessage = nil
-        var d = ComposeDraft()
-        d.to = "jan@example.com"
-        d.subject = "Sofort"
-        d.accountID = m.account?.id
+        let d = ComposeDraft(to: "jan@example.com", subject: "Sofort", accountID: m.account?.id)
         m.queueSend(d)
         XCTAssertTrue(m.pendingSends.isEmpty, "no delay: no row to stop")
         for _ in 0..<100 where m.composeDraft == nil { try await Task.sleep(for: .milliseconds(20)) }
@@ -1283,9 +1260,8 @@ final class AppLogicTests: XCTestCase {
         let old = m.sendDelay
         defer { m.sendDelay = old }
         m.sendDelay = 30
-        var first = ComposeDraft(), second = ComposeDraft()
-        first.to = "jan@example.com"; first.subject = "Erste"
-        second.to = "jan@example.com"; second.subject = "Zweite"
+        let first = ComposeDraft(to: "jan@example.com", subject: "Erste")
+        let second = ComposeDraft(to: "jan@example.com", subject: "Zweite")
         m.queueSend(first)
         m.queueSend(second)
         XCTAssertEqual(m.pendingSends.map(\.draft.subject), ["Erste", "Zweite"])
@@ -1303,8 +1279,8 @@ final class AppLogicTests: XCTestCase {
         let m = AppModel.sample()
         let orig = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, subject: "CloudFest", messageID: "<cf-1@cloudfest.com>")
         let other = MessageSummary(uid: 8, folder: "INBOX", date: Date(), size: 1, subject: "Other", messageID: "<x@y>")
-        var d = ComposeDraft()
-        d.to = "walid@cloudfest.com"; d.inReplyTo = "<CF-1@cloudfest.com>"
+        var d = ComposeDraft(to: "walid@cloudfest.com")
+        d.inReplyTo = "<CF-1@cloudfest.com>"
         m.queueSend(d, at: Date().addingTimeInterval(3600))
         XCTAssertEqual(m.queuedSends(for: MessageThread(id: "a", messages: [orig])).count, 1)
         XCTAssertTrue(m.queuedSends(for: MessageThread(id: "b", messages: [other])).isEmpty)
@@ -1332,9 +1308,7 @@ final class AppLogicTests: XCTestCase {
 
     /// An edited quote (gaudy signature removed) goes out as edited, also for HTML; a snippet pasted in a coloured reply stays plain.
     func testEditedQuoteAndPastedSnippet() {
-        var d = ComposeDraft()
-        d.body = "> point one\nAgreed."
-        d.quoted = "Original\n-- \nBIG SIGNATURE"
+        var d = ComposeDraft(body: "> point one\nAgreed.", quoted: "Original\n-- \nBIG SIGNATURE")
         d.quotedHTML = "<p>Original</p><p>BIG SIGNATURE</p>"
         d.quotedSource = d.quoted
         d.blueReply = true
@@ -1346,9 +1320,8 @@ final class AppLogicTests: XCTestCase {
 
     /// Markdown in my text is formatted in the HTML part only; the text part and the quoted original stay as typed.
     func testMarkdownInMyTextOnly() {
-        var d = ComposeDraft()
-        d.body = "**Wichtig**\n- eins\n- [Plan](https://x.de/a_b)"
-        d.quoted = "\n\nOn 1 Dec, K wrote:\n> **nicht** formatieren"
+        let d = ComposeDraft(body: "**Wichtig**\n- eins\n- [Plan](https://x.de/a_b)",
+                             quoted: "\n\nOn 1 Dec, K wrote:\n> **nicht** formatieren")
         XCTAssertTrue(d.html.contains("<strong>Wichtig</strong>"), d.html)
         XCTAssertTrue(d.html.contains("<li><a href=\"https://x.de/a_b\">Plan</a></li></ul>"), d.html)
         XCTAssertTrue(d.html.contains("**nicht**"), "the original is not mine")
@@ -1400,8 +1373,7 @@ final class AppLogicTests: XCTestCase {
         defer { m.sendDelay = oldDelay; m.autoSave = oldSave }
         m.sendDelay = 0
         m.autoSave = false
-        var d = ComposeDraft()
-        d.to = "jan@example.com"; d.subject = "Später"
+        let d = ComposeDraft(to: "jan@example.com", subject: "Später")
         let at = Date().addingTimeInterval(3600)
         m.queueSend(d, at: at)
         XCTAssertEqual(m.pendingSends.map(\.draft.subject), ["Später"])
@@ -2129,9 +2101,7 @@ final class ScreenshotTests: XCTestCase {
 
     func testCompose() throws {
         let m = AppModel.sample()
-        var d = ComposeDraft()
-        d.to = "\"Jürgen Schott\" <j.schott@schott-haustechnik.de>, "
-        d.subject = "Re: Angebot Wärmepumpe"
+        var d = ComposeDraft(to: "\"Jürgen Schott\" <j.schott@schott-haustechnik.de>, ", subject: "Re: Angebot Wärmepumpe")
         d.body = "Hallo Herr Schott,\n\nanbei das überarbeitete Angebot. Wollen wir die Details morgen kurz per Video besprechen?\n\n-- \nAnna Weber · Slyy"
         d.videoURL = URL(string: "https://vid.rocket.re-cloud.io/slyy-p3w8kx2m9qtz7ghd4fna")
         d.attachments = [OutgoingAttachment(filename: "Angebot-2026-118.pdf", mimeType: "application/pdf", data: Data(count: 212_000))]

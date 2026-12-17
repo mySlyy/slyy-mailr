@@ -203,7 +203,9 @@ public actor MailService {
             if let source { cache?.storeBody(source, uid: s.uid, folder: s.folder, account: account.id) }
             m = text ?? ParsedMessage(data: source ?? Data())
         }
-        if markSeen && !s.isSeen { await markRead(s, priority: priority) }
+        if markSeen && !s.isSeen {
+            try? await withIMAP(priority: priority) { try await $0.setFlags(folder: s.folder, uids: [s.uid], add: ["\\Seen"]) }
+        }
         return m
     }
 
@@ -228,10 +230,6 @@ public actor MailService {
         guard let raw = sections[part.uppercased()] else { throw IMAPError.protocolError("part \(part) of message \(s.uid) not found") }
         let encoding = sections[part.uppercased() + ".MIME"].flatMap { MessageHeaders(parsing: $0)["Content-Transfer-Encoding"] }
         return MIMEParser.decodeTransfer(raw, encoding: encoding)
-    }
-
-    private func markRead(_ s: MessageSummary, priority: ReadPriority) async {
-        try? await withIMAP(priority: priority) { try await $0.setFlags(folder: s.folder, uids: [s.uid], add: ["\\Seen"]) }
     }
 
     /// Cached UIDs belong to one UIDVALIDITY: when the server reports another (mailbox recreated), the folder's cache is dropped.

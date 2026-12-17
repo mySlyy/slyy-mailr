@@ -180,13 +180,8 @@ public enum MIMEParser {
         var parts: [Data] = []
         var lineStart = 0
         var partStart: Int?
-        func lineEnd(from: Int) -> Int {
-            var j = from
-            while j < bytes.count, bytes[j] != 0x0A { j += 1 }
-            return j
-        }
         while lineStart < bytes.count {
-            let end = lineEnd(from: lineStart)
+            let end = bytes[lineStart...].firstIndex(of: 0x0A) ?? bytes.count
             let line = bytes[lineStart..<end]
             if line.starts(with: delimiter) {
                 let isClose = line.dropFirst(delimiter.count).starts(with: [UInt8(ascii: "-"), UInt8(ascii: "-")])
