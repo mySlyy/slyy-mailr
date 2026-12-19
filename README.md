@@ -1,12 +1,14 @@
 # Slyy Mailr
 
-Native (Swift/SwiftUI) replacement for Outlook on our own infrastructure:
+Native (Swift/SwiftUI) mail, calendar and video calls for the Mac, a replacement for Outlook.
+Mail, events and contacts run directly between your Mac and your own servers. There is no Slyy account.
+Website: <https://slyy.ai>
 
-- **Mail** over our IMAP/SMTP servers (TLS or STARTTLS), push via IMAP IDLE.
+- **Mail** over your own IMAP/SMTP servers (TLS or STARTTLS), push via IMAP IDLE.
 - **Calendar** over CalDAV with invitations that work with Outlook, Google and Apple (iTIP/iMIP).
 - **Video calls** on Jitsi Meet at <https://vid.rocket.re-cloud.io>, one click from events, mails and reminders.
 
-Platforms: macOS 14+ on Apple Silicon (M1 and newer) and iOS/iPadOS 17+. Intel Macs: the last version is 0.3.4.
+Platforms: macOS 14+ on Apple Silicon (M1 and newer). Intel Macs: the last version is 0.3.4.
 
 ## Layout
 
