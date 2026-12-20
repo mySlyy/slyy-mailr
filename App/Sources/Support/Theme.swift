@@ -6,6 +6,11 @@ import SlyyMailKit
 enum Slyy {
     /// Default colour of my reply text: the Slyy dot blue. Users pick their own in Settings → Mail.
     static let replyDefaultHex = "#2B3BFF"
+    #if os(macOS)
+    static let onMac = true
+    #else
+    static let onMac = false
+    #endif
     // MARK: Colors
     static let ink = Color(rgb: 0x0A0A0A)
     static let ink2 = Color(rgb: 0x3D3D3D)
@@ -272,12 +277,7 @@ extension View {
 
     /// The bar at the top of a pane: room for the macOS title bar above, a hairline below.
     func headerBar(iOSTop: CGFloat, bottom: CGFloat, horizontal: CGFloat = 16) -> some View {
-        #if os(macOS)
-        let top: CGFloat = 30
-        #else
-        let top = iOSTop
-        #endif
-        return padding(.horizontal, horizontal).padding(.top, top).padding(.bottom, bottom).bottomHairline()
+        padding(.horizontal, horizontal).padding(.top, Slyy.onMac ? 30 : iOSTop).padding(.bottom, bottom).bottomHairline()
     }
 
     /// The mail column (reader, conversation window, writer): at most Slyy.mailColumnWidth(zoom:) wide, centred.
@@ -410,9 +410,7 @@ struct DetailPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: spacing) { content }.frame(maxWidth: maxWidth, alignment: .leading).padding(padding)
-                #if os(macOS)
-                .padding(.top, macTop)
-                #endif
+                .padding(.top, Slyy.onMac ? macTop : 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }.font(font).foregroundStyle(Slyy.ink).background(Color.white)
     }

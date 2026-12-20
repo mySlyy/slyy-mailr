@@ -6,6 +6,9 @@ struct CalendarView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// iPhone: the list (agenda) or the day grid.
     @AppStorage("phoneCalendarMode") private var phoneMode: CalendarMode = .agenda
+    #if os(macOS)
+    @State private var swipeMonitor: Any?
+    #endif
 
     var phone: Bool { sizeClass == .compact }
 
@@ -23,12 +26,26 @@ struct CalendarView: View {
                 TimeGridView(days: days, hourHeight: phone ? 64 : 48)
             }
             if !phone {
-                Text("Double-click an empty slot to create an event. Repeating events keep their local time across daylight-saving changes.")
+                Text("Double-click an empty slot or drag over free time to create an event (across days: all-day). Swipe sideways to page. Repeating events keep their local time across daylight-saving changes.")
                     .font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.horizontal, 16).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }.ownHeaderScreen()
         .task(id: model.account?.id) { await model.loadEvents(force: false) }.refreshable { await model.loadEvents(force: true) }
+        #if os(macOS)
+        .onAppear {
+            // Two-finger swipe on the trackpad, mostly sideways: fingers left the next day/week/month, right the previous one.
+            var swiped = CGSize.zero
+            swipeMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
+                if e.phase == .began { swiped = .zero }
+                swiped = CGSize(width: swiped.width + e.scrollingDeltaX, height: swiped.height + e.scrollingDeltaY)
+                if e.phase == .ended, abs(swiped.width) > 60, abs(swiped.width) > 2 * abs(swiped.height) {
+                    model.moveCalendar(by: (swiped.width < 0) == e.isDirectionInvertedFromDevice ? 1 : -1)
+                }
+                return e
+            }
+        }.onDisappear { swipeMonitor.map(NSEvent.removeMonitor) }
+        #endif
     }
 
     var effectiveMode: CalendarMode {
@@ -71,11 +88,6 @@ struct CalendarView: View {
             Spacer(minLength: 8)
             modeSegments(CalendarMode.switcher, selection: model.calendarMode, height: 32, pick: model.showCalendar)
                 .help("Keys: D day · W week · C month · A agenda · Y year")
-            if model.calendarMode.hasAgendaPanel {
-                Button { model.toggleSidePanel() } label: { Image(systemName: "sidebar.right").frame(width: 16) }
-                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, selected: model.sidePanel != .hidden))
-                    .help("Agenda column").accessibilityLabel("Agenda column")
-            }
             Button { model.meetNow() } label: {
                 if compact { Image(systemName: SlyyIcon.video) } else { Label("Meet now", systemImage: SlyyIcon.video) }
             }.buttonStyle(SlyyOutlineButtonStyle(strong: true)).help("Meet now").accessibilityLabel("Meet now")
@@ -134,6 +146,8 @@ struct TimeGridView: View {
     let days: [Date]
     var hourHeight: CGFloat = 48
     let gutter: CGFloat = 56
+    /// A drag over the hours being made into an event (from its start to the pointer), drawn as a box.
+    @State private var dragBox: CGRect?
 
     var body: some View {
         GeometryReader { geo in
@@ -150,11 +164,39 @@ struct TimeGridView: View {
                             ForEach(days, id: \.self) { day in
                                 dayColumn(day, width: colWidth, events: byDay[day] ?? [], tasks: (tasksByDay[day] ?? []).filter { !$0.showsAllDay(on: day) })
                             }
-                        }.frame(height: hourHeight * 24)
+                        }.frame(height: hourHeight * 24).overlay(alignment: .topLeading) {
+                            if let b = dragBox {
+                                Rectangle().fill(Slyy.accent.opacity(0.15)).frame(width: b.width, height: b.height)
+                                    .offset(x: b.minX, y: b.minY).allowsHitTesting(false)
+                            }
+                        }.coordinateSpace(name: "grid")
                     }.onAppear { proxy.scrollTo(8, anchor: .top) }
                 }
             }
         }
+    }
+
+    /// A drag over free time, drawn as a box from its start to the pointer while it lasts.
+    func createDrag(_ colWidth: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .named("grid")).onChanged { v in
+            dragBox = CGRect(origin: v.startLocation, size: .zero).union(CGRect(origin: v.location, size: .zero))
+        }.onEnded { v in
+            dragBox = nil
+            createEvent(from: v.startLocation, to: v.location, colWidth: colWidth)
+        }
+    }
+
+    /// A drag in one day: a timed event over its half hours; across days: an all-day event over those days.
+    func createEvent(from a: CGPoint, to b: CGPoint, colWidth: CGFloat) {
+        func day(_ p: CGPoint) -> Date { days[min(max(Int((p.x - gutter) / colWidth), 0), days.count - 1)] }
+        func halfHours(_ y: CGFloat) -> Int { min(max(Int(y / hourHeight * 2), 0), 47) }
+        let (first, last) = (min(day(a), day(b)), max(day(a), day(b)))
+        func at(_ halfHour: Int) -> Date? { Calendar.current.date(byAdding: .minute, value: halfHour * 30, to: first) }
+        guard first == last else {
+            return model.newEvent(at: first, until: Calendar.current.date(byAdding: .day, value: 1, to: last), allDay: true)
+        }
+        let (top, bottom) = (halfHours(min(a.y, b.y)), min(halfHours(max(a.y, b.y)) + 1, 48))
+        model.newEvent(at: at(top), until: at(bottom))
     }
 
     func dayHeaders(_ w: CGFloat) -> some View {
@@ -218,7 +260,7 @@ struct TimeGridView: View {
             }.contentShape(Rectangle()).onTapGesture(count: 2, coordinateSpace: .local) { p in
                 let minutes = Int(p.y / hourHeight * 60) / 30 * 30
                 model.newEvent(at: Calendar.current.date(byAdding: .minute, value: minutes, to: day))
-            }
+            }.gesture(createDrag(width), including: Slyy.onMac ? .all : .subviews) // touch: a drag scrolls the hours
             ForEach(timed) { e in
                 let slot = layout[e.id] ?? (0, 1)
                 let start = max(e.start, day)

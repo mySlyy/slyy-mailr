@@ -390,11 +390,7 @@ struct ImportSettingsView: View {
             if let url = request.url, !fileGone {
                 VStack(alignment: .leading, spacing: 4) {
                     Button { discard(url) } label: {
-                        #if os(macOS)
-                        Label("Move the file to the Trash", systemImage: "trash")
-                        #else
-                        Label("Delete the file", systemImage: "trash")
-                        #endif
+                        Label(Slyy.onMac ? String(localized: "Move the file to the Trash") : String(localized: "Delete the file"), systemImage: "trash")
                     }.buttonStyle(SlyyOutlineButtonStyle(strong: true))
                     Text("It contains your passwords in readable form.").hint()
                 }

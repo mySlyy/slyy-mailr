@@ -97,6 +97,14 @@ struct DesktopShell: View {
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= SidePanelPlacement.dockWidth } action: { model.calendarWide = $0 }
+        // The calendar's right column on/off (Day, Week, Month): in the title bar's top right corner, above the column.
+        .overlay(alignment: .topTrailing) {
+            if model.sidebarSelection == .calendar, model.calendarMode.hasAgendaPanel {
+                Button { model.toggleSidePanel() } label: { Image(systemName: "sidebar.right").frame(width: 16) }
+                    .buttonStyle(SlyyOutlineButtonStyle(strong: true, height: 24, selected: model.sidePanel != .hidden))
+                    .help("Agenda column").accessibilityLabel("Agenda column").padding(.top, 3).padding(.trailing, 16)
+            }
+        }
         // The Agenda (#195) covers the whole window, sidebar included.
         .overlay { if model.agendaShown { AgendaOverlay() } }
         #if os(macOS)

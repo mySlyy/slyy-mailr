@@ -109,12 +109,11 @@ public struct Contact: Identifiable, Hashable, Sendable, Codable {
         if let t = s.firstIndex(of: "T") { s = String(s[..<t]) }
         let noYear = s.hasPrefix("--")
         let digits = s.filter(\.isNumber)
-        if noYear, digits.count == 4, let m = Int(digits.prefix(2)), let d = Int(digits.suffix(2)), (1...12).contains(m), (1...31).contains(d) {
-            return DateComponents(month: m, day: d)
-        }
-        guard !noYear, digits.count == 8, let y = Int(digits.prefix(4)),
-              let m = Int(digits.dropFirst(4).prefix(2)), let d = Int(digits.suffix(2)), (1...12).contains(m), (1...31).contains(d) else { return nil }
-        return DateComponents(year: y, month: m, day: d)
+        // "--MMDD" or "YYYYMMDD": the month and day are the last four digits.
+        let year = noYear ? nil : Int(digits.prefix(4))
+        guard digits.count == (noYear ? 4 : 8), noYear || year != nil, let m = Int(digits.dropLast(2).suffix(2)), let d = Int(digits.suffix(2)),
+              (1...12).contains(m), (1...31).contains(d) else { return nil }
+        return DateComponents(year: year, month: m, day: d)
     }
 
     /// Search over name, organisation, title, emails and phones; every word of `query` must match somewhere. Case and accents are ignored

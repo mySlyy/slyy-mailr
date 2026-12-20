@@ -188,9 +188,7 @@ struct MessageListView: View {
     /// Double-click: the conversation in its own window (Mac).
     func openThread(_ m: MessageSummary) {
         if model.isEditableDraft(m) { return model.compose(.draft(m)) } // a draft opens in the writer, not a window
-        #if os(macOS)
-        openWindow(value: m)
-        #endif
+        if Slyy.onMac { openWindow(value: m) }
     }
 
     func select(_ m: MessageSummary, conversation: Bool = false) {

@@ -176,11 +176,7 @@ struct TaskDetailView: View {
     func openMail() async {
         opening = true
         defer { opening = false }
-        guard let m = await model.openTaskMail(task) else { return }
-        #if os(macOS)
-        openWindow(value: m)
-        #else
-        _ = m // iOS: the model already shows it in the mail view
-        #endif
+        let m = await model.openTaskMail(task)
+        if Slyy.onMac, let m { openWindow(value: m) } // iOS: the model already shows it in the mail view
     }
 }

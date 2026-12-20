@@ -305,11 +305,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .mail:
             // All accounts, then the shown account's forms ("For <label>"), then what applies to every account.
-            #if os(macOS)
-            return [.accounts, .account, .senders, .servers, .reading, .signatures, .assistant, .updates]
-            #else
-            return [.accounts, .account, .senders, .servers, .reading, .signatures, .assistant]
-            #endif
+            return [.accounts, .account, .senders, .servers, .reading, .signatures, .assistant] + (Slyy.onMac ? [.updates] : [])
         case .calendar: return [.calendarServer, .calendars, .booking]
         case .video: return [.videoServer]
         }
@@ -621,11 +617,9 @@ struct AccountsForm: View {
                 HStack(spacing: 10) { actions }
                 VStack(alignment: .leading, spacing: 8) { actions }
             }
-            #if os(macOS)
-            Text("The mail window shows one account at a time: switch at the bottom of the sidebar or with \u{2303}\u{2318}1, \u{2303}\u{2318}2 … in this order. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.").hint()
-            #else
-            Text("Mail shows one account at a time: pick it here. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.").hint()
-            #endif
+            Text(Slyy.onMac
+                 ? String(localized: "The mail window shows one account at a time: switch at the bottom of the sidebar or with \u{2303}\u{2318}1, \u{2303}\u{2318}2 … in this order. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.")
+                 : String(localized: "Mail shows one account at a time: pick it here. New mail is written from the shown account. The sections under \u{201C}For \u{2026}\u{201D} edit the shown account; show another to edit it.")).hint()
             if let a = selected {
                 Divider().padding(.vertical, 4)
                 AccountDetailForm(account: a, onRemoved: { selectedID = nil }).id(a.id)
@@ -1014,11 +1008,8 @@ struct UpdatesSection: View {
                 CleanupRow()
                 #endif
             } else {
-                #if os(macOS)
-                Text("Automatic updates are off in this build.").hint()
-                #else
-                Text("Updates arrive through TestFlight or the App Store.").hint()
-                #endif
+                Text(Slyy.onMac ? String(localized: "Automatic updates are off in this build.")
+                     : String(localized: "Updates arrive through TestFlight or the App Store.")).hint()
             }
         }.toggleStyle(SlyyCheckboxStyle())
     }
@@ -1148,11 +1139,8 @@ struct HavenSection: View {
     }
 
     var hint: String {
-        #if os(macOS)
-        return String(localized: "With Slyy Haven, \u{201C}Ask Haven\u{201D} at the bottom of the writer and the reader drafts mails, schedules meetings and creates tasks from your connected data sources. Models, keys and connections are set up in Slyy Haven.")
-        #else
-        return String(localized: "Ask Haven is available in Slyy Mailr on the Mac.")
-        #endif
+        Slyy.onMac ? String(localized: "With Slyy Haven, \u{201C}Ask Haven\u{201D} at the bottom of the writer and the reader drafts mails, schedules meetings and creates tasks from your connected data sources. Models, keys and connections are set up in Slyy Haven.")
+            : String(localized: "Ask Haven is available in Slyy Mailr on the Mac.")
     }
 }
 

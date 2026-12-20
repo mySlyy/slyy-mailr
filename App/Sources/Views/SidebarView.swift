@@ -31,9 +31,7 @@ struct SidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             SlyyLogo().padding(.horizontal, 6)
-                #if os(macOS)
-                .padding(.top, 22) // room for the window buttons (hidden title bar)
-                #endif
+                .padding(.top, Slyy.onMac ? 22 : 0) // Mac: room for the window buttons (hidden title bar)
             if model.sidebarSelection == .calendar {
                 Button { model.newEvent(at: nil) } label: { Label("New event", systemImage: "plus") }
                 .buttonStyle(.slyyPrimary(fullWidth: true))
@@ -69,16 +67,8 @@ struct SidebarView: View {
                         }.buttonStyle(.plain)
                         .help(foldCalendar ? LocalizedStringKey("Show Calendar and Contacts") : "Hide Calendar and Contacts")
                         if !foldCalendar {
-                        Button { model.select(.calendar) } label: {
-                            HStack {
-                                Text("Calendar")
-                                Spacer()
-                                if let next = nextEvent {
-                                    Text("Next \(next.start.formatted(date: .omitted, time: .shortened))")
-                                        .font(Slyy.font(12)).foregroundStyle(Slyy.muted)
-                                }
-                            }
-                        }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .calendar))
+                        itemRow("Calendar", .calendar,
+                                detail: nextEvent.map { Text("Next \($0.start.formatted(date: .omitted, time: .shortened))").font(Slyy.font(12)) })
                         if model.sidebarSelection == .calendar {
                             if model.showsAccountTags {
                                 // Several accounts: their calendars grouped under each account, which has its own switch.
@@ -87,15 +77,7 @@ struct SidebarView: View {
                         }
                         // Address books on the same DAV servers as the calendars (SOGo, Radicale, …), of every account.
                         if model.hasContacts {
-                            Button { model.select(.contacts) } label: {
-                                HStack {
-                                    Text("Contacts")
-                                    Spacer()
-                                    if let count = model.contactsCount {
-                                        Text("\(count)").font(Slyy.mono(11)).foregroundStyle(Slyy.muted)
-                                    }
-                                }
-                            }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == .contacts))
+                            itemRow("Contacts", .contacts, detail: model.contactsCount.map { Text("\($0)").font(Slyy.mono(11)) })
                         }
                         }
                     }
@@ -151,6 +133,17 @@ struct SidebarView: View {
         #else
         showSettings = true
         #endif
+    }
+
+    /// Calendar or Contacts: its name and, on the right, a muted detail (the next event, the number of contacts).
+    func itemRow(_ title: LocalizedStringKey, _ item: SidebarItem, detail: Text?) -> some View {
+        Button { model.select(item) } label: {
+            HStack {
+                Text(title)
+                Spacer()
+                if let detail { detail.foregroundStyle(Slyy.muted) }
+            }
+        }.buttonStyle(SlyyRowButtonStyle(selected: model.sidebarSelection == item))
     }
 
     var nextEvent: CalendarEvent? { model.visibleEvents.first { $0.start > Date() && !$0.isAllDay } }

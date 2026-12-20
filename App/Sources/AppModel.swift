@@ -772,12 +772,7 @@ final class AppModel {
                                                signatures: signatures, signatureRules: signatureRules)
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
-        #if os(macOS)
-        let platform = "macOS"
-        #else
-        let platform = "iOS"
-        #endif
-        return SettingsTransfer(payload: payload, appVersion: "\(short) (\(build))", platform: platform)
+        return SettingsTransfer(payload: payload, appVersion: "\(short) (\(build))", platform: Slyy.onMac ? "macOS" : "iOS")
     }
 
     /// Saves what the import preview chose: accounts (merged, see `SettingsMerge`), their passwords in the Keychain, and optionally the
@@ -1068,8 +1063,15 @@ final class AppModel {
         editingEvent = nil
         selectedEvent = nil
         savedMeetings = [:]
-        resetTasks()
-        resetContacts()
+        tasks = []
+        selectedTask = nil
+        followUpRequest = nil
+        setAddressBook([])
+        contactsLoad = nil // a load for the account left must not hold up the next one
+        isLoadingContacts = false
+        contactsLoaded = false
+        contactsErrors = [:]
+        contactSearch = ""
     }
 
     private func activate(_ a: AccountSettings, password: String) async {
@@ -2871,11 +2873,12 @@ final class AppModel {
         Task { await loadEvents(force: false) }
     }
 
-    func newEvent(at date: Date?) {
+    /// From `date` (else the next half hour) until `end` (else an hour later); `allDay`: whole days, `end` the day after.
+    func newEvent(at date: Date?, until end: Date? = nil, allDay: Bool = false) {
         guard let a = account else { return }
         sidebarSelection = .calendar
         let start = date ?? Self.nextHalfHour()
-        var e = CalendarEvent(summary: "", start: start, end: start.addingTimeInterval(3600), timeZoneID: TimeZone.current.identifier)
+        var e = CalendarEvent(summary: "", start: start, end: end ?? start.addingTimeInterval(3600), isAllDay: allDay, timeZoneID: allDay ? nil : TimeZone.current.identifier)
         placeInDefaultCalendar(&e)
         e.organizer = owner(e.accountID)?.address ?? a.address
         editingEvent = e
@@ -2952,12 +2955,6 @@ final class AppModel {
     /// Tasks of the calendars shown (hiding a calendar or an account hides its tasks too).
     var visibleTasks: [CalendarTask] {
         AccountScope.shown(tasks.filter { !hiddenCalendars.contains($0.calendarKey) }, hiding: hiddenAccountsInCalendar)
-    }
-
-    private func resetTasks() {
-        tasks = []
-        selectedTask = nil
-        followUpRequest = nil
     }
 
     /// "Follow up…" from a menu: asks for the date (suggesting the one the mail mentions when its text is known).
@@ -3156,15 +3153,6 @@ final class AppModel {
             }
         }
         return out
-    }
-
-    private func resetContacts() {
-        setAddressBook([])
-        contactsLoad = nil // a load for the account left must not hold up the next one
-        isLoadingContacts = false
-        contactsLoaded = false
-        contactsErrors = [:]
-        contactSearch = ""
     }
 
     // MARK: Agenda (#195)

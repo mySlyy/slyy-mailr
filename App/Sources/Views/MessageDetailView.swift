@@ -106,11 +106,7 @@ struct MessageDetailView: View {
     /// # on the iPad with a keyboard (not while typing); ⌘Z undoes. On the Mac the list's hidden Move to Trash
     /// owns #, with or without an open message, so no second button claims it.
     var trashShortcut: KeyboardShortcut? {
-        #if os(macOS)
-        return nil
-        #else
-        return model.typingInField ? nil : KeyboardShortcut("#", modifiers: [])
-        #endif
+        Slyy.onMac || model.typingInField ? nil : KeyboardShortcut("#", modifiers: [])
     }
 
     func phoneReplyBar(_ m: ParsedMessage) -> some View {
@@ -781,14 +777,12 @@ struct OpenInWindowButton: View {
     let summary: MessageSummary
 
     var body: some View {
-        #if os(macOS)
-        Button { openWindow(value: SingleMessage(summary: summary)) } label: {
-            Image(systemName: "arrow.up.right.square")
-                .font(.system(size: 13)).foregroundStyle(Slyy.muted).frame(width: 26, height: 22).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Open in new window").accessibilityLabel("Open in new window")
-        #else
-        EmptyView()
-        #endif
+        if Slyy.onMac {
+            Button { openWindow(value: SingleMessage(summary: summary)) } label: {
+                Image(systemName: "arrow.up.right.square")
+                    .font(.system(size: 13)).foregroundStyle(Slyy.muted).frame(width: 26, height: 22).contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Open in new window").accessibilityLabel("Open in new window")
+        }
     }
 }
 

@@ -78,11 +78,7 @@ struct MailHTMLView: PlatformViewRepresentable {
     }
 
     /// The reader: Slyy.mailTextSize on the Mac; the system size on iPhone/iPad.
-    #if os(macOS)
-    static let defaultTextSize: CGFloat? = Slyy.mailTextSize
-    #else
-    static let defaultTextSize: CGFloat? = nil
-    #endif
+    static let defaultTextSize: CGFloat? = Slyy.onMac ? Slyy.mailTextSize : nil
 
     /// One in-memory data store for every mail view (nothing reaches the disk): a store per view cost each mail
     /// its own WebKit storage and network state. (WKProcessPool is shared by WebKit on macOS 12+ / iOS 15+ anyway.)

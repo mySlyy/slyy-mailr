@@ -98,7 +98,6 @@ public struct OutgoingMessage: Sendable {
     /// Returns "Content-Type...\r\n\r\nbody" for the whole MIME body.
     private func renderBody() -> String {
         let textPart = leaf(type: "text/plain; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(text))
-        var core: String
         var alternatives = [textPart]
         if let html {
             alternatives.append(leaf(type: "text/html; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(html)))
@@ -106,7 +105,7 @@ public struct OutgoingMessage: Sendable {
         if let calendar {
             alternatives.append(leaf(type: "text/calendar; charset=utf-8; method=\(calendar.method)", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8))))
         }
-        core = alternatives.count == 1 ? textPart : multipart("alternative", alternatives)
+        let core = alternatives.count == 1 ? textPart : multipart("alternative", alternatives)
 
         var mixed: [String] = []
         if let calendar {
