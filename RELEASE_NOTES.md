@@ -1,4 +1,5 @@
-Slyy Mailr 1.15.0 — J for Junk
+Slyy Mailr 1.15.1 — R for Reply
 
-- J moves the open mail (or the selection) to Junk and shows the next one, as Y archives. ⇧⌘J still works.
-- Leaner code, no change in behaviour.
+- R replies to the open mail, as Y archives and J moves to Junk. ⌘R still works.
+- A reply starts with the cursor on its first line, above the signature and the quote. Putting the signature in
+  (Auto, or a pick) no longer sends the cursor to the end.

@@ -219,9 +219,7 @@ struct ComposeView: View {
             #if os(macOS)
             // Replies and forwards start on the first line (above the signature and quote), not at the end.
             if draft.inReplyTo != nil || !draft.quoted.isEmpty {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    NSApp.sendAction(#selector(NSTextView.moveToBeginningOfDocument(_:)), to: nil, from: nil)
-                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { bodyTextView()?.moveToBeginningOfDocument(nil) }
             }
             #endif
         }
@@ -787,6 +785,11 @@ extension ComposeView {
         draft.signatureColor = want.color ?? model.signatureColorHex
         guard want.text != old || force else { return true }
         guard force || !draft.signatureEdited(old) else { return false }
+        #if os(macOS)
+        // The swap resets my text, which sent the cursor to its end: it stays where it was (e.g. a reply's first line).
+        let caret = bodyTextView()?.selectedRange()
+        defer { DispatchQueue.main.async { if let caret, let tv = bodyTextView(), NSMaxRange(caret) <= tv.string.utf16.count { tv.setSelectedRange(caret) } } }
+        #endif
         draft.swapSignature(old, want.text, force: force)
         let (body, text, choice) = (previous.body, previous.signatureText, previous.signatureChoice)
         undoManager?.registerUndo(withTarget: model) { _ in

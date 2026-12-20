@@ -95,8 +95,9 @@ struct MessageListView: View {
         .onDeleteCommand { Task { await model.deleteSelection(fallback: model.openSummary, undo: undoManager) } }.background {
             // ⌘A: every message in the list (e.g. all search results); a plain click selects one again.
             hiddenShortcut("Select All", model.typingInField || model.messages.isEmpty ? nil : KeyboardShortcut("a", modifiers: .command)) { model.selectedMessageIDs = Set(model.messages.map(\.id)) }
-            // Y archives, J (or ⇧⌘J) moves to Junk: the open mail or the selection; the next mail shows, as after #.
+            // Y archives, J (or ⇧⌘J) moves to Junk: the open mail or the selection; the next mail shows, as after #. R replies (as ⌘R).
             mailKey("Archive", "y") { await model.archive(model.actionTargets(for: model.openSummary)) }
+            mailKey("Reply", "r") { if let m = model.openMessage, let s = model.openSummary { model.answer(.reply, m, of: s) } }
             ForEach([EventModifiers(), [.command, .shift]], id: \.rawValue) { mods in
                 mailKey("Move to Junk", "j", mods) { await model.junk(model.actionTargets(for: model.openSummary)) }
             }
