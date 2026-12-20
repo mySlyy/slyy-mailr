@@ -308,9 +308,8 @@ struct EventEditorView: View {
 
     var startBinding: Binding<Date> {
         Binding(get: { event.start }, set: { new in
-            let d = event.duration
-            event.start = new
-            event.end = new.addingTimeInterval(max(d, event.isAllDay ? 86400 : 900))
+            // The duration is kept (read before the new start is set).
+            (event.start, event.end) = (new, new.addingTimeInterval(max(event.duration, event.isAllDay ? 86400 : 900)))
         })
     }
 
@@ -327,7 +326,8 @@ struct EventEditorView: View {
         var e = event
         if e.isAllDay {
             e.start = Calendar.current.startOfDay(for: e.start)
-            e.end = max(Calendar.current.startOfDay(for: e.end), e.start.addingTimeInterval(86400))
+            // Through the day "Until" shows (end − 1 s), whole: a timed end (17:00) on the 8th books the 8th too, not up to it.
+            e.end = max(Calendar.current.startOfDay(for: e.end.addingTimeInterval(-1)).addingTimeInterval(86400), e.start.addingTimeInterval(86400))
             e.timeZoneID = nil
         } else if e.timeZoneID == nil { e.timeZoneID = TimeZone.current.identifier }
         // Keep extra rule details (e.g. several weekdays) when the frequency is unchanged.
