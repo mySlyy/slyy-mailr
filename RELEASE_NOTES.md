@@ -1,5 +1,5 @@
-Slyy Mailr 1.15.1 — R for Reply
+Slyy Mailr 1.15.2 — no false "Something went wrong" on your own answers
 
-- R replies to the open mail, as Y archives and J moves to Junk. ⌘R still works.
-- A reply starts with the cursor on its first line, above the signature and the quote. Putting the signature in
-  (Auto, or a pick) no longer sends the cursor to the end.
+- Accepting an event you organize yourself (e.g. a booking) sent your answer to your own inbox; opening it showed
+  "This reply didn't come from the attendee…". Your own answers are no longer applied again: your calendar has them.
+- A reply's card says "applied to your calendar" only when it really was applied.

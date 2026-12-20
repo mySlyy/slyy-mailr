@@ -233,10 +233,8 @@ struct InviteCard: View {
     }
 
     var subtitle: String {
-        var parts: [String] = []
-        if let org = invite.organizer { parts.append(String(localized: "Organizer \(org.display)")) }
-        if !invite.attendees.isEmpty { parts.append(String(localized: "\(invite.attendees.count) people")) }
-        return parts.joined(separator: " · ")
+        [invite.organizer.map { String(localized: "Organizer \($0.display)") },
+         invite.attendees.isEmpty ? nil : String(localized: "\(invite.attendees.count) people")].compactMap { $0 }.joined(separator: " · ")
     }
 
     var dateBadge: some View {
@@ -266,7 +264,7 @@ struct InviteCard: View {
             footerNote(Text("This event was cancelled and removed from your calendar."))
         case "REPLY":
             if let a = invite.attendees.first {
-                footerNote(Text("\(a.name.isEmpty ? a.email : a.name): \(EventFormat.status(a.status)) · applied to your calendar"))
+                footerNote(Text("\(a.name.isEmpty ? a.email : a.name): \(EventFormat.status(a.status))\(model.appliedReplies.contains(invite.uid) ? " · applied to your calendar" : "")"))
             }
         default:
             EmptyView()

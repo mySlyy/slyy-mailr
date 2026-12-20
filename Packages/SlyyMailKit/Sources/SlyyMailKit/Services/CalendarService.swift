@@ -237,26 +237,28 @@ public actor CalendarService {
 
     /// Applies an incoming CANCEL (removes the event) or REPLY (updates the attendee's status) from a mail. `sender` is its From: a CANCEL
     /// applies only from the stored event's organizer, a REPLY only from the replying attendee (on the event). Else `ITIPError`.
-    public func apply(itip ics: String, from sender: String) async throws {
-        guard let caldav else { return }
+    /// Returns the event's UID when the calendar changed.
+    @discardableResult public func apply(itip ics: String, from sender: String) async throws -> String? {
+        guard let caldav else { return nil }
         let r = ICalendarReader.read(ics)
-        guard let e = r.events.first, let method = r.method else { return }
-        guard let obj = try await findObject(uid: e.uid) else { return }
+        guard let e = r.events.first, let method = r.method else { return nil }
+        guard let obj = try await findObject(uid: e.uid) else { return nil }
         try Self.checkSender(sender, method: method, itip: e, stored: obj.events)
         switch method {
         case "CANCEL":
             // One occurrence (RECURRENCE-ID): exclude just that one from the series; otherwise the whole event goes.
             try await caldav.removeOccurrence(e.recurrenceID, uid: e.uid, of: obj)
+            return e.uid
         case "REPLY":
-            guard let reply = e.attendees.first else { return }
             // A reply for one occurrence updates that occurrence (its override, made from the master if needed), not the series.
-            guard var target = obj.events.first(where: { $0.recurrenceID == e.recurrenceID }) ?? CalendarService.override(of: obj.events, at: e.recurrenceID) else { return }
-            if let i = target.attendees.firstIndex(where: { $0.email.caseInsensitiveCompare(reply.email) == .orderedSame }) {
-                target.attendees[i].status = reply.status
-                _ = try await caldav.put(ics: ICalendarWriter.object(target, keeping: ICalComponent.parse(obj.ics)), uid: target.uid, calendarURL: "", objectURL: obj.url, etag: obj.etag)
-            }
+            guard let reply = e.attendees.first,
+                  var target = obj.events.first(where: { $0.recurrenceID == e.recurrenceID }) ?? CalendarService.override(of: obj.events, at: e.recurrenceID),
+                  let i = target.attendees.firstIndex(where: { $0.email.caseInsensitiveCompare(reply.email) == .orderedSame }) else { return nil }
+            target.attendees[i].status = reply.status
+            _ = try await caldav.put(ics: ICalendarWriter.object(target, keeping: ICalComponent.parse(obj.ics)), uid: target.uid, calendarURL: "", objectURL: obj.url, etag: obj.etag)
+            return e.uid
         default:
-            break
+            return nil
         }
     }
 
@@ -273,10 +275,7 @@ public actor CalendarService {
 
     /// Throws unless the mail's sender may send this iTIP message for the stored event.
     static func checkSender(_ sender: String, method: String, itip e: CalendarEvent, stored: [CalendarEvent]) throws {
-        func same(_ a: String?, _ b: String?) -> Bool {
-            guard let a, let b, !a.isEmpty else { return false }
-            return a.caseInsensitiveCompare(b) == .orderedSame
-        }
+        func same(_ a: String?, _ b: String?) -> Bool { a?.isEmpty == false && a?.caseInsensitiveCompare(b ?? "") == .orderedSame }
         let master = stored.first { $0.recurrenceID == nil } ?? stored.first
         switch method {
         case "CANCEL":

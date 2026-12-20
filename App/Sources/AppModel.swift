@@ -1639,6 +1639,8 @@ final class AppModel {
     /// A text-first body and the whole message are rendered apart (chips, inline images), keyed by completeness.
     /// Mails the reader shows with their Markdown rendered (⇧⌘P, or "Render Markdown" in a message's ⋯ menu).
     var markdownShown: Set<String> = []
+    /// Events (by UID) an opened REPLY or CANCEL was applied to: only their cards say "applied to your calendar".
+    private(set) var appliedReplies: Set<String> = []
 
     /// What a mail's web view shows: its text with the Markdown rendered as the writer does, when asked;
     /// else the clean copy (quoted text folded or not) or the mail as is.
@@ -1772,11 +1774,12 @@ final class AppModel {
                 }
             }
             contacts.add(m.from + m.to + m.cc)
-            // Apply incoming replies/cancellations to my calendar automatically.
-            for part in rendered(s.id, m).calendarParts where part.method == "REPLY" || part.method == "CANCEL" {
+            // Apply incoming replies/cancellations to my calendar automatically; not my own answer come back to me (I organize it).
+            let sender = m.from.first?.address ?? ""
+            for part in rendered(s.id, m).calendarParts where part.method == "CANCEL" || part.method == "REPLY" && !isMine(sender) {
                 // Only the organizer may cancel, only the attendee may answer for themself; say so plainly otherwise.
                 do {
-                    try await calendarService?.apply(itip: part.ics, from: m.from.first?.address ?? "")
+                    if let uid = try await calendarService?.apply(itip: part.ics, from: sender) { appliedReplies.insert(uid) }
                 } catch let refused as ITIPError { report(refused) } catch {}
             }
         } catch {
