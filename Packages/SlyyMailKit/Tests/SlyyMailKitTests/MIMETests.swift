@@ -415,6 +415,13 @@ final class LinkMarkupTests: XCTestCase {
         XCTAssertEqual(LinkMarkup.toPlain(text), "See the CloudFest booklet (https://www.cloudfest.com/CF27.pdf?a=1&b=2) and https://slyy.ai.")
     }
 
+    func testBareURLsInHTMLMailBecomeLinks() {
+        let html = "<head><style>a{x:url(https://a.de/x.png)}</style></head><p class=\"https://no\">Hier: https://simplify-erp.de/d/E_L.pdf.<br>"
+            + "<a href=\"https://b.de\">https://b.de</a></p>"
+        XCTAssertEqual(HTMLText.linkify(html), html.replacingOccurrences(of: "Hier: https://simplify-erp.de/d/E_L.pdf.",
+            with: "Hier: <a href=\"https://simplify-erp.de/d/E_L.pdf\">https://simplify-erp.de/d/E_L.pdf</a>."))
+    }
+
     func testNormalizedURL() {
         XCTAssertEqual(LinkMarkup.normalizedURL("cloudfest.com/agenda"), "https://cloudfest.com/agenda")
         XCTAssertNil(LinkMarkup.normalizedURL("not a link"))

@@ -88,6 +88,14 @@ extension Color {
         self.init(rgb: v)
     }
 
+    /// "#RRGGBB" or "#RRGGBBAA" (as CalDAV servers store calendar colours).
+    init?(hex: String?) {
+        guard var s = hex?.trimmingCharacters(in: .whitespaces), s.hasPrefix("#") else { return nil }
+        s.removeFirst()
+        guard s.count == 6 || s.count == 8, let v = UInt32(s, radix: 16) else { return nil }
+        self.init(rgb: s.count == 8 ? v >> 8 : v)
+    }
+
     /// The colour as "#RRGGBB" (sRGB).
     var hexString: String {
         #if os(macOS)

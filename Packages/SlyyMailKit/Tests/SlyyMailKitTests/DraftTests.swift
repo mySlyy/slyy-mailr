@@ -218,9 +218,8 @@ final class DraftExpungeTests: TransportTestCase {
 
     /// The state behind the report: \Deleted but unexpunged drafts still count (SELECT/STATUS: 2) and come back flagged, to hide.
     func testDeletedButNotExpungedDraftsStillCount() async throws {
-        let store = FakeIMAPStore(uidplus: true)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<a@x>", deleted: true, subject: "A"), .init(uid: 2, messageID: "<b@x>", deleted: true, subject: "B")]
-        let mail = store.service(account)
         let r = try await mail.messages(in: "Drafts", page: 0)
         XCTAssertEqual(r.total, 2, "the server still counts both")
         XCTAssertEqual(r.messages.count, 2)
@@ -243,10 +242,9 @@ final class DraftExpungeTests: TransportTestCase {
 
     /// Without UIDPLUS the replaced copy is only marked \Deleted: a plain EXPUNGE could take drafts other clients marked, so none is sent.
     func testSaveWithoutUIDPLUSOnlyMarksItsOwnCopy() async throws {
-        let store = FakeIMAPStore(uidplus: false)
+        let (store, mail) = FakeIMAPStore.service(uidplus: false, account)
         store.folders["Drafts"] = [.init(uid: 1, messageID: "<theirs@x>", deleted: true, subject: "Theirs")]
         store.nextUID = 2
-        let mail = store.service(account)
         let first = try await mail.saveDraft(.draft(text: "one"), replacing: nil)
         let second = try await mail.saveDraft(.draft(text: "two"), replacing: first)
         XCTAssertEqual(store.uids("Drafts"), [1, first, second].compactMap { $0 }, "nothing removed")
@@ -261,16 +259,16 @@ final class DraftExpungeTests: TransportTestCase {
 
 extension FakeIMAPStore {
     /// A new store and a MailService for `account` on it.
-    static func service(uidplus: Bool, _ account: AccountSettings) -> (FakeIMAPStore, MailService) {
+    static func service(uidplus: Bool, _ account: AccountSettings, cache: MessageCache? = nil) -> (FakeIMAPStore, MailService) {
         let store = FakeIMAPStore(uidplus: uidplus)
-        return (store, store.service(account))
+        return (store, store.service(account, cache: cache))
     }
 
     /// A MailService for `account` on this store, sending through a fake SMTP server.
-    func service(_ account: AccountSettings) -> MailService {
+    func service(_ account: AccountSettings, cache: MessageCache? = nil) -> MailService {
         let smtp = ScriptedServer.smtp()
         Transport.factory = { ep in ep.host == "smtp.test" ? smtp : self.server() }
-        return MailService(account: account, password: "secret")
+        return MailService(account: account, password: "secret", cache: cache)
     }
 
     /// UIDs in a folder that are not marked \Deleted (what Mailr lists).

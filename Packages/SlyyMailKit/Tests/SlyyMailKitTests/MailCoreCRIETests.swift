@@ -52,12 +52,10 @@ final class MailCoreCRIETests: TransportTestCase {
     // MARK: CR14
 
     func testCacheDroppedWhenUIDValidityChanges() async throws {
-        let store = FakeIMAPStore(uidplus: true)
+        let cache = tempCache()
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account, cache: cache)
         store.folders["INBOX"] = [.init(uid: 1, messageID: "<old@x>", subject: "old")]
         store.nextUID = 2
-        use(store)
-        let cache = tempCache()
-        let mail = MailService(account: account, password: "secret", cache: cache)
 
         let before = try await mail.messages(in: "INBOX", page: 0).messages
         let first = try await mail.message(XCTUnwrap(before.first), markSeen: false)
@@ -90,12 +88,10 @@ final class MailCoreCRIETests: TransportTestCase {
     // MARK: CR21
 
     func testRestoreFromTrashSearchesOnce() async throws {
-        let store = FakeIMAPStore(uidplus: true)
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
         store.folders["Trash"] = [.init(uid: 10, messageID: "<a@x>", subject: "a"), .init(uid: 11, messageID: "<b@x>", subject: "b"),
                                   .init(uid: 12, messageID: "<a@x>", subject: "a"), .init(uid: 13, messageID: "<c@x>", subject: "c")]
         store.nextUID = 20
-        use(store)
-        let mail = MailService(account: account, password: "secret")
         let restored = try await mail.restoreFromTrash([summary(1, id: "<a@x>", date: 1), summary(2, id: "<B@x>", date: 2), summary(3, id: nil, date: 3)])
         XCTAssertEqual(restored, 2)
         XCTAssertEqual(store.log.filter { $0.contains("SEARCH") }.count, 1, "one SEARCH for all Message-IDs")

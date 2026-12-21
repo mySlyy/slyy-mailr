@@ -17,7 +17,7 @@ public struct RenderedMessage: Sendable {
     public let pendingFiles: [AttachmentInfo]
 
     public init(_ m: ParsedMessage, labels: CleanCopy.Labels = CleanCopy.Labels()) {
-        html = m.htmlBody.map { InlineImages.resolve($0, attachments: m.attachments) } ?? HTMLText.fromPlain(m.textBody ?? "")
+        html = m.htmlBody.map { HTMLText.linkify(InlineImages.resolve($0, attachments: m.attachments)) } ?? HTMLText.fromPlain(m.textBody ?? "")
         let reads = m.calendarParts.map { (ics: $0, read: ICalendarReader.read($0)) }
         calendarParts = reads.map { ($0.ics, $0.read.method) }
         invite = reads.lazy.compactMap { p in

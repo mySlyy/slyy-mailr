@@ -391,6 +391,14 @@ public enum HTMLText {
         return "<div style=\"white-space:pre-wrap\">\(unpark(s))</div>"
     }
 
+    /// Bare http(s) addresses in the text of an HTML mail become links, as in text mail (senders often write them
+    /// without <a>). Tags, comments, links and the insides of <head>, <style> and <script> stay as they are.
+    public static func linkify(_ html: String) -> String {
+        htmlTextURL.replacing(in: html) { $0[1].isEmpty ? "<a href=\"\($0[3])\">\($0[3])</a>" : $0[1] }
+    }
+
+    private static let htmlTextURL = NSRegularExpression(
+        constant: "(?i)(<(head|style|script|a)\\b[\\s\\S]*?</\\2\\s*>|<!--[\\s\\S]*?-->|<[^>]*>)|" + bareURL.pattern)
     private static let placeholder = NSRegularExpression(constant: "\u{2}([0-9]+)\u{2}")
     private static let codeSpan = NSRegularExpression(constant: "`([^`\n]+)`")
     /// A ``` line, the lines up to the next ``` line (as they are: no Markdown, no links), that line and its break.

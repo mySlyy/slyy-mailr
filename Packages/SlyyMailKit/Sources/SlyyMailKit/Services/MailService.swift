@@ -423,7 +423,6 @@ public actor MailService {
         try await withIMAP(retry: false) { c in
             var uids = Set(try await c.uids(withMessageIDs: [messageID], in: drafts))
             if let uid { uids.insert(uid) }
-            guard !uids.isEmpty else { return }
             try await c.expunge(folder: drafts, uids: uids.sorted(), markOnly: true)
         }
     }
