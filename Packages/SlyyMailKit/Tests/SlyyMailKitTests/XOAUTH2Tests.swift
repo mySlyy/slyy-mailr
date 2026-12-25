@@ -226,13 +226,6 @@ extension MessageSummary {
 }
 
 extension Calendar {
-    /// A Gregorian calendar in `zone`.
-    static func gregorian(_ zone: TimeZone) -> Calendar {
-        var c = Calendar(identifier: .gregorian)
-        c.timeZone = zone
-        return c
-    }
-
     /// The date at `h`:`min` of that day.
     func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0, _ min: Int = 0) -> Date {
         date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!

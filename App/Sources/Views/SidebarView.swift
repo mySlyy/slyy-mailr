@@ -32,13 +32,10 @@ struct SidebarView: View {
         VStack(alignment: .leading, spacing: 14) {
             SlyyLogo().padding(.horizontal, 6)
                 .padding(.top, Slyy.onMac ? 22 : 0) // Mac: room for the window buttons (hidden title bar)
-            if model.sidebarSelection == .calendar {
-                Button { model.newEvent(at: nil) } label: { Label("New event", systemImage: "plus") }
-                .buttonStyle(.slyyPrimary(fullWidth: true))
-            } else {
-                Button { model.compose(.new) } label: { Label("New message", systemImage: SlyyIcon.compose) }
-                .buttonStyle(.slyyPrimary(fullWidth: true))
-            }
+            let inCalendar = model.sidebarSelection == .calendar
+            Button { if inCalendar { model.newEvent(at: nil) } else { model.compose(.new) } } label: {
+                inCalendar ? Label("New event", systemImage: "plus") : Label("New message", systemImage: SlyyIcon.compose)
+            }.buttonStyle(.slyyPrimary(fullWidth: true))
             // Agenda (#195) instead of Meet now, which stays in File ▸ Meet Now (⌥⌘J) and the Calendar header.
             Button { model.toggleAgenda() } label: {
                 HStack(spacing: 8) {
@@ -59,12 +56,7 @@ struct SidebarView: View {
                     if !customFolders.isEmpty { section("Folders", folded: $foldFolders) { ForEach(customFolders) { folderRow($0) } } }
                     // Calendar and Contacts under a hairline, no heading (#199); its chevron folds them.
                     VStack(alignment: .leading, spacing: 1) {
-                        Button { foldCalendar.toggle() } label: {
-                            HStack(spacing: 6) {
-                                Rectangle().fill(Slyy.line).frame(height: 1)
-                                foldChevron(foldCalendar)
-                            }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                        foldButton($foldCalendar, spacing: 6) { Rectangle().fill(Slyy.line).frame(height: 1) }
                         .help(foldCalendar ? LocalizedStringKey("Show Calendar and Contacts") : "Hide Calendar and Contacts")
                         if !foldCalendar {
                         itemRow("Calendar", .calendar,
@@ -184,20 +176,23 @@ struct SidebarView: View {
     @ViewBuilder
     func section<Content: View>(_ title: LocalizedStringKey, folded: Binding<Bool>, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Button { folded.wrappedValue.toggle() } label: {
-                HStack {
-                    SectionLabel(title)
-                    Spacer()
-                    foldChevron(folded.wrappedValue)
-                }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            foldButton(folded) {
+                SectionLabel(title)
+                Spacer()
+            }
             if !folded.wrappedValue { content() }
         }
     }
 
-    func foldChevron(_ folded: Bool) -> some View {
-        Image(systemName: folded ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Slyy.muted)
-            .accessibilityLabel(folded ? LocalizedStringKey("Unfold") : "Fold")
+    /// A heading that folds or unfolds what is under it: `label`, then the chevron.
+    func foldButton<Heading: View>(_ folded: Binding<Bool>, spacing: CGFloat? = nil, @ViewBuilder label: () -> Heading) -> some View {
+        Button { folded.wrappedValue.toggle() } label: {
+            HStack(spacing: spacing) {
+                label()
+                Image(systemName: folded.wrappedValue ? "chevron.right" : "chevron.down").font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Slyy.muted).accessibilityLabel(folded.wrappedValue ? LocalizedStringKey("Unfold") : "Fold")
+            }.padding(.horizontal, 8).padding(.vertical, 4).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     func folderRow(_ f: IMAPFolder) -> some View {

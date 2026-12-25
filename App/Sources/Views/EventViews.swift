@@ -7,8 +7,6 @@ struct EventDetailView: View {
     let event: CalendarEvent
     @State private var confirmDelete = false
 
-    /// Organised by me: by an address of the event's account.
-    var isMine: Bool { model.owner(event.accountID).map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
     var myStatus: ParticipationStatus? { model.myStatus(in: event) }
 
     var body: some View {
@@ -45,7 +43,7 @@ struct EventDetailView: View {
                     }
                 }
             }
-            if !isMine, myStatus != nil { HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } } }
+            if !model.isMine(event), myStatus != nil { HStack(spacing: 6) { ForEach(EventFormat.answers, id: \.1) { rsvp($0.0, $0.1) } } }
             if let m = event.alarmMinutes {
                 VStack(alignment: .leading, spacing: 4) {
                     SectionLabel("Reminder")
@@ -58,7 +56,7 @@ struct EventDetailView: View {
                 .buttonStyle(.plain).foregroundStyle(Slyy.danger).padding(.top, 8)
         }.confirmationDialog(deleteTitle, isPresented: $confirmDelete) {
             Button(event.isRecurring ? LocalizedStringKey("Delete All Events") : "Delete", role: .destructive) { Task { await model.delete(event: event) } }
-        } message: { if !event.attendees.isEmpty && isMine { Text("Attendees will receive a cancellation.") } }
+        } message: { if !event.attendees.isEmpty && model.isMine(event) { Text("Attendees will receive a cancellation.") } }
     }
 
     func rsvp(_ title: LocalizedStringKey, _ status: ParticipationStatus) -> some View {
@@ -119,9 +117,7 @@ struct EventEditorView: View {
     }
 
     var isNew: Bool { event.objectURL == nil }
-    /// Organised by me: by an address of the account whose calendar keeps the event.
-    var isMine: Bool { model.owner(event.accountID).map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
-    var sendsInvites: Bool { !allPeople.isEmpty && isMine && notify }
+    var sendsInvites: Bool { !allPeople.isEmpty && model.isMine(event) && notify }
 
     var allPeople: [EmailAddress] { people + EmailAddress.parseList(typing).filter(\.isValid) }
 
@@ -264,7 +260,7 @@ struct EventEditorView: View {
             }.padding(6).hairlineBorder(Slyy.lineStrong)
             let shown = suggestions
             if !shown.isEmpty { ContactSuggestions(suggestions: shown, highlighted: $highlighted, pick: addPerson) }
-            if !allPeople.isEmpty && isMine {
+            if !allPeople.isEmpty && model.isMine(event) {
                 Toggle("Send invitations (work in Outlook, Google and Apple Calendar)", isOn: $notify)
                     .toggleStyle(SlyyCheckboxStyle()).font(Slyy.font(13))
             }
@@ -276,14 +272,12 @@ struct EventEditorView: View {
         AddressEntry.offered(model.contacts.suggestions(for: typing), current: typing, taken: Set(people.map(\.id)))
     }
 
-    func addPerson(_ a: EmailAddress) {
-        people.append(a)
-        typing = ""
-        if isNew && event.videoURL == nil { setVideo(true) }
-    }
+    func addPerson(_ a: EmailAddress) { add([a]) }
 
-    func commitTyping() {
-        let found = EmailAddress.parseList(typing.trimmingCharacters(in: CharacterSet(charactersIn: ", "))).filter(\.isValid)
+    func commitTyping() { add(EmailAddress.parseList(typing.trimmingCharacters(in: CharacterSet(charactersIn: ", "))).filter(\.isValid)) }
+
+    /// Adds the people not added yet and clears what was typed; a new event then gets a video call.
+    func add(_ found: [EmailAddress]) {
         guard !found.isEmpty else { return }
         for a in found where !people.contains(where: { $0.id == a.id }) { people.append(a) }
         typing = ""

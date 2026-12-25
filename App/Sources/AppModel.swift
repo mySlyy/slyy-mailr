@@ -2434,6 +2434,8 @@ final class AppModel {
     }
 
     func isMine(_ address: String) -> Bool { account?.isMine(address) ?? false }
+    /// Organised by me: by an address of the event's account (whose calendar keeps it).
+    func isMine(_ event: CalendarEvent) -> Bool { owner(event.accountID).map { event.isOrganized(byAnyOf: $0.myAddresses) } ?? true }
 
     /// My answer to an event, whichever of my addresses was invited (the addresses of the event's account).
     func myStatus(in event: CalendarEvent) -> ParticipationStatus? {

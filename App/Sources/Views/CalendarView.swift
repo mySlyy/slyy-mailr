@@ -8,6 +8,7 @@ struct CalendarView: View {
     @AppStorage("phoneCalendarMode") private var phoneMode: CalendarMode = .agenda
     #if os(macOS)
     @State private var swipeMonitor: Any?
+    @State private var pointerOver = false // only a swipe over the calendar pages it (Calendar.swipePage)
     #endif
 
     var phone: Bool { sizeClass == .compact }
@@ -33,14 +34,15 @@ struct CalendarView: View {
         }.ownHeaderScreen()
         .task(id: model.account?.id) { await model.loadEvents(force: false) }.refreshable { await model.loadEvents(force: true) }
         #if os(macOS)
+        .onHover { pointerOver = $0 }
         .onAppear {
             // Two-finger swipe on the trackpad, mostly sideways: fingers left the next day/week/month, right the previous one.
             var swiped = CGSize.zero
             swipeMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { e in
                 if e.phase == .began { swiped = .zero }
                 swiped = CGSize(width: swiped.width + e.scrollingDeltaX, height: swiped.height + e.scrollingDeltaY)
-                if e.phase == .ended, abs(swiped.width) > 60, abs(swiped.width) > 2 * abs(swiped.height) {
-                    model.moveCalendar(by: (swiped.width < 0) == e.isDirectionInvertedFromDevice ? 1 : -1)
+                if e.phase == .ended, let page = Calendar.swipePage(dx: swiped.width, dy: swiped.height, over: pointerOver, inverted: e.isDirectionInvertedFromDevice) {
+                    model.moveCalendar(by: page)
                 }
                 return e
             }

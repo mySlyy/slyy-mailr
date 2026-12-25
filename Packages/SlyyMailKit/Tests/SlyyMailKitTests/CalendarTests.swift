@@ -148,6 +148,16 @@ final class CalendarTests: XCTestCase {
         XCTAssertEqual(ICalendarReader.parseDuration("P1DT2H"), 93600)
         XCTAssertEqual(ICalendarReader.parseDuration("P1W"), 604800)
     }
+
+    /// A sideways swipe pages the calendar only over it, not over a mail or the writer in another window.
+    func testSwipePagesOnlyOverTheCalendar() {
+        XCTAssertEqual(Calendar.swipePage(dx: -80, dy: 5, over: true, inverted: true), 1, "natural scrolling: fingers left, the next page")
+        XCTAssertEqual(Calendar.swipePage(dx: 80, dy: 5, over: true, inverted: true), -1)
+        XCTAssertEqual(Calendar.swipePage(dx: -80, dy: 5, over: true, inverted: false), -1)
+        XCTAssertNil(Calendar.swipePage(dx: -40, dy: 0, over: true, inverted: true), "too short")
+        XCTAssertNil(Calendar.swipePage(dx: -80, dy: 50, over: true, inverted: true), "mostly up or down")
+        XCTAssertNil(Calendar.swipePage(dx: -80, dy: 5, over: false, inverted: true), "over another window or the sidebar")
+    }
 }
 
 final class MeetingLinkTests: XCTestCase {

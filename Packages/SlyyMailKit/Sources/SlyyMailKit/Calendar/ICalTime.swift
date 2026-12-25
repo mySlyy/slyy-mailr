@@ -61,7 +61,7 @@ public enum ICalTime {
         let v = raw.trimmingCharacters(in: .whitespaces)
         if isDate || v.count == 8 {
             guard let comps = dateComponents(v) else { return nil }
-            return gregorian(defaultZone).date(from: comps).map { Parsed(date: $0, isAllDay: true, timeZone: nil) }
+            return Calendar.gregorian(defaultZone).date(from: comps).map { Parsed(date: $0, isAllDay: true, timeZone: nil) }
         }
         guard v.count >= 15, var comps = dateComponents(String(v.prefix(8))) else { return nil }
         let t = Array(v)
@@ -72,14 +72,7 @@ public enum ICalTime {
         // UTC, else the TZID's zone (kept with the date), else floating: the default zone.
         let keep = v.hasSuffix("Z") ? nil : timeZone(tzid, calendar: calendar)
         let zone = v.hasSuffix("Z") ? utc : keep ?? defaultZone
-        return gregorian(zone).date(from: comps).map { Parsed(date: $0, isAllDay: false, timeZone: keep) }
-    }
-
-    /// A Gregorian calendar in `zone`.
-    static func gregorian(_ zone: TimeZone) -> Calendar {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = zone
-        return cal
+        return Calendar.gregorian(zone).date(from: comps).map { Parsed(date: $0, isAllDay: false, timeZone: keep) }
     }
 
     static func dateComponents(_ s: String) -> DateComponents? {
@@ -92,12 +85,12 @@ public enum ICalTime {
     public static func formatUTC(_ date: Date) -> String { format(date, zone: utc) + "Z" }
 
     public static func format(_ date: Date, zone: TimeZone) -> String {
-        let c = gregorian(zone).dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        let c = Calendar.gregorian(zone).dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
         return String(format: "%04d%02d%02dT%02d%02d%02d", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!)
     }
 
     public static func formatDate(_ date: Date, zone: TimeZone = .current) -> String {
-        let c = gregorian(zone).dateComponents([.year, .month, .day], from: date)
+        let c = Calendar.gregorian(zone).dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d%02d%02d", c.year!, c.month!, c.day!)
     }
 
@@ -117,7 +110,7 @@ public enum ICalTime {
         let tz = ICalComponent("VTIMEZONE")
         tz.set("TZID", zone.identifier)
         tz.set("X-LIC-LOCATION", zone.identifier)
-        let cal = gregorian(utc)
+        let cal = Calendar.gregorian(utc)
         let year = referenceYear ?? cal.component(.year, from: Date())
         let jan1 = cal.date(from: DateComponents(year: year, month: 1, day: 1))!
         guard let t1 = zone.nextDaylightSavingTimeTransition(after: jan1), let t2 = zone.nextDaylightSavingTimeTransition(after: t1),
@@ -137,7 +130,7 @@ public enum ICalTime {
             let isDaylight = zone.isDaylightSavingTime(for: t)
             let comp = ICalComponent(isDaylight ? "DAYLIGHT" : "STANDARD")
             // Local wall time at which the transition happens (in the old offset).
-            let local = gregorian(TimeZone(secondsFromGMT: before)!)
+            let local = Calendar.gregorian(TimeZone(secondsFromGMT: before)!)
             let c = local.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: t)
             let daysInMonth = local.range(of: .day, in: .month, for: t)?.count ?? 31
             let ordinal = c.day! > daysInMonth - 7 ? -1 : (c.day! - 1) / 7 + 1

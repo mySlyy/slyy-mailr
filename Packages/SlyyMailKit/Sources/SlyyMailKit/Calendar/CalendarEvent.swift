@@ -138,9 +138,22 @@ public struct AgendaDay: Identifiable, Sendable {
 }
 
 extension Calendar {
+    /// A Gregorian calendar in `zone`.
+    public static func gregorian(_ zone: TimeZone) -> Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = zone
+        return cal
+    }
+
     /// `count` consecutive days: `start`, then a day later each.
     public func days(from start: Date, count: Int) -> [Date] {
         (0..<count).map { date(byAdding: .day, value: $0, to: start)! }
+    }
+
+    /// The page a two-finger trackpad swipe of `dx`, `dy` turns: 1 next, -1 previous, nil none (short, mostly up or down, or not
+    /// `over` the calendar: the app's scroll monitor also sees a mail or the writer in another window). `inverted`: natural scrolling.
+    public static func swipePage(dx: Double, dy: Double, over: Bool, inverted: Bool) -> Int? {
+        over && abs(dx) > 60 && abs(dx) > 2 * abs(dy) ? ((dx < 0) == inverted ? 1 : -1) : nil
     }
 }
 
@@ -421,20 +434,18 @@ public enum ICalendarWriter {
 
     /// METHOD:REPLY from one attendee to the organizer.
     public static func reply(to invite: CalendarEvent, attendee: EmailAddress, status: ParticipationStatus, comment: String? = nil) -> String {
-        let cal = calendar(method: "REPLY")
-        let v = ICalComponent("VEVENT")
         let zone = invite.isAllDay ? nil : invite.timeZoneID.flatMap(TimeZone.init(identifier:))
-        v.set("UID", invite.uid)
-        v.set("DTSTAMP", ICalTime.formatUTC(Date()))
-        v.set("SEQUENCE", String(invite.sequence))
-        v.setText("SUMMARY", invite.summary)
-        v.set(ICalTime.property("DTSTART", date: invite.start, allDay: invite.isAllDay, zone: zone))
-        v.set(ICalTime.property("DTEND", date: invite.end, allDay: invite.isAllDay, zone: zone))
-        if let rid = invite.recurrenceID { v.set(ICalTime.property("RECURRENCE-ID", date: rid, allDay: invite.isAllDay, zone: zone)) }
-        if let org = invite.organizer { v.properties.append(person("ORGANIZER", org.name, org.address)) }
-        v.properties.append(person("ATTENDEE", attendee.name, attendee.address, ["PARTSTAT": status.rawValue]))
-        if let comment, !comment.isEmpty { v.setText("COMMENT", comment) }
-        cal.components.append(v)
-        return serialized(cal)
+        return upsert("VEVENT", in: calendar(method: "REPLY"), where: { _ in false }) { v in
+            v.set("UID", invite.uid)
+            v.set("DTSTAMP", ICalTime.formatUTC(Date()))
+            v.set("SEQUENCE", String(invite.sequence))
+            v.setText("SUMMARY", invite.summary)
+            v.set(ICalTime.property("DTSTART", date: invite.start, allDay: invite.isAllDay, zone: zone))
+            v.set(ICalTime.property("DTEND", date: invite.end, allDay: invite.isAllDay, zone: zone))
+            if let rid = invite.recurrenceID { v.set(ICalTime.property("RECURRENCE-ID", date: rid, allDay: invite.isAllDay, zone: zone)) }
+            if let org = invite.organizer { v.properties.append(person("ORGANIZER", org.name, org.address)) }
+            v.properties.append(person("ATTENDEE", attendee.name, attendee.address, ["PARTSTAT": status.rawValue]))
+            if let comment, !comment.isEmpty { v.setText("COMMENT", comment) }
+        }
     }
 }

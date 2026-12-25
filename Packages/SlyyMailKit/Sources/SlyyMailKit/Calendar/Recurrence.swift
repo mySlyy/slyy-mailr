@@ -59,7 +59,7 @@ public struct RecurrenceRule: Codable, Hashable, Sendable {
 
     /// Occurrence starts in [`rangeStart`, `rangeEnd`) (else from `start`), ≤ `limit`; wall-clock time of `start` in `zone` across DST.
     public func occurrences(start: Date, zone: TimeZone, rangeStart: Date? = nil, rangeEnd: Date, exdates: Set<Date> = [], limit: Int = 5000) -> [Date] {
-        var cal = ICalTime.gregorian(zone)
+        var cal = Calendar.gregorian(zone)
         cal.firstWeekday = 2 // WKST=MO
         let base = cal.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: start)
         var result: [Date] = []
