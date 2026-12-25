@@ -250,8 +250,8 @@ final class AppModel {
     @ObservationIgnored private var activation = 0
     /// Push changes become one sync at a time (see ChangeCoalescer): a burst of mails or flag echoes is one reload.
     private let mailSync = ChangeCoalescer(interval: 3) { change in await AppModel.shared.syncMail(change) }
-    /// When this app last changed flags itself: the server's echo of that change (IDLE FETCH) needs no sync.
-    @ObservationIgnored private var ownFlagChange = Date.distantPast
+    /// Flags changed here: the server's echo of a change (IDLE FETCH) needs no sync, and a list asked for before it must not undo it.
+    @ObservationIgnored private(set) var ownFlags = OwnFlagChanges()
     let contacts = ContactsStore()
     let cache = MessageCache.standard()
 
@@ -1041,6 +1041,7 @@ final class AppModel {
         page = 0
         hiddenLoaded = 0
         countAdjust = [:]
+        ownFlags = OwnFlagChanges()
         companions = []
         companionsSentTotal = nil
         junkChecked = nil
@@ -1134,7 +1135,7 @@ final class AppModel {
 
     /// The watcher saw the Inbox change. An echo of our own flag change is skipped; the rest coalesces into one sync at a time.
     func mailChanged(_ change: MailChange = .messages) async {
-        if change == .flags, Date().timeIntervalSince(ownFlagChange) < 5 { return }
+        if change == .flags, Date().timeIntervalSince(ownFlags.latest) < 5 { return }
         await mailSync.submit(change)
     }
 
@@ -1163,12 +1164,14 @@ final class AppModel {
     private func syncInboxFlags(_ mail: MailService) async {
         guard currentFolder == "INBOX", !isSearchActive else { return }
         if unreadOnly { await loadMessages(reset: true); return } // mail read elsewhere leaves the unread list
+        let asked = Date()
         guard let r = try? await mail.messages(in: "INBOX", page: 0),
               mail === self.mail, currentFolder == "INBOX", !isSearchActive, !unreadOnly else { return }
         let flags = Dictionary(r.messages.map { ($0.id, $0.flags) }, uniquingKeysWith: { a, _ in a })
         if messages.contains(where: { flags[$0.id]?.contains("\\Deleted") == true }) { await loadMessages(reset: true); return }
         var list = messages
         for i in list.indices { if let f = flags[list[i].id] { list[i].flags = f } }
+        list = ownFlags.applied(to: list, since: asked)
         if list != messages { messages = list }
         await learnUnread("INBOX")
     }
@@ -1375,6 +1378,7 @@ final class AppModel {
     /// `releaseSnoozes: false` when the caller released due snoozes just before.
     func loadMessages(reset: Bool, releaseSnoozes: Bool = true) async {
         guard let mail, let folder = currentFolder else { return }
+        let asked = Date()
         // While search results are shown, a refresh (push, Fetch mail, a due snooze) searches again.
         if activeSearch != nil {
             if reset { await search() }
@@ -1386,7 +1390,7 @@ final class AppModel {
                 let raw = try await mail.unread(in: folder)
                 let list = unreadShown(raw)
                 guard folder == currentFolder, unreadOnly, mail === self.mail else { return }
-                messages = list
+                messages = ownFlags.applied(to: list, since: asked)
                 totalMessages = list.count
                 noteUnread(folder, hidden: raw.count - list.count)
             } catch { report(error) }
@@ -1413,12 +1417,12 @@ final class AppModel {
                 // Always relearnt for the shown folder: the server's number can stay the same while what it counts
                 // changed (a hidden unread mail left, a moved-in unread mail arrived), and then the number showed 0.
                 await learnUnread(folder, force: true)
-                messages = shown
+                messages = ownFlags.applied(to: shown, since: asked)
                 dropVanished(loaded: r.messages, folder: folder)
             } else {
                 let known = Set(messages.map(\.id))
                 let knownIDs = Set(messages.compactMap(\.threadKey))
-                messages += shown.filter { !known.contains($0.id) && !($0.threadKey.map { knownIDs.contains($0) } ?? false) }
+                messages += ownFlags.applied(to: shown, since: asked).filter { !known.contains($0.id) && !($0.threadKey.map { knownIDs.contains($0) } ?? false) }
             }
             totalMessages = max(0, r.total - hiddenLoaded) // after dropVanished, which counts down what it removes
             contacts.add(r.messages.flatMap(\.from))
@@ -1710,11 +1714,12 @@ final class AppModel {
         isSearching = true
         defer { isSearching = false }
         do {
+            let asked = Date()
             let hits = try await mail.search(in: folder, text: q)
             guard q == searchText.trimmingCharacters(in: .whitespaces), folder == currentFolder, activeSearch == q else { return }
             let r = SearchResults(query: q, hits: listable(unreadOnly ? hits.filter { !$0.isSeen } : hits, keepSnoozed: true))
             searchMentionIDs = Set(r.mentions.map(\.id))
-            messages = r.all
+            messages = ownFlags.applied(to: r.all, since: asked)
         } catch { report(error) }
     }
 
@@ -2050,18 +2055,11 @@ final class AppModel {
     /// Shows a flag change at once: in the list, the open message and its conversation (Sent companions too). The folder's unread count
     /// changes only by its own listed messages whose Seen state changed. Each list is set once, if changed: conversations regroup once.
     func setLocalFlag(_ flag: String, on: Bool, ids: Set<String>) {
-        ownFlagChange = Date()
-        func apply(_ list: [MessageSummary]) -> [MessageSummary] {
-            var list = list
-            for i in list.indices where ids.contains(list[i].id) {
-                if on { list[i].flags.insert(flag) } else { list[i].flags.remove(flag) }
-            }
-            return list
-        }
+        ownFlags.add(flag, on: on, ids: ids)
         let folder = currentFolder
         let before = messages.filter { $0.folder == folder && !$0.isSeen }.count
         for shown in [\.messages, \.companions, \.lookedUp, \.openConversation] as [ReferenceWritableKeyPath<AppModel, [MessageSummary]>] {
-            let changed = apply(self[keyPath: shown])
+            let changed = self[keyPath: shown].setting(flag, on: on) { ids.contains($0.id) }
             if changed != self[keyPath: shown] { self[keyPath: shown] = changed }
         }
         if let s = openSummary, ids.contains(s.id) { if on { openSummary?.flags.insert(flag) } else { openSummary?.flags.remove(flag) } }

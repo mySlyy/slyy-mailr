@@ -73,6 +73,57 @@ final class MailCoreCRIETests: TransportTestCase {
         await mail.disconnect()
     }
 
+    /// BUG-0001: a folder opened again shows its stored list first, and mail read since was unread in it until the fetch ended.
+    func testStoredListFollowsFlagChanges() async throws {
+        let cache = tempCache()
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account, cache: cache)
+        store.folders["INBOX"] = [.init(uid: 1, messageID: "<a@x>"), .init(uid: 2, messageID: "<b@x>")]
+        let list = try await mail.messages(in: "INBOX", page: 0).messages
+        func read() -> [UInt32] { cache.summaries(folder: "INBOX", account: account.id).filter(\.isSeen).map(\.uid) }
+        try await mail.setFlag("\\Seen", on: true, for: list.filter { $0.uid == 2 })
+        XCTAssertEqual(read(), [2])
+        try await mail.setFlag("\\Seen", on: false, for: list)
+        XCTAssertEqual(read(), [])
+        await mail.disconnect()
+    }
+
+    /// BUG-0001: a list asked for before a flag was changed here must not undo it; one asked for afterwards is the newer state.
+    func testListAskedForBeforeAFlagChangeDoesNotUndoIt() {
+        let list = [summary(1, id: "<a@x>", date: 1), summary(2, id: "<b@x>", date: 2)]
+        var own = OwnFlagChanges()
+        own.add("\\Seen", on: true, ids: [list[0].id], at: Date(timeIntervalSince1970: 100))
+        func read(asked: Double) -> [Bool] { own.applied(to: list, since: Date(timeIntervalSince1970: asked)).map(\.isSeen) }
+        XCTAssertEqual(read(asked: 99), [true, false], "only the changed message")
+        XCTAssertEqual(read(asked: 101), [false, false], "another device's later change counts")
+        own.add("\\Seen", on: false, ids: [list[0].id], at: Date(timeIntervalSince1970: 102))
+        XCTAssertEqual(read(asked: 99), [false, false], "the last change counts")
+    }
+
+    /// BUG-0001: mail of two folders marked read; a list fetched after the first folder's STORE showed the second one's mail unread again.
+    func testNoListIsFetchedBetweenTheFlagsOfTwoFolders() async throws {
+        let (store, mail) = FakeIMAPStore.service(uidplus: true, account)
+        for f in ["INBOX", "Sent"] { store.folders[f] = [.init(uid: 1, messageID: "<\(f)@x>")] }
+        let list = ["INBOX", "Sent"].map { MessageSummary(uid: 1, folder: $0, date: Date(), subject: "") }
+        let held = Locked<[String]?>(nil), answer = store.server().handler
+        let server = ScriptedServer(greeting: "* OK ready") { line in
+            let reply = answer(line)
+            guard held.value == nil, line.contains("UID STORE") else { return reply }
+            held.value = reply
+            return []
+        }
+        Transport.factory = { _ in server }
+        let marked = Task { try await mail.setFlag("\\Seen", on: true, for: list) }
+        try await waitUntil("the first STORE") { held.value != nil }
+        let fetched = Task { try await mail.messages(in: "INBOX", page: 0).messages }
+        try await Task.sleep(nanoseconds: 50_000_000) // the fetch waits for the connection
+        server.push(held.value ?? [])
+        try await marked.value
+        _ = try await fetched.value
+        XCTAssertEqual(store.log.filter { $0.contains("STORE") || $0.contains("FETCH") }.map { $0.contains("STORE") }, [true, true, false],
+                       "both folders' flags, then the list")
+        await mail.disconnect()
+    }
+
     func testCacheValidateKeepsSameValidity() {
         let cache = tempCache()
         let id = UUID()

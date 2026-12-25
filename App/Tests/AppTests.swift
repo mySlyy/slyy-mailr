@@ -1508,6 +1508,14 @@ final class AppLogicTests: XCTestCase {
         XCTAssertEqual(m.folders[0].unseen, 2, "inbox2 was unread already")
     }
 
+    /// BUG-0001: what the list shows after a change here is kept when a list asked for earlier arrives (`loadMessages`, `syncInboxFlags`).
+    func testOwnFlagChangeIsRemembered() {
+        let unread = countsMessage(1, "INBOX"), asked = Date()
+        let m = AppModel.offline(account: nil, folders: [countsFolder("INBOX", .inbox, unseen: 1)], messages: [unread])
+        m.setLocalFlag("\\Seen", on: true, ids: [unread.id])
+        XCTAssertEqual(m.ownFlags.applied(to: [unread], since: asked).map(\.isSeen), [true])
+    }
+
     /// CR16 / CR17: ⌫, #, the reader's buttons and its Read/Unread label all use one "selection or this one" rule.
     func testActionTargetsAreTheSelectionOrThisMessage() {
         let a = countsMessage(1, "INBOX", seen: true), b = countsMessage(2, "INBOX"), c = countsMessage(3, "INBOX", seen: true)

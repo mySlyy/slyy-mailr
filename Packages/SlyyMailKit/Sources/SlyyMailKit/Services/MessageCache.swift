@@ -44,6 +44,13 @@ public final class MessageCache: @unchecked Sendable {
         return (try? dec.decode([MessageSummary].self, from: data)) ?? []
     }
 
+    /// A flag change the server took: the stored list follows, so a folder opened again does not show the old flags until it is fetched.
+    func changeFlags(add: [String], remove: [String], uids: [UInt32], folder: String, account: UUID) {
+        let stored = summaries(folder: folder, account: account), changes = add.map { ($0, true) } + remove.map { ($0, false) }
+        let list = changes.reduce(stored) { list, c in list.setting(c.0, on: c.1) { uids.contains($0.uid) } }
+        if list != stored { storeSummaries(list, folder: folder, account: account) }
+    }
+
     public func storeBody(_ data: Data, uid: UInt32, folder: String, account: UUID) {
         lock.withLock { _ = try? data.write(to: eml(uid, folder, account), options: .atomic) }
     }

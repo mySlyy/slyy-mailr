@@ -144,13 +144,12 @@ public actor MailService {
     }
 
     public func messages(in folder: String, page: Int) async throws -> (messages: [MessageSummary], total: Int) {
-        let r = try await withIMAP { c in
+        try await withIMAP { c in
             let r = try await c.summaries(folder: folder, page: page)
             await checkValidity(c, folder: folder)
+            if page == 0 { cache?.storeSummaries(r.messages, folder: folder, account: account.id) }
             return r
         }
-        if page == 0 { cache?.storeSummaries(r.messages, folder: folder, account: account.id) }
-        return r
     }
 
     /// The Inbox's unread count by one STATUS (no folder list): cheap to poll for accounts not shown ("3 unread in Privat").
@@ -281,11 +280,16 @@ public actor MailService {
         try await setFlags(add: on ? [flag] : [], remove: on ? [] : [flag], for: messages)
     }
 
-    /// Adds and removes flags in one go per folder (e.g. $NotJunk instead of $Junk).
+    /// Adds and removes flags in one go per folder (e.g. $NotJunk instead of $Junk). All folders in one turn on the connection:
+    /// a list fetched between two of them would show the old flags again.
     public func setFlags(add: [String] = [], remove: [String] = [], for messages: [MessageSummary]) async throws {
-        for (folder, group) in Dictionary(grouping: messages, by: \.folder) {
-            let uids = group.map(\.uid)
-            try await withIMAP { try await $0.setFlags(folder: folder, uids: uids, add: add, remove: remove) }
+        guard !messages.isEmpty else { return }
+        try await withIMAP { c in
+            for (folder, group) in Dictionary(grouping: messages, by: \.folder) {
+                let uids = group.map(\.uid)
+                try await c.setFlags(folder: folder, uids: uids, add: add, remove: remove)
+                cache?.changeFlags(add: add, remove: remove, uids: uids, folder: folder, account: account.id)
+            }
         }
     }
 
