@@ -142,23 +142,16 @@ struct MailHTMLView: PlatformViewRepresentable {
         }
         // Runs on every redraw: compare the inputs, not the built document (multi-MB with inline images). The html
         // is usually the same cached string, so the comparison is cheap and no second copy is kept.
-        let key = LoadedKey(html: html, allowRemote: allowRemoteContent, textSize: textSize, measure: measure)
-        guard context.coordinator.loaded != key else { return }
+        let key = (html: html, allowRemote: allowRemoteContent, textSize: textSize, measure: measure)
+        if let loaded = context.coordinator.loaded, loaded == key { return }
         context.coordinator.loaded = key
         web.loadHTMLString(Self.document(html, allowRemote: allowRemoteContent, textSize: textSize, measure: measure), baseURL: nil)
     }
 
-    /// What the loaded document was built from (zoom is applied with pageZoom, not in the document).
-    struct LoadedKey: Equatable {
-        let html: String
-        let allowRemote: Bool
-        let textSize: CGFloat?
-        let measure: CGFloat?
-    }
-
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var parent: MailHTMLView
-        var loaded: LoadedKey?
+        /// What the loaded document was built from (zoom is applied with pageZoom, not in the document).
+        var loaded: (html: String, allowRemote: Bool, textSize: CGFloat?, measure: CGFloat?)?
 
         init(_ parent: MailHTMLView) { self.parent = parent }
 
@@ -192,16 +185,13 @@ struct MailHTMLView: PlatformViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url else { return decisionHandler(.cancel) }
-            if action.navigationType == .other && (url.scheme == "about" || url.scheme == "data") { return decisionHandler(.allow) }
-            if action.navigationType == .linkActivated {
-                if url.absoluteString == CleanCopy.toggleURL {
-                    parent.onToggleQuote?()
-                } else if url.scheme?.lowercased() == "mailto" {
-                    parent.onMailto(url)
-                } else if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { openExternally(url) }
-                return decisionHandler(.cancel)
-            }
-            decisionHandler(url.scheme == "about" ? .allow : .cancel)
+            guard action.navigationType == .linkActivated else { return decisionHandler(RenderedMessage.loadsInPlace(url) ? .allow : .cancel) }
+            if url.absoluteString == CleanCopy.toggleURL {
+                parent.onToggleQuote?()
+            } else if url.scheme?.lowercased() == "mailto" {
+                parent.onMailto(url)
+            } else if ["http", "https"].contains(url.scheme?.lowercased() ?? "") { openExternally(url) }
+            decisionHandler(.cancel)
         }
     }
 }

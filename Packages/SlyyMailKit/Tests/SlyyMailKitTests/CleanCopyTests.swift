@@ -74,4 +74,10 @@ final class CleanCopyTests: XCTestCase {
         XCTAssertEqual(r.shown(quoted: false), r.clean?.folded)
         XCTAssertEqual(r.shown(quoted: true), r.clean?.unfolded)
     }
+
+    func testAMetaRefreshCannotReplaceTheReadersPage() throws {
+        XCTAssertTrue(RenderedMessage.loadsInPlace(try XCTUnwrap(URL(string: "about:blank"))))
+        XCTAssertFalse(RenderedMessage.loadsInPlace(try XCTUnwrap(URL(string: "data:text/html;base64,PGltZyBzcmM9aHR0cHM6Ly90LmV4YW1wbGUvcD4="))))
+        XCTAssertFalse(RenderedMessage.loadsInPlace(try XCTUnwrap(URL(string: "https://t.example/opened"))))
+    }
 }

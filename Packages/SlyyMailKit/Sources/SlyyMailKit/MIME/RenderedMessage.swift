@@ -38,4 +38,7 @@ public struct RenderedMessage: Sendable {
 public extension RenderedMessage {
     /// What the web view shows: the clean copy (quoted text folded or unfolded), or the mail as is.
     func shown(quoted: Bool) -> String { clean.map { quoted ? $0.unfolded : $0.folded } ?? html }
+
+    /// Only the reader's own about: page loads in place: a mail's meta refresh to a data: page would drop its CSP and load blocked images.
+    static func loadsInPlace(_ url: URL) -> Bool { url.scheme?.lowercased() == "about" }
 }
