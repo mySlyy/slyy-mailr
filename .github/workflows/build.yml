@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main-mac]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -249,8 +249,8 @@ jobs:
           name: build-logs
           path: "*.log"
 
-      - name: Release new version (main, once per version, notarized and update-signed builds only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.APPCAST_READY == '1'
+      - name: Release new version (main-mac, once per version, notarized and update-signed builds only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main-mac' && env.APPCAST_READY == '1'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
