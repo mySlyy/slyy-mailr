@@ -1,4 +1,6 @@
-Slyy Mailr 1.15.4 — clickable web addresses in every mail
+Slyy Mailr 1.15.5: mail you read stays read
 
-- Web addresses written as plain text inside a formatted (HTML) mail are now clickable, as they already were in text-only mail
-  (e.g. a download link in a sign-up confirmation).
+- Mails you mark as read stay read while new mail is fetched.
+- Opening a plain-text mail with certain hidden control characters no longer crashes the app.
+- A web address in angle brackets or quotes in a formatted (HTML) mail opens the right page.
+- While remote images are blocked, a mail can no longer load them through a page refresh.
