@@ -440,6 +440,14 @@ final class QuoteBlockTests: XCTestCase {
         XCTAssertTrue(html.contains("</blockquote>After"), "text after the quote is outside it")
         XCTAssertEqual(HTMLText.fromPlain("a > b"), "<div style=\"white-space:pre-wrap\">a &gt; b</div>", "a > inside a line is no quote")
     }
+
+    func testTheSendersControlCharactersAreNoPlaceholders() {
+        let div = { (s: String) in "<div style=\"white-space:pre-wrap\">\(s)</div>" }
+        XCTAssertEqual(HTMLText.fromPlain("a\u{2}5\u{2}b"), div("a5b"), "no link parked: no crash")
+        XCTAssertEqual(HTMLText.fromPlain("\u{2}99999999999999999999\u{2}"), div("99999999999999999999"), "too long for Int")
+        let html = HTMLText.fromPlain("[\u{2}0\u{2}](https://x.io) \u{2}0\u{2}")
+        XCTAssertEqual(html, div("<a href=\"https://x.io\">0</a> 0"), "no endless recursion, no other link's content")
+    }
 }
 
 /// Names shown to people are never header-encoded (reader headers, "On … wrote:", forwarded block).

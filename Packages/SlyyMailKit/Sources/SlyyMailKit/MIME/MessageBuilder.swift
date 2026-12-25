@@ -320,10 +320,7 @@ public enum HTMLText {
     private static let bareURL = NSRegularExpression(constant: "(https?://[^\\s<>\"\u{2}]+[^\\s<>\"\u{2}.,;:!?)])")
 
     /// The content of <body>, or the whole text when it has none.
-    private static func bodyContent(_ s: String) -> String {
-        guard let m = body.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), let r = Range(m.range(at: 1), in: s) else { return s }
-        return String(s[r])
-    }
+    private static func bodyContent(_ s: String) -> String { body.groups(s)?[1] ?? s }
 
     /// &amp; &nbsp; &#8217; &#x2019; … → characters (unknown names stay as they are).
     public static func decodeEntities(_ text: String) -> String {
@@ -335,22 +332,15 @@ public enum HTMLText {
             "auml": "ä", "ouml": "ö", "uuml": "ü", "Auml": "Ä", "Ouml": "Ö", "Uuml": "Ü", "szlig": "ß", "eacute": "é", "egrave": "è",
             "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{00AD}", "times": "×", "para": "¶", "sect": "§",
         ]
-        let ns = text as NSString
-        var out = ""
-        var last = 0
-        for m in entity.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
-            let name = ns.substring(with: m.range(at: 1))
+        return entity.replacing(in: text) { g in
+            let name = g[1]
             let rep = if name.hasPrefix("#x") || name.hasPrefix("#X") {
                 UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
             } else if name.hasPrefix("#") {
                 named[name] ?? UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
             } else { named[name] }
-            out += rep ?? ns.substring(with: m.range)
-            last = m.range.location + m.range.length
+            return rep ?? g[0]
         }
-        out += ns.substring(from: last)
-        return out
     }
 
     /// The original HTML for quoting inside a reply or forward: the body's content only, without scripts, styles,
@@ -375,7 +365,8 @@ public enum HTMLText {
         var parked: [String] = []
         // Code, links and addresses are parked as placeholders, so later rules (bare URLs, emphasis) don't touch them.
         func park(_ html: String) -> String { parked.append(html); return "\u{2}\(parked.count - 1)\u{2}" }
-        var s = escape(text)
+        // The text's own U+0002 go first: only parked placeholders may look like one (else parked[N] is out of range).
+        var s = escape(text.replacingOccurrences(of: "\u{2}", with: ""))
         if markdown {
             s = codeFence.replacing(in: s) { park("<pre style=\"margin:0\"><code>\($0[1].dropLast())</code></pre>") }
             s = codeSpan.replacing(in: s) { park("<code>\($0[1])</code>") }
