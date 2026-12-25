@@ -8,10 +8,6 @@ import Glibc
 final class LibraryLowCRIETests: TransportTestCase {
     private let account = AccountSettings.test("l1@example.com", smtpPort: 587)
 
-    private func summary(_ uid: UInt32, _ folder: String, id: String?) -> MessageSummary {
-        MessageSummary(uid: uid, folder: folder, date: Date(timeIntervalSince1970: Double(uid)), size: 1, subject: "s", messageID: id)
-    }
-
     // MARK: CR71
 
     /// unread, search, correspondence and conversation each SELECT, SEARCH and fetch the hits' summaries.
@@ -34,8 +30,8 @@ final class LibraryLowCRIETests: TransportTestCase {
     // MARK: CR72
 
     func testIdentityAndUnique() {
-        let a = summary(1, "INBOX", id: "<A@x>"), a2 = summary(5, "Sent", id: "<a@x>")
-        let b = summary(2, "INBOX", id: nil), c = summary(2, "Sent", id: nil)
+        let a = MessageSummary.test(1, id: "<A@x>"), a2 = MessageSummary.test(5, folder: "Sent", id: "<a@x>")
+        let b = MessageSummary.test(2), c = MessageSummary.test(2, folder: "Sent")
         XCTAssertEqual(a.identity, a2.identity, "same Message-ID, any case, any folder")
         XCTAssertNotEqual(b.identity, c.identity, "no Message-ID: folder and UID")
         XCTAssertEqual(MessageThreads.unique([a, b, a2, c, b]).map(\.id), [a.id, b.id, c.id])
@@ -48,39 +44,38 @@ final class LibraryLowCRIETests: TransportTestCase {
     // MARK: CR73
 
     func testConnectIMAPUsesTokenSourceElsePassword() async throws {
-        let logins = LockedLines()
+        let logins = Locked<[String]>([])
         Transport.factory = { _ in
             DroppingIMAPConnection { line in
                 guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
-                if cmd == "LOGIN" { logins.append(line) }
+                if cmd == "LOGIN" { logins.value.append(line) }
                 return imapOK(tag, cmd, caps: "IMAP4rev1")
             }
         }
         _ = try await MailService.connectIMAP(account, password: "pw", tokenSource: nil)
         _ = try await MailService.connectIMAP(account, password: "pw", tokenSource: { "fresh" })
-        XCTAssertEqual(logins.lines.map { $0.split(separator: " ").last.map(String.init) }, ["\"pw\"", "\"fresh\""])
+        XCTAssertEqual(logins.value.map { $0.split(separator: " ").last.map(String.init) }, ["\"pw\"", "\"fresh\""])
     }
 
     /// The watcher (now on the shared connect) still stops for good when the server refuses the login.
     func testWatcherStopsWhenLoginIsRejected() async throws {
-        let connections = LockedLines()
+        let connections = Locked(0)
         Transport.factory = { _ in
-            connections.append("open")
+            connections.value += 1
             return DroppingIMAPConnection { line in
                 guard case let (tag, cmd, _)? = imapCommand(line) else { return [] }
                 return cmd == "LOGIN" ? ["\(tag) NO [AUTHENTICATIONFAILED] wrong"] : ["\(tag) OK"]
             }
         }
-        let rejected = LockedLines()
+        let rejected = Locked(0)
         let watcher = MailWatcher(account: account, password: "wrong")
         await watcher.setBackoffUnit(1_000_000)
-        await watcher.start(onChange: { _ in }, onLoginRejected: { rejected.append("x") })
-        let deadline = Date().addingTimeInterval(5)
-        while rejected.lines.isEmpty && Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
+        await watcher.start(onChange: { _ in }, onLoginRejected: { rejected.value += 1 })
+        try await waitUntil("the refused login") { rejected.value > 0 }
         try await Task.sleep(nanoseconds: 50_000_000)
         await watcher.stop()
-        XCTAssertEqual(rejected.lines.count, 1)
-        XCTAssertEqual(connections.lines.count, 1, "no retry with a password that can't work")
+        XCTAssertEqual(rejected.value, 1)
+        XCTAssertEqual(connections.value, 1, "no retry with a password that can't work")
     }
 
     // MARK: CR76
@@ -140,11 +135,4 @@ final class LibraryLowCRIETests: TransportTestCase {
         server.close()
     }
     #endif
-}
-
-final class LockedLines: @unchecked Sendable {
-    private let lock = NSLock()
-    private var _lines: [String] = []
-    var lines: [String] { lock.withLock { _lines } }
-    func append(_ s: String) { lock.withLock { _lines.append(s) } }
 }

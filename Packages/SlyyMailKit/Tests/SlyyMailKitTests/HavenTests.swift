@@ -48,11 +48,7 @@ final class FakeHaven: @unchecked Sendable {
         var buffer = Data()
         var chunk = [UInt8](repeating: 0, count: 65536)
         while true {
-            #if canImport(Darwin)
-            let n = Darwin.read(c, &chunk, chunk.count)
-            #else
-            let n = Glibc.read(c, &chunk, chunk.count)
-            #endif
+            let n = recv(c, &chunk, chunk.count, 0)
             if n <= 0 { break }
             buffer.append(contentsOf: chunk[0..<n])
             while let nl = buffer.firstIndex(of: 0x0A) {
@@ -351,9 +347,7 @@ final class HavenTests: XCTestCase {
     /// Spec 003 error table: every numeric code to what Mailr shows.
     func testErrorTable() {
         func f(_ code: Int, _ data: JSONValue? = nil) -> HavenClient.Failure {
-            var e: [String: JSONValue] = ["code": .number(Double(code)), "message": "m"]
-            if let data { e["data"] = data }
-            return .from(.object(e))
+            .from(Self.error(["id": "x"], code, data)["error"]!)
         }
         XCTAssertEqual(f(-32001, ["required": "haven.v2"]), .protocolMismatch("haven.v2"))
         XCTAssertEqual(f(-32002), .bug(-32002, "m"))
@@ -438,8 +432,8 @@ final class HavenTests: XCTestCase {
             return req["method"] == nil ? [] : [FakeHaven.result(req, [:])]
         }
         let client = try await HavenClient.connect(path: fake.path, app: "Slyy Mailr", version: "0")
-        let seen = Seen()
-        await client.onStatus { s in seen.add(s) }
+        let seen = Locked<[HavenClient.Status]>([])
+        await client.onStatus { s in seen.value.append(s) }
         let (_, events) = try await client.assist(prompt: "x", context: [:], tools: [], appTools: { _, _ in .null })
         fake.push(["jsonrpc": "2.0", "method": "link/changed", "params": ["state": "connected"]])
         for _ in 0..<100 where await client.status != .ready { try await Task.sleep(nanoseconds: 10_000_000) }
@@ -449,15 +443,8 @@ final class HavenTests: XCTestCase {
         for _ in 0..<400 where fake.connections < 2 || fake.methods().filter({ $0 == "link/status" }).count < 2 { try await Task.sleep(nanoseconds: 10_000_000) }
         for _ in 0..<100 where await client.status == .reconnecting { try await Task.sleep(nanoseconds: 10_000_000) }
         XCTAssertEqual(fake.methods().filter { $0 == "haven/initialize" }.count, 2, "S3 again after the reconnect")
-        XCTAssertEqual(seen.all, [.slyyNotConnected, .ready, .reconnecting, .slyyNotConnected])
+        XCTAssertEqual(seen.value, [.slyyNotConnected, .ready, .reconnecting, .slyyNotConnected])
         await client.close()
-    }
-
-    final class Seen: @unchecked Sendable {
-        private let lock = NSLock()
-        private var list: [HavenClient.Status] = []
-        func add(_ s: HavenClient.Status) { lock.lock(); list.append(s); lock.unlock() }
-        var all: [HavenClient.Status] { lock.lock(); defer { lock.unlock() }; return list }
     }
 
     /// T2: a tool that does not answer in time is answered with is_error before Haven's 30 s.

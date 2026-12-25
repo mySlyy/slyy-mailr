@@ -37,21 +37,10 @@ final class WatcherIMAPConnection: FakeLineStream, @unchecked Sendable {
 
 /// Finding 2: IDLE tells new/removed mail (EXISTS, EXPUNGE) from flag changes (FETCH): a flag change (e.g. our STORE echo) needs no resync.
 final class IdleClassificationTests: TransportTestCase {
-    func client(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws
-        -> (IMAPClient, ScriptedServer, IMAPIdleSerializationTests.IdleState) {
-        let state = IMAPIdleSerializationTests.IdleState()
-        let server = IMAPIdleSerializationTests.idleServer(state, capabilities: capabilities, noop: noop)
-        Transport.factory = { _ in server }
-        let c = IMAPClient(endpoint: ServerEndpoint(host: "imap.test", port: 143, security: .plain))
-        try await c.connect(user: "r2@example.com", password: "secret")
-        return (c, server, state)
-    }
-
     func idle(pushing lines: [String]) async throws -> IdleResult {
-        let (c, server, state) = try await client()
+        let (c, server, state) = try await IMAPIdleSerializationTests.connectedClient()
         let idling = Task { try await c.idle(folder: "INBOX", timeout: 30) }
-        let deadline = Date().addingTimeInterval(5)
-        while state.idleTag == nil, Date() < deadline { try await Task.sleep(nanoseconds: 2_000_000) }
+        try await waitUntil("IDLE") { state.idleTag.value != nil }
         server.push(lines)
         let r = try await idling.value
         await c.logout()
@@ -78,7 +67,7 @@ final class IdleClassificationTests: TransportTestCase {
 
     /// Without IDLE the client polls with NOOP; the same classification applies.
     func testPollingClassifiesFlagChanges() async throws {
-        let (c, _, _) = try await client(capabilities: "IMAP4rev1", noop: [#"* 2 FETCH (FLAGS (\Seen))"#])
+        let (c, _, _) = try await IMAPIdleSerializationTests.connectedClient(capabilities: "IMAP4rev1", noop: [#"* 2 FETCH (FLAGS (\Seen))"#])
         let r = try await c.idle(folder: "INBOX", timeout: 0.01)
         XCTAssertEqual(r, .flagsChanged)
         await c.logout()
@@ -86,25 +75,24 @@ final class IdleClassificationTests: TransportTestCase {
 
     /// The watcher reports which kind of change it saw.
     func testWatcherReportsKindOfChange() async throws {
-        let idles = ConnectionLedger()
+        let idles = Locked(0)
         Transport.factory = { _ in
             WatcherIMAPConnection.idling { tag in
-                idles.didSelect()
+                idles.value += 1
                 // The tagged OK is sent with the change: the client reads it after its DONE.
-                switch idles.selects {
+                switch idles.value {
                 case 1: return (["+ idling", "* 4 EXISTS", "\(tag) OK done"], false)
                 case 2: return (["+ idling", #"* 1 FETCH (FLAGS (\Seen))"#, "\(tag) OK done"], false)
                 default: return (["+ idling"], false)
                 }
             }
         }
-        let changes = LockedLines()
+        let changes = Locked<[String]>([])
         let watcher = MailWatcher(account: AccountSettings.test("r2@example.com"), password: "secret")
-        await watcher.start(onChange: { changes.append("\($0)") })
-        let deadline = Date().addingTimeInterval(5)
-        while changes.lines.count < 2, Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
+        await watcher.start(onChange: { changes.value.append("\($0)") })
+        try await waitUntil("two changes") { changes.value.count >= 2 }
         await watcher.stop()
-        XCTAssertEqual(changes.lines, ["messages", "flags"])
+        XCTAssertEqual(changes.value, ["messages", "flags"])
     }
 }
 
@@ -114,9 +102,9 @@ final class WatcherBackoffTests: TransportTestCase {
     let account = AccountSettings.test("r4@example.com")
 
     func connections(within seconds: TimeInterval, unit: UInt64, idle: @escaping (String) -> (lines: [String], close: Bool)) async throws -> Int {
-        let ledger = ConnectionLedger()
+        let opened = Locked(0)
         Transport.factory = { _ in
-            ledger.didOpen()
+            opened.value += 1
             return WatcherIMAPConnection.idling(idle)
         }
         let watcher = MailWatcher(account: account, password: "secret")
@@ -124,7 +112,7 @@ final class WatcherBackoffTests: TransportTestCase {
         await watcher.start(onChange: { _ in })
         try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         await watcher.stop()
-        return ledger.opened
+        return opened.value
     }
 
     func testRefusedIdleBacksOff() async throws {
@@ -143,60 +131,46 @@ final class WatcherBackoffTests: TransportTestCase {
 
 /// Finding 2: bursts of IDLE changes become one sync at a time.
 final class ChangeCoalescerTests: XCTestCase {
-    final class Runs: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _list: [(MailChange, Date)] = []
-        var list: [(MailChange, Date)] { lock.withLock { _list } }
-        var kinds: [MailChange] { list.map(\.0) }
-        func add(_ c: MailChange) { lock.withLock { _list.append((c, Date())) } }
-    }
-
-    func wait(_ runs: Runs, for count: Int) async throws {
-        let deadline = Date().addingTimeInterval(5)
-        while runs.list.count < count, Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
-    }
+    /// The syncs that ran, with their start.
+    let runs = Locked<[(change: MailChange, at: Date)]>([])
 
     func testFirstChangeSyncsAtOnce() async throws {
-        let runs = Runs()
-        let c = ChangeCoalescer(interval: 10) { runs.add($0) }
+        let c = ChangeCoalescer(interval: 10) { [runs] in runs.value.append(($0, Date())) }
         let start = Date()
         await c.submit(.messages)
-        try await wait(runs, for: 1)
-        XCTAssertEqual(runs.kinds, [.messages])
-        XCTAssertLessThan(runs.list[0].1.timeIntervalSince(start), 1, "new mail shows at once")
+        try await waitUntil("sync 1") { runs.value.count >= 1 }
+        XCTAssertEqual(runs.value.map(\.change), [.messages])
+        XCTAssertLessThan(runs.value[0].at.timeIntervalSince(start), 1, "new mail shows at once")
     }
 
     func testBurstDuringSyncRunsOnceMoreAfterInterval() async throws {
-        let runs = Runs()
-        let gate = ConnectionLedger()
-        let c = ChangeCoalescer(interval: 0.3) { change in
-            runs.add(change)
+        let c = ChangeCoalescer(interval: 0.3) { [runs] change in
+            runs.value.append((change, Date()))
             // The first sync takes a while; the burst arrives meanwhile.
-            if gate.opened == 0 { gate.didOpen(); try? await Task.sleep(nanoseconds: 100_000_000) }
+            if runs.value.count == 1 { try? await Task.sleep(nanoseconds: 100_000_000) }
         }
         await c.submit(.flags)
-        try await wait(runs, for: 1)
+        try await waitUntil("sync 1") { runs.value.count >= 1 }
         for _ in 0..<20 { await c.submit(.flags) }
         await c.submit(.messages)
         await c.submit(.flags)
-        try await wait(runs, for: 2)
+        try await waitUntil("sync 2") { runs.value.count >= 2 }
         try await Task.sleep(nanoseconds: 500_000_000)
-        XCTAssertEqual(runs.kinds, [.flags, .messages], "22 changes: one more sync, as a message change")
-        let gap = runs.list[1].1.timeIntervalSince(runs.list[0].1)
+        XCTAssertEqual(runs.value.map(\.change), [.flags, .messages], "22 changes: one more sync, as a message change")
+        let gap = runs.value[1].at.timeIntervalSince(runs.value[0].at)
         XCTAssertGreaterThanOrEqual(gap, 0.29, "no sooner than the interval after the previous sync")
     }
 
     func testQuietSpellSyncsAgainWithoutDelay() async throws {
-        let runs = Runs()
-        let c = ChangeCoalescer(interval: 0.1) { runs.add($0) }
+        let c = ChangeCoalescer(interval: 0.1) { [runs] in runs.value.append(($0, Date())) }
         await c.submit(.messages)
-        try await wait(runs, for: 1)
+        try await waitUntil("sync 1") { runs.value.count >= 1 }
         try await Task.sleep(nanoseconds: 200_000_000)
         let start = Date()
         await c.submit(.flags)
-        try await wait(runs, for: 2)
-        XCTAssertEqual(runs.kinds, [.messages, .flags])
-        XCTAssertLessThan(runs.list[1].1.timeIntervalSince(start), 0.08)
+        try await waitUntil("sync 2") { runs.value.count >= 2 }
+        XCTAssertEqual(runs.value.map(\.change), [.messages, .flags])
+        XCTAssertLessThan(runs.value[1].at.timeIntervalSince(start), 0.08)
     }
 }
 
@@ -232,17 +206,16 @@ final class BufferShrinkTests: XCTestCase {
 /// Finding 5: a CalDAV client (so calendar and contacts services) can be freed: its URLSession doesn't retain it via the delegate.
 final class CalDAVSessionTests: XCTestCase {
     func testReleasedClientInvalidatesItsSession() async throws {
-        let invalidated = LockedLines()
+        let invalidated = Locked(0)
         weak var weakClient: CalDAVClient?
         do {
             let c = CalDAVClient(baseURL: URL(string: "https://dav.test/")!, username: "r5", password: "secret",
-                                 configuration: .ephemeral, onInvalidated: { invalidated.append("x") })
+                                 configuration: .ephemeral, onInvalidated: { invalidated.value += 1 })
             weakClient = c
         }
         XCTAssertNil(weakClient, "no retain cycle through the session delegate")
-        let deadline = Date().addingTimeInterval(5)
-        while invalidated.lines.isEmpty, Date() < deadline { try await Task.sleep(nanoseconds: 5_000_000) }
-        XCTAssertEqual(invalidated.lines.count, 1, "the session is closed with its client")
+        try await waitUntil("the closed session") { invalidated.value > 0 }
+        XCTAssertEqual(invalidated.value, 1, "the session is closed with its client")
     }
 
     func testServicesAreReleased() {

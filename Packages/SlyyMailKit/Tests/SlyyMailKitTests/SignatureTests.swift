@@ -11,13 +11,6 @@ final class SignatureTests: XCTestCase {
         SignatureContext(from: from, recipients: to, kind: kind, language: language, signatures: [short, fullEN, support])
     }
 
-    func account(_ email: String, _ sig: String = "", aliases: [SenderIdentity]) -> AccountSettings {
-        var a = AccountSettings(email: email, imap: ServerEndpoint(host: "h", port: 993, security: .tls),
-                                smtp: ServerEndpoint(host: "h", port: 587, security: .startTLS), signature: sig)
-        a.aliases = aliases
-        return a
-    }
-
     func testRulesFirstMatchWins() {
         let rules = RulesSignatureChooser(rules: [
             SignatureRule(recipient: "@brunner-it.ch", signatureID: "short"),
@@ -52,7 +45,7 @@ final class SignatureTests: XCTestCase {
     }
 
     func testDefaultsAddressThenAccount() {
-        var a = account("ashant@simplify-erp.com", aliases: [
+        var a = AccountSettings.tls("ashant@simplify-erp.com", aliases: [
             SenderIdentity(email: "info@simplify-erp.com", signatureID: "en"), SenderIdentity(email: "sales@simplify-erp.com"),
             SenderIdentity(email: "privat@simplify-erp.com", signatureID: Signature.noneID),
         ])
@@ -68,12 +61,12 @@ final class SignatureTests: XCTestCase {
     }
 
     func testMigrationMovesOldTextsOnce() throws {
-        let work = account("ashant@simplify-erp.com", "Ashant · Simplify-ERP™", aliases: [
+        let work = AccountSettings.tls("ashant@simplify-erp.com", signature: "Ashant · Simplify-ERP™", aliases: [
             SenderIdentity(email: "info@simplify-erp.com", signature: "Simplify-ERP™ · info"),
             SenderIdentity(email: "x@simplify-erp.com"),
         ])
         let bugs = SenderIdentity(email: "bugs@slyy.ai", signature: "Ashant · Simplify-ERP™")
-        let slyy = account("ashant@slyy.ai", "", aliases: [bugs])
+        let slyy = AccountSettings.tls("ashant@slyy.ai", aliases: [bugs])
         let kept = Signature(name: "Privat", text: "Ashant")
         let m = try XCTUnwrap(SignatureLibrary.migrate([work, slyy], library: [kept], label: { $0.domain }))
         XCTAssertEqual(m.library.map(\.name), ["Privat", "simplify-erp.com", "info@simplify-erp.com"],

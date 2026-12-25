@@ -169,47 +169,35 @@ final class ConcurrencyRegressionTests: XCTestCase {
 /// nothing may be written between "IDLE" and "DONE", and a command issued meanwhile ends the IDLE and runs after it.
 final class IMAPIdleSerializationTests: TransportTestCase {
     final class IdleState: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _idleTag: String?
-        private var _violations: [String] = []
+        let idleTag = Locked<String?>(nil), heldStatusTag = Locked<String?>(nil), violations = Locked<[String]>([])
         /// Hold back "+ idling" / the STATUS reply until the test pushes them.
         var holdContinuation = false
         var holdStatus = false
-        var idleTag: String? {
-            get { lock.withLock { _idleTag } }
-            set { lock.withLock { _idleTag = newValue } }
-        }
-        var violations: [String] {
-            get { lock.withLock { _violations } }
-            set { lock.withLock { _violations = newValue } }
-        }
-        private(set) var heldStatusTag: String?
-        func holdStatusReply(_ tag: String) { lock.withLock { heldStatusTag = tag } }
     }
 
     /// Scripted server that answers a command sent while idling with BAD, like Dovecot, and records it; a NOOP brings `noop`.
     static func idleServer(_ state: IdleState, capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) -> ScriptedServer {
         ScriptedServer(greeting: "* OK ready") { line in
-            if let idleTag = state.idleTag {
+            if let idleTag = state.idleTag.value {
                 if line == "DONE" {
-                    state.idleTag = nil
+                    state.idleTag.value = nil
                     return ["\(idleTag) OK Idle completed"]
                 }
-                state.violations.append(line)
+                state.violations.value.append(line)
                 return ["\(line.split(separator: " ").first.map(String.init) ?? "*") BAD Expected DONE"]
             }
             guard case let (tag, cmd, _)? = imapCommand(line) else {
-                state.violations.append(line)
+                state.violations.value.append(line)
                 return ["* BAD stray line"]
             }
             switch cmd {
             case "NOOP": return noop + ["\(tag) OK"]
             case "SELECT": return ["* 3 EXISTS", "* OK [UIDVALIDITY 7] ok", "* OK [UIDNEXT 4] ok", "\(tag) OK [READ-WRITE] selected"]
             case "STATUS":
-                if state.holdStatus { state.holdStatusReply(tag); return [] }
+                if state.holdStatus { state.heldStatusTag.value = tag; return [] }
                 return ["* STATUS INBOX (MESSAGES 3 UNSEEN 1)", "\(tag) OK status"]
             case "IDLE":
-                state.idleTag = tag
+                state.idleTag.value = tag
                 return state.holdContinuation ? [] : ["+ idling"]
             default: return imapOK(tag, cmd, caps: capabilities)
             }
@@ -218,7 +206,7 @@ final class IMAPIdleSerializationTests: TransportTestCase {
 
     /// Asserts the client never wrote a command while the server was idling, and every IDLE was ended with DONE.
     func assertValidWire(_ server: ScriptedServer, _ state: IdleState, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(state.violations, [], "commands written during IDLE", file: file, line: line)
+        XCTAssertEqual(state.violations.value, [], "commands written during IDLE", file: file, line: line)
         var idling = false
         for l in server.received {
             if l.hasSuffix(" IDLE") {
@@ -232,20 +220,14 @@ final class IMAPIdleSerializationTests: TransportTestCase {
         XCTAssertFalse(idling, "IDLE never ended", file: file, line: line)
     }
 
-    func connectedClient() async throws -> (IMAPClient, ScriptedServer, IdleState) {
+    static func connectedClient(capabilities: String = "IMAP4rev1 IDLE", noop: [String] = []) async throws -> (IMAPClient, ScriptedServer, IdleState) {
         let state = IdleState()
-        let server = Self.idleServer(state)
+        let server = idleServer(state, capabilities: capabilities, noop: noop)
         Transport.factory = { _ in server }
         let c = IMAPClient(endpoint: ServerEndpoint(host: "imap.test", port: 143, security: .plain))
         try await c.connect(user: "r7@example.com", password: "secret")
         try await c.select("INBOX")
         return (c, server, state)
-    }
-
-    func waitUntil(_ condition: @escaping () -> Bool) async throws {
-        let deadline = Date().addingTimeInterval(5)
-        while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 2_000_000) }
-        XCTAssertTrue(condition(), "timed out")
     }
 
     /// Wire order of IDLE, DONE and STATUS.
@@ -260,10 +242,10 @@ final class IMAPIdleSerializationTests: TransportTestCase {
 
     /// The reported bug: a status check while IDLE is starting (written, "+ idling" not yet read).
     func testCommandIssuedWhileIdleStartsWaitsForDone() async throws {
-        let (c, server, state) = try await connectedClient()
+        let (c, server, state) = try await Self.connectedClient()
         state.holdContinuation = true
         let idling = Task { try await c.idle(folder: "INBOX", timeout: 30) }
-        try await waitUntil { state.idleTag != nil }
+        try await waitUntil { state.idleTag.value != nil }
         async let counts = c.status("INBOX")
         // STATUS must not reach the wire; DONE must wait for the continuation.
         try await Task.sleep(nanoseconds: 50_000_000)
@@ -282,9 +264,9 @@ final class IMAPIdleSerializationTests: TransportTestCase {
     }
 
     func testCommandDuringRunningIdleEndsItFirst() async throws {
-        let (c, server, state) = try await connectedClient()
+        let (c, server, state) = try await Self.connectedClient()
         let idling = Task { try await c.idle(folder: "INBOX", timeout: 30) }
-        try await waitUntil { state.idleTag != nil }
+        try await waitUntil { state.idleTag.value != nil }
         let (messages, _) = try await c.status("INBOX")
         XCTAssertEqual(messages, 3)
         let result = try await idling.value
@@ -295,17 +277,17 @@ final class IMAPIdleSerializationTests: TransportTestCase {
     }
 
     func testIdleStartedWhileCommandInFlightWaitsForIt() async throws {
-        let (c, server, state) = try await connectedClient()
+        let (c, server, state) = try await Self.connectedClient()
         state.holdStatus = true
         async let counts = c.status("INBOX")
-        try await waitUntil { state.heldStatusTag != nil }
+        try await waitUntil { state.heldStatusTag.value != nil }
         let idling = Task { try await c.idle(folder: "INBOX", timeout: 30) }
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertEqual(order(server), ["STATUS"], "IDLE must wait for the STATUS reply")
-        server.push(["* STATUS INBOX (MESSAGES 3 UNSEEN 1)", "\(state.heldStatusTag ?? "") OK status"])
+        server.push(["* STATUS INBOX (MESSAGES 3 UNSEEN 1)", "\(state.heldStatusTag.value ?? "") OK status"])
         let (messages, _) = try await counts
         XCTAssertEqual(messages, 3)
-        try await waitUntil { state.idleTag != nil }
+        try await waitUntil { state.idleTag.value != nil }
         await c.stopIdle()
         _ = try await idling.value
         XCTAssertEqual(order(server), ["STATUS", "IDLE", "DONE"])
@@ -315,17 +297,17 @@ final class IMAPIdleSerializationTests: TransportTestCase {
 
     /// A command queued behind a waiting IDLE ends that IDLE as soon as it starts.
     func testCommandQueuedBehindWaitingIdleEndsIt() async throws {
-        let (c, server, state) = try await connectedClient()
+        let (c, server, state) = try await Self.connectedClient()
         state.holdStatus = true
         async let first = c.status("INBOX")
-        try await waitUntil { state.heldStatusTag != nil }
+        try await waitUntil { state.heldStatusTag.value != nil }
         state.holdStatus = false
         let idling = Task { try await c.idle(folder: "INBOX", timeout: 30) }
         try await Task.sleep(nanoseconds: 50_000_000)
         async let second = c.status("INBOX")
         try await Task.sleep(nanoseconds: 50_000_000)
         let start = Date()
-        server.push(["* STATUS INBOX (MESSAGES 3 UNSEEN 1)", "\(state.heldStatusTag ?? "") OK status"])
+        server.push(["* STATUS INBOX (MESSAGES 3 UNSEEN 1)", "\(state.heldStatusTag.value ?? "") OK status"])
         _ = try await first
         let (messages, _) = try await second
         XCTAssertEqual(messages, 3)

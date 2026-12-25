@@ -4,46 +4,31 @@ import XCTest
 // MARK: - AsyncLock: cancellable, FIFO
 
 final class AsyncLockCancellationTests: XCTestCase {
-    actor Log {
-        var items: [Int] = []
-        func add(_ i: Int) { items.append(i) }
-    }
-
-    /// Polls until `cond` holds (or fails after 5 s).
-    func until(_ what: String, _ cond: @escaping () async -> Bool) async {
-        for _ in 0..<2500 {
-            if await cond() { return }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        XCTFail("timed out waiting for \(what)")
-    }
-
     func testWaitersAreServedInOrder() async throws {
         let lock = AsyncLock()
-        let log = Log()
+        let log = Locked<[Int]>([])
         try await lock.acquire()
         var tasks: [Task<Void, Error>] = []
         for i in 0..<8 {
             tasks.append(Task {
                 try await lock.acquire()
-                await log.add(i)
+                log.value.append(i)
                 await lock.release()
             })
-            await until("waiter \(i) queued") { await lock.waiting == i + 1 }
+            try await waitUntil("waiter \(i) queued") { await lock.waiting == i + 1 }
         }
         await lock.release()
         for t in tasks { try await t.value }
-        let order = await log.items
-        XCTAssertEqual(order, Array(0..<8))
+        XCTAssertEqual(log.value, Array(0..<8))
     }
 
     func testCancelWhileWaitingLeavesTheQueueAndTheNextWaiterStillGetsTheLock() async throws {
         let lock = AsyncLock()
         try await lock.acquire()
         let cancelled = Task { try await lock.run { XCTFail("a cancelled waiter must not run") } }
-        await until("waiter queued") { await lock.waiting == 1 }
+        try await waitUntil("waiter queued") { await lock.waiting == 1 }
         let next = Task { try await lock.run { 42 } }
-        await until("second waiter queued") { await lock.waiting == 2 }
+        try await waitUntil("second waiter queued") { await lock.waiting == 2 }
         cancelled.cancel()
         let e = await assertThrows("expected CancellationError") { try await cancelled.value }
         XCTAssertTrue(e is CancellationError)
@@ -70,27 +55,26 @@ final class AsyncLockCancellationTests: XCTestCase {
 
     func testCancelAfterAcquireKeepsTheLockUntilRelease() async throws {
         let lock = AsyncLock()
-        let log = Log()
+        let log = Locked<[Int]>([])
         try await lock.acquire()
         let holder = Task {
             try await lock.acquire()
-            await log.add(1)
+            log.value.append(1)
             // Cancelled from here on: the lock stays held until released.
             while !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000) }
             try? await Task.sleep(nanoseconds: 50_000_000)
-            await log.add(2)
+            log.value.append(2)
             await lock.release()
         }
-        await until("holder queued") { await lock.waiting == 1 }
-        let other = Task { try await lock.run { await log.add(3) } }
-        await until("other queued") { await lock.waiting == 2 }
+        try await waitUntil("holder queued") { await lock.waiting == 1 }
+        let other = Task { try await lock.run { log.value.append(3) } }
+        try await waitUntil("other queued") { await lock.waiting == 2 }
         await lock.release() // hands the lock to `holder`
-        await until("holder has the lock") { await log.items == [1] }
+        try await waitUntil("holder has the lock") { log.value == [1] }
         holder.cancel()
         try await holder.value
         try await other.value
-        let order = await log.items
-        XCTAssertEqual(order, [1, 2, 3], "the cancelled holder kept the lock until it released it")
+        XCTAssertEqual(log.value, [1, 2, 3], "the cancelled holder kept the lock until it released it")
     }
 
     /// Many tasks, half of them cancelled at random moments: never two holders at once, every task either ran or

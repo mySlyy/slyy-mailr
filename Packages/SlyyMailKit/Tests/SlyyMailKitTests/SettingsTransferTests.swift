@@ -4,13 +4,8 @@ import XCTest
 /// Settings export/import (#200): the file format, the merge with the accounts on this device, the connection checklist's classification.
 final class SettingsTransferTests: XCTestCase {
     func account(_ email: String, host: String = "mail.example.com", label: String? = nil, color: String? = nil, caldav: String = "") -> AccountSettings {
-        var a = AccountSettings(email: email, displayName: "Anna", imap: ServerEndpoint(host: host, port: 993, security: .tls),
-                                smtp: ServerEndpoint(host: host, port: 587, security: .startTLS), caldavURL: caldav)
-        a.label = label
-        a.colorHex = color
-        a.aliases = [SenderIdentity(name: "Info", email: "info@" + (email.split(separator: "@").last.map(String.init) ?? ""), signature: "Info sig")]
-        a.signature = "-- Anna"
-        return a
+        let info = SenderIdentity(name: "Info", email: "info@" + (email.split(separator: "@").last.map(String.init) ?? ""), signature: "Info sig")
+        return .tls(email, name: "Anna", host: host, signature: "-- Anna", aliases: [info], label: label, color: color, caldav: caldav)
     }
 
     func sample() -> SettingsTransfer {

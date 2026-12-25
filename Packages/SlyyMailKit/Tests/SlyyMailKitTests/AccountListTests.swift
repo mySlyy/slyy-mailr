@@ -3,14 +3,6 @@ import XCTest
 
 /// Several accounts on one device: stored settings, names, colours and which account is active.
 final class AccountListTests: XCTestCase {
-    func account(_ email: String, name: String = "", label: String? = nil, color: String? = nil) -> AccountSettings {
-        var a = AccountSettings(email: email, displayName: name, imap: ServerEndpoint(host: "imap.example.com", port: 993, security: .tls),
-                                smtp: ServerEndpoint(host: "smtp.example.com", port: 587, security: .startTLS))
-        a.label = label
-        a.colorHex = color
-        return a
-    }
-
     /// Accounts stored by versions before multiple accounts (no label, no colour) still load.
     func testOldStoredAccountsDecode() throws {
         let json = """
@@ -34,20 +26,20 @@ final class AccountListTests: XCTestCase {
     }
 
     func testLabelFallbacks() {
-        let work = account("anna@slyy.ai", name: "Anna Weber", label: "  Slyy ")
+        let work = AccountSettings.tls("anna@slyy.ai", name: "Anna Weber", label: "  Slyy ")
         XCTAssertEqual(AccountList.label(of: work, among: [work]), "Slyy")
-        let blank = account("anna@posteo.de", name: "Anna", label: " ")
+        let blank = AccountSettings.tls("anna@posteo.de", name: "Anna", label: " ")
         XCTAssertEqual(AccountList.label(of: blank, among: [work, blank]), "posteo.de", "an empty label falls back to the domain")
         // Two accounts of one domain: the display name tells them apart, else the address.
-        let r2 = account("r2@example.com", name: "Rita")
-        let r3 = account("r3@example.com")
+        let r2 = AccountSettings.tls("r2@example.com", name: "Rita")
+        let r3 = AccountSettings.tls("r3@example.com")
         XCTAssertEqual(AccountList.label(of: r2, among: [r2, r3]), "Rita")
         XCTAssertEqual(AccountList.label(of: r3, among: [r2, r3]), "r3@example.com")
         XCTAssertEqual(AccountList.label(of: r3, among: [r3]), "example.com")
     }
 
     func testColoursByPlaceUnlessChosen() {
-        let a = account("a@one.de"), b = account("b@two.de"), c = account("c@three.de", color: "#8e44ad"), d = account("d@four.de", color: "nope")
+        let a = AccountSettings.tls("a@one.de"), b = AccountSettings.tls("b@two.de"), c = AccountSettings.tls("c@three.de", color: "#8e44ad"), d = AccountSettings.tls("d@four.de", color: "nope")
         let list = [a, b, c, d]
         XCTAssertEqual(AccountList.colorHex(of: a, in: list), "#2B3BFF")
         XCTAssertEqual(AccountList.colorHex(of: b, in: list), "#1F9D55")
@@ -60,7 +52,7 @@ final class AccountListTests: XCTestCase {
     }
 
     func testAddReplaceRemoveAndLaunchOrder() {
-        let a = account("a@one.de"), b = account("b@two.de"), c = account("c@three.de")
+        let a = AccountSettings.tls("a@one.de"), b = AccountSettings.tls("b@two.de"), c = AccountSettings.tls("c@three.de")
         var list = AccountList.upsert(a, into: [])
         list = AccountList.upsert(b, into: list)
         list = AccountList.upsert(c, into: list)

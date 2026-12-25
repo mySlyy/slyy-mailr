@@ -3,8 +3,7 @@ import XCTest
 
 final class AliasTests: XCTestCase {
     var account: AccountSettings {
-        var a = AccountSettings(email: "anna@slyy.ai", displayName: "Anna Weber",
-                                imap: ServerEndpoint(host: "h", port: 993, security: .tls), smtp: ServerEndpoint(host: "h", port: 587, security: .startTLS))
+        var a = AccountSettings.tls("anna@slyy.ai", name: "Anna Weber")
         a.aliases = [SenderIdentity(name: "Slyy Info", email: "info@slyy.ai", signature: "Slyy Team"), SenderIdentity(email: "rechnung@slyy.ai"), SenderIdentity(email: "")]
         return a
     }

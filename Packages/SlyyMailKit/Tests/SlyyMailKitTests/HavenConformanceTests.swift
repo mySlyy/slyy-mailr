@@ -23,14 +23,14 @@ final class HavenConformanceTests: XCTestCase {
         let status = await client.status
         XCTAssertEqual(status, .slyyNotConnected, "an unpaired Haven reports its link state")
         // G1–G2, then chat/stream unpaired → SLYYD_UNAVAILABLE {configured: false}
-        let asked = HavenTests.Seen()
+        let asked = Locked(0)
         do {
-            _ = try await client.chat([["role": "user", "content": "Hi"]], grantPending: { asked.add(.ready); approve($0) })
+            _ = try await client.chat([["role": "user", "content": "Hi"]], grantPending: { asked.value += 1; approve($0) })
             XCTFail("expected SLYYD_UNAVAILABLE")
         } catch {
             XCTAssertEqual(error as? HavenClient.Failure, .slyydUnavailable(configured: false))
         }
-        XCTAssertEqual(asked.all.count, 1, "the first class grant waits for the user")
+        XCTAssertEqual(asked.value, 1, "the first class grant waits for the user")
         // A granted class is not pending again.
         do { _ = try await client.chat([["role": "user", "content": "Hi"]], grantPending: { _ in XCTFail("asked twice") }) }
         catch { XCTAssertEqual(error as? HavenClient.Failure, .slyydUnavailable(configured: false)) }

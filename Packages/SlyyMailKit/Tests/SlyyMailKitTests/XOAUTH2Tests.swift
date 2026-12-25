@@ -22,6 +22,32 @@ final class KnownProviderTests: XCTestCase {
     }
 }
 
+/// A value that tests and fake servers share between threads; `value` is also changed in place under the lock.
+final class Locked<Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Value
+
+    init(_ value: Value) { stored = value }
+
+    var value: Value {
+        get { lock.withLock { stored } }
+        _modify {
+            lock.lock()
+            defer { lock.unlock() }
+            yield &stored
+        }
+    }
+}
+
+/// Polls until `condition` holds; fails after 5 s.
+func waitUntil(_ what: String = "the condition", file: StaticString = #filePath, line: UInt = #line, _ condition: () async -> Bool) async throws {
+    let deadline = Date().addingTimeInterval(5)
+    while await !condition() {
+        guard Date() < deadline else { return XCTFail("timed out waiting for \(what)", file: file, line: line) }
+        try await Task.sleep(nanoseconds: 2_000_000)
+    }
+}
+
 /// Fake connection plumbing: replies queue in `outbox`, read back in chunks (`nextChunk`); written bytes go to `handle` as lines.
 class FakeLineStream: ByteStream, @unchecked Sendable {
     var readTimeout: TimeInterval = 5
@@ -177,6 +203,25 @@ extension AccountSettings {
     static func test(_ email: String, name: String = "", smtpPort: Int = 25) -> AccountSettings {
         AccountSettings(email: email, displayName: name, imap: ServerEndpoint(host: "imap.test", port: 143, security: .plain),
                         smtp: ServerEndpoint(host: "smtp.test", port: smtpPort, security: .plain))
+    }
+
+    /// An account on `host` with the usual ports and TLS; no connection is made.
+    static func tls(_ email: String, name: String = "", host: String = "mail.example.com", signature: String = "",
+                    aliases: [SenderIdentity] = [], label: String? = nil, color: String? = nil, caldav: String = "") -> AccountSettings {
+        var a = AccountSettings(email: email, displayName: name, imap: ServerEndpoint(host: host, port: 993, security: .tls),
+                                smtp: ServerEndpoint(host: host, port: 587, security: .startTLS), caldavURL: caldav, signature: signature)
+        (a.aliases, a.label, a.colorHex) = (aliases, label, color)
+        return a
+    }
+}
+
+extension MessageSummary {
+    /// A listed message, `uid` seconds after 1970 unless `at` says otherwise.
+    static func test(_ uid: UInt32, _ subject: String = "x", folder: String = "INBOX", flags: Set<String> = [], at: TimeInterval? = nil,
+                     from: String = "X", id: String? = nil, reply: String? = nil) -> MessageSummary {
+        MessageSummary(uid: uid, folder: folder, flags: flags, date: Date(timeIntervalSince1970: at ?? Double(uid)), size: 1,
+                       from: [EmailAddress(name: from, address: "x@y.de")], subject: subject, messageID: id, inReplyTo: reply,
+                       references: reply.map { [$0] })
     }
 }
 

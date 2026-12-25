@@ -110,9 +110,8 @@ func listeningSocket(backlog: Int32 = 1) -> (fd: Int32, port: Int)? {
 /// A local SMTP server that accepts everything and records each message's envelope recipients and subject.
 final class RecordingSMTPServer: @unchecked Sendable {
     struct Message { var recipients: [String]; var subject: String }
-    private let lock = NSLock()
-    private var _messages: [Message] = []
-    var messages: [Message] { lock.withLock { _messages } }
+    private let received = Locked<[Message]>([])
+    var messages: [Message] { received.value }
     private let fd: Int32
     let port: Int
 
@@ -160,7 +159,7 @@ final class RecordingSMTPServer: @unchecked Sendable {
                 say("354 go")
                 var subject = ""
                 while let d = line(), d != "." { if d.hasPrefix("Subject: ") { subject = String(d.dropFirst(9)) } }
-                lock.withLock { _messages.append(Message(recipients: rcpts, subject: subject)) }
+                received.value.append(Message(recipients: rcpts, subject: subject))
                 say("250 queued")
             } else if u == "QUIT" { say("221 bye"); return }
             else { say("250 ok") }

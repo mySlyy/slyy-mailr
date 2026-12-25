@@ -178,9 +178,7 @@ final class CardDAVDiscoveryTests: XCTestCase {
         XCTAssertEqual(books.first?.ctag, "7")
         XCTAssertEqual(DAVStubProtocol.log.first, DAVStubProtocol.key("PROPFIND", "/.well-known/carddav"))
 
-        let service = ContactsService(account: AccountSettings(email: "u@example.de", imap: ServerEndpoint(host: "x", port: 993, security: .tls),
-                                                              smtp: ServerEndpoint(host: "x", port: 587, security: .startTLS), caldavURL: "https://mail.example.de/"),
-                                      client: c)
+        let service = ContactsService(account: .tls("u@example.de", caldav: "https://mail.example.de/"), client: c)
         let all = try await service.contacts()
         XCTAssertEqual(all.map(\.displayName), ["Anton Ärmel", "Zoë Zander"], "both books, sorted by name")
         XCTAssertEqual(all.last?.href, "https://mail.example.de/SOGo/dav/u%40example.de/Contacts/personal/1.vcf")
