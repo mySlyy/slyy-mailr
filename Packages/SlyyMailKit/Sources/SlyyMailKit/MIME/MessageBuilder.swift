@@ -98,28 +98,18 @@ public struct OutgoingMessage: Sendable {
     /// Returns "Content-Type...\r\n\r\nbody" for the whole MIME body.
     private func renderBody() -> String {
         let textPart = leaf(type: "text/plain; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(text))
-        var alternatives = [textPart]
-        if let html {
-            alternatives.append(leaf(type: "text/html; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode(html)))
-        }
-        if let calendar {
-            alternatives.append(leaf(type: "text/calendar; charset=utf-8; method=\(calendar.method)", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8))))
-        }
+        let alternatives = [textPart] + [
+            html.map { leaf(type: "text/html; charset=utf-8", encoding: "quoted-printable", body: QuotedPrintable.encode($0)) },
+            calendar.map { leaf(type: "text/calendar; charset=utf-8; method=\($0.method)", encoding: "base64", body: Base64Lines.encode(Data($0.ics.utf8))) },
+        ].compactMap { $0 }
         let core = alternatives.count == 1 ? textPart : multipart("alternative", alternatives)
 
-        var mixed: [String] = []
-        if let calendar {
-            mixed.append(leaf(
-                type: "application/ics; name=\"invite.ics\"", encoding: "base64", body: Base64Lines.encode(Data(calendar.ics.utf8)),
-                disposition: "attachment; filename=\"invite.ics\""
-            ))
-        }
-        for a in attachments {
+        // The invitation goes first, as the attachment invite.ics.
+        let invite = calendar.map { OutgoingAttachment(filename: "invite.ics", mimeType: "application/ics", data: Data($0.ics.utf8)) }
+        let mixed = ([invite].compactMap { $0 } + attachments).map { a in
             let name = parameterValue(a.filename)
-            mixed.append(leaf(
-                type: "\(a.mimeType); name=\(name)", encoding: "base64", body: Base64Lines.encode(a.data),
-                disposition: "attachment; filename=\(name)"
-            ))
+            return leaf(type: "\(a.mimeType); name=\(name)", encoding: "base64", body: Base64Lines.encode(a.data),
+                        disposition: "attachment; filename=\(name)")
         }
         if mixed.isEmpty { return core }
         return multipart("mixed", [core] + mixed)
@@ -317,7 +307,10 @@ public enum HTMLText {
     private static let quoteDropped = NSRegularExpression(constant: "(?is)<(script|style|head|title|xml|noscript|form|iframe|object|embed)\\b[^>]*>.*?</\\1\\s*>")
     private static let quoteTags = NSRegularExpression(constant: "(?is)</?(html|body|meta|link|base|input|button|script|style)\\b[^>]*>")
     private static let eventHandlers = NSRegularExpression(constant: "(?i)\\s+on[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
-    private static let bareURL = NSRegularExpression(constant: "(https?://[^\\s<>\"\u{2}]+[^\\s<>\"\u{2}.,;:!?)])")
+    /// An address ends before an escaped < > " ' or no-break space (&lt; &gt; &quot; &apos; &nbsp; or the same as &#…; / &#x…;).
+    /// Other entities, such as &amp; or &#038; (WordPress writes & so), stay in it.
+    private static let bareURL = NSRegularExpression(constant: "(https?://(?:[^\\s<>\"\u{2}&]|&(?!(?:lt|gt|quot|apos|nbsp"
+        + "|#0*(?:60|62|34|39|160)|#[xX]0*(?:3[cCeE]|22|27|[aA]0));))+[^\\s<>\"\u{2}&.,;:!?)])")
 
     /// The content of <body>, or the whole text when it has none.
     private static func bodyContent(_ s: String) -> String { body.groups(s)?[1] ?? s }
@@ -333,13 +326,9 @@ public enum HTMLText {
             "zwnj": "\u{200C}", "zwj": "\u{200D}", "shy": "\u{00AD}", "times": "×", "para": "¶", "sect": "§",
         ]
         return entity.replacing(in: text) { g in
-            let name = g[1]
-            let rep = if name.hasPrefix("#x") || name.hasPrefix("#X") {
-                UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
-            } else if name.hasPrefix("#") {
-                named[name] ?? UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { String(Character($0)) }
-            } else { named[name] }
-            return rep ?? g[0]
+            let name = g[1], hex = name.hasPrefix("#x") || name.hasPrefix("#X")
+            let code = name.hasPrefix("#") ? UInt32(name.dropFirst(hex ? 2 : 1), radix: hex ? 16 : 10) : nil
+            return named[name] ?? code.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? g[0]
         }
     }
 

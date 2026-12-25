@@ -422,6 +422,16 @@ final class LinkMarkupTests: XCTestCase {
             with: "Hier: <a href=\"https://simplify-erp.de/d/E_L.pdf\">https://simplify-erp.de/d/E_L.pdf</a>."))
     }
 
+    func testBareURLInHTMLMailEndsBeforeEscapedBracketQuoteOrSpace() {
+        let quoted = "<p>&lt;https://example.com&gt; &quot;https://a.de/?x=1&amp;y=2&quot;&nbsp;https://b.de&nbsp;</p>"
+        XCTAssertEqual(HTMLText.linkify(quoted), "<p>&lt;<a href=\"https://example.com\">https://example.com</a>&gt; &quot;"
+            + "<a href=\"https://a.de/?x=1&amp;y=2\">https://a.de/?x=1&amp;y=2</a>&quot;&nbsp;<a href=\"https://b.de\">https://b.de</a>&nbsp;</p>")
+        // Numeric entities: &#038; (WordPress's "&") stays in the address, the numeric forms of < > end it.
+        let numeric = "&#60;https://w.de/?p=1&#038;q=2&#62; &#x3C;https://c.de&#x3e;"
+        XCTAssertEqual(HTMLText.linkify(numeric), "&#60;<a href=\"https://w.de/?p=1&#038;q=2\">https://w.de/?p=1&#038;q=2</a>&#62; "
+            + "&#x3C;<a href=\"https://c.de\">https://c.de</a>&#x3e;")
+    }
+
     func testNormalizedURL() {
         XCTAssertEqual(LinkMarkup.normalizedURL("cloudfest.com/agenda"), "https://cloudfest.com/agenda")
         XCTAssertNil(LinkMarkup.normalizedURL("not a link"))
