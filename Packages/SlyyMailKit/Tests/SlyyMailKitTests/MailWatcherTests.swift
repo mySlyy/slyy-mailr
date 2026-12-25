@@ -55,7 +55,8 @@ final class MailWatcherTests: TransportTestCase {
         await watcher.setBackoffUnit(5_000_000)  // 5 ms per step instead of 1 s
         await watcher.start { _ in }
 
-        try await waitUntil("four tries") { ledger.value.selects >= 4 }
+        // The logout, not the SELECT before it: a stop between the two would cut the fourth try off.
+        try await waitUntil("four tries") { ledger.value.logouts >= 4 }
         await watcher.stop()
         try await Task.sleep(nanoseconds: 50_000_000)
 
