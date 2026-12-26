@@ -1,6 +1,3 @@
-Slyy Mailr 1.15.5: mail you read stays read
+Slyy Mailr 1.15.6: Fix unintended calendar navigation when swiping outside the calendar
 
-- Mails you mark as read stay read while new mail is fetched.
-- Opening a plain-text mail with certain hidden control characters no longer crashes the app.
-- A web address in angle brackets or quotes in a formatted (HTML) mail opens the right page.
-- While remote images are blocked, a mail can no longer load them through a page refresh.
+A sideways two-finger swipe over a mail, the writer or the sidebar no longer turns the calendar's page.
