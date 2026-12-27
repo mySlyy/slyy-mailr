@@ -101,9 +101,9 @@ struct AccountSetupView: View {
                 }
             }.padding(.horizontal, 24).padding(.vertical, 48).frame(maxWidth: .infinity)
         }.font(Slyy.body).foregroundStyle(Slyy.ink).background(Slyy.sidebar).onAppear { if email.isEmpty { email = initialEmail } }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: adding ? 560 : 640)
-        #endif
+        // Light cards and fields: in dark mode the labels, typed text and placeholders were white on white.
+        .environment(\.colorScheme, .light)
+        .frame(minWidth: Slyy.onMac ? 520 : nil, minHeight: Slyy.onMac ? (adding ? 560 : 640) : nil)
     }
 
     var signInCard: some View {
