@@ -1,3 +1,4 @@
-Slyy Mailr 1.15.6: Fix unintended calendar navigation when swiping outside the calendar
+Slyy Mailr 1.15.7: readable "Add account" in dark mode
 
-A sideways two-finger swipe over a mail, the writer or the sidebar no longer turns the calendar's page.
+In dark mode the "Add another account" sheet (and the first-run sign-in) showed blank fields: the labels, what you typed
+and the placeholders were white on the white card. They are dark again.
