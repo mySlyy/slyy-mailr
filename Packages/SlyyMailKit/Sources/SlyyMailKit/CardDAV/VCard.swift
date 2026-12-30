@@ -92,24 +92,7 @@ public enum VCard {
 
     /// Components of a structured value (N, ADR, ORG), split at unescaped ";" and unescaped.
     static func components(_ s: String) -> [String] {
-        var parts: [String] = []
-        var cur = ""
-        var escaped = false
-        for c in s {
-            if escaped {
-                cur.append("\\")
-                cur.append(c)
-                escaped = false
-            } else if c == "\\" {
-                escaped = true
-            } else if c == ";" {
-                parts.append(cur)
-                cur = ""
-            } else { cur.append(c) }
-        }
-        if escaped { cur.append("\\") }
-        parts.append(cur)
-        return parts.map { ContentLine.unescape($0).trimmingCharacters(in: .whitespaces) }
+        ContentLine.unescape(s, splitAt: ";").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
     private static func text(_ l: Line) -> String { ContentLine.unescape(l.value).trimmingCharacters(in: .whitespacesAndNewlines) }

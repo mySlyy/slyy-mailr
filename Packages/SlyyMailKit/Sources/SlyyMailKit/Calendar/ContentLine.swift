@@ -92,17 +92,23 @@ struct ContentLine {
     }
 
     /// Undoes TEXT escaping: \n and \N → newline, any other \x → x; a trailing lone backslash stays.
-    static func unescape<S: StringProtocol>(_ s: S) -> String {
-        var out = ""
-        out.reserveCapacity(s.count)
+    static func unescape<S: StringProtocol>(_ s: S) -> String { unescape(s, splitAt: nil).joined() }
+
+    /// The same for a structured value: its parts, split at every `separator` that is not escaped.
+    static func unescape<S: StringProtocol>(_ s: S, splitAt separator: Character?) -> [String] {
+        var parts: [String] = []
+        var part = ""
         var escaped = false
         for c in s {
             if escaped {
-                out.append(c == "n" || c == "N" ? "\n" : c)
+                part.append(c == "n" || c == "N" ? "\n" : c)
                 escaped = false
-            } else if c == "\\" { escaped = true } else { out.append(c) }
+            } else if c == "\\" { escaped = true } else if c == separator {
+                parts.append(part)
+                part = ""
+            } else { part.append(c) }
         }
-        if escaped { out.append("\\") }
-        return out
+        if escaped { part.append("\\") }
+        return parts + [part]
     }
 }
