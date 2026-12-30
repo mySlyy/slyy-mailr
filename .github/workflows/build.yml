@@ -23,6 +23,9 @@ jobs:
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+      # Slyy Haven to bring along, a release of mySlyy/slyy-haven with the installer. Empty: the app comes without it.
+      HAVEN_VERSION: ""
+      HAVEN_SHA256: ""
     steps:
       - uses: actions/checkout@v5
 
@@ -118,6 +121,20 @@ jobs:
           name: screens
           path: screens/*.png
           if-no-files-found: warn
+
+      # For users who do not have Slyy Haven yet, or an older one (mySlyy/slyy-haven: docs/desktop_apps.md).
+      # It keeps the signature of its own release: signing the app below must not touch it.
+      - name: Bring Slyy Haven along
+        if: ${{ env.HAVEN_VERSION != '' }}
+        run: |
+          APP="build/Build/Products/Release/Slyy Mailr.app"
+          FILE="slyy-haven-installer-$HAVEN_VERSION.zip"
+          curl -fsSL -o "$RUNNER_TEMP/$FILE" "https://github.com/mySlyy/slyy-haven/releases/download/v$HAVEN_VERSION/$FILE"
+          echo "$HAVEN_SHA256  $RUNNER_TEMP/$FILE" | shasum -a 256 -c
+          mkdir -p "$APP/Contents/XPCServices"
+          ditto -x -k "$RUNNER_TEMP/$FILE" "$APP/Contents/XPCServices"
+          codesign --verify --strict -R='identifier "ai.slyy.haven.installer" and anchor apple generic and certificate leaf[subject.OU] = "W5FXZ96W6V"' \
+            "$APP/Contents/XPCServices/SlyyHavenInstaller.xpc"
 
       - name: Sign app with Developer ID (when MACOS_CERT_P12 is set)
         if: ${{ env.MACOS_CERT_P12 != '' }}

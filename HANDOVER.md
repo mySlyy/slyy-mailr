@@ -76,6 +76,8 @@ gh api "repos/mySlyy/slyy-mailr/actions/runs?branch=main&per_page=20" \
 - `SPARKLE_PRIVATE_KEY`;
 - `MAILCOW_TEST_*`.
 
+**Slyy Haven** comes inside Mailr: `HAVEN_VERSION` and `HAVEN_SHA256` in `build.yml` name the release, empty means without. Mailr installs or updates the shared copy when it starts (`installHaven` in `AppModel.swift`; slyy-haven: `docs/desktop_apps.md`).
+
 ## Hard limits (CI fails otherwise)
 - **Swift line cap: 33800**, counted as `git ls-files '*.swift' | xargs cat | wc -l` (tests included). The count is currently at the cap. The cap stays.
   - Pay for every new line with real refactors: remove duplication, extract shared helpers, simplify logic.

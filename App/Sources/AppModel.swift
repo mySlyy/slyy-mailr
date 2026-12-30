@@ -1106,9 +1106,9 @@ final class AppModel {
             await AppModel.shared.mailChanged(change)
         }, onLoginRejected: { await AppModel.shared.loginRejected() })
         await ReminderScheduler.requestAuthorization()
-        await connectHaven()
         recoverUnsentDrafts()
         cache.prune()
+        await connectHaven()
     }
 
     /// The account's snoozes and its cached Inbox, shown at once while the sync runs.
@@ -1181,6 +1181,7 @@ final class AppModel {
         #if os(macOS)
         await haven?.close()
         haven = nil
+        await Self.installHaven()
         guard let path = HavenClient.defaultSocketPath(teamID: Self.teamID) else { havenState = .notInstalled; return }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         do {
@@ -1202,6 +1203,17 @@ final class AppModel {
     }
 
     #if os(macOS)
+    /// Installs or updates Slyy Haven, which comes inside this app (slyy-haven: docs/desktop_apps.md). Returns at once if it is up to date.
+    private static func installHaven() async {
+        let installer = xpc_connection_create("ai.slyy.haven.installer", nil)
+        xpc_connection_set_event_handler(installer) { @Sendable _ in }
+        xpc_connection_resume(installer)
+        await withCheckedContinuation { done in
+            xpc_connection_send_message_with_reply(installer, xpc_dictionary_create(nil, nil, 0), nil) { @Sendable _ in done.resume() }
+        }
+        xpc_connection_cancel(installer)
+    }
+
     /// Our Apple Team ID from the app's own code signature (names the shared app group).
     static let teamID: String? = {
         var code: SecCode?
