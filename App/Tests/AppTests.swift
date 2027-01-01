@@ -621,7 +621,7 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(a.isMessage)
         let ref = m.keepAttachedMail(a)
         XCTAssertEqual(ref.filename, "Alt.eml", "named after its subject")
-        XCTAssertEqual(ParsedMessage(data: try XCTUnwrap(m.attachedMail(ref)).data).textBody, "alter Text\r\n")
+        XCTAssertEqual(ParsedMessage(data: try XCTUnwrap(m.attachedMail(ref)).data).textBody, "alter Text\n")
         for _ in 1...5 { _ = m.keepAttachedMail(a) }
         XCTAssertNil(m.attachedMail(ref), "at most five are kept (each can be big)")
         XCTAssertNil(m.attachedMail(AttachedMailRef(id: UUID(), filename: "x.eml")), "after a restart: gone, the window says so")
