@@ -1,4 +1,6 @@
-Slyy Mailr 1.15.7: readable "Add account" in dark mode
+Slyy Mailr 1.15.8: no more double line breaks
 
-In dark mode the "Add another account" sheet (and the first-run sign-in) showed blank fields: the labels, what you typed
-and the placeholders were white on the white card. They are dark again.
+Text-only mails, such as drafts made by scripts, and drafts you reopen showed every line break twice, and replies sent
+from them carried the doubled breaks in the quote to the recipient. Signatures in reopened drafts were not recognised
+either and stayed in the colour of your text. Line breaks are single again, and signatures are found. A draft saved with
+the doubled breaks before this update is fixed once you open it and save or send it.
