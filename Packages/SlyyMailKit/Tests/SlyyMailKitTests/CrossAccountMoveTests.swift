@@ -47,8 +47,7 @@ final class CrossAccountMoveTests: TransportTestCase {
         // Without UIDPLUS here nothing is copied (a plain EXPUNGE could take along other clients' deleted mail).
         let plain = FakeIMAPStore(uidplus: false), other = FakeIMAPStore(uidplus: true)
         let (here2, there2) = accounts(plain, other)
-        let e = await assertThrows { try await here2.move(mails, to: "Projekte", in: there2) }
-        XCTAssertEqual(e as? IMAPError, .unsupported("UID EXPUNGE"))
+        await assertFails(IMAPError.unsupported("UID EXPUNGE")) { try await here2.move(mails, to: "Projekte", in: there2) }
         XCTAssertEqual(other.folders["Projekte"]?.count, 0)
         XCTAssertEqual(plain.uids("INBOX"), [1, 2])
     }

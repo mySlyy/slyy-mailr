@@ -79,8 +79,7 @@ final class CalDAVUIDQueryTests: XCTestCase {
         CalDAVRecorder.answer = (207, #"<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">"# + ok("/cal/a.ics", "abc-1-x") + ok("/cal/b.ics", "abc-1") + "</D:multistatus>")
         CalDAVRecorder.bodies = []
         let cal = CalDAVCalendar(url: "https://dav.example.org/cal/", name: "c", color: nil, ctag: nil, isReadOnly: false)
-        let hit = try await client.object(uid: "abc-1", in: cal)
-        XCTAssertEqual(hit?.url, "https://dav.example.org/cal/b.ics")
+        expectEqual(try await client.object(uid: "abc-1", in: cal)?.url, "https://dav.example.org/cal/b.ics")
         XCTAssertEqual(CalDAVRecorder.bodies.count, 1)
         let body = try XCTUnwrap(CalDAVRecorder.bodies.first)
         XCTAssertTrue(body.hasPrefix("REPORT /cal"), body)

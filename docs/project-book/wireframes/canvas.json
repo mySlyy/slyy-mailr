@@ -252,6 +252,16 @@
    "expand": "fill",
    "is_interactive": true,
    "page": "desktop"
+  },
+  "HavenReview.dc.html": {
+   "x": 4080,
+   "y": 2760,
+   "w": 1280,
+   "h": 960,
+   "title": "7b · Review Haven's draft in the writer: the draft takes the editor's place at full length, switch to My text, fixed Replace / Insert / Discard, steps folded (proposal)",
+   "expand": "fill",
+   "is_interactive": true,
+   "page": "desktop"
   }
  },
  "order": [
@@ -275,6 +285,7 @@
   "MobileCalendar.dc.html",
   "MobileReminder.dc.html",
   "AgentCompose.dc.html",
+  "HavenReview.dc.html",
   "AgentReader.dc.html",
   "AgentSearch.dc.html",
   "MobileAgent.dc.html"

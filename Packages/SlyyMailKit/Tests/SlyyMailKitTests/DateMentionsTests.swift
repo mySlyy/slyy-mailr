@@ -18,58 +18,45 @@ final class DateMentionsTests: XCTestCase {
         return DateMentions.find(in: text, sentAt: s, now: s, calendar: cal)
     }
 
+    /// The first date found in `text`: its kind, its day and the reminder offered; `only`: it is the only one.
+    func check(_ text: String, _ kind: DateMention.Kind, _ date: Date, reminder: Date? = nil, only: Bool = false, line: UInt = #line) {
+        let found = find(text)
+        XCTAssertEqual(found.first?.kind, kind, "\(found)", line: line)
+        XCTAssertEqual(found.first?.date, date, "\(found)", line: line)
+        if let reminder { XCTAssertEqual(found.first?.suggestedReminder, reminder, line: line) }
+        if only { XCTAssertEqual(found.count, 1, "\(found)", line: line) }
+    }
+
     func testOutOfOfficeExample() {
         let text = "Thank you for your email. I am currently on PTO and I'll be back on Monday December 7th, so please expect a delayed response. If your message is urgent, please call me on +31 615 945 988. Otherwise, I will get back to you after my return."
-        let found = find(text)
-        XCTAssertEqual(found.count, 1, "\(found)")
-        let m = found.first
-        XCTAssertEqual(m?.kind, .returning)
-        XCTAssertEqual(m?.date, day(2026, 12, 7))
-        XCTAssertEqual(m?.suggestedReminder, day(2026, 12, 7, 9))
-        XCTAssertEqual(m?.phrase, "Monday December 7th")
+        check(text, .returning, day(2026, 12, 7), reminder: day(2026, 12, 7, 9), only: true)
+        XCTAssertEqual(find(text).first?.phrase, "Monday December 7th")
     }
 
     func testGermanOutOfOffice() {
-        let a = find("Vielen Dank für Ihre Nachricht. Ich bin bis einschließlich 4. Dezember im Urlaub und ab Montag, 7. Dezember wieder im Büro.")
-        XCTAssertEqual(a.first?.kind, .returning)
-        XCTAssertEqual(a.first?.date, day(2026, 12, 7)) // Fri 4 Dec + 1 = Saturday → Monday
-        XCTAssertEqual(a.count, 1, "\(a)")
-
-        let b = find("Ich bin derzeit nicht im Büro. Ab dem 07.12.2026 bin ich wieder erreichbar. In dringenden Fällen wenden Sie sich an meine Kollegin.")
-        XCTAssertEqual(b.map(\.kind), [.returning])
-        XCTAssertEqual(b.first?.date, day(2026, 12, 7))
-        XCTAssertEqual(b.first?.suggestedReminder, day(2026, 12, 7, 9))
-
-        let c = find("Guten Morgen, ich bin bis 9.12. abwesend.")
-        XCTAssertEqual(c.map(\.kind), [.returning], "\(c)") // "Guten Morgen" is not "tomorrow"
-        XCTAssertEqual(c.first?.date, day(2026, 12, 10))
-
-        let d = find("Ich bin am 7.12. wieder zurück.")
-        XCTAssertEqual(d.first?.date, day(2026, 12, 7))
-        XCTAssertEqual(d.first?.kind, .returning)
+        // Fri 4 Dec + 1 = Saturday → Monday
+        check("Vielen Dank für Ihre Nachricht. Ich bin bis einschließlich 4. Dezember im Urlaub und ab Montag, 7. Dezember wieder im Büro.",
+              .returning, day(2026, 12, 7), only: true)
+        check("Ich bin derzeit nicht im Büro. Ab dem 07.12.2026 bin ich wieder erreichbar. In dringenden Fällen wenden Sie sich an meine Kollegin.",
+              .returning, day(2026, 12, 7), reminder: day(2026, 12, 7, 9), only: true)
+        check("Guten Morgen, ich bin bis 9.12. abwesend.", .returning, day(2026, 12, 10), only: true) // "Guten Morgen" is not "tomorrow"
+        check("Ich bin am 7.12. wieder zurück.", .returning, day(2026, 12, 7))
     }
 
     func testAbsenceRangeEnglish() {
-        let r = find("I'm out of the office from December 1 until December 4 with limited access to email.")
-        XCTAssertEqual(r.first?.kind, .returning)
-        XCTAssertEqual(r.first?.date, day(2026, 12, 7)) // Fri 4 → back Monday
-        XCTAssertEqual(r.dropFirst().first?.kind, .other) // the absence starts 1 Dec
+        let text = "I'm out of the office from December 1 until December 4 with limited access to email."
+        check(text, .returning, day(2026, 12, 7)) // Fri 4 → back Monday
+        XCTAssertEqual(find(text).dropFirst().first?.kind, .other) // the absence starts 1 Dec
     }
 
     func testDeadline() {
-        let r = find("Hi Ann,\nplease send the signed contract by Friday, December 4. Thanks!")
-        XCTAssertEqual(r.count, 1)
-        XCTAssertEqual(r.first?.kind, .deadline)
-        XCTAssertEqual(r.first?.date, day(2026, 12, 4))
-        XCTAssertEqual(r.first?.suggestedReminder, day(2026, 12, 4, 9))
+        check("Hi Ann,\nplease send the signed contract by Friday, December 4. Thanks!", .deadline, day(2026, 12, 4), reminder: day(2026, 12, 4, 9), only: true)
 
         let de = find("Bitte schicken Sie uns die Unterlagen bis spätestens 15.12. zurück.")
         // "zurück" refers to the documents here, but sending them back is still about that day.
         XCTAssertEqual(de.first?.date, day(2026, 12, 15))
 
-        let frist = find("Die Frist endet am 10. Dezember 2026.")
-        XCTAssertEqual(frist.first?.kind, .deadline)
-        XCTAssertEqual(frist.first?.date, day(2026, 12, 10))
+        check("Die Frist endet am 10. Dezember 2026.", .deadline, day(2026, 12, 10))
     }
 
     func testOtherAndSorting() {
@@ -140,15 +127,10 @@ final class DateMentionsTests: XCTestCase {
 
     func testRelativeWords() {
         XCTAssertEqual(find("Can you send it tomorrow?").first?.date, day(2026, 11, 28))
-        let m = find("Ich schicke es dir morgen.")
-        XCTAssertEqual(m.first?.date, day(2026, 11, 28))
-        let w = find("Ich bin nächste Woche wieder im Büro.")
-        XCTAssertEqual(w.first?.kind, .returning)
-        XCTAssertEqual(w.first?.date, day(2026, 11, 30)) // Monday after Fri 27 Nov
+        XCTAssertEqual(find("Ich schicke es dir morgen.").first?.date, day(2026, 11, 28))
+        check("Ich bin nächste Woche wieder im Büro.", .returning, day(2026, 11, 30)) // Monday after Fri 27 Nov
         XCTAssertEqual(find("Let's talk next week.").first?.date, day(2026, 11, 30))
-        let wd = find("I'm away, back on Wednesday.")
-        XCTAssertEqual(wd.first?.date, day(2026, 12, 2))
-        XCTAssertEqual(wd.first?.kind, .returning)
+        check("I'm away, back on Wednesday.", .returning, day(2026, 12, 2))
     }
 
     func testMoreFormats() {

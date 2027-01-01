@@ -7,7 +7,7 @@ import GameController
 #endif
 
 struct ComposeView: View {
-    @Environment(AppModel.self) private var model
+    @Environment(AppModel.self) var model
     @Environment(\.dismiss) private var dismiss
     @State var draft: ComposeDraft
     @State private var sending = false
@@ -26,6 +26,12 @@ struct ComposeView: View {
     /// Preview (⇧⌘P in the footer): the mail's HTML, taken when it opens (the editors are disabled meanwhile); nil while writing.
     @State private var previewHTML: String?
     var previewing: Bool { previewHTML != nil }
+    /// Haven's requests from this window; its draft is reviewed in place of my text (HavenReviewViews.swift).
+    @State var haven: HavenRun
+    @State var showsMine = false
+    @State var havenChoice: HavenChoice?
+    /// The preview or Haven's draft lies over the editors.
+    var covered: Bool { previewing || (reviewing && !showsMine) }
     @State private var previewHeight: CGFloat = 200
     /// Why Send failed, shown on this sheet / window (not on the main window behind it).
     @State private var sendError: String?
@@ -53,12 +59,13 @@ struct ComposeView: View {
     #else
     @State private var editingSignatures = false
     #endif
-    @FocusState private var focus: Field?
+    @FocusState var focus: Field?
 
     enum Field: Hashable { case to, cc, bcc, subject, body }
 
-    init(draft: ComposeDraft) {
+    @MainActor init(draft: ComposeDraft, haven: HavenRun? = nil) {
         _draft = State(initialValue: draft)
+        _haven = State(initialValue: haven ?? HavenRun())
         _editingSavedDraft = State(initialValue: draft.draftUID != nil)
     }
 
@@ -86,6 +93,7 @@ struct ComposeView: View {
             }.padding(.horizontal, 16).padding(.vertical, 10).bottomHairline()
 
             if !draft.attachments.isEmpty || attachNotice != nil { attachmentStrip }
+            havenSwitch
 
             // No scrolling page around the text: each text area scrolls itself, so the wheel works wherever the pointer is (a text area
             // inside a scroll view kept the wheel). My text takes the free space. The texts sit in the reader's mail column (same width,
@@ -102,7 +110,7 @@ struct ComposeView: View {
                 VStack(alignment: .leading, spacing: 12) {
                 let textHeight = bodyHeight
                 TextEditor(text: $draft.body).font(Slyy.font(Slyy.mailFontSize(zoom: zoom))).lineSpacing(4 * zoom)
-                    .foregroundStyle(draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink)
+                    .foregroundStyle(myColor)
                     .focused($focus, equals: .body).scrollContentBackground(.hidden).padding(.horizontal, editorInset(zoom))
                     // With a quote: as tall as my text (grows as I write), the quote gets the rest. Both give way when the window is short
                     // (many recipients, long quote): the header must never go under the title bar; the texts scroll inside instead.
@@ -116,19 +124,24 @@ struct ComposeView: View {
                         .frame(minHeight: 60, maxHeight: .infinity).layoutPriority(1)
                         .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }.accessibilityLabel("Quoted message")
                 }
-                }.opacity(previewing ? 0 : 1).disabled(previewing) // no typing into the hidden text while previewing
-                .overlay { if previewing { preview.background(Color.white) } }
+                }.opacity(covered ? 0 : 1).disabled(covered) // no typing into the hidden text
+                .overlay { if previewing { preview.background(Color.white) } else if covered, let p = haven.draft { havenPane(p) } }
             }.padding(.vertical, 16).padding(.horizontal, compact ? 16 : Slyy.mailViewInset)
             .frame(maxWidth: Slyy.mailColumnWidth(zoom: zoom), maxHeight: .infinity, alignment: .top)
             // Left, under To and Subject (which span the window): centred, a wide window put the text far to their right.
             .frame(maxWidth: .infinity, alignment: .leading)
 
+            havenActions
             if model.havenState == .connected {
                 AskHavenBar(
-                    context: { .forDraft(draft, from: currentIdentity?.email ?? model.account?.email ?? "") },
+                    context: {
+                        var d = draft
+                        if let p = haven.draft { d.apply(p) } // "Shorten" means the draft under review
+                        return .forDraft(d, from: currentIdentity?.email ?? model.account?.email ?? "")
+                    },
                     quickActions: QuickAction.writer,
-                    draftButtons: [("Replace my text", { draft.apply($0) }), ("Insert below", { draft.insert($0) })],
-                    placeholder: "Ask Haven to write, shorten, translate, look something up…"
+                    placeholder: reviewing ? "Ask Haven to change this draft…" : "Ask Haven to write, shorten, translate, look something up…",
+                    reviewsDrafts: true, run: haven
                 )
             }
             footer
@@ -189,6 +202,10 @@ struct ComposeView: View {
         }
         #endif
         .task { await autosave() }.onChange(of: journalKey) { dirty = !untouched }
+        .onChange(of: haven.draft) { _, new in
+            showsMine = false
+            if new != nil { previewHTML = nil }
+        }
         // Auto follows To and From at once, the language of my text after a second's pause (only when a rule asks for one).
         .task(id: [currentIdentity?.email ?? "", draft.to, draft.cc, draft.bcc]) { await followAuto() }
         .task(id: model.signatureRules.contains { !$0.language.isEmpty } ? HTMLText.splitSignature(draft.body).text : "") {
@@ -257,13 +274,16 @@ struct ComposeView: View {
     var hasKeyboard: Bool { true }
     #endif
 
+    /// The colour of my text (Settings → Mail).
+    var myColor: Color { draft.blueReply ? (Color(sixDigitHex: draft.replyColor) ?? Slyy.accent) : Slyy.ink }
+
     var title: String { draft.subject.isEmpty ? String(localized: "New Message") : draft.subject }
 
     #if os(macOS)
     /// ⌘V in my text or the quote (see `WriterKeyCatcher`): clipboard images and Finder files are attached (plain text views would paste
     /// nothing, or the file name); copied rich text goes into my text as Markdown (`pasteRichText`). False: the text view pastes as usual.
     func pasteAttachments() -> Bool {
-        guard !previewing else { return false }
+        guard !covered else { return false }
         let pb = NSPasteboard.general
         let types = (pb.types ?? []).map(\.rawValue)
         switch ClipboardAttachment.kind(of: types) {
@@ -301,7 +321,7 @@ struct ComposeView: View {
     /// ⌘B, ⌘I, ⌘E, ⇧⌘8, ⇧⌘7, ⇧⌘9, ⌥⌘C, ⌥⌘1 … ⌥⌘4 (see `WriterKeyCatcher`) and the footer's Markdown menu: Markdown for the selection
     /// in my text, one undo step (insertText registers it). False outside my text: the key goes on as usual.
     @discardableResult func applyMarkdown(_ action: MarkdownEdit.Action) -> Bool {
-        guard !previewing, let tv = bodyTextView() else { return false }
+        guard !covered, let tv = bodyTextView() else { return false }
         let c = MarkdownEdit.apply(action, to: tv.string, selection: tv.selectedRange())
         tv.insertText(c.text, replacementRange: c.range)
         tv.setSelectedRange(c.selection)
@@ -417,8 +437,8 @@ struct ComposeView: View {
             .popover(isPresented: $sendingLater) {
                 SendLaterPicker(onPick: { at in sendingLater = false; Task { await send(at: at) } }, onCancel: { sendingLater = false })
             }
-            // With a meeting, Send stays on and asks for the people to invite.
-            .disabled(sending || (draft.meeting == nil && draft.to.trimmingCharacters(in: .whitespaces).isEmpty && draft.cc.isEmpty && draft.bcc.isEmpty))
+            // With a meeting, Send stays on and asks for the people to invite. Off until Haven's draft is chosen or discarded.
+            .disabled(sending || reviewing || (draft.meeting == nil && draft.to.trimmingCharacters(in: .whitespaces).isEmpty && draft.cc.isEmpty && draft.bcc.isEmpty))
         }.padding(.horizontal, 14).padding(.vertical, 10).bottomHairline()
     }
 
@@ -614,11 +634,11 @@ struct ComposeView: View {
                         .foregroundStyle(Slyy.danger).lineLimit(1)
                 }
                 #if os(macOS)
-                if !previewing { markdownMenu }
+                if !covered { markdownMenu }
                 #endif
                 Button { previewHTML = previewing ? nil : draft.html } label: {
                     Text(previewing ? LocalizedStringKey("Write") : LocalizedStringKey("Preview")).underline() + Text(verbatim: hasKeyboard ? "  ⇧⌘P" : "").foregroundColor(Slyy.muted)
-                }.buttonStyle(.plain).foregroundStyle(Slyy.ink2).keyboardShortcut("p", modifiers: [.command, .shift])
+                }.buttonStyle(.plain).foregroundStyle(Slyy.ink2).keyboardShortcut("p", modifiers: [.command, .shift]).disabled(reviewing)
                 .help(previewing ? LocalizedStringKey("Back to writing (⇧⌘P)") : LocalizedStringKey("Preview: the mail as the recipient sees it (⇧⌘P)"))
             }.font(Slyy.font(12)).foregroundStyle(Slyy.muted).padding(.horizontal, 16).padding(.vertical, 8)
             .overlay(alignment: .top) { Rectangle().fill(Slyy.line).frame(height: 1) }

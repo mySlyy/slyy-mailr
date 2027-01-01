@@ -30,29 +30,25 @@ final class InviteFlowTests: XCTestCase {
         try await bobCal.respond(to: invite, status: .accepted)
 
         // Bob's calendar now has it, marked accepted.
-        let bobObj = try await bobCal.findObject(uid: e.uid)
-        XCTAssertEqual(bobObj?.events.first?.status(of: "bob@example.com"), .accepted)
+        expectEqual(try await bobCal.findObject(uid: e.uid)?.events.first?.status(of: "bob@example.com"), .accepted)
 
         // Alice gets the REPLY and applies it.
         let replyMail = try await TestAccount.waitForMail(aliceMail, subjectContains: "Accepted: \(title)")[0]
         let reply = try await aliceMail.message(replyMail)
         try await aliceCal.apply(itip: try XCTUnwrap(reply.calendarParts.first), from: try XCTUnwrap(reply.from.first).address)
-        let aliceObj = try await aliceCal.findObject(uid: e.uid)
-        XCTAssertEqual(aliceObj?.events.first?.status(of: "bob@example.com"), .accepted)
+        expectEqual(try await aliceCal.findObject(uid: e.uid)?.events.first?.status(of: "bob@example.com"), .accepted)
 
         // Alice cancels; Bob applies the CANCEL and the event disappears from his calendar.
         try await aliceCal.delete(saved)
         let cancelMail = try await TestAccount.waitForMail(bobMail, subjectContains: "Cancelled: \(title)")[0]
         let cancel = try await bobMail.message(cancelMail)
         try await bobCal.apply(itip: try XCTUnwrap(cancel.calendarParts.first), from: try XCTUnwrap(cancel.from.first).address)
-        let gone = try await bobCal.findObject(uid: e.uid)
-        XCTAssertNil(gone)
+        expect(try await bobCal.findObject(uid: e.uid) == nil)
 
         // Regular sends are filed in Sent (iTIP mails are not).
         let filed = alice.tagged("Filed")
         try await aliceMail.send(OutgoingMessage(from: alice.address, to: [bob.address], subject: filed, text: "x"))
-        let sentAfter = try await aliceMail.messages(in: try await aliceMail.folderPath(.sent), page: 0).messages
-        XCTAssertTrue(sentAfter.contains { $0.subject == filed })
+        expect(try await aliceMail.messages(in: try await aliceMail.folderPath(.sent), page: 0).messages.contains { $0.subject == filed })
 
         await alice.cleanUp(aliceMail)
         await bob.cleanUp(bobMail)

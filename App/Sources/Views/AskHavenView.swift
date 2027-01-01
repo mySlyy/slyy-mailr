@@ -46,16 +46,24 @@ final class HavenRun {
     var running = false
     /// Actions the user confirmed: their results ("Task 4711 created") or errors.
     var actionResults: [String: String] = [:]
+    /// The writer's draft was chosen or discarded: the card stays closed until Undo or the next request.
+    var settled = false
     private var task: Task<Void, Never>?
     private var assistant: MailAssistant?
 
-    var hasResult: Bool { !answer.isEmpty || !proposals.isEmpty || error != nil || !steps.isEmpty }
+    var hasResult: Bool { !settled && (!answer.isEmpty || !proposals.isEmpty || error != nil || !steps.isEmpty) }
 
-    func clear() { answer = ""; steps = []; sources = []; proposals = []; toolNote = nil; error = nil; actionResults = [:] }
+    /// The text proposal waiting for a choice.
+    var draft: DraftProposal? { proposals.lazy.compactMap(\.draft).first }
 
-    func start(_ prompt: String, context: AssistantContext, model: AppModel) {
+    func clear() { answer = ""; steps = []; sources = []; proposals = []; toolNote = nil; error = nil; actionResults = [:]; settled = false }
+
+    /// `keepingDraft`: the draft under review stays until its new version arrives (a failed request doesn't lose it).
+    func start(_ prompt: String, context: AssistantContext, model: AppModel, keepingDraft: Bool = false) {
+        let kept = keepingDraft ? draft.map(AssistantProposal.draft) : nil
         stop()
         clear()
+        proposals = [kept].compactMap { $0 }
         running = true
         task = Task {
             defer { running = false; toolNote = nil; task = nil }
@@ -73,7 +81,9 @@ final class HavenRun {
                     case .usingTool(let name): toolNote = Self.toolLabel(name)
                     case .step(let s): steps.append(s)
                     case .source(let n, let m): sources.append(HavenSource(n: n, mail: m))
-                    case .proposal(let p): proposals.append(p)
+                    case .proposal(let p):
+                        if p.draft != nil, let kept { dismiss(kept) }
+                        proposals.append(p)
                     case .done: break
                     }
                 }
@@ -109,6 +119,10 @@ final class HavenRun {
     }
 }
 
+extension AssistantProposal {
+    var draft: DraftProposal? { if case .draft(let d) = self { d } else { nil } }
+}
+
 /// Ask Haven at the bottom of the mail writer and reader: quick actions and a one-line prompt.
 /// A result card opens above it with what Haven did, its sources and its proposals. Nothing is applied by itself:
 /// the user inserts text, reviews events and confirms every write in a connected system.
@@ -118,13 +132,12 @@ struct AskHavenBar: View {
     /// What Mailr knows where the bar sits (read when the prompt is sent).
     let context: () -> AssistantContext
     var quickActions: [QuickAction] = []
-    /// Buttons for a text proposal, e.g. "Replace my text" / "Insert below" in the writer, "Reply with this" in the reader.
-    var draftButtons: [(title: LocalizedStringKey, action: (DraftProposal) -> Void)] = []
+    /// "Reply with this" on a text proposal (the reader).
+    var onReply: ((DraftProposal) -> Void)?
     var placeholder: LocalizedStringKey = "Ask Haven…"
-    /// Pre-filled result (screenshots and previews).
-    var seed: (answer: String, proposals: [AssistantProposal])? = nil
-
-    @State private var run = HavenRun()
+    /// The writer shows drafts itself, in place of the text (`ComposeView.havenPane`): the card leaves them out and stays small.
+    var reviewsDrafts = false
+    @State var run = HavenRun()
     @State private var prompt = ""
     @State private var reviewing: CalendarEvent?
     @State private var confirming: String?
@@ -136,7 +149,6 @@ struct AskHavenBar: View {
             bar
         }
         .sheet(item: $reviewing) { e in EventEditorView(event: e).environment(model) }
-        .onAppear { if let seed, !run.hasResult { run.answer = seed.answer; run.proposals = seed.proposals } }
         .onDisappear { run.stop() }
     }
 
@@ -187,6 +199,8 @@ struct AskHavenBar: View {
         .overlay(alignment: .top) { Rectangle().fill(focused || run.running ? Slyy.accent.opacity(0.6) : Slyy.line).frame(height: 1) }
     }
 
+    var hasReview: Bool { reviewsDrafts && run.draft != nil }
+
     var resultCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -195,13 +209,13 @@ struct AskHavenBar: View {
                     Text(note).font(Slyy.mono(10)).foregroundStyle(Slyy.muted).lineLimit(1).truncationMode(.middle)
                 } else if run.running { Text("Working…").font(Slyy.mono(10)).foregroundStyle(Slyy.muted) }
                 Spacer()
-                iconButton("xmark", weight: .semibold, "Close") { run.stop(); run.clear() }
+                if !hasReview { iconButton("xmark", weight: .semibold, "Close") { run.stop(); run.clear() } }
             }
             ScrollView {
-                HavenResultBody(run: run, draftButtons: draftButtons, confirming: $confirming,
+                HavenResultBody(run: run, onReply: onReply, reviewsDrafts: reviewsDrafts, confirming: $confirming,
                                 onReview: review, onOpen: open)
             }
-            .frame(maxHeight: 300)
+            .frame(maxHeight: hasReview ? 110 : 300)
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16)
@@ -216,7 +230,7 @@ struct AskHavenBar: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty, !run.running else { return }
         prompt = ""
-        run.start(t, context: context(), model: model)
+        run.start(t, context: context(), model: model, keepingDraft: reviewsDrafts)
     }
 
     func review(_ e: EventProposal) {
@@ -234,7 +248,9 @@ struct AskHavenBar: View {
 struct HavenResultBody: View {
     @Environment(AppModel.self) private var model
     let run: HavenRun
-    var draftButtons: [(title: LocalizedStringKey, action: (DraftProposal) -> Void)] = []
+    var onReply: ((DraftProposal) -> Void)?
+    var reviewsDrafts = false
+    @State private var showsSteps = false
     @Binding var confirming: String?
     var onReview: (EventProposal) -> Void
     var onOpen: (MessageSummary) -> Void
@@ -242,7 +258,11 @@ struct HavenResultBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if !run.answer.isEmpty { MarkdownAnswer(text: run.answer) }
-            if !run.steps.isEmpty {
+            if reviewsDrafts && !run.steps.isEmpty {
+                Button(showsSteps ? "Hide steps" : "Show steps (\(run.steps.count))") { showsSteps.toggle() }
+                    .buttonStyle(.plain).font(Slyy.font(12)).underline().foregroundStyle(Slyy.ink2)
+            }
+            if !run.steps.isEmpty && (showsSteps || !reviewsDrafts) {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(Array(run.steps.enumerated()), id: \.offset) { _, s in
                         Text("✓ " + s).font(Slyy.mono(11)).foregroundStyle(Slyy.ink2)
@@ -269,7 +289,7 @@ struct HavenResultBody: View {
                     }
                 }
             }
-            ForEach(run.proposals) { p in proposalRow(p) }
+            ForEach(run.proposals.filter { !reviewsDrafts || $0.draft == nil }) { p in proposalRow(p) }
             if let e = run.error { Text(e).font(Slyy.font(12)).foregroundStyle(Slyy.danger) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -283,11 +303,7 @@ struct HavenResultBody: View {
                     if let s = d.subject, !s.isEmpty { Text(s).font(Slyy.font(13, .semibold)) }
                     Text(d.body).font(Slyy.font(13)).foregroundStyle(model.replyColor).lineLimit(8).textSelection(.enabled)
                     HStack(spacing: 8) {
-                        ForEach(Array(draftButtons.enumerated()), id: \.offset) { i, b in
-                            if i == 0 {
-                                Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28))
-                            } else { Button(b.title) { b.action(d); run.dismiss(p) }.buttonStyle(.slyyOutline) }
-                        }
+                        if let onReply { Button("Reply with this") { onReply(d); run.dismiss(p) }.buttonStyle(.slyyAccent(height: 28)) }
                         Button("Discard") { run.dismiss(p) }.buttonStyle(.slyyOutline)
                     }
                 }
@@ -417,7 +433,7 @@ struct HavenAnswerView: View {
                             .keyboardShortcut(.cancelAction)
                     }
                     Text(asked.last ?? question).font(Slyy.font(20, .semibold)).textSelection(.enabled)
-                    HavenResultBody(run: run, draftButtons: [], confirming: $confirming, onReview: { _ in }, onOpen: open)
+                    HavenResultBody(run: run, confirming: $confirming, onReview: { _ in }, onOpen: open)
                     if !run.running && !run.sources.isEmpty {
                         HStack(spacing: 8) {
                             Button("Draft a follow-up") { Task { await followUpMail() } }

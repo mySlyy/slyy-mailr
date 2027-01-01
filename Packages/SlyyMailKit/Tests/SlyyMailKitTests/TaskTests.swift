@@ -212,8 +212,7 @@ final class TaskIntegrationTests: XCTestCase {
             var t = CalendarTask(summary: me.tagged("Follow up: offer; v2"), due: due, isAllDay: true, notes: "Ask, again",
                                  messageID: "<\(me.token)@example.com>", mailSender: "Bob <bob@example.com>", mailSubject: "Offer")
             t.calendarURL = cal.url
-            let added = try await service.addTask(t)
-            XCTAssertNotNil(added.objectURL)
+            expect(try await service.addTask(t).objectURL != nil)
 
             let from = Date().addingTimeInterval(-86400), to = Date().addingTimeInterval(14 * 86400)
             let read = try await service.tasks(from: from, to: to)
@@ -226,15 +225,13 @@ final class TaskIntegrationTests: XCTestCase {
             XCTAssertEqual(back.due, due)
             XCTAssertFalse(back.isDone)
             // Undone: listed even when its due date is outside the range.
-            let far = try await service.tasks(from: to, to: to.addingTimeInterval(86400))
-            XCTAssertTrue(far.contains { $0.uid == t.uid }, "an open task is always listed")
+            expect(try await service.tasks(from: to, to: to.addingTimeInterval(86400)).contains { $0.uid == t.uid }, "an open task is always listed")
 
             let done = try await service.setDone(back)
             XCTAssertTrue(done.isDone)
             let reread = try await client.object(at: try XCTUnwrap(back.objectURL))
             XCTAssertTrue(reread.ics.contains("STATUS:COMPLETED"), reread.ics)
-            let inRange = try await service.tasks(from: from, to: to)
-            XCTAssertEqual(inRange.first { $0.uid == t.uid }?.isDone, true)
+            expectEqual(try await service.tasks(from: from, to: to).first { $0.uid == t.uid }?.isDone, true)
             let outOfRange = try await service.tasks(from: to, to: to.addingTimeInterval(86400))
             XCTAssertFalse(outOfRange.contains { $0.uid == t.uid }, "a done task only shows around its due date")
 
@@ -257,8 +254,7 @@ final class TaskIntegrationTests: XCTestCase {
         let found = try await mail.message(withID: id)
         XCTAssertEqual(found?.folder, sent)
         XCTAssertEqual(found?.subject, me.tagged("chase me"))
-        let none = try await mail.message(withID: "<nope-\(UUID().uuidString)@example.com>")
-        XCTAssertNil(none)
+        expect(try await mail.message(withID: "<nope-\(UUID().uuidString)@example.com>") == nil)
         await me.cleanUp(mail)
     }
 }

@@ -72,10 +72,8 @@ final class MailIntegrationTests: XCTestCase {
         let again = try await c.summaries(folder: "INBOX", uids: [s.uid])
         XCTAssertTrue(again.first?.isSeen == true && again.first?.isFlagged == true)
 
-        let hits = try await c.search(folder: "INBOX", text: String(subject.split(separator: " ")[1]))
-        XCTAssertEqual(hits.map(\.uid), [s.uid])
-        let umlaut = try await c.search(folder: "INBOX", text: "Grüße")
-        XCTAssertTrue(umlaut.contains { $0.uid == s.uid })
+        expectEqual(try await c.search(folder: "INBOX", text: String(subject.split(separator: " ")[1])).map(\.uid), [s.uid])
+        expect(try await c.search(folder: "INBOX", text: "Grüße").contains { $0.uid == s.uid })
 
         try await c.move(folder: "INBOX", uids: [s.uid], to: "Archive")
         let archived = try await c.summaries(folder: "Archive", page: 0)

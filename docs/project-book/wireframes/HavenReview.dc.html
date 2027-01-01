@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slyy Mailr: Review Haven's draft</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&amp;family=Martian+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2b3bff}a:hover{color:#1f2ed0}
+button,input,textarea{font-family:inherit}
+</style>
+</helmet>
+<div id="hr-root" style="width: 100%; min-height: 960px; box-sizing: border-box; background: #e2e2e2; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: #0a0a0a; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 14px;">
+  <div id="hr-window" role="dialog" aria-label="Reply to Jürgen Schott" style="width: 100%; max-width: 860px; background: #ffffff; box-shadow: 0 16px 48px rgba(0,0,0,0.18); display: flex; flex-direction: column;">
+    <div id="hr-chrome-1" aria-hidden="true" style="height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #f9f9f7; border-bottom: 1px solid #e2e2e2;"><span style="width: 11px; height: 11px; border-radius: 50%; background: #d92d20;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #d9730d;"></span><span style="width: 11px; height: 11px; border-radius: 50%; background: #1f9d55;"></span></div>
+    <div id="hr-chrome-2" style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e2e2e2; flex-wrap: wrap;">
+      <a href="Main.dc.html" style="padding: 7px 12px; color: #0a0a0a; text-decoration: none; border: 1px solid #e2e2e2;">Cancel</a>
+      <strong style="flex: 1; text-align: center; font-size: 15px;">Re: Angebot Wärmepumpe</strong>
+      <button type="button" aria-label="Attach file" style="width: 34px; height: 34px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 12l6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l7-7"/></svg></button>
+      <button type="button" aria-label="Insert booking link" style="width: 34px; height: 34px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6"/><circle cx="17" cy="17" r="4"/><path d="M17 15v2l1.5 1"/></svg></button>
+      <button type="button" aria-label="Add video link" style="width: 34px; height: 34px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="12" height="12"/><path d="M15 10l6-3v10l-6-3"/></svg></button>
+      <button type="button" aria-label="Add meeting invitation" style="width: 34px; height: 34px; border: 1px solid #e2e2e2; background: #ffffff; display: inline-flex; align-items: center; justify-content: center;"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="16" height="15"/><path d="M3 10h16M8 3v4M14 3v4"/><circle cx="18" cy="18" r="4" fill="#fff"/><path d="M18 16v4M16 18h4"/></svg></button>
+      <button id="hr-send" type="button" disabled="{{ sendOff }}" aria-describedby="hr-try-note" style="{{ sendStyle }}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-8-8 18-2-8z"/></svg>Send</button>
+    </div>
+    <div id="hr-chrome-3" style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">To</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; background: #f4f4f2; padding: 4px 8px;">Jürgen Schott <span style="color: #5c5c5c; font-size: 12px;">j.schott@schott-haustechnik.de</span></span>
+    </div>
+    <div id="hr-chrome-4" style="display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e2e2;">
+      <span style="width: 56px; color: #5c5c5c;">Subject</span>
+      <span>Re: Angebot Wärmepumpe</span>
+    </div>
+
+
+    <sc-if value="{{ reviewing }}" hint-placeholder-val="{{ true }}">
+      <div id="hr-switch" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 16px; background: #f4f4f2; border-bottom: 1px solid #e2e2e2;">
+        <div id="hr-switch-group" role="group" aria-label="Text shown" style="display: flex;">
+          <button id="hr-show-draft" type="button" onClick="{{ showDraft }}" aria-pressed="{{ draftPressed }}" style="{{ segDraft }}">Haven's draft</button>
+          <button id="hr-show-mine" type="button" onClick="{{ showMine }}" aria-pressed="{{ minePressed }}" style="{{ segMine }}">My text</button>
+        </div>
+        <span id="hr-switch-note" style="font-size: 12px; color: #5c5c5c;">{{ switchNote }}</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+      <div id="hr-done" role="status" style="display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: #f4f4f2; border-bottom: 1px solid #e2e2e2; font-size: 13px;">
+        <span id="hr-done-text">{{ doneText }}</span>
+        <button id="hr-undo" type="button" onClick="{{ undo }}" style="border: none; background: none; padding: 4px; color: #2b3bff; font-size: 13px; font-weight: 600; cursor: pointer;">Undo</button>
+      </div>
+    </sc-if>
+
+    <div id="hr-text" tabindex="0" role="region" aria-label="Mail text" style="{{ textStyle }}">
+      <div id="hr-text-own" style="display: flex; flex-direction: column; gap: 14px; color: #2b3bff;">
+        <sc-if value="{{ mineShown }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0;">Hallo Herr Schott,</p>
+          <p style="margin: 0;">Montage geht klar, wir machen das komplett: Einbau, Hydraulik, Strom und Inbetriebnahme. Dauert ungefähr zwei Tage.</p>
+          <p style="margin: 0;">Ich brauche noch Fotos vom Heizraum und die Türbreite. Fundament müssten Sie selbst machen lassen.</p>
+          <p style="margin: 0;">Angebot kommt diese Woche. Wollen wir kurz telefonieren?</p>
+          <p style="margin: 0;">Viele Grüße<br>Anna Weber</p>
+        </sc-if>
+        <sc-if value="{{ longShown }}" hint-placeholder-val="{{ true }}">
+          <p style="margin: 0;">Guten Tag Herr Schott,</p>
+          <p style="margin: 0;">vielen Dank für Ihre Nachricht. Gerne ergänzen wir unser Angebot SO-2026-118 um die Montage der Wärmepumpe WP-12.</p>
+          <p style="margin: 0;">Die Montage umfasst den Einbau des Geräts, die Hydraulik mit Anschluss an den vorhandenen Pufferspeicher, den elektrischen Anschluss und die Inbetriebnahme. Wir rechnen mit zwei Tagen vor Ort; der Preis beträgt 2.480 € netto.</p>
+          <p style="margin: 0;">Damit alles an zwei Tagen klappt, brauchen wir vorab drei Dinge von Ihnen:</p>
+          <p style="margin: 0;">1. Fotos vom Heizraum und vom Zählerschrank<br>2. die Maße des Zugangs, vor allem die Türbreite<br>3. Ihren Wunschzeitraum für die Montage</p>
+          <p style="margin: 0;">Das Fundament für das Außengerät ist nicht enthalten. Falls Sie dafür noch niemanden haben, nennen wir Ihnen gerne einen Betrieb aus der Region.</p>
+          <p style="margin: 0;">Das aktualisierte Angebot erhalten Sie bis Freitag. Passt Ihnen Dienstag, 10:00 Uhr, für eine kurze Abstimmung per Video?</p>
+          <p style="margin: 0;">Viele Grüße<br>Anna Weber</p>
+        </sc-if>
+        <sc-if value="{{ shortShown }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0;">Guten Tag Herr Schott,</p>
+          <p style="margin: 0;">gerne ergänzen wir die Montage der WP-12: Einbau, Hydraulik, Elektroanschluss und Inbetriebnahme, zwei Tage vor Ort, 2.480 € netto. Das Fundament ist nicht enthalten.</p>
+          <p style="margin: 0;">Bitte senden Sie uns Fotos vom Heizraum, die Türbreite und Ihren Wunschzeitraum. Das Angebot erhalten Sie bis Freitag.</p>
+          <p style="margin: 0;">Passt Ihnen Dienstag, 10:00 Uhr, per Video?</p>
+          <p style="margin: 0;">Viele Grüße<br>Anna Weber</p>
+        </sc-if>
+      </div>
+      <p id="hr-signature" style="margin: 0; color: #1f5f6b;">--<br>Anna Weber · Slyy</p>
+      <blockquote id="hr-quote" style="margin: 0; padding-left: 12px; border-left: 2px solid #e2e2e2; color: #5c5c5c;">On 25 Nov 2026, Jürgen Schott wrote:<br>Können Sie das Angebot um die Montage ergänzen?</blockquote>
+    </div>
+
+    <sc-if value="{{ reviewing }}" hint-placeholder-val="{{ true }}">
+      <div id="hr-actions" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid #e2e2e2; background: #ffffff;">
+        <button id="hr-replace" type="button" onClick="{{ replace }}" style="height: 32px; padding: 0 14px; font-size: 13px; cursor: pointer; background: #2b3bff; color: #ffffff; border: none; font-weight: 600;">Replace my text</button>
+        <button id="hr-insert" type="button" onClick="{{ insert }}" style="height: 32px; padding: 0 14px; font-size: 13px; cursor: pointer; background: #ffffff; color: #0a0a0a; border: 1px solid #e2e2e2;">Insert below</button>
+        <button id="hr-discard" type="button" onClick="{{ discard }}" style="height: 32px; padding: 0 14px; font-size: 13px; cursor: pointer; background: #ffffff; color: #0a0a0a; border: 1px solid #e2e2e2;">Discard</button>
+      </div>
+      <section id="hr-haven" aria-label="Haven result" style="border-top: 1px solid #e2e2e2; background: #f4f4f2; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px;">
+        <div id="hr-haven-row" style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;">
+          <span id="hr-haven-label" style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #2b3bff;">HAVEN</span>
+          <span id="hr-haven-answer" style="flex: 1; min-width: 200px; font-size: 13px;">{{ answer }}</span>
+          <button id="hr-steps-toggle" type="button" onClick="{{ toggleSteps }}" aria-expanded="{{ stepsExpanded }}" style="border: none; background: none; padding: 4px; color: #3d3d3d; font-size: 12px; text-decoration: underline; cursor: pointer;">{{ stepsLabel }}</button>
+        </div>
+        <sc-if value="{{ stepsOpen }}" hint-placeholder-val="{{ false }}">
+          <div id="hr-steps" style="display: flex; flex-direction: column; gap: 3px; font-family: 'Martian Mono', monospace; font-size: 11px; color: #3d3d3d;">
+            <span id="hr-step-1">✓ mail · read this thread (3 mails)</span>
+            <span id="hr-step-2">✓ odoo · read quotation SO-2026-118 and price list Montage</span>
+            <span id="hr-step-3">✓ calendar · free slots next week: Tue 10:00, Wed 14:00</span>
+          </div>
+        </sc-if>
+      </section>
+    </sc-if>
+
+    <div id="hr-bar" style="border-top: 1px solid rgba(43,59,255,0.6); padding: 8px 16px; display: flex; flex-direction: column; gap: 8px;">
+      <div id="hr-chips" role="group" aria-label="Quick actions" style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <button id="hr-chip-1" type="button" onClick="{{ reset }}" style="height: 26px; padding: 0 9px; font-size: 12px; cursor: pointer; color: #0a0a0a; background: #ffffff; border: 1px solid #e2e2e2;">Write the reply</button>
+        <button id="hr-chip-2" type="button" onClick="{{ shorten }}" style="height: 26px; padding: 0 9px; font-size: 12px; cursor: pointer; color: #0a0a0a; background: #ffffff; border: 1px solid #e2e2e2;">Shorten</button>
+        <span id="hr-chip-3" style="height: 26px; box-sizing: border-box; padding: 4px 9px; font-size: 12px; border: 1px solid #e2e2e2;">More formal</span>
+        <span id="hr-chip-4" style="height: 26px; box-sizing: border-box; padding: 4px 9px; font-size: 12px; border: 1px solid #e2e2e2;">Translate to English</span>
+        <span id="hr-chip-5" style="height: 26px; box-sizing: border-box; padding: 4px 9px; font-size: 12px; border: 1px solid #e2e2e2;">Add facts from my data</span>
+      </div>
+      <div id="hr-ask-row" style="display: flex; align-items: center; gap: 10px;">
+        <span id="hr-ask-dot" aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #2b3bff;"></span>
+        <label id="hr-ask-label" for="hr-ask" style="position: absolute; left: -9999px;">Ask Haven</label>
+        <input id="hr-ask" placeholder="{{ placeholder }}" style="flex: 1; min-width: 0; border: none; outline: none; font-size: 13px; padding: 4px 0; color: #0a0a0a;">
+        <span id="hr-ask-key" style="font-family: 'Martian Mono', monospace; font-size: 10px; color: #5c5c5c;">⌘J</span>
+      </div>
+    </div>
+    <div id="hr-footer" style="padding: 8px 16px; border-top: 1px solid #e2e2e2; font-size: 12px; color: #5c5c5c; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+      <span id="hr-saved">Draft saved 09:52</span>
+      <span id="hr-preview" style="color: #3d3d3d;"><span style="text-decoration: underline;">Preview</span>&nbsp;&nbsp;⇧⌘P</span>
+    </div>
+  </div>
+  <div id="hr-try" aria-label="Wireframe note" style="width: 100%; max-width: 860px; box-sizing: border-box; border: 1px dashed #a3a3a3; background: #f9f9f7; padding: 8px 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: #3d3d3d;">
+    <span id="hr-try-label" style="font-family: 'Martian Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: #5c5c5c;">TRY</span>
+    <button id="hr-reset" type="button" onClick="{{ reset }}" style="height: 26px; padding: 0 9px; border: 1px solid #a3a3a3; background: #ffffff; color: #0a0a0a; font-size: 12px; cursor: pointer;">Start again</button>
+    <span id="hr-try-note" style="flex: 1; min-width: 240px;">{{ note }}</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  // mode: review (Haven's draft waits for a choice), replaced, inserted or discarded
+  constructor(props) { super(props); this.state = { mode: 'review', view: 'draft', short: false, steps: false }; }
+  renderVals() {
+    const s = this.state;
+    const reviewing = s.mode === 'review';
+    const onDraft = reviewing && s.view === 'draft';
+    const hasDraft = onDraft || s.mode === 'replaced' || s.mode === 'inserted';
+    const seg = (on) => 'height: 30px; padding: 0 12px; font-size: 13px; cursor: pointer; border: 1px solid ' + (on ? '#0a0a0a; background: #0a0a0a; color: #ffffff;' : '#a3a3a3; background: #ffffff; color: #0a0a0a;');
+    const done = { replaced: "Your text was replaced with Haven's draft.", inserted: "Haven's draft was added below your text.", discarded: "Haven's draft was discarded. Your text is unchanged." };
+    return {
+      reviewing: reviewing,
+      done: !reviewing,
+      doneText: done[s.mode] || '',
+      mineShown: !onDraft && s.mode !== 'replaced',
+      longShown: hasDraft && !s.short,
+      shortShown: hasDraft && s.short,
+      draftPressed: onDraft ? 'true' : 'false',
+      minePressed: onDraft ? 'false' : 'true',
+      segDraft: seg(onDraft), segMine: seg(!onDraft),
+      switchNote: onDraft ? 'Not in your mail yet' : 'Your text, unchanged so far',
+      textStyle: 'height: 400px; box-sizing: border-box; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; line-height: 1.55; background: ' + (onDraft ? '#f5f6ff;' : '#ffffff;'),
+      sendOff: reviewing,
+      sendStyle: 'height: 34px; padding: 0 14px; border: none; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; ' + (reviewing ? 'background: #e2e2e2; color: #5c5c5c; cursor: not-allowed;' : 'background: #2b3bff; color: #ffffff; cursor: pointer;'),
+      answer: s.short ? 'Shortened to the essentials; price, dates and open questions are kept.' : 'Added the price, what is included and a date for the call.',
+      stepsOpen: s.steps,
+      stepsExpanded: s.steps ? 'true' : 'false',
+      stepsLabel: s.steps ? 'Hide steps' : 'Show 3 steps',
+      placeholder: reviewing ? 'Ask Haven to change this draft…' : 'Ask Haven to write, shorten, translate, look something up…',
+      showDraft: () => this.setState({ view: 'draft' }),
+      showMine: () => this.setState({ view: 'mine' }),
+      toggleSteps: () => this.setState({ steps: !s.steps }),
+      shorten: () => this.setState({ mode: 'review', view: 'draft', short: true }),
+      replace: () => this.setState({ mode: 'replaced' }),
+      insert: () => this.setState({ mode: 'inserted' }),
+      discard: () => this.setState({ mode: 'discarded' }),
+      undo: () => this.setState({ mode: 'review', view: 'draft' }),
+      reset: () => this.setState({ mode: 'review', view: 'draft', short: false, steps: false }),
+      note: reviewing ? "The draft takes the editor's place at full length and scrolls; the three buttons stay put. Send is off until you choose, so the wrong text can't go out." : 'The editor is back, the Haven panel is gone and Send works again. Undo returns to the review.'
+    };
+  }
+}
+</script>
+</body>
+</html>

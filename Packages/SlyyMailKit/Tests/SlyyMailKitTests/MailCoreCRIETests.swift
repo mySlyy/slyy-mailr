@@ -67,8 +67,7 @@ final class MailCoreCRIETests: TransportTestCase {
         store.folders["INBOX"] = [.init(uid: 1, messageID: "<new@x>", subject: "new")]
         let after = try await mail.messages(in: "INBOX", page: 0).messages
         XCTAssertEqual(after.map(\.subject), ["new"])
-        let second = try await mail.message(XCTUnwrap(after.first), markSeen: false)
-        XCTAssertEqual(second.subject, "new", "the cached body of the old UID 1 is not shown")
+        expectEqual(try await mail.message(XCTUnwrap(after.first), markSeen: false).subject, "new", "the cached body of the old UID 1 is not shown")
         XCTAssertEqual(cache.summaries(folder: "INBOX", account: account.id).map(\.subject), ["new"])
         await mail.disconnect()
     }

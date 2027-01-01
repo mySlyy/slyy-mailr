@@ -22,8 +22,7 @@ final class LibraryLowCRIETests: TransportTestCase {
         XCTAssertEqual(server.count("UID SEARCH"), 3)
         XCTAssertEqual(server.count("UID FETCH"), 3)
         XCTAssertEqual(server.count("SELECT"), 1, "the folder stays selected")
-        let none = try await mail.search(in: "INBOX", text: "  ")
-        XCTAssertEqual(none, [])
+        expectEqual(try await mail.search(in: "INBOX", text: "  "), [])
         XCTAssertEqual(server.count("UID SEARCH"), 3, "an empty query searches nothing")
     }
 

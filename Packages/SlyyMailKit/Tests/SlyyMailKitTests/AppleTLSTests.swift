@@ -50,7 +50,6 @@ final class AppleTLSTests: XCTestCase {
     }
 
     func testMXLookupForSlyyAI() async {
-        let mx = await DNS.mxHosts(for: "slyy.ai")
-        XCTAssertEqual(mx.first, slyyMail)
+        expectEqual(await DNS.mxHosts(for: "slyy.ai").first, slyyMail)
     }
 }

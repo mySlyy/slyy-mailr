@@ -128,8 +128,7 @@ final class SmallRegressionTests: XCTestCase {
 
         let stream = try await Transport.connect(ServerEndpoint(host: "127.0.0.1", port: port, security: .plain), timeout: 1)
         let start = Date()
-        let e = await assertThrows("expected timeout") { try await BufferedStream(stream).readLine() }
-        XCTAssertEqual(e as? TransportError, .timeout)
+        await assertFails(TransportError.timeout) { try await BufferedStream(stream).readLine() }
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
         stream.close()
     }
@@ -254,12 +253,10 @@ final class IMAPIdleSerializationTests: TransportTestCase {
         let (messages, unseen) = try await counts
         XCTAssertEqual(messages, 3)
         XCTAssertEqual(unseen, 1)
-        let result = try await idling.value
-        XCTAssertEqual(result, .timeout, "the IDLE was ended by the waiting command, not by a change")
+        expectEqual(try await idling.value, .timeout, "the IDLE was ended by the waiting command, not by a change")
         XCTAssertEqual(order(server), ["IDLE", "DONE", "STATUS"])
         assertValidWire(server, state)
-        let connected = await c.isConnected
-        XCTAssertTrue(connected)
+        expect(await c.isConnected)
         await c.logout()
     }
 
@@ -269,8 +266,7 @@ final class IMAPIdleSerializationTests: TransportTestCase {
         try await waitUntil { state.idleTag.value != nil }
         let (messages, _) = try await c.status("INBOX")
         XCTAssertEqual(messages, 3)
-        let result = try await idling.value
-        XCTAssertEqual(result, .timeout)
+        expectEqual(try await idling.value, .timeout)
         XCTAssertEqual(order(server), ["IDLE", "DONE", "STATUS"])
         assertValidWire(server, state)
         await c.logout()

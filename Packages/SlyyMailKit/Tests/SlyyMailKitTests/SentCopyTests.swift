@@ -26,8 +26,7 @@ final class SentCopyTests: TransportTestCase {
                       #"* LIST (\HasNoChildren \Sent) "/" "Gesendete Objekte""#, #"* LIST (\HasNoChildren \Sent) "/" "Sent""#,
                       #"* LIST (\HasNoChildren \Sent) "/" "Sent Items""#, #"* LIST (\HasNoChildren \Drafts) "/" "Entw&APw-rfe""#]
         for f in ["Gesendete Objekte", "Sent Items", "Entw&APw-rfe"] { store.folders[f] = [] }
-        let problem = try await send(store)
-        XCTAssertNil(problem)
+        expect(try await send(store) == nil)
         XCTAssertEqual(store.uids("Sent").count, 1, "the copy is in Sent")
         XCTAssertEqual(store.uids("Gesendete Objekte"), [])
         XCTAssertEqual(store.uids("Sent Items"), [])
@@ -40,8 +39,7 @@ final class SentCopyTests: TransportTestCase {
         store.list = [#"* LIST (\HasNoChildren) "/" "INBOX""#, #"* LIST (\HasNoChildren) "/" "Drafts""#,
                       #"* LIST (\HasNoChildren) "/" "Gesendet""#, #"* LIST (\HasNoChildren) "/" "Sent""#]
         store.folders["Gesendet"] = []
-        let problem = try await send(store)
-        XCTAssertNil(problem)
+        expect(try await send(store) == nil)
         XCTAssertEqual(store.uids("Sent").count, 1)
         XCTAssertEqual(store.uids("Gesendet"), [])
     }
@@ -68,8 +66,7 @@ final class SentCopyTests: TransportTestCase {
                       #"* LIST (\HasNoChildren) "." "INBOX.Trash""#]
         for f in ["INBOX.Drafts", "INBOX.Trash"] { store.folders[f] = [] }
         store.createPrefix = "INBOX."
-        let problem = try await send(store, draftFirst: false)
-        XCTAssertNil(problem)
+        expect(try await send(store, draftFirst: false) == nil)
         XCTAssertTrue(store.log.contains { $0.contains(#"CREATE "INBOX.Sent""#) }, store.log.joined(separator: "\n"))
         XCTAssertEqual(store.uids("INBOX.Sent").count, 1)
     }
@@ -79,8 +76,7 @@ final class SentCopyTests: TransportTestCase {
         let store = FakeIMAPStore(uidplus: true)
         store.list = [#"* LIST (\HasNoChildren) "/" "INBOX""#, #"* LIST (\HasNoChildren \Drafts) "/" "Drafts""#]
         store.createPrefix = "nothing allowed"
-        let problem = try await send(store)
-        XCTAssertNotNil(problem)
+        expect(try await send(store) != nil)
         XCTAssertEqual(store.uids("Drafts"), [])
     }
 
@@ -114,16 +110,13 @@ final class SentCopyIntegrationTests: XCTestCase {
         let mail = acc.mail()
         var m = OutgoingMessage(from: acc.address, to: [EmailAddress(address: "nobody@example.invalid")], subject: acc.tagged("sent from a draft"), text: "hello")
         m.messageID = "<sentcopy-\(UUID().uuidString)@example.com>"
-        let problem = try await mail.send(m, replacingDraft: mail.saveDraft(m, replacing: nil))
-        XCTAssertNil(problem)
+        expect(try await mail.send(m, replacingDraft: mail.saveDraft(m, replacing: nil)) == nil)
         let found = try await mail.folder(.sent)
         let sent = try XCTUnwrap(found)
         XCTAssertEqual(sent.name, "Sent")
-        let inSent = try await mail.messages(in: sent.serverPath, page: 0).messages.filter { $0.subject == m.subject }
-        XCTAssertEqual(inSent.count, 1)
+        expectEqual(try await mail.messages(in: sent.serverPath, page: 0).messages.filter { $0.subject == m.subject }.count, 1)
         let drafts = try await mail.folderPath(.drafts)
-        let inDrafts = try await mail.messages(in: drafts, page: 0).messages.filter { $0.subject == m.subject }
-        XCTAssertEqual(inDrafts.count, 0)
+        expectEqual(try await mail.messages(in: drafts, page: 0).messages.filter { $0.subject == m.subject }.count, 0)
         await acc.cleanUp(mail)
         await mail.disconnect()
     }

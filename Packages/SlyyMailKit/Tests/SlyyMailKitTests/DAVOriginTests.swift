@@ -31,8 +31,7 @@ final class DAVOriginTests: XCTestCase {
         Redirector.seen = []
         Redirector.location = "https://evil.example.net/steal"
         let client = Redirector.calDAV("https://dav.example.com/")
-        let e = await assertThrows("expected notAllowed") { try await client.send("PROPFIND", URL(string: "https://dav.example.com/")!, body: "<x/>") }
-        XCTAssertEqual(e as? CalDAVError, .notAllowed("https://evil.example.net/steal"), "\(String(describing: e))")
+        await assertFails(CalDAVError.notAllowed("https://evil.example.net/steal")) { try await client.send("PROPFIND", URL(string: "https://dav.example.com/")!, body: "<x/>") }
         XCTAssertEqual(Redirector.seen.map(\.url), ["https://dav.example.com/"], "nothing reached the other host")
     }
 }

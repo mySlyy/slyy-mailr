@@ -770,3 +770,15 @@
 "Remove rule" = "Regel entfernen";
 "Render Markdown" = "Markdown darstellen";
 "Show as Sent" = "Wie gesendet anzeigen";
+
+/* Review of Haven's draft in the writer (wireframe 7b) */
+"Haven's draft" = "Entwurf von Haven";
+"My text" = "Mein Text";
+"Not in your mail yet" = "Noch nicht in Ihrer E-Mail";
+"Your text, still in the mail" = "Ihr Text, weiterhin in der E-Mail";
+"Your text was replaced with Haven's draft." = "Ihr Text wurde durch den Entwurf von Haven ersetzt.";
+"Haven's draft was added below your text." = "Der Entwurf von Haven wurde unter Ihrem Text eingefügt.";
+"Haven's draft was discarded. Your text is unchanged." = "Der Entwurf von Haven wurde verworfen. Ihr Text ist unverändert.";
+"Show steps (%lld)" = "Schritte anzeigen (%lld)";
+"Hide steps" = "Schritte ausblenden";
+"Ask Haven to change this draft…" = "Haven diesen Entwurf ändern lassen …";

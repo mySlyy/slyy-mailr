@@ -57,8 +57,7 @@ final class SOGoTests: XCTestCase {
             }
             XCTAssertEqual(conflict as? CalDAVError, .conflict)
         }
-        let reread = try await caldav.object(at: changed.url)
-        XCTAssertEqual(reread.events.first?.summary, me.tagged("single changed"))
+        expectEqual(try await caldav.object(at: changed.url).events.first?.summary, me.tagged("single changed"))
 
         let seriesStart = cal.date(bySettingHour: 9, minute: 0, second: 0, of: Date())!
         var series = CalendarEvent(summary: me.tagged("weekly"), start: seriesStart, end: seriesStart.addingTimeInterval(3600), timeZoneID: tz.identifier)
@@ -103,8 +102,7 @@ final class SOGoTests: XCTestCase {
         let reply = try await TestAccount.waitForMail(mail, subjectContains: "Accepted: \(title)", timeout: 90)[0]
         let replyMessage = try await mail.message(reply, markSeen: false)
         try await orgCal.apply(itip: try XCTUnwrap(replyMessage.calendarParts.first), from: try XCTUnwrap(replyMessage.from.first).address)
-        let obj = try await orgCal.findObject(uid: e.uid)
-        XCTAssertEqual(obj?.events.first?.status(of: alias), .accepted, "the organizer's copy shows the acceptance")
+        expectEqual(try await orgCal.findObject(uid: e.uid)?.events.first?.status(of: alias), .accepted, "the organizer's copy shows the acceptance")
 
         try await orgCal.delete(saved)
         try await TestAccount.waitForMail(mail, subjectContains: "Cancelled: \(title)", timeout: 90)

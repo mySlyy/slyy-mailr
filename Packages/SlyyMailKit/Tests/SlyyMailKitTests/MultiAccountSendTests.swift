@@ -22,15 +22,13 @@ final class MultiAccountSendTests: XCTestCase {
         // Autosave stored the mail in the second account's Drafts (after From moved it there).
         let draftUID = try await second.saveDraft(msg, replacing: nil)
         let drafts = try await path(second, .drafts)
-        let draftsBefore = try await second.search(in: drafts, text: other.token).filter { $0.subject == subject }
-        XCTAssertEqual(draftsBefore.count, 1)
+        expectEqual(try await second.search(in: drafts, text: other.token).filter { $0.subject == subject }.count, 1)
 
         try await second.send(msg, replacingDraft: draftUID)
         await second.disconnect()
 
         // Delivered (to r6) from r7's address.
-        let arrived = try await TestAccount.waitForMail(shown, subjectContains: subject)
-        XCTAssertEqual(arrived.first?.from.first?.address, "r7@example.com")
+        expectEqual(try await TestAccount.waitForMail(shown, subjectContains: subject).first?.from.first?.address, "r7@example.com")
 
         // The Sent copy is in r7's Sent, none in r6's; the draft left r7's Drafts.
         let sentOther = try await path(second, .sent)

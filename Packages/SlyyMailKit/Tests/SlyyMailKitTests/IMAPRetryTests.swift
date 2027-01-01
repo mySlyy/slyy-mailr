@@ -91,8 +91,7 @@ final class IMAPRetryTests: TransportTestCase {
         XCTAssertTrue(e is TransportError, "\(String(describing: e))")
         XCTAssertEqual(server.count("APPEND"), 1, "APPEND must not be sent again: the server may have stored it already")
         // The dead connection was discarded: the next call reconnects and works.
-        let found = try await mail.search(in: "INBOX", text: "hi")
-        XCTAssertEqual(found.map(\.uid), [7])
+        expectEqual(try await mail.search(in: "INBOX", text: "hi").map(\.uid), [7])
         XCTAssertEqual(server.connections, 2)
     }
 
@@ -105,8 +104,7 @@ final class IMAPRetryTests: TransportTestCase {
 
     func testDroppedSearchIsRetried() async throws {
         let (server, mail) = service(dropOn: "UID SEARCH")
-        let found = try await mail.search(in: "INBOX", text: "hi")
-        XCTAssertEqual(found.map(\.uid), [7])
+        expectEqual(try await mail.search(in: "INBOX", text: "hi").map(\.uid), [7])
         XCTAssertEqual(server.count("UID SEARCH"), 2)
         XCTAssertEqual(server.connections, 2)
     }

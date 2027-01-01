@@ -171,8 +171,7 @@ final class CardDAVDiscoveryTests: XCTestCase {
     func testDiscoversSOGoAddressBooksFromTheHostsWellKnownURL() async throws {
         scriptSOGo()
         let c = client("https://mail.example.de/SOGo/dav/")
-        let home = try await c.discover()
-        XCTAssertEqual(home.absoluteString, "https://mail.example.de/SOGo/dav/u%40example.de/Contacts/")
+        expectEqual(try await c.discover().absoluteString, "https://mail.example.de/SOGo/dav/u%40example.de/Contacts/")
         let books = try await c.addressBooks()
         XCTAssertEqual(books.map(\.name), ["Personal Address Book", "Collected Address Book"])
         XCTAssertEqual(books.first?.ctag, "7")
@@ -276,8 +275,7 @@ final class AddContactTests: XCTestCase {
         defer { Task { try? await client.deleteAddressBook(book) } }
         let service = ContactsService(account: me.settings, client: client)
         let address = EmailAddress(name: "Erni Silvan", address: "s.erni.\(me.token.lowercased())@example.ch")
-        let added = try await service.add(address)
-        XCTAssertNotNil(added.href)
+        expect(try await service.add(address).href != nil)
         let onServer = try await service.contacts()
         XCTAssertTrue(onServer.contains { c in c.emails.contains { $0.value == address.address } && c.displayName == "Erni Silvan" },
                       "a fresh read from the server has it")

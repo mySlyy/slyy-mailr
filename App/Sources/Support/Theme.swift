@@ -118,11 +118,12 @@ struct SlyyFilledButtonStyle: ButtonStyle {
     var pressed: Color
     var fullWidth = false
     var height: CGFloat = 40
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.lineLimit(1).fixedSize(horizontal: true, vertical: false).font(Slyy.font(14, .semibold)).foregroundStyle(.white)
             .padding(.horizontal, 14).frame(maxWidth: fullWidth ? .infinity : nil, minHeight: height)
-            .background(configuration.isPressed ? pressed : fill).contentShape(Rectangle())
+            .background(configuration.isPressed ? pressed : fill).opacity(isEnabled ? 1 : 0.4).contentShape(Rectangle())
     }
 }
 

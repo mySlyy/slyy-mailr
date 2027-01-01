@@ -32,11 +32,9 @@ final class AsyncLockCancellationTests: XCTestCase {
         cancelled.cancel()
         let e = await assertThrows("expected CancellationError") { try await cancelled.value }
         XCTAssertTrue(e is CancellationError)
-        let waiting = await lock.waiting
-        XCTAssertEqual(waiting, 1, "the cancelled waiter left the queue")
+        expectEqual(await lock.waiting, 1, "the cancelled waiter left the queue")
         await lock.release()
-        let v = try await next.value
-        XCTAssertEqual(v, 42, "no wakeup lost: the remaining waiter got the lock")
+        expectEqual(try await next.value, 42, "no wakeup lost: the remaining waiter got the lock")
         // Free again: acquiring does not wait.
         try await lock.acquire()
         await lock.release()
@@ -107,8 +105,7 @@ final class AsyncLockCancellationTests: XCTestCase {
         let (peak, ran, cancelled) = await (c.peak, c.ran, c.cancelled)
         XCTAssertEqual(peak, 1)
         XCTAssertEqual(ran + cancelled, n)
-        let waiting = await lock.waiting
-        XCTAssertEqual(waiting, 0)
+        expectEqual(await lock.waiting, 0)
         try await Task { try await lock.acquire() }.value
     }
 }
@@ -333,8 +330,7 @@ final class TextFirstTests: TransportTestCase {
         XCTAssertEqual(server.connections, 1, "only the reader connection was opened")
 
         // The attachment on demand, transfer-decoded.
-        let pdf = try await mail.attachmentData(summary, part: "2")
-        XCTAssertEqual(pdf, Self.pdfBytes)
+        expectEqual(try await mail.attachmentData(summary, part: "2"), Self.pdfBytes)
         XCTAssertEqual(server.lines("UID FETCH").last?.line.hasSuffix("UID FETCH 7 (UID BODY.PEEK[2.MIME] BODY.PEEK[2])"), true)
 
         // The full fetch (reply/forward with attachments) caches the source; text-first and attachments then come from it.
@@ -343,10 +339,8 @@ final class TextFirstTests: TransportTestCase {
         XCTAssertEqual(full.attachments.first?.data, Self.pdfBytes)
         XCTAssertNotNil(cache.body(uid: 7, folder: "INBOX", account: account.id))
         let before = server.lines("UID FETCH").count
-        let again = try await mail.messageText(summary)
-        XCTAssertTrue(again.isComplete)
-        let cachedPDF = try await mail.attachmentData(summary, part: "2")
-        XCTAssertEqual(cachedPDF, Self.pdfBytes)
+        expect(try await mail.messageText(summary).isComplete)
+        expectEqual(try await mail.attachmentData(summary, part: "2"), Self.pdfBytes)
         XCTAssertEqual(server.lines("UID FETCH").count, before, "served from the cache")
         await mail.disconnect()
     }
@@ -402,10 +396,8 @@ final class TextFirstTests: TransportTestCase {
         for _ in 0..<2500 where !server.searchStarted { try await Task.sleep(nanoseconds: 2_000_000) }
         XCTAssertTrue(server.searchStarted)
 
-        let m = try await mail.messageText(summary)
-        XCTAssertEqual(m.textBody, "Hallo Welt!\n")
-        let full = try await mail.message(summary, markSeen: false, priority: .interactive)
-        XCTAssertEqual(full.attachments.count, 1)
+        expectEqual(try await mail.messageText(summary).textBody, "Hallo Welt!\n")
+        expectEqual(try await mail.message(summary, markSeen: false, priority: .interactive).attachments.count, 1)
         XCTAssertEqual(server.connections, 2, "main + reader")
         let searchConn = try XCTUnwrap(server.lines("UID SEARCH").first?.conn)
         XCTAssertTrue(server.lines("UID FETCH").allSatisfy { $0.conn != searchConn }, "reads ran on the reader connection")
@@ -422,8 +414,7 @@ final class TextFirstTests: TransportTestCase {
         server.silentFetch = true
         server.readTimeout = 0.3
         let mail = service(server)
-        let first = await assertThrows("expected a timeout") { try await mail.messageText(summary) }
-        XCTAssertEqual(first as? TransportError, .timeout)
+        await assertFails(TransportError.timeout) { try await mail.messageText(summary) }
         XCTAssertEqual(server.lines("UID FETCH").count, 1)
         XCTAssertEqual(server.connections, 1)
 
@@ -475,8 +466,7 @@ extension TextFirstTests {
         XCTAssertEqual(server.lines("UID FETCH").count, 1, "a cancelled read is not retried")
 
         server.silentFetch = false
-        let m = try await mail.messageText(summary)
-        XCTAssertEqual(m.textBody, "Hallo Welt!\n")
+        expectEqual(try await mail.messageText(summary).textBody, "Hallo Welt!\n")
         XCTAssertEqual(server.connections, 2, "the fresh read runs on a new reader connection")
         await mail.disconnect()
     }

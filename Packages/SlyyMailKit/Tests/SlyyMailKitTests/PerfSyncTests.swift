@@ -48,28 +48,23 @@ final class IdleClassificationTests: TransportTestCase {
     }
 
     func testFlagChangeIsNotNewMail() async throws {
-        let r = try await idle(pushing: [#"* 2 FETCH (FLAGS (\Seen))"#])
-        XCTAssertEqual(r, .flagsChanged)
+        expectEqual(try await idle(pushing: [#"* 2 FETCH (FLAGS (\Seen))"#]), .flagsChanged)
     }
 
     func testNewMailIsAMessageChange() async throws {
-        let r1 = try await idle(pushing: ["* 4 EXISTS"])
-        XCTAssertEqual(r1, .changed)
-        let r2 = try await idle(pushing: ["* 2 EXPUNGE"])
-        XCTAssertEqual(r2, .changed)
+        expectEqual(try await idle(pushing: ["* 4 EXISTS"]), .changed)
+        expectEqual(try await idle(pushing: ["* 2 EXPUNGE"]), .changed)
     }
 
     /// A flag change and new mail in one burst: the stronger one counts, also when it comes after DONE was sent.
     func testFlagChangeFollowedByNewMailIsAMessageChange() async throws {
-        let r = try await idle(pushing: [#"* 2 FETCH (FLAGS (\Seen))"#, "* 4 EXISTS"])
-        XCTAssertEqual(r, .changed)
+        expectEqual(try await idle(pushing: [#"* 2 FETCH (FLAGS (\Seen))"#, "* 4 EXISTS"]), .changed)
     }
 
     /// Without IDLE the client polls with NOOP; the same classification applies.
     func testPollingClassifiesFlagChanges() async throws {
         let (c, _, _) = try await IMAPIdleSerializationTests.connectedClient(capabilities: "IMAP4rev1", noop: [#"* 2 FETCH (FLAGS (\Seen))"#])
-        let r = try await c.idle(folder: "INBOX", timeout: 0.01)
-        XCTAssertEqual(r, .flagsChanged)
+        expectEqual(try await c.idle(folder: "INBOX", timeout: 0.01), .flagsChanged)
         await c.logout()
     }
 

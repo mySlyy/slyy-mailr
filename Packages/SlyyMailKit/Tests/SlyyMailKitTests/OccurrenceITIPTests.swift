@@ -112,8 +112,7 @@ final class OccurrenceITIPTests: XCTestCase {
             XCTAssertEqual(starts(afterTwo.ics).count, 4)
             // A CANCEL without RECURRENCE-ID still removes the whole series.
             try await service.apply(itip: Self.itip("CANCEL", uid: uid, organizer: "org@example.org", attendee: "r1@example.com", rid: nil), from: "org@example.org")
-            let gone = try await service.findObject(uid: uid)
-            XCTAssertNil(gone)
+            expect(try await service.findObject(uid: uid) == nil)
 
             // I organize a series; an attendee accepts only 2027-01-29: the series' status stays as it was.
             let uid2 = "r1-reply-\(me.token)-\(UUID().uuidString)"

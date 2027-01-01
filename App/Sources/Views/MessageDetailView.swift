@@ -77,10 +77,10 @@ struct MessageDetailView: View {
             AskHavenBar(
                 context: { .forMessage(m, me: model.account?.email ?? "", thread: model.openConversation.compactMap { model.conversationBodies[$0.id] }) },
                 quickActions: QuickAction.reader,
-                draftButtons: [("Reply with this", { p in
+                onReply: { p in
                     model.compose(.reply(m))
                     model.amendComposed { $0.apply(p) }
-                })],
+                },
                 placeholder: "Ask Haven about this mail…"
             ).id(m.messageID ?? m.subject) // a new conversation starts a fresh bar
         }

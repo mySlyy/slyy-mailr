@@ -97,8 +97,7 @@ final class MeetingInviteTests: XCTestCase {
             again.etag = saved.etag
             again.calendarURL = saved.calendarURL
             again.sequence = saved.sequence
-            let resaved = try await service.save(again, notify: false)
-            XCTAssertEqual(resaved.objectURL, saved.objectURL)
+            expectEqual(try await service.save(again, notify: false).objectURL, saved.objectURL)
             let objects = try await client.objects(in: cal, from: m.start.addingTimeInterval(-3600), to: m.end.addingTimeInterval(3600))
             let stored = objects.flatMap(\.events).filter { $0.uid == m.uid }
             XCTAssertEqual(stored.count, 1)

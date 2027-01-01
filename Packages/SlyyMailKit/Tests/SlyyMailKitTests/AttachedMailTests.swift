@@ -275,10 +275,8 @@ final class AttachedMailTests: TransportTestCase {
     // MARK: Deadline
 
     func testDeadlineReturnsTheResultInTime() async throws {
-        let v = try await Deadline.run(seconds: 5) { 42 }
-        XCTAssertEqual(v, 42)
-        let e = await assertThrows { try await Deadline.run(seconds: 5) { () async throws -> Int in throw IMAPError.protocolError("x") } }
-        XCTAssertEqual(e as? IMAPError, .protocolError("x"))
+        expectEqual(try await Deadline.run(seconds: 5) { 42 }, 42)
+        await assertFails(IMAPError.protocolError("x")) { try await Deadline.run(seconds: 5) { () async throws -> Int in throw IMAPError.protocolError("x") } }
     }
 
     func testDeadlineEndsTheWaitButNotTheWork() async throws {

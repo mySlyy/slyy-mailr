@@ -189,6 +189,16 @@ class TransportTestCase: XCTestCase {
     }
 }
 
+/// XCTAssertEqual for values that are awaited (its autoclosures can't): `expectEqual(try await mail.inboxUnread(), 3)`.
+func expectEqual<T: Equatable>(_ value: T, _ expected: T, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(value, expected, message, file: file, line: line)
+}
+
+/// XCTAssertTrue for an awaited condition.
+func expect(_ condition: Bool, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(condition, message, file: file, line: line)
+}
+
 /// Awaits `body`, which must throw: its error, or nil after recording a failure with `message`.
 @discardableResult
 func assertThrows<T>(_ message: String = "expected an error", file: StaticString = #filePath, line: UInt = #line,
@@ -196,6 +206,13 @@ func assertThrows<T>(_ message: String = "expected an error", file: StaticString
     do { _ = try await body() } catch { return error }
     XCTFail(message, file: file, line: line)
     return nil
+}
+
+/// Awaits `body`, which must fail with `expected`.
+func assertFails<T, E: Error & Equatable>(_ expected: E, _ message: String = "", file: StaticString = #filePath, line: UInt = #line,
+                                          _ body: () async throws -> T) async {
+    let error = await assertThrows("expected \(expected)", file: file, line: line, body)
+    XCTAssertEqual(error as? E, expected, message, file: file, line: line)
 }
 
 extension AccountSettings {

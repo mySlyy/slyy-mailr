@@ -6,6 +6,20 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppLogicTests: XCTestCase {
+    /// The offline sample model, fresh for each test (XCTest makes one instance per test).
+    lazy var m = AppModel.sample()
+    /// A folder of its own for each test, removed after it.
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private let domain = Bundle.main.bundleIdentifier ?? ""
+    private var defaults: [String: Any] = [:]
+
+    /// What a test stores (accounts, settings, snoozes) is gone after it: the app's defaults are put back as they were.
+    override func setUpWithError() throws { defaults = UserDefaults.standard.persistentDomain(forName: domain) ?? [:] }
+    override func tearDownWithError() throws {
+        UserDefaults.standard.setPersistentDomain(defaults, forName: domain)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
     func testFontsAreBundledAndLoad() {
         Slyy.registerFonts()
         for name in ["HankenGrotesk-Regular", "HankenGrotesk-Medium", "HankenGrotesk-SemiBold", "HankenGrotesk-Bold", "MartianMono-Regular", "MartianMono-Medium"] {
@@ -144,7 +158,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testDraftFromAliasAndReplyPicksAlias() {
-        let m = AppModel.sample()
         XCTAssertEqual(m.identities.map(\.email), ["anna@slyy.ai", "info@slyy.ai"])
         var d = ComposeDraft(to: "k@x.de")
         d.from = m.identities[1]
@@ -157,7 +170,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testEachSettingsSectionSavesOnlyItsOwnFields() async throws {
-        let m = AppModel.sample()
         var state = SaveState()
         let binding = Binding(get: { state }, set: { state = $0 })
         let before = try XCTUnwrap(m.account)
@@ -172,13 +184,9 @@ final class AppLogicTests: XCTestCase {
         XCTAssertTrue(SettingsTab.mail.sections.contains(.senders))
         XCTAssertEqual(SettingsTab.calendar.sections, [.calendarServer, .calendars, .booking])
         XCTAssertEqual(SettingsTab.video.sections, [.videoServer], "one page: the meeting link")
-        UserDefaults.standard.removeObject(forKey: "accounts.v1")
     }
 
     // MARK: Several accounts
-
-    /// Forgets the account list and the shown account a test stored.
-    func forgetStoredAccounts() { ["accounts.v1", "activeAccount"].forEach { UserDefaults.standard.removeObject(forKey: $0) } }
 
     /// The sample's account and `secondAccount()` (with `unread` unread mails, if any), both set up in `m`.
     func twoAccounts(_ m: AppModel, unread: Int? = nil) throws -> (AccountSettings, AccountSettings) {
@@ -196,8 +204,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testAccountNamesColoursAndOtherUnread() throws {
-        let m = AppModel.sample()
-        defer { forgetStoredAccounts() }
         let (work, privat) = try twoAccounts(m, unread: 3)
         XCTAssertEqual(m.label(of: work), "slyy.ai", "no label: the domain")
         XCTAssertEqual(m.label(of: privat), "Privat")
@@ -225,8 +231,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testRemovingAnotherAccountKeepsTheShownOne() async throws {
-        let m = AppModel.sample()
-        defer { forgetStoredAccounts() }
         let (work, privat) = try twoAccounts(m, unread: 3)
         let shownMessages = m.messages.count
         await m.removeAccount(privat.id)
@@ -239,15 +243,7 @@ final class AppLogicTests: XCTestCase {
     // MARK: Settings export and import (#200)
 
     func testSettingsFileImportsIntoAnotherDevice() throws {
-        let m = AppModel.sample()
         let other = AppModel.sample()
-        let oldDelay = other.sendDelay, oldImages = other.imageSenders, oldNotJunk = other.notJunkSenders
-        defer {
-            other.sendDelay = oldDelay
-            other.imageSenders = oldImages
-            other.notJunkSenders = oldNotJunk
-            forgetStoredAccounts()
-        }
         let (work, privat) = try twoAccounts(m)
         var t = m.exportTransfer(recentRecipients: false)
         XCTAssertEqual(t.payload.accounts.map(\.id), [work.id, privat.id], "all accounts in their order")
@@ -288,7 +284,6 @@ final class AppLogicTests: XCTestCase {
         struct Refused: Error {}
         let m = AppModel.sample()
         let other = AppModel.sample()
-        defer { forgetStoredAccounts() }
         let (work, privat) = try twoAccounts(m)
         var t = m.exportTransfer(recentRecipients: false)
         t.payload.secrets = SettingsTransfer.Secrets(passwords: [work.id.uuidString: "pw-work", privat.id.uuidString: "pw-privat"])
@@ -311,14 +306,12 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testImportedPreferencesAreCheckedAndRemapped() {
-        let m = AppModel.sample()
-        let old = (m.bodyZoom, m.replyColorHex, m.sendDelay, m.hiddenCalendarAccounts)
-        defer { m.bodyZoom = old.0; m.replyColorHex = old.1; m.sendDelay = old.2; m.hiddenCalendarAccounts = old.3 }
+        let oldColor = m.replyColorHex
         let fileID = UUID(), localID = UUID(), unknown = UUID()
         m.applyPreferences(SettingsTransfer.Preferences(bodyZoom: 9, replyColor: "blue", sendDelay: -5, hiddenCalendarAccounts: [fileID, unknown]),
                            idMap: [fileID: localID])
         XCTAssertEqual(m.bodyZoom, 2, "clamped to the largest text step")
-        XCTAssertEqual(m.replyColorHex, old.1, "not a colour: skipped")
+        XCTAssertEqual(m.replyColorHex, oldColor, "not a colour: skipped")
         XCTAssertEqual(m.sendDelay, 0)
         XCTAssertTrue(m.hiddenCalendarAccounts.contains(localID), "hidden calendar accounts follow the new ids")
         XCTAssertFalse(m.hiddenCalendarAccounts.contains(unknown))
@@ -327,13 +320,11 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testSettingsFileIsOwnerOnlyAndNamedForItsPasswords() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let name = SettingsFile.defaultName(date: Date(timeIntervalSince1970: 1_796_000_000))
         XCTAssertTrue(name.hasPrefix("Slyy Mailr settings 2026-"))
         XCTAssertTrue(name.hasSuffix("(contains passwords).slyysettings"))
-        let url = dir.appendingPathComponent(name)
+        let url = folder.appendingPathComponent(name)
         XCTAssertTrue(SettingsFile.isSettingsFile(url))
         XCTAssertFalse(SettingsFile.isSettingsFile(URL(string: "mailto:anna@slyy.ai")!))
         let t = SettingsTransfer(payload: .init(accounts: [secondAccount()]), appVersion: "test", platform: "macOS")
@@ -346,7 +337,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testSwitchingToAnAccountWithoutPasswordAsksForIt() async throws {
-        let m = AppModel.sample()
         let work = try XCTUnwrap(m.account)
         let imported = secondAccount() // no Keychain item for its fresh id
         m.setSampleAccounts([work, imported])
@@ -360,7 +350,6 @@ final class AppLogicTests: XCTestCase {
     /// A mail written in one account keeps that account after switching: it goes out through it, not through the
     /// shown one (sendProblem then only checks what that account needs: its password on this device).
     func testMailWrittenInAnotherAccountKeepsItsAccount() throws {
-        let m = AppModel.sample()
         let (work, privat) = try twoAccounts(m)
         m.compose(.new)
         var d = try XCTUnwrap(m.composeDraft)
@@ -381,7 +370,6 @@ final class AppLogicTests: XCTestCase {
 
     /// The From menu: every address of every account, grouped by account in the stored order (the shown one current).
     func testSenderAddressesAreGroupedByAccount() throws {
-        let m = AppModel.sample()
         let work = try XCTUnwrap(m.account)
         var privat = secondAccount()
         privat.aliases = [SenderIdentity(name: "Anna", email: "kontakt@posteo.de")]
@@ -395,7 +383,6 @@ final class AppLogicTests: XCTestCase {
 
     /// Picking another account's address moves the mail there (sent and saved by it), swaps the signature, forgets the old Drafts UID.
     func testFromAnotherAccountSetsAccountAndSignature() throws {
-        let m = AppModel.sample()
         var work = try XCTUnwrap(m.account)
         work.signature = "Anna · Slyy"
         m.setSampleAccount(work)
@@ -432,7 +419,6 @@ final class AppLogicTests: XCTestCase {
     /// The old per-address text moves into the library and stays that address's default; the chip's swaps (Auto → a pick
     /// → No signature → back), an edited block (kept unless Replace), and the block's colour in the HTML part.
     func testSignatureSwapsAndDefaultsPerAlias() throws {
-        let m = AppModel.sample()
         m.migrateSignatures()
         let a = try XCTUnwrap(m.account)
         let info = try XCTUnwrap(m.signature(a.identities[1].signatureID))
@@ -474,7 +460,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testNewMailStartsFromTheDefaultSender() throws {
-        let m = AppModel.sample()
         m.compose(.new)
         XCTAssertEqual(m.composeDraft?.from?.email, "anna@slyy.ai")
         var a = try XCTUnwrap(m.account)
@@ -489,7 +474,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testVideoCallMailStartsLikeANewMail() throws {
-        let m = AppModel.sample()
         var a = try XCTUnwrap(m.account)
         a.defaultSender = "info@slyy.ai"
         m.setSampleAccount(a)
@@ -518,7 +502,6 @@ final class AppLogicTests: XCTestCase {
 
     /// The open message's body, no server needed; loading it (e.g. Reply on a folded message) does not mark it read.
     func testBodiesComeFromTheShownConversationWithoutServer() async throws {
-        let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first { !$0.isSeen })
         let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nBitte bis 3.12.2030 antworten.\r\n".utf8))
         m.showForTesting(s, message: p, conversation: [s])
@@ -531,7 +514,6 @@ final class AppLogicTests: XCTestCase {
 
     /// Opening another mail of the conversation (linked by References) keeps it, its fetches go on; another conversation's mail is not.
     func testMailOfTheSameConversationIsRecognised() throws {
-        let m = AppModel.sample()
         let first = nextRowMessage(901, 0, subject: "Angebot", refs: [])
         let reply = nextRowMessage(902, 0, subject: "Angebot", refs: ["<n901@x>"])
         let other = nextRowMessage(903, 0, subject: "Angebot", refs: ["<z@x>"])
@@ -543,7 +525,6 @@ final class AppLogicTests: XCTestCase {
     /// A body that can't be loaded ends in "Couldn't load this mail · Try again", never in a spinner without end; without a
     /// connection the reader says why instead of an empty "Couldn't load this mail".
     func testUnloadableBodyShowsTryAgainInsteadOfASpinner() async throws {
-        let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first)
         let other = try XCTUnwrap(m.messages.dropFirst().first)
         let p = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
@@ -565,7 +546,6 @@ final class AppLogicTests: XCTestCase {
     /// A cancelled fetch is "not loaded yet", not "Couldn't load this mail": the card loads again, as does a stale "interrupted" when its
     /// conversation shows again; only a real failure keeps Try again. The body of a mail linked to a conversation being looked up is kept.
     func testCancelledBodyLoadsAgainInsteadOfFailing() async throws {
-        let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first), other = try XCTUnwrap(m.messages.dropFirst().first)
         let interrupted = AppModel.ReaderError.interrupted.userText, failed = AppModel.ReaderError.notConnected.userText
         m.showForTesting(s, message: nil, conversation: [s, other])
@@ -592,7 +572,6 @@ final class AppLogicTests: XCTestCase {
     /// The clicked mail loads again after a cancelled fetch too (it showed "interrupted" at once), waiting for the connection; and the
     /// conversation's cards with a stale "interrupted" load again even though the clicked mail failed (before: only after it loaded).
     func testCancelledOpenLoadsAgainAndReloadsTheOtherCards() async throws {
-        let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first), other = try XCTUnwrap(m.messages.dropFirst().first)
         let interrupted = AppModel.ReaderError.interrupted.userText, failed = AppModel.ReaderError.notConnected.userText
         m.showForTesting(s, message: nil, conversation: [s, other])
@@ -613,7 +592,6 @@ final class AppLogicTests: XCTestCase {
 
     /// An attached mail opens in Mailr (a window on the Mac): the window gets a reference, the model keeps the mail.
     func testAttachedMailIsKeptForItsWindow() throws {
-        let m = AppModel.sample()
         let eml = "From: k@x.de\r\nSubject: Alt\r\n\r\nalter Text\r\n"
         let reply = "Subject: Re: Alt\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nSiehe Anhang\r\n"
             + "--b\r\nContent-Type: message/rfc822\r\nContent-Disposition: attachment\r\n\r\n\(eml)\r\n--b--\r\n"
@@ -654,7 +632,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testAddressBookEmailsFollowTheContacts() {
-        let m = AppModel.sample()
         var c = Contact(id: "https://dav.example.org/anna/book/1.vcf")
         c.emails = [Contact.Value(value: "Heiko@Slyy.ai")]
         m.setSampleContacts([c])
@@ -666,10 +643,8 @@ final class AppLogicTests: XCTestCase {
 
     /// A contacts file of its own (and its last-seen file beside it).
     private func tempContactsURL() throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("contacts-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
-        return dir.appendingPathComponent("contacts.json")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder.appendingPathComponent("contacts.json")
     }
 
     /// Each address once (case ignored); a later name fills an empty one. Written after the delay or on flush.
@@ -718,9 +693,7 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testRepliesAreBlueAndQuoteIsNot() throws {
-        let m = AppModel.sample()
         m.blueReplies = true
-        defer { UserDefaults.standard.removeObject(forKey: "blueReplies") }
         let orig = ParsedMessage(data: Data("From: k@x.de\r\nTo: anna@slyy.ai\r\nSubject: Frage\r\nMessage-ID: <q1@x.de>\r\n\r\nOriginal text\r\n".utf8))
         m.compose(.reply(orig))
         var d = try XCTUnwrap(m.composeDraft)
@@ -754,7 +727,6 @@ final class AppLogicTests: XCTestCase {
 
         m.blueReplies = true
         m.replyColorHex = "#1F8A4C"
-        defer { UserDefaults.standard.removeObject(forKey: "replyColor") }
         m.compose(.reply(orig))
         XCTAssertTrue(m.composeDraft!.message(from: m.account!.address).html!.hasPrefix("<div style=\"color:#1F8A4C\">"), "my own colour")
         var evil = try XCTUnwrap(m.composeDraft)
@@ -766,9 +738,7 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testAutoSaveKeepsUnsentMailsAcrossACrash() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let journal = DraftJournal(directory: dir)
+        let journal = DraftJournal(directory: folder)
         var d = ComposeDraft(to: "j.schott@schott-haustechnik.de", subject: "Angebot", body: "Guten Tag",
                              quoted: "> Original")
         d.attachments = [OutgoingAttachment(filename: "a.pdf", mimeType: "application/pdf", data: Data([1, 2, 3]))]
@@ -792,7 +762,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testInboxGroupsConversations() {
-        let m = AppModel.sample()
         XCTAssertEqual(m.messages.count, 6)
         XCTAssertEqual(m.threads.count, 5, "Jürgen's original and his reply are one conversation")
         let juergen = m.threads.first { $0.subject == "Angebot Wärmepumpe" }
@@ -805,7 +774,6 @@ final class AppLogicTests: XCTestCase {
 
     /// CR11: threads are stored and regrouped when the messages change; conversation(of:) uses the index.
     func testThreadsAreCachedAndFollowTheMessages() throws {
-        let m = AppModel.sample()
         m.threaded = true
         let juergen = try XCTUnwrap(m.threads.first { $0.subject == "Angebot Wärmepumpe" })
         for msg in juergen.messages { XCTAssertEqual(m.conversation(of: msg).map(\.id), juergen.messages.map(\.id)) }
@@ -893,7 +861,6 @@ final class AppLogicTests: XCTestCase {
     /// C, M, N in the main window: the calendar in Month view (also from another view in it), mail back in the folder
     /// shown last, contacts. M in mail stays in its folder.
     func testSectionKeysShowCalendarMonthMailAndContacts() {
-        let m = AppModel.sample()
         XCTAssertEqual(AppModel.sectionKeys, ["c": .calendar, "m": .folder("INBOX"), "n": .contacts])
         m.select(.folder("Kunden"))
         m.showSection(.calendar)
@@ -993,8 +960,6 @@ final class AppLogicTests: XCTestCase {
     /// Calendars and contacts of several accounts: every record carries its account (label and colour), Calendar and Contacts filter by
     /// account, calendars are told apart by account and URL. With one calendar account none of that shows and nothing is filtered.
     func testMergedCalendarAndContactsByAccount() throws {
-        let keys = ["hiddenCalendarAccounts", "contactsAccountFilter", "accounts.v1", "activeAccount"]
-        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         let work = try XCTUnwrap(AppModel.sample().account)
         let privat = secondAccount(caldav: "https://posteo.de/dav/")
         let url = "https://dav.example.org/anna/calendar/" // the same calendar URL in both accounts
@@ -1069,8 +1034,6 @@ final class AppLogicTests: XCTestCase {
     /// Contacts overview (#199): contacts met in the loaded mail, newest mail first, each once; for mail I sent its
     /// recipients; drafts and unknown senders left out; the account filter applies; at most five.
     func testRecentlyInTouch() throws {
-        let keys = ["contactsAccountFilter", "accounts.v1", "activeAccount"]
-        defer { keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         let work = try XCTUnwrap(AppModel.sample().account)
         let privat = secondAccount(caldav: "https://posteo.de/dav/")
         func mail(_ uid: UInt32, _ minutesAgo: Double, from: String, to: [String] = ["anna@slyy.ai"], draft: Bool = false) -> MessageSummary {
@@ -1129,6 +1092,20 @@ final class AppLogicTests: XCTestCase {
         var withText = ComposeDraft(body: "Meine Zeilen\n\n-- \nAnna")
         withText.insert(DraftProposal(body: "Vorschlag"))
         XCTAssertEqual(withText.body, "Meine Zeilen\n\nVorschlag\n\n-- \nAnna", "Insert below keeps my text and the signature")
+        let before = withText
+        withText.apply(DraftProposal(subject: "Neu", to: [EmailAddress(name: "", address: "a@x.de")], body: "Ersetzt"))
+        let after = withText
+        withText.to = "b@x.de, "
+        withText.swapSignature("Anna", "Slyy")
+        XCTAssertEqual(withText.ownText, after.ownText, "a swapped signature keeps Undo on offer")
+        withText.takeBack(after, to: before)
+        XCTAssertEqual(withText.body, "Meine Zeilen\n\nVorschlag\n\n-- \nSlyy", "Undo: my text again, the newer signature stays")
+        XCTAssertEqual([withText.subject, withText.to], ["", "b@x.de, "], "a recipient changed since stays")
+        let run = HavenRun()
+        run.proposals = [.event(EventProposal(title: "T", start: Date(), end: Date())), .draft(DraftProposal(body: "D"))]
+        XCTAssertEqual(run.draft?.body, "D")
+        run.settled = true
+        XCTAssertFalse(run.hasResult, "chosen: the card is closed")
         XCTAssertEqual(QuickAction.reader.count, 6)
         XCTAssertEqual(QuickAction.writer.first?.prompt.contains("reply"), true)
 
@@ -1136,7 +1113,6 @@ final class AppLogicTests: XCTestCase {
     }
 
     func testSampleModelMatchesWireframe() {
-        let m = AppModel.sample()
         XCTAssertEqual(m.folders.first?.unseen, 12)
         XCTAssertTrue(m.messages.first?.isInvite == true)
         XCTAssertEqual(m.openMessage?.calendarParts.isEmpty, false)
@@ -1155,9 +1131,6 @@ final class AppLogicTests: XCTestCase {
 
     /// Send waits its delay (Stop send keeps the mail); bad recipients are caught before.
     func testSendDelayAndStopSend() async {
-        let m = AppModel.sample()
-        let old = m.sendDelay
-        defer { m.sendDelay = old }
         var d = ComposeDraft()
         XCTAssertNotNil(m.sendProblem(d), "no recipient")
         d.to = "not an address"
@@ -1175,7 +1148,6 @@ final class AppLogicTests: XCTestCase {
     /// CR47: a reply remembers the mail it answers when it is started, so that one is marked answered when the reply
     /// goes out after its delay, whatever the reader shows by then. A forward answers nothing.
     func testReplyRemembersTheMailItAnswers() throws {
-        let m = AppModel.sample()
         let account = try XCTUnwrap(m.account)
         let avis = try XCTUnwrap(m.messages.first { $0.uid == 4 }) // Message-ID <4@slyy.ai>
         func parsed(_ id: String) -> ParsedMessage {
@@ -1201,9 +1173,7 @@ final class AppLogicTests: XCTestCase {
 
     /// CR47 / CR48: the original travels in the crash copy; journals written before it existed still open.
     func testRepliedToSurvivesTheJournal() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let journal = DraftJournal(directory: dir)
+        let journal = DraftJournal(directory: folder)
         let avis = try XCTUnwrap(AppModel.sample().messages.first { $0.uid == 4 })
         var d = ComposeDraft(to: "dispo@brandt-logistik.de")
         d.repliedTo = RepliedMessage(summary: avis, accountID: UUID())
@@ -1221,9 +1191,7 @@ final class AppLogicTests: XCTestCase {
     /// CR48: a mail waiting for its send delay keeps its crash copy (a quit reopens it at the next launch). When its account goes it is
     /// sent at once; a failed send is said, and the mail is kept (back in the writer when Drafts can't take it either), never dropped.
     func testWaitingMailIsNeverDroppedSilently() async {
-        let m = AppModel.sample() // offline: every send and save fails
-        let oldDelay = m.sendDelay, oldAutoSave = m.autoSave
-        defer { m.sendDelay = oldDelay; if !oldAutoSave { m.autoSave = false } }
+        // offline: every send and save fails
         m.autoSave = true
         m.sendDelay = 10
         m.errorMessage = nil
@@ -1241,9 +1209,7 @@ final class AppLogicTests: XCTestCase {
 
     /// CR66: with no send delay the mail goes the same way, at once and with no Stop send row; a failed send is reported, the mail kept.
     func testSendWithoutDelayGoesOutAtOnceTheSameWay() async throws {
-        let m = AppModel.sample() // offline: every send and save fails
-        let oldDelay = m.sendDelay
-        defer { m.sendDelay = oldDelay }
+        // offline: every send and save fails
         m.sendDelay = 0
         m.errorMessage = nil
         let d = ComposeDraft(to: "jan@example.com", subject: "Sofort", accountID: m.account?.id)
@@ -1256,9 +1222,6 @@ final class AppLogicTests: XCTestCase {
 
     /// CR52: one row per waiting mail; Stop send stops exactly that one.
     func testStopSendStopsTheMailOfItsRow() async {
-        let m = AppModel.sample()
-        let old = m.sendDelay
-        defer { m.sendDelay = old }
         m.sendDelay = 30
         let first = ComposeDraft(to: "jan@example.com", subject: "Erste")
         let second = ComposeDraft(to: "jan@example.com", subject: "Zweite")
@@ -1276,7 +1239,6 @@ final class AppLogicTests: XCTestCase {
 
     /// A scheduled reply shows in its conversation (matched by In-Reply-To / References), not in others.
     func testScheduledReplyShowsInItsThread() async {
-        let m = AppModel.sample()
         let orig = MessageSummary(uid: 7, folder: "INBOX", date: Date(), size: 1, subject: "CloudFest", messageID: "<cf-1@cloudfest.com>")
         let other = MessageSummary(uid: 8, folder: "INBOX", date: Date(), size: 1, subject: "Other", messageID: "<x@y>")
         var d = ComposeDraft(to: "walid@cloudfest.com")
@@ -1300,7 +1262,6 @@ final class AppLogicTests: XCTestCase {
 
     /// Add to Calendar needs a calendar; an event already loaded counts as in the calendar.
     func testAddToCalendarWithoutCalendarDoesNothing() async {
-        let m = AppModel.sample()
         let e = CalendarEvent(uid: "webinar-1", summary: "Webinar", start: Date(), end: Date().addingTimeInterval(1800))
         XCTAssertFalse(m.isInCalendar(e))
         if m.calendarService == nil { let added = await m.addToCalendar(e); XCTAssertFalse(added, "no calendar: nothing added, no crash") }
@@ -1368,9 +1329,6 @@ final class AppLogicTests: XCTestCase {
 
     /// Send Later: the mail waits (also with no delay), journalled with its time even without autosave; requeued at launch, not reopened.
     func testSendLaterWaitsAndSurvivesARestart() async {
-        let m = AppModel.sample()
-        let (oldDelay, oldSave) = (m.sendDelay, m.autoSave)
-        defer { m.sendDelay = oldDelay; m.autoSave = oldSave }
         m.sendDelay = 0
         m.autoSave = false
         let d = ComposeDraft(to: "jan@example.com", subject: "Später")
@@ -1434,7 +1392,6 @@ final class AppLogicTests: XCTestCase {
         let list = [nextRowMessage(1, 1), nextRowMessage(2, 2), nextRowMessage(3, 3), nextRowMessage(4, 4)]
         let account = AccountSettings(email: "cr49@example.com", imap: ServerEndpoint(host: "mail.example.com", port: 993, security: .tls),
                                       smtp: ServerEndpoint(host: "mail.example.com", port: 465, security: .tls))
-        defer { SnoozeStore.save([], account: account.id) }
         let m = inboxModel(list, unseen: 4, account: account)
         let later = Date().addingTimeInterval(86400)
 
@@ -1476,8 +1433,6 @@ final class AppLogicTests: XCTestCase {
         // Newest first: a reply to 3, an unrelated mail, then 3. As conversations: [1, 3], [2]; flat: 1, 2, 3.
         let reply = nextRowMessage(1, 1, subject: "Re: Topic", refs: ["<n3@x>"]), other = nextRowMessage(2, 2), original = nextRowMessage(3, 3, subject: "Topic")
         let m = inboxModel([reply, other, original], unseen: 3)
-        let wasThreaded = m.threaded
-        defer { m.threaded = wasThreaded }
         m.threaded = true
         XCTAssertEqual(m.threads.count, 2, "the reply and its original are one conversation")
         XCTAssertEqual(m.conversation(of: reply).count, 2)
@@ -1611,8 +1566,6 @@ final class AppLogicTests: XCTestCase {
     /// adjustment applies only to the count it was learnt at, and is relearnt when the count changes.
     func testDraftsNumberEqualsGroupedRows() {
         let m = AppModel.offline(account: nil, folders: [draftsFolder(total: 4)])
-        let wasThreaded = m.threaded
-        defer { m.threaded = wasThreaded }
         m.threaded = true
         let reply1 = draftMessage(1, id: "<r1@x>", subject: "Re: Plan", replyTo: "<plan@x>")
         let reply2 = draftMessage(2, id: "<r2@x>", subject: "Re: Plan", replyTo: "<r1@x>")
@@ -1786,7 +1739,6 @@ final class AppLogicTests: XCTestCase {
     /// A reply of a text-first body is written at once; completeMessage serves a complete body the reader keeps without
     /// a server; a text-first body and the whole message are rendered apart (chips, inline images).
     func testRepliesDoNotWaitAndCompleteBodiesAreReused() async throws {
-        let m = AppModel.sample()
         let s = try XCTUnwrap(m.messages.first)
         let full = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHallo\r\n--b\r\nContent-Type: application/pdf; name=\"a.pdf\"\r\nContent-Disposition: attachment; filename=\"a.pdf\"\r\n\r\nPDF\r\n--b--\r\n".utf8))
         var partial = ParsedMessage(data: Data("From: k@x.de\r\nSubject: Termin\r\n\r\nHallo\r\n".utf8))
@@ -2118,23 +2070,30 @@ final class ScreenshotTests: XCTestCase {
         d.quoted = "\n\nOn 26 Nov 2026 at 09:12, Jürgen Schott <j.schott@schott-haustechnik.de> wrote:\n> Guten Morgen Frau Weber,\n> können Sie das Angebot bis Freitag anpassen?"
         m.havenState = .connected
         try render(ComposeView(draft: d).environment(m), "2-compose", width: 860, height: 680)
+        // Wireframe 7b: a long draft of Haven's in place of my text, its buttons below, the steps folded.
+        let haven = HavenRun()
+        haven.answer = "Added the price, what is included and a date for the call."
+        haven.steps = ["mail · read this thread", "odoo · read quotation SO-2026-118"]
+        haven.proposals = [.draft(DraftProposal(body: "Guten Tag Herr Schott,\n\n" + String(repeating: "Die Montage umfasst Einbau und Inbetriebnahme.\n\n", count: 20)))]
+        try render(ComposeView(draft: d, haven: haven).environment(m), "2d-haven-review", width: 860, height: 800)
     }
 
     func testAskHaven() throws {
         let m = AppModel.sample()
         m.havenState = .connected
         let start = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: Date().addingTimeInterval(4 * 86400))!
+        let run = HavenRun()
+        run.answer = "Herr Schott möchte das Angebot für die Wärmepumpe bis Freitag. In Odoo gibt es dazu die Aufgabe „Angebot Schott“ (neu angelegt)."
+        run.proposals = [
+            .draft(DraftProposal(body: "Guten Tag Herr Schott,\n\nvielen Dank für Ihre Anfrage. Das Angebot erhalten Sie bis Freitag.")),
+            .event(EventProposal(title: "Abstimmung Angebot Schott", start: start, end: start.addingTimeInterval(1800),
+                                 attendees: [EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")], video: true)),
+            .action(ActionProposal(title: "Task in Odoo", detail: "Montage in SO-2026-118 ergänzen · Anna · due Friday",
+                                   tool: "odoo__create_task", arguments: ["name": "Montage ergänzen"])),
+        ]
         let bar = AskHavenBar(context: { .forMessage(m.openMessage!, me: "anna@slyy.ai") }, quickActions: QuickAction.reader,
-                              draftButtons: [("Reply with this", { _ in })],
-                              placeholder: "Ask Haven about this mail…",
-                              seed: (answer: "Herr Schott möchte das Angebot für die Wärmepumpe bis Freitag. In Odoo gibt es dazu die Aufgabe „Angebot Schott“ (neu angelegt).",
-                                     proposals: [
-                                        .draft(DraftProposal(body: "Guten Tag Herr Schott,\n\nvielen Dank für Ihre Anfrage. Das Angebot erhalten Sie bis Freitag.")),
-                                        .event(EventProposal(title: "Abstimmung Angebot Schott", start: start, end: start.addingTimeInterval(1800),
-                                                             attendees: [EmailAddress(name: "Jürgen Schott", address: "j.schott@schott-haustechnik.de")], video: true)),
-                                        .action(ActionProposal(title: "Task in Odoo", detail: "Montage in SO-2026-118 ergänzen · Anna · due Friday",
-                                                               tool: "odoo__create_task", arguments: ["name": "Montage ergänzen"])),
-                                     ]))
+                              onReply: { _ in },
+                              placeholder: "Ask Haven about this mail…", run: run)
         try render(VStack(spacing: 0) { Spacer(); bar }.environment(m), "10-ask-haven", width: 760, height: 620)
     }
 

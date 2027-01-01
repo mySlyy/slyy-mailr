@@ -23,8 +23,7 @@ final class CorrespondenceTests: XCTestCase {
         XCTAssertTrue(subjects.contains(me.tagged("cc Nick")), "Cc in Sent counts too")
         XCTAssertFalse(subjects.contains(me.tagged("not Nick")))
         XCTAssertEqual(hits.map(\.date), hits.map(\.date).sorted(by: >), "newest first")
-        let none = await mail.correspondence(with: [], in: ["INBOX"])
-        XCTAssertTrue(none.isEmpty)
+        expect(await mail.correspondence(with: [], in: ["INBOX"]).isEmpty)
         await me.cleanUp(mail)
         await mail.disconnect()
     }

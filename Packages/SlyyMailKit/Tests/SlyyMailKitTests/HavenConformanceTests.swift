@@ -20,26 +20,20 @@ final class HavenConformanceTests: XCTestCase {
         }
         // S3
         let client = try await HavenClient.connect(path: socket, app: "Slyy Mailr", version: "conformance")
-        let status = await client.status
-        XCTAssertEqual(status, .slyyNotConnected, "an unpaired Haven reports its link state")
+        expectEqual(await client.status, .slyyNotConnected, "an unpaired Haven reports its link state")
         // G1–G2, then chat/stream unpaired → SLYYD_UNAVAILABLE {configured: false}
         let asked = Locked(0)
-        do {
-            _ = try await client.chat([["role": "user", "content": "Hi"]], grantPending: { asked.value += 1; approve($0) })
-            XCTFail("expected SLYYD_UNAVAILABLE")
-        } catch {
-            XCTAssertEqual(error as? HavenClient.Failure, .slyydUnavailable(configured: false))
+        await assertFails(HavenClient.Failure.slyydUnavailable(configured: false)) {
+            try await client.chat([["role": "user", "content": "Hi"]], grantPending: { asked.value += 1; approve($0) })
         }
         XCTAssertEqual(asked.value, 1, "the first class grant waits for the user")
         // A granted class is not pending again.
-        do { _ = try await client.chat([["role": "user", "content": "Hi"]], grantPending: { _ in XCTFail("asked twice") }) }
-        catch { XCTAssertEqual(error as? HavenClient.Failure, .slyydUnavailable(configured: false)) }
+        await assertFails(HavenClient.Failure.slyydUnavailable(configured: false)) {
+            try await client.chat([["role": "user", "content": "Hi"]], grantPending: { _ in XCTFail("asked twice") })
+        }
         // G1 (agent) → assist/run not served yet → -32601 "not available yet"
-        do {
-            _ = try await client.assist(prompt: "x", context: ["kind": "mailbox"], tools: MailAssistant.tools, appTools: { _, _ in .null }, grantPending: approve)
-            XCTFail("expected -32601")
-        } catch {
-            XCTAssertEqual(error as? HavenClient.Failure, .notAvailable)
+        await assertFails(HavenClient.Failure.notAvailable) {
+            try await client.assist(prompt: "x", context: ["kind": "mailbox"], tools: MailAssistant.tools, appTools: { _, _ in .null }, grantPending: approve)
         }
         await client.close()
     }
