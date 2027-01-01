@@ -47,8 +47,7 @@ struct ContentLine {
     /// Logical lines: CRLF/CR normalised, folded lines (leading space or tab) joined. A line for which
     /// `softBreak` is true (vCard 2.1 quoted-printable ending in "=") is joined with the next one, without the "=".
     static func unfold(_ text: String, softBreak: (String) -> Bool = { _ in false }) -> [String] {
-        let raw = text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-            .split(separator: "\n", omittingEmptySubsequences: false)
+        let raw = text.lineFeedsOnly.split(separator: "\n", omittingEmptySubsequences: false)
         var lines: [String] = []
         var joinNext = false
         for r in raw {

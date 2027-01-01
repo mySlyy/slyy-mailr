@@ -135,6 +135,12 @@ final class MIMETests: XCTestCase {
         XCTAssertEqual(m.messageID, "<abc@example.com>")
     }
 
+    func testTextBodyHasLineFeedsOnly() { // a CR left from CRLF was a second line break in HTML and hid the signature
+        let m = ParsedMessage(data: Data("Content-Type: text/plain\r\n\r\nHi,\r\n\r\nA\rB\r\n-- \r\nAshant\r\n".utf8))
+        XCTAssertEqual(m.textBody, "Hi,\n\nA\nB\n-- \nAshant\n")
+        XCTAssertEqual(HTMLText.splitSignature(m.plainText).signature, "-- \nAshant\n")
+    }
+
     func testBuildAndReparse() {
         var msg = OutgoingMessage(
             from: EmailAddress(name: "Alice Ä", address: "alice@example.com"), to: [EmailAddress(address: "bob@example.com")],
@@ -149,7 +155,7 @@ final class MIMETests: XCTestCase {
         let parsed = ParsedMessage(data: data)
         XCTAssertEqual(parsed.subject, "Einladung: Planung")
         XCTAssertEqual(parsed.from.first?.name, "Alice Ä")
-        XCTAssertEqual(parsed.textBody, "Hallo Bob,\r\n.\r\nbis morgen")
+        XCTAssertEqual(parsed.textBody, "Hallo Bob,\n.\nbis morgen")
         XCTAssertEqual(parsed.htmlBody, "<p>Hallo Bob</p>")
         XCTAssertEqual(parsed.calendarParts.count, 2) // inline alternative + invite.ics attachment
         XCTAssertTrue(parsed.attachments.contains { $0.filename == "Ängebot.pdf" })

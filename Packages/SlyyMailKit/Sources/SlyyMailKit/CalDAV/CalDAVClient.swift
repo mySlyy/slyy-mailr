@@ -334,6 +334,8 @@ public final class CalDAVClient: @unchecked Sendable {
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+    /// Line breaks as "\n" only: CRLF is one Character in Swift, and a CR left in text is a break of its own in HTML.
+    var lineFeedsOnly: String { replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n") }
     /// A UID as a DAV resource name (CalDAV .ics, CardDAV .vcf): "-_.@" and alphanumerics kept, the rest percent-encoded.
     var davResourceName: String { addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_.@"))) ?? UUID().uuidString }
 }

@@ -155,18 +155,11 @@ public enum MIMEParser {
     /// Splits at the first empty line.
     static func split(_ data: Data) -> (Data, Data) {
         let bytes = [UInt8](data)
-        var i = 0
-        func head(_ end: Int) -> Data {
-            var e = end
-            if e > 0, bytes[e - 1] == 0x0D { e -= 1 }
-            return Data(bytes[0..<e])
-        }
-        while i < bytes.count {
-            if bytes[i] == 0x0A {
-                if i + 1 < bytes.count, bytes[i + 1] == 0x0A { return (head(i), Data(bytes[(i + 2)...])) }
-                if i + 2 < bytes.count, bytes[i + 1] == 0x0D, bytes[i + 2] == 0x0A { return (head(i), Data(bytes[(i + 3)...])) }
-            }
-            i += 1
+        // The header, without the CR of its last CRLF.
+        func head(_ end: Int) -> Data { Data(bytes[..<(end > 0 && bytes[end - 1] == 0x0D ? end - 1 : end)]) }
+        for i in bytes.indices where bytes[i] == 0x0A {
+            if i + 1 < bytes.count, bytes[i + 1] == 0x0A { return (head(i), Data(bytes[(i + 2)...])) }
+            if i + 2 < bytes.count, bytes[i + 1] == 0x0D, bytes[i + 2] == 0x0A { return (head(i), Data(bytes[(i + 3)...])) }
         }
         // Headers only (or a body with no headers at all if it starts with a blank line).
         if bytes.first == 0x0A { return (Data(), Data(bytes.dropFirst())) }
@@ -281,6 +274,8 @@ public struct ParsedMessage: Sendable {
         attachments = []
         calendarParts = []
         ParsedMessage.walk(root, text: &textBody, html: &htmlBody, attachments: &attachments, calendars: &calendarParts)
+        // IMAP hands over CRLF: a CR left in the text was a second line break in HTML (fromPlain) and hid the "-- " signature.
+        textBody = textBody?.lineFeedsOnly
     }
 
     private static func walk(_ part: MIMEPart, text: inout String?, html: inout String?, attachments: inout [Attachment], calendars: inout [String]) {

@@ -316,7 +316,7 @@ final class TextFirstTests: TransportTestCase {
         let m = try await mail.messageText(summary)
         let fetches = server.lines("UID FETCH").map { $0.line.split(separator: " ", maxSplits: 1)[1] }
         XCTAssertEqual(fetches, ["UID FETCH 7 (UID BODYSTRUCTURE BODY.PEEK[HEADER])", "UID FETCH 7 (UID BODY.PEEK[1.1] BODY.PEEK[1.2])"])
-        XCTAssertEqual(m.textBody, "Hallo Welt!\r\n")
+        XCTAssertEqual(m.textBody, "Hallo Welt!\n")
         XCTAssertEqual(m.htmlBody, "<p>Hallo <b>Welt</b>!</p>")
         XCTAssertEqual(m.subject, "Rechnung")
         XCTAssertEqual(m.from.first?.address, "anna@example.com")
@@ -372,7 +372,7 @@ final class TextFirstTests: TransportTestCase {
             server.refuseSections = refuse
             let cache = tempCache()
             let m = try await service(server, cache: cache).messageText(summary)
-            XCTAssertEqual(m.textBody, "Just text\r\n", structure)
+            XCTAssertEqual(m.textBody, "Just text\n", structure)
             XCTAssertTrue(m.isComplete)
             XCTAssertEqual(server.lines("BODY.PEEK[]").count, 1, "fell back to the full fetch")
             XCTAssertNotNil(cache.body(uid: 7, folder: "INBOX", account: account.id), "the full source is cached")
@@ -403,7 +403,7 @@ final class TextFirstTests: TransportTestCase {
         XCTAssertTrue(server.searchStarted)
 
         let m = try await mail.messageText(summary)
-        XCTAssertEqual(m.textBody, "Hallo Welt!\r\n")
+        XCTAssertEqual(m.textBody, "Hallo Welt!\n")
         let full = try await mail.message(summary, markSeen: false, priority: .interactive)
         XCTAssertEqual(full.attachments.count, 1)
         XCTAssertEqual(server.connections, 2, "main + reader")
@@ -476,7 +476,7 @@ extension TextFirstTests {
 
         server.silentFetch = false
         let m = try await mail.messageText(summary)
-        XCTAssertEqual(m.textBody, "Hallo Welt!\r\n")
+        XCTAssertEqual(m.textBody, "Hallo Welt!\n")
         XCTAssertEqual(server.connections, 2, "the fresh read runs on a new reader connection")
         await mail.disconnect()
     }
