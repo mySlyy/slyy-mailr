@@ -31,8 +31,8 @@ final class HavenConformanceTests: XCTestCase {
         await assertFails(HavenClient.Failure.slyydUnavailable(configured: false)) {
             try await client.chat([["role": "user", "content": "Hi"]], grantPending: { _ in XCTFail("asked twice") })
         }
-        // G1 (agent) → assist/run not served yet → -32601 "not available yet"
-        await assertFails(HavenClient.Failure.notAvailable) {
+        // G1 (agent) → assist/run, served since Haven 0.3 (hub ADR 0008): unpaired → SLYYD_UNAVAILABLE {configured: false}
+        await assertFails(HavenClient.Failure.slyydUnavailable(configured: false)) {
             try await client.assist(prompt: "x", context: ["kind": "mailbox"], tools: MailAssistant.tools, appTools: { _, _ in .null }, grantPending: approve)
         }
         await client.close()
