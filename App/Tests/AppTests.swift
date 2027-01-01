@@ -1101,6 +1101,10 @@ final class AppLogicTests: XCTestCase {
         withText.takeBack(after, to: before)
         XCTAssertEqual(withText.body, "Meine Zeilen\n\nVorschlag\n\n-- \nSlyy", "Undo: my text again, the newer signature stays")
         XCTAssertEqual([withText.subject, withText.to], ["", "b@x.de, "], "a recipient changed since stays")
+        var tidied = after
+        tidied.to = "a@x.de" // as the address field leaves it
+        tidied.takeBack(after, to: before)
+        XCTAssertEqual(tidied.to, before.to, "Undo takes Haven's recipient back")
         let run = HavenRun()
         run.proposals = [.event(EventProposal(title: "T", start: Date(), end: Date())), .draft(DraftProposal(body: "D"))]
         XCTAssertEqual(run.draft?.body, "D")
@@ -2074,7 +2078,7 @@ final class ScreenshotTests: XCTestCase {
         let haven = HavenRun()
         haven.answer = "Added the price, what is included and a date for the call."
         haven.steps = ["mail · read this thread", "odoo · read quotation SO-2026-118"]
-        haven.proposals = [.draft(DraftProposal(body: "Guten Tag Herr Schott,\n\n" + String(repeating: "Die Montage umfasst Einbau und Inbetriebnahme.\n\n", count: 20)))]
+        haven.proposals = [.draft(DraftProposal(to: [EmailAddress(name: "Mara Ilic", address: "mara@ilic-fliesen.de")], body: "Guten Tag Herr Schott,\n\n" + String(repeating: "Die Montage umfasst Einbau und Inbetriebnahme.\n\n", count: 20)))]
         try render(ComposeView(draft: d, haven: haven).environment(m), "2d-haven-review", width: 860, height: 800)
     }
 

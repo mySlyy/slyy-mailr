@@ -46,6 +46,9 @@ extension ComposeView {
         let zoom = CGFloat(model.bodyZoom)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                // Replace also changes the recipients: said here, before it is chosen.
+                if !p.to.isEmpty { Text("New To: \(p.to.map(\.headerValue).joined(separator: ", "))").foregroundStyle(Slyy.danger) }
+                if !p.cc.isEmpty { Text("New Cc: \(p.cc.map(\.headerValue).joined(separator: ", "))").foregroundStyle(Slyy.danger) }
                 if let subject = p.subject, !subject.isEmpty { Text(subject).fontWeight(.semibold) }
                 Text(p.body).foregroundStyle(myColor)
                 if let signature = HTMLText.splitSignature(draft.body).signature {
@@ -96,7 +99,9 @@ extension ComposeDraft {
     mutating func takeBack(_ after: ComposeDraft, to before: ComposeDraft) {
         let old = HTMLText.splitSignature(before.body), now = HTMLText.splitSignature(body)
         if old.signature != nil, let signature = now.signature { body = old.text + signature } else { body = before.body }
-        for field in [\ComposeDraft.subject, \.to, \.cc] where self[keyPath: field] == after[keyPath: field] {
+        if subject == after.subject { subject = before.subject }
+        // The address fields tidy their text when left: the addresses count, not the separators.
+        for field in [\ComposeDraft.to, \.cc] where AddressEntry.entries(self[keyPath: field]) == AddressEntry.entries(after[keyPath: field]) {
             self[keyPath: field] = before[keyPath: field]
         }
     }

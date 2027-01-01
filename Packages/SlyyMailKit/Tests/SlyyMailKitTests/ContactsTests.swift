@@ -248,8 +248,7 @@ final class CardDAVIntegrationTests: XCTestCase {
             XCTAssertNotNil(j.etag)
         } catch { failure = error }
         try await client.deleteAddressBook(book)
-        let after = try await client.addressBooks()
-        XCTAssertFalse(after.contains { $0.url == book.url }, "the test book is gone")
+        expect(try await !client.addressBooks().contains { $0.url == book.url }, "the test book is gone")
         if let failure { throw failure }
     }
 }

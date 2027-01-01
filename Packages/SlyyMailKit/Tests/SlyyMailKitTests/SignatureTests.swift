@@ -38,10 +38,8 @@ final class SignatureTests: XCTestCase {
             }
         }
         let rules = RulesSignatureChooser(rules: [SignatureRule(recipient: "@x.de", signatureID: "short")])
-        let none = await SignatureChain([RulesSignatureChooser(rules: []), rules]).choose(context(["a@x.de"]))
-        XCTAssertEqual(none?.id, "short", "no rule in the first: the second answers")
-        let late = await SignatureChain([Slow(), rules], timeout: 0.1).choose(context(["a@x.de"]))
-        XCTAssertEqual(late?.id, "short", "Haven-like chooser too slow: the rules decide")
+        expectEqual(await SignatureChain([RulesSignatureChooser(rules: []), rules]).choose(context(["a@x.de"]))?.id, "short", "no rule in the first: the second answers")
+        expectEqual(await SignatureChain([Slow(), rules], timeout: 0.1).choose(context(["a@x.de"]))?.id, "short", "Haven-like chooser too slow: the rules decide")
     }
 
     func testDefaultsAddressThenAccount() {

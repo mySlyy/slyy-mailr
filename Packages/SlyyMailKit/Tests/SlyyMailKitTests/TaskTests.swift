@@ -238,8 +238,7 @@ final class TaskIntegrationTests: XCTestCase {
             let reopened = try await service.setDone(done, false)
             XCTAssertFalse(reopened.isDone)
             try await service.deleteTask(reopened)
-            let after = try await service.tasks(from: from, to: to)
-            XCTAssertFalse(after.contains { $0.uid == t.uid })
+            expect(try await !service.tasks(from: from, to: to).contains { $0.uid == t.uid })
         }
     }
 

@@ -105,14 +105,12 @@ final class DateMentionsTests: XCTestCase {
         Guten Morgen! Am Morgen gehe ich laufen.
         You may 5 times ask.
         """
-        let r = find(text)
-        XCTAssertEqual(r, [], "\(r)")
+        XCTAssertEqual(find(text), [])
     }
 
     func testYearInference() {
         // A December date in a January mail is the same year; a January date in a December mail is the next.
-        let jan = day(2026, 1, 10, 9)
-        XCTAssertEqual(find("Back on December 7th, I'm on vacation.", sentAt: jan).first?.date, day(2026, 12, 7))
+        XCTAssertEqual(find("Back on December 7th, I'm on vacation.", sentAt: day(2026, 1, 10, 9)).first?.date, day(2026, 12, 7))
         let dec = day(2026, 12, 20, 9)
         XCTAssertEqual(find("I am on holiday until January 6.", sentAt: dec).first?.date, day(2027, 1, 7))
         // A weekday that only fits next year moves it there.

@@ -32,8 +32,7 @@ final class MultiAccountSendTests: XCTestCase {
 
         // The Sent copy is in r7's Sent, none in r6's; the draft left r7's Drafts.
         let sentOther = try await path(second, .sent)
-        let copies = try await second.search(in: sentOther, text: other.token).filter { $0.subject == subject }
-        XCTAssertEqual(copies.count, 1, "one copy in the sending account's Sent")
+        expectEqual(try await second.search(in: sentOther, text: other.token).filter { $0.subject == subject }.count, 1, "one copy in the sending account's Sent")
         let sentShown = try await path(shown, .sent)
         let wrong = try await shown.search(in: sentShown, text: other.token).filter { $0.subject == subject }
         XCTAssertTrue(wrong.isEmpty, "nothing in the shown account's Sent")

@@ -142,8 +142,7 @@ final class MailCoreCRIETests: TransportTestCase {
         store.folders["Trash"] = [.init(uid: 10, messageID: "<a@x>", subject: "a"), .init(uid: 11, messageID: "<b@x>", subject: "b"),
                                   .init(uid: 12, messageID: "<a@x>", subject: "a"), .init(uid: 13, messageID: "<c@x>", subject: "c")]
         store.nextUID = 20
-        let restored = try await mail.restoreFromTrash([summary(1, id: "<a@x>", date: 1), summary(2, id: "<B@x>", date: 2), summary(3, id: nil, date: 3)])
-        XCTAssertEqual(restored, 2)
+        expectEqual(try await mail.restoreFromTrash([summary(1, id: "<a@x>", date: 1), summary(2, id: "<B@x>", date: 2), summary(3, id: nil, date: 3)]), 2)
         XCTAssertEqual(store.log.filter { $0.contains("SEARCH") }.count, 1, "one SEARCH for all Message-IDs")
         XCTAssertEqual(Set(store.folders["Trash"]!.map(\.uid)), [10, 13], "the newest copy of <a@x> and <b@x> came back")
         XCTAssertEqual(Set(store.folders["INBOX"]!.map(\.subject)), ["a", "b"])

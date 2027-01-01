@@ -782,3 +782,5 @@
 "Show steps (%lld)" = "Schritte anzeigen (%lld)";
 "Hide steps" = "Schritte ausblenden";
 "Ask Haven to change this draft…" = "Haven diesen Entwurf ändern lassen …";
+"New To: %@" = "Neu in An: %@";
+"New Cc: %@" = "Neu in Cc: %@";

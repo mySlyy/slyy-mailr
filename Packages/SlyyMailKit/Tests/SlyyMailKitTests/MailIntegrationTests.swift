@@ -33,8 +33,7 @@ final class MailIntegrationTests: XCTestCase {
         let created = try XCTUnwrap(folders.first { $0.path == name })
         try await c.renameFolder(created.serverPath, to: name + "-x")
         try await c.deleteFolder(ModifiedUTF7.encode(name + "-x"))
-        let after = try await c.listFolders()
-        XCTAssertFalse(after.contains { $0.path.hasPrefix(name) })
+        expect(try await !c.listFolders().contains { $0.path.hasPrefix(name) })
         await c.logout()
     }
 
