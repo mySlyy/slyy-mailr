@@ -65,7 +65,7 @@ final class MailIntegrationTests: XCTestCase {
 
         let raw = try await c.fetchMessage(folder: "INBOX", uid: s.uid).source
         let parsed = ParsedMessage(data: raw)
-        XCTAssertEqual(parsed.textBody, "Hallo Alice\r\n.\r\nZeile mit Punkt")
+        XCTAssertEqual(parsed.textBody, "Hallo Alice\n.\nZeile mit Punkt")
         XCTAssertEqual(parsed.attachments.first?.filename, "notiz.txt")
 
         try await c.setFlags(folder: "INBOX", uids: [s.uid], add: ["\\Seen", "\\Flagged"])

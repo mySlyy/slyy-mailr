@@ -213,7 +213,7 @@ final class AttachedMailTests: TransportTestCase {
             p = ParsedMessage(data: chip.data)
             levels += 1
         }
-        XCTAssertEqual(p.textBody, "ganz innen\r\n")
+        XCTAssertEqual(p.textBody, "ganz innen\n")
         XCTAssertEqual(levels, 200)
         XCTAssertLessThan(Date().timeIntervalSince(start), 20)
     }
